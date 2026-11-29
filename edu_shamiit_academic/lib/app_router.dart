@@ -30,7 +30,6 @@ import 'package:edu_shamiit_academic/features/student/exams/screens/exam_instruc
 import 'package:edu_shamiit_academic/features/student/exams/screens/live_exam_taking_screen.dart';
 import 'package:edu_shamiit_academic/features/student/exams/screens/exam_submission_screen.dart';
 import 'package:edu_shamiit_academic/features/student/exams/screens/exam_result_screen.dart';
-import 'package:edu_shamiit_academic/features/student/exams/screens/exam_review_screen.dart';
 
 import 'package:edu_shamiit_academic/features/teacher/dashboard/screens/teacher_dashboard.dart';
 import 'package:edu_shamiit_academic/features/teacher/homework/screens/teacher_homework.dart';
@@ -95,6 +94,10 @@ final routerProvider = Provider<GoRouter>((ref) {
 
       // If user is NOT authenticated, and trying to access a private route, force to login
       if (!isAuth && !isPublic && !isUnauthorized && !authState.isLoading) {
+        final dest = state.uri.toString();
+        if (dest.startsWith('/meet/')) {
+          return '/login?redirect=${Uri.encodeComponent(dest)}';
+        }
         return '/login';
       }
 
@@ -118,6 +121,10 @@ final routerProvider = Provider<GoRouter>((ref) {
 
         // If user IS authenticated and trying to access a public route (like login), push to dashboard
         if (isPublic && !isSplash && !isCareers) {
+          final redir = state.uri.queryParameters['redirect'];
+          if (redir != null && redir.startsWith('/meet/')) {
+            return redir;
+          }
           return role == UserRole.teacher ? '/teacher/dashboard' : '/student/dashboard';
         }
 
@@ -238,6 +245,19 @@ final routerProvider = Provider<GoRouter>((ref) {
       },
     ),
     GoRoute(
+      path: '/meet/:meetingRef',
+      builder: (context, state) {
+        final meetingRef = state.pathParameters['meetingRef'] ?? '';
+        final token = state.uri.queryParameters['token'];
+        final start = state.uri.queryParameters['start'] == '1';
+        return MeetingRoomScreen(
+          meetingRef: meetingRef,
+          launchToken: token,
+          startIfHost: start,
+        );
+      },
+    ),
+    GoRoute(
       path: '/live-room',
       builder: (context, state) {
         final extra = state.extra as Map<String, dynamic>;
@@ -344,7 +364,9 @@ final routerProvider = Provider<GoRouter>((ref) {
         ),
         GoRoute(
           path: '/student/leaderboard',
-          redirect: (context, state) => '/student/achievements',
+          pageBuilder: (_, __) => const NoTransitionPage(
+            child: StudentAchievements(initialTabIndex: 1, initialRecipientType: 'STUDENT'),
+          ),
         ),
         GoRoute(
           path: '/student/messaging',
@@ -419,7 +441,8 @@ final routerProvider = Provider<GoRouter>((ref) {
           path: '/student/exams/review/:id',
           pageBuilder: (context, state) {
             final id = state.pathParameters['id']!;
-            return NoTransitionPage(child: ExamReviewScreen(examId: id));
+            final tab = int.tryParse(state.uri.queryParameters['tab'] ?? '0') ?? 0;
+            return NoTransitionPage(child: ExamReviewEcosystemScreen(examId: id, initialTab: tab));
           },
         ),
         GoRoute(
@@ -494,6 +517,28 @@ final routerProvider = Provider<GoRouter>((ref) {
         GoRoute(
           path: '/teacher/gradebook',
           pageBuilder: (_, __) => const NoTransitionPage(child: TeacherGradebook()),
+        ),
+        GoRoute(
+          path: '/teacher/results-assessment',
+          pageBuilder: (_, state) {
+            final q = state.uri.queryParameters;
+            final tabIdx = int.tryParse(q['tab'] ?? '0') ?? 0;
+            final subIdx = int.tryParse(q['sub'] ?? '0') ?? 0;
+            return NoTransitionPage(
+              child: ResultsAssessmentScreen(
+                initialTabIndex: tabIdx,
+                initialSettingsSubTab: subIdx,
+                initialExamId: q['examId'],
+                initialAcademicYear: q['ay'],
+                initialTermCode: q['term'],
+                initialClassName: q['cls'],
+                initialSectionName: q['sec'],
+                initialSubjectName: q['subj'],
+                initialAssessmentTypeCode: q['type'],
+                initialSearchQuery: q['q'],
+              ),
+            );
+          },
         ),
         GoRoute(
           path: '/teacher/my-classes',
@@ -646,6 +691,14 @@ final routerProvider = Provider<GoRouter>((ref) {
           pageBuilder: (context, state) {
             final id = state.pathParameters['id']!;
             return NoTransitionPage(child: TeacherExamAnalyticsScreen(examId: id));
+          },
+        ),
+        GoRoute(
+          path: '/teacher/exams/review/:id',
+          pageBuilder: (context, state) {
+            final id = state.pathParameters['id']!;
+            final tab = int.tryParse(state.uri.queryParameters['tab'] ?? '0') ?? 0;
+            return NoTransitionPage(child: ExamReviewEcosystemScreen(examId: id, initialTab: tab));
           },
         ),
         GoRoute(

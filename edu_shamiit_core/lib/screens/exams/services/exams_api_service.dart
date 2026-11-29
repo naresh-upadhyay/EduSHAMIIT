@@ -222,67 +222,6 @@ class ExamsApiService {
     }
   }
 
-  /// Get exam schedule / date sheet
-  Future<List<Map<String, dynamic>>> getExamSchedules(String examId) async {
-    try {
-      final endpoints = [
-        '$baseUrl/exams/$examId/schedules',
-        '$baseUrl/v1/exams/$examId/schedules',
-      ];
-      for (final ep in endpoints) {
-        try {
-          final res = await _client.get(Uri.parse(ep), headers: await _getHeaders());
-          if (res.statusCode == 200) {
-            final decoded = json.decode(res.body);
-            final list = _toList(decoded);
-            return list.map((e) => Map<String, dynamic>.from(e as Map)).toList();
-          }
-        } catch (_) {}
-      }
-      return [];
-    } catch (e) {
-      return [];
-    }
-  }
-
-  /// Create exam schedule item
-  Future<Map<String, dynamic>> createExamSchedule(String examId, Map<String, dynamic> data) async {
-    try {
-      final endpoints = [
-        '$baseUrl/exams/$examId/schedules',
-        '$baseUrl/v1/exams/$examId/schedules',
-      ];
-      for (final ep in endpoints) {
-        try {
-          final res = await _client.post(Uri.parse(ep), headers: await _getHeaders(), body: json.encode(data));
-          if (res.statusCode == 200 || res.statusCode == 201) {
-            final decoded = json.decode(res.body);
-            return _toMap(decoded);
-          }
-        } catch (_) {}
-      }
-      throw Exception('Failed to create schedule');
-    } catch (e) {
-      throw Exception('Schedule creation error: $e');
-    }
-  }
-
-  /// Delete exam schedule
-  Future<void> deleteExamSchedule(String scheduleId) async {
-    try {
-      final endpoints = [
-        '$baseUrl/exams/schedules/$scheduleId',
-        '$baseUrl/v1/exams/schedules/$scheduleId',
-      ];
-      for (final ep in endpoints) {
-        try {
-          final res = await _client.delete(Uri.parse(ep), headers: await _getHeaders());
-          if (res.statusCode == 200) return;
-        } catch (_) {}
-      }
-    } catch (_) {}
-  }
-
   /// Get student marks roster
   Future<List<Map<String, dynamic>>> getExamMarks(String examId, {String? subjectId, String? className}) async {
     try {
@@ -404,6 +343,11 @@ class ExamsApiService {
   Future<TeacherExam> createExam({
     required String title,
     required String subject,
+    String? subjectName,
+    String? academicSession,
+    String? termCode,
+    bool countsTowardResult = true,
+    int xpReward = 0,
     List<String> targetClasses = const [],
     List<String> applicableSections = const [],
     List<String> targetStudents = const [],
@@ -411,6 +355,8 @@ class ExamsApiService {
     DateTime? examDate,
     required String duration,
     required int totalMarks,
+    int? passingMarks,
+    String? examCode,
     required String examType,
     required String examCategory,
     String? subjectId,
@@ -431,7 +377,14 @@ class ExamsApiService {
       final payload = {
         'title': title,
         'subject': subject,
+        'subject_name': subjectName ?? subject,
         if (subjectId != null) 'subject_id': subjectId,
+        if (academicSession != null && academicSession.isNotEmpty) 'academic_session': academicSession,
+        if (termCode != null && termCode.isNotEmpty) 'term_code': termCode,
+        'counts_toward_result': countsTowardResult,
+        'xp_reward': xpReward,
+        if (examCode != null && examCode.isNotEmpty) 'exam_code': examCode,
+        if (passingMarks != null) 'passing_marks': passingMarks,
         'target_classes': targetClasses,
         'applicable_sections': applicableSections,
         'target_students': targetStudents,
@@ -442,6 +395,7 @@ class ExamsApiService {
         'duration': duration,
         'total_marks': totalMarks,
         'exam_type': examType,
+        'exam_mode': examType,
         'exam_category': examCategory,
         'syllabus': syllabus,
         'room_number': roomNumber,
@@ -1821,6 +1775,8 @@ class ExamsApiService {
     String examId, {
     required Map<String, dynamic> answers,
     String? currentQuestionId,
+    Map<String, int>? questionTimings,
+    List<String>? flaggedQuestionIds,
   }) async {
     try {
       final endpoints = [
@@ -1835,6 +1791,8 @@ class ExamsApiService {
             body: json.encode({
               'answers': answers,
               if (currentQuestionId != null) 'current_question_id': currentQuestionId,
+              if (questionTimings != null) 'question_timings': questionTimings,
+              if (flaggedQuestionIds != null) 'flagged_question_ids': flaggedQuestionIds,
             }),
           );
           if (res.statusCode == 200) {
@@ -1885,6 +1843,8 @@ class ExamsApiService {
     String examId, {
     required Map<String, dynamic> answers,
     bool isAutoSubmit = false,
+    Map<String, int>? questionTimings,
+    List<String>? flaggedQuestionIds,
   }) async {
     try {
       final endpoints = [
@@ -1899,6 +1859,8 @@ class ExamsApiService {
             body: json.encode({
               'answers': answers,
               'is_auto_submit': isAutoSubmit,
+              if (questionTimings != null) 'question_timings': questionTimings,
+              if (flaggedQuestionIds != null) 'flagged_question_ids': flaggedQuestionIds,
             }),
           );
           if (res.statusCode == 200) {
@@ -2516,5 +2478,451 @@ class ExamsApiService {
       } catch (_) {}
     }
     throw Exception('Failed to export monitoring report CSV');
+  }
+
+  // ==========================================================================
+  // POST-EXAM REVIEW, ANALYTICS, LEARNING RESOURCES, STUDY PLAN & AI TUTOR
+  // ==========================================================================
+
+  Future<Map<String, dynamic>> getExamReview(String examId, {String? studentId}) async {
+    final qs = studentId != null && studentId.isNotEmpty
+        ? '?student_id=${Uri.encodeQueryComponent(studentId)}'
+        : '';
+    final endpoints = [
+      '$baseUrl/exams/$examId/review$qs',
+      '$baseUrl/v1/exams/$examId/review$qs',
+    ];
+    String? lastErr;
+    for (final ep in endpoints) {
+      try {
+        final res = await _client.get(Uri.parse(ep), headers: await _getHeaders());
+        if (res.statusCode == 200) {
+          final map = _toMap(json.decode(res.body));
+          return map['data'] is Map ? _toMap(map['data']) : map;
+        }
+        lastErr = _extractApiError(res, 'Failed to load exam review');
+        if (res.statusCode == 403 || res.statusCode == 404) throw Exception(lastErr);
+      } catch (e) {
+        lastErr = e.toString().replaceFirst('Exception: ', '');
+        if (lastErr.contains('not found') || lastErr.contains('authorized')) rethrow;
+      }
+    }
+    throw Exception(lastErr ?? 'Failed to load exam review');
+  }
+
+  Future<Map<String, dynamic>> getExamReviewPolicy(String examId) async {
+    final endpoints = ['$baseUrl/exams/$examId/review/policy', '$baseUrl/v1/exams/$examId/review/policy'];
+    for (final ep in endpoints) {
+      try {
+        final res = await _client.get(Uri.parse(ep), headers: await _getHeaders());
+        if (res.statusCode == 200) {
+          final map = _toMap(json.decode(res.body));
+          return map['data'] is Map ? _toMap(map['data']) : map;
+        }
+      } catch (_) {}
+    }
+    throw Exception('Failed to load review policy');
+  }
+
+  Future<Map<String, dynamic>> updateExamReviewPolicy(
+    String examId, {
+    required String reviewPolicy,
+    Map<String, dynamic>? visibilityConfig,
+    bool? publishNow,
+    bool? unpublish,
+  }) async {
+    final body = {
+      'review_policy': reviewPolicy,
+      if (visibilityConfig != null) 'review_visibility_config': visibilityConfig,
+      if (publishNow != null) 'publish_now': publishNow,
+      if (unpublish != null) 'unpublish': unpublish,
+    };
+    final endpoints = ['$baseUrl/exams/$examId/review/policy', '$baseUrl/v1/exams/$examId/review/policy'];
+    for (final ep in endpoints) {
+      try {
+        final res = await _client.put(Uri.parse(ep), headers: await _getHeaders(), body: json.encode(body));
+        if (res.statusCode == 200) {
+          final map = _toMap(json.decode(res.body));
+          return map['data'] is Map ? _toMap(map['data']) : map;
+        }
+        throw Exception(_extractApiError(res, 'Failed to update review policy'));
+      } catch (e) {
+        if (!e.toString().contains('SocketException')) rethrow;
+      }
+    }
+    throw Exception('Failed to update review policy');
+  }
+
+  Future<Map<String, dynamic>> getReviewLearningResources(
+    String examId, {
+    String? topicName,
+    String? resourceType,
+    String? difficulty,
+    String? status,
+    bool bookmarkedOnly = false,
+    String? search,
+    double? topicAccuracyPct,
+  }) async {
+    final qp = <String, String>{
+      if (topicName != null && topicName.isNotEmpty) 'topic_name': topicName,
+      if (resourceType != null && resourceType.isNotEmpty) 'resource_type': resourceType,
+      if (difficulty != null && difficulty.isNotEmpty) 'difficulty': difficulty,
+      if (status != null && status.isNotEmpty) 'status': status,
+      if (bookmarkedOnly) 'bookmarked_only': 'true',
+      if (search != null && search.isNotEmpty) 'search': search,
+      if (topicAccuracyPct != null) 'topic_accuracy_pct': topicAccuracyPct.toString(),
+    };
+    final qs = qp.isNotEmpty ? '?${Uri(queryParameters: qp).query}' : '';
+    final endpoints = ['$baseUrl/exams/$examId/review/resources$qs', '$baseUrl/v1/exams/$examId/review/resources$qs'];
+    for (final ep in endpoints) {
+      try {
+        final res = await _client.get(Uri.parse(ep), headers: await _getHeaders());
+        if (res.statusCode == 200) {
+          final map = _toMap(json.decode(res.body));
+          return map['data'] is Map ? _toMap(map['data']) : map;
+        }
+      } catch (_) {}
+    }
+    return {'total_count': 0, 'all_count': 0, 'type_counts': {}, 'resources': []};
+  }
+
+  Future<void> updateResourceProgress({
+    required String resourceSource,
+    required String resourceId,
+    String? topicName,
+    String? subjectName,
+    String status = 'in_progress',
+    double progressPct = 0.0,
+    int playbackPositionSec = 0,
+    int timeSpentSec = 0,
+  }) async {
+    final body = {
+      'resource_source': resourceSource,
+      'resource_id': resourceId,
+      if (topicName != null) 'topic_name': topicName,
+      if (subjectName != null) 'subject_name': subjectName,
+      'status': status,
+      'progress_pct': progressPct,
+      'playback_position_sec': playbackPositionSec,
+      'time_spent_sec': timeSpentSec,
+    };
+    final endpoints = ['$baseUrl/exams/review/resources/progress', '$baseUrl/v1/exams/review/resources/progress'];
+    for (final ep in endpoints) {
+      try {
+        final res = await _client.post(Uri.parse(ep), headers: await _getHeaders(), body: json.encode(body));
+        if (res.statusCode == 200) return;
+      } catch (_) {}
+    }
+  }
+
+  Future<bool> toggleLearningBookmark({
+    required String itemType,
+    required String itemId,
+    String? examId,
+    String? title,
+    Map<String, dynamic>? metadata,
+  }) async {
+    final body = {
+      'item_type': itemType,
+      'item_id': itemId,
+      if (examId != null) 'exam_id': examId,
+      if (title != null) 'title': title,
+      if (metadata != null) 'metadata': metadata,
+    };
+    final endpoints = ['$baseUrl/exams/review/bookmarks/toggle', '$baseUrl/v1/exams/review/bookmarks/toggle'];
+    for (final ep in endpoints) {
+      try {
+        final res = await _client.post(Uri.parse(ep), headers: await _getHeaders(), body: json.encode(body));
+        if (res.statusCode == 200) {
+          final map = _toMap(json.decode(res.body));
+          return map['bookmarked'] == true;
+        }
+      } catch (_) {}
+    }
+    throw Exception('Failed to update bookmark');
+  }
+
+  Future<List<Map<String, dynamic>>> getStudentNotes({String? examId, String? search}) async {
+    final qp = <String, String>{
+      if (examId != null && examId.isNotEmpty) 'exam_id': examId,
+      if (search != null && search.isNotEmpty) 'search': search,
+    };
+    final qs = qp.isNotEmpty ? '?${Uri(queryParameters: qp).query}' : '';
+    final endpoints = ['$baseUrl/exams/review/notes$qs', '$baseUrl/v1/exams/review/notes$qs'];
+    for (final ep in endpoints) {
+      try {
+        final res = await _client.get(Uri.parse(ep), headers: await _getHeaders());
+        if (res.statusCode == 200) {
+          final list = _toList(json.decode(res.body), candidateKeys: ['data']);
+          return list.map((e) => Map<String, dynamic>.from(e as Map)).toList();
+        }
+      } catch (_) {}
+    }
+    return [];
+  }
+
+  Future<Map<String, dynamic>> createStudentNote({
+    String? examId,
+    String? questionId,
+    String? topicName,
+    String? resourceId,
+    String? title,
+    required String noteText,
+    String collectionName = 'General Revision',
+  }) async {
+    final body = {
+      if (examId != null) 'exam_id': examId,
+      if (questionId != null) 'question_id': questionId,
+      if (topicName != null) 'topic_name': topicName,
+      if (resourceId != null) 'resource_id': resourceId,
+      if (title != null) 'title': title,
+      'note_text': noteText,
+      'collection_name': collectionName,
+    };
+    final endpoints = ['$baseUrl/exams/review/notes', '$baseUrl/v1/exams/review/notes'];
+    for (final ep in endpoints) {
+      try {
+        final res = await _client.post(Uri.parse(ep), headers: await _getHeaders(), body: json.encode(body));
+        if (res.statusCode == 200) {
+          final map = _toMap(json.decode(res.body));
+          return map['data'] is Map ? _toMap(map['data']) : map;
+        }
+      } catch (_) {}
+    }
+    throw Exception('Failed to save note');
+  }
+
+  Future<void> deleteStudentNote(String noteId) async {
+    final endpoints = ['$baseUrl/exams/review/notes/$noteId', '$baseUrl/v1/exams/review/notes/$noteId'];
+    for (final ep in endpoints) {
+      try {
+        final res = await _client.delete(Uri.parse(ep), headers: await _getHeaders());
+        if (res.statusCode == 200) return;
+      } catch (_) {}
+    }
+    throw Exception('Failed to delete note');
+  }
+
+  Future<Map<String, dynamic>> reportQuestionIssue(
+    String examId, {
+    required String questionId,
+    required String issueType,
+    required String description,
+  }) async {
+    final body = {'question_id': questionId, 'issue_type': issueType, 'description': description};
+    final endpoints = ['$baseUrl/exams/$examId/review/report-issue', '$baseUrl/v1/exams/$examId/review/report-issue'];
+    for (final ep in endpoints) {
+      try {
+        final res = await _client.post(Uri.parse(ep), headers: await _getHeaders(), body: json.encode(body));
+        if (res.statusCode == 200) return _toMap(json.decode(res.body));
+        throw Exception(_extractApiError(res, 'Failed to submit report'));
+      } catch (e) {
+        if (!e.toString().contains('SocketException')) rethrow;
+      }
+    }
+    throw Exception('Failed to submit report');
+  }
+
+  Future<List<Map<String, dynamic>>> getQuestionIssueReports(String examId) async {
+    final endpoints = ['$baseUrl/exams/$examId/review/issue-reports', '$baseUrl/v1/exams/$examId/review/issue-reports'];
+    for (final ep in endpoints) {
+      try {
+        final res = await _client.get(Uri.parse(ep), headers: await _getHeaders());
+        if (res.statusCode == 200) {
+          final list = _toList(json.decode(res.body), candidateKeys: ['data']);
+          return list.map((e) => Map<String, dynamic>.from(e as Map)).toList();
+        }
+      } catch (_) {}
+    }
+    return [];
+  }
+
+  Future<void> resolveQuestionIssueReport(String reportId, {required String status, String? resolutionNotes}) async {
+    final body = {'status': status, if (resolutionNotes != null) 'resolution_notes': resolutionNotes};
+    final endpoints = ['$baseUrl/exams/review/issue-reports/$reportId', '$baseUrl/v1/exams/review/issue-reports/$reportId'];
+    for (final ep in endpoints) {
+      try {
+        final res = await _client.put(Uri.parse(ep), headers: await _getHeaders(), body: json.encode(body));
+        if (res.statusCode == 200) return;
+      } catch (_) {}
+    }
+    throw Exception('Failed to update issue report');
+  }
+
+  Future<Map<String, dynamic>> getStudyPlan(String examId, {bool regenerate = false}) async {
+    final endpoints = regenerate
+        ? ['$baseUrl/exams/$examId/review/study-plan/generate', '$baseUrl/v1/exams/$examId/review/study-plan/generate']
+        : ['$baseUrl/exams/$examId/review/study-plan', '$baseUrl/v1/exams/$examId/review/study-plan'];
+    for (final ep in endpoints) {
+      try {
+        final res = regenerate
+            ? await _client.post(Uri.parse(ep), headers: await _getHeaders())
+            : await _client.get(Uri.parse(ep), headers: await _getHeaders());
+        if (res.statusCode == 200) {
+          final map = _toMap(json.decode(res.body));
+          return map['data'] is Map ? _toMap(map['data']) : map;
+        }
+      } catch (_) {}
+    }
+    return {'total_activities': 0, 'completed_activities': 0, 'remaining_activities': 0, 'estimated_minutes_remaining': 0, 'completion_pct': 0, 'tasks': []};
+  }
+
+  Future<void> addStudyPlanTask(
+    String examId, {
+    required String title,
+    String resourceType = 'notes',
+    String? topicName,
+    int estimatedMinutes = 15,
+    String priority = 'medium',
+  }) async {
+    final body = {
+      'title': title,
+      'resource_type': resourceType,
+      if (topicName != null) 'topic_name': topicName,
+      'estimated_minutes': estimatedMinutes,
+      'priority': priority,
+    };
+    final endpoints = ['$baseUrl/exams/$examId/review/study-plan/tasks', '$baseUrl/v1/exams/$examId/review/study-plan/tasks'];
+    for (final ep in endpoints) {
+      try {
+        final res = await _client.post(Uri.parse(ep), headers: await _getHeaders(), body: json.encode(body));
+        if (res.statusCode == 200) return;
+      } catch (_) {}
+    }
+    throw Exception('Failed to add study plan task');
+  }
+
+  Future<void> updateStudyPlanTask(String taskId, {String? status, String? title, int? estimatedMinutes}) async {
+    final body = {
+      if (status != null) 'status': status,
+      if (title != null) 'title': title,
+      if (estimatedMinutes != null) 'estimated_minutes': estimatedMinutes,
+    };
+    final endpoints = ['$baseUrl/exams/review/study-plan/tasks/$taskId', '$baseUrl/v1/exams/review/study-plan/tasks/$taskId'];
+    for (final ep in endpoints) {
+      try {
+        final res = await _client.put(Uri.parse(ep), headers: await _getHeaders(), body: json.encode(body));
+        if (res.statusCode == 200) return;
+      } catch (_) {}
+    }
+    throw Exception('Failed to update task');
+  }
+
+  Future<void> deleteStudyPlanTask(String taskId) async {
+    final endpoints = ['$baseUrl/exams/review/study-plan/tasks/$taskId', '$baseUrl/v1/exams/review/study-plan/tasks/$taskId'];
+    for (final ep in endpoints) {
+      try {
+        final res = await _client.delete(Uri.parse(ep), headers: await _getHeaders());
+        if (res.statusCode == 200) return;
+      } catch (_) {}
+    }
+    throw Exception('Failed to delete task');
+  }
+
+  Future<Map<String, dynamic>> startTopicPracticeQuiz(
+    String examId, {
+    required String topicName,
+    int questionCount = 5,
+    String difficulty = 'mixed',
+  }) async {
+    final body = {'topic_name': topicName, 'question_count': questionCount, 'difficulty': difficulty};
+    final endpoints = ['$baseUrl/exams/$examId/review/practice/start', '$baseUrl/v1/exams/$examId/review/practice/start'];
+    String? lastErr;
+    for (final ep in endpoints) {
+      try {
+        final res = await _client.post(Uri.parse(ep), headers: await _getHeaders(), body: json.encode(body));
+        if (res.statusCode == 200) {
+          final map = _toMap(json.decode(res.body));
+          return map['data'] is Map ? _toMap(map['data']) : map;
+        }
+        lastErr = _extractApiError(res, 'Failed to start practice quiz');
+      } catch (e) {
+        lastErr = e.toString().replaceFirst('Exception: ', '');
+      }
+    }
+    throw Exception(lastErr ?? 'No practice questions available');
+  }
+
+  Future<Map<String, dynamic>> submitTopicPracticeQuiz(String attemptId, Map<String, dynamic> answers) async {
+    final endpoints = ['$baseUrl/exams/review/practice/$attemptId/submit', '$baseUrl/v1/exams/review/practice/$attemptId/submit'];
+    for (final ep in endpoints) {
+      try {
+        final res = await _client.post(Uri.parse(ep), headers: await _getHeaders(), body: json.encode({'answers': answers}));
+        if (res.statusCode == 200) {
+          final map = _toMap(json.decode(res.body));
+          return map['data'] is Map ? _toMap(map['data']) : map;
+        }
+      } catch (_) {}
+    }
+    throw Exception('Failed to submit practice quiz');
+  }
+
+  Future<Map<String, dynamic>> getStudyAssistantHistory(String examId) async {
+    final endpoints = ['$baseUrl/exams/$examId/review/ai/history', '$baseUrl/v1/exams/$examId/review/ai/history'];
+    for (final ep in endpoints) {
+      try {
+        final res = await _client.get(Uri.parse(ep), headers: await _getHeaders());
+        if (res.statusCode == 200) {
+          final map = _toMap(json.decode(res.body));
+          return map['data'] is Map ? _toMap(map['data']) : map;
+        }
+      } catch (_) {}
+    }
+    return {'messages': []};
+  }
+
+  Future<Map<String, dynamic>> sendStudyAssistantMessage(String examId, {required String message, String? topicName}) async {
+    final body = {'message': message, if (topicName != null) 'topic_name': topicName};
+    final endpoints = ['$baseUrl/exams/$examId/review/ai/chat', '$baseUrl/v1/exams/$examId/review/ai/chat'];
+    for (final ep in endpoints) {
+      try {
+        final res = await _client.post(Uri.parse(ep), headers: await _getHeaders(), body: json.encode(body));
+        if (res.statusCode == 200) {
+          final map = _toMap(json.decode(res.body));
+          return map['data'] is Map ? _toMap(map['data']) : map;
+        }
+        throw Exception(_extractApiError(res, 'AI assistant unavailable'));
+      } catch (e) {
+        if (!e.toString().contains('SocketException')) rethrow;
+      }
+    }
+    throw Exception('Failed to contact AI Study Assistant');
+  }
+
+  Future<void> clearStudyAssistantHistory(String examId) async {
+    final endpoints = ['$baseUrl/exams/$examId/review/ai/history', '$baseUrl/v1/exams/$examId/review/ai/history'];
+    for (final ep in endpoints) {
+      try {
+        final res = await _client.delete(Uri.parse(ep), headers: await _getHeaders());
+        if (res.statusCode == 200) return;
+      } catch (_) {}
+    }
+  }
+
+  Future<void> submitStudyAssistantFeedback(String msgId, String feedback) async {
+    final endpoints = ['$baseUrl/exams/review/ai/messages/$msgId/feedback', '$baseUrl/v1/exams/review/ai/messages/$msgId/feedback'];
+    for (final ep in endpoints) {
+      try {
+        final res = await _client.post(Uri.parse(ep), headers: await _getHeaders(), body: json.encode({'feedback': feedback}));
+        if (res.statusCode == 200) return;
+      } catch (_) {}
+    }
+  }
+
+  Future<Uint8List> downloadExamReviewPdf(String examId, {String? studentId}) async {
+    final qs = studentId != null && studentId.isNotEmpty
+        ? '?student_id=${Uri.encodeQueryComponent(studentId)}'
+        : '';
+    final endpoints = ['$baseUrl/exams/$examId/review/pdf$qs', '$baseUrl/v1/exams/$examId/review/pdf$qs'];
+    for (final ep in endpoints) {
+      try {
+        final res = await _client.get(Uri.parse(ep), headers: await _getHeaders());
+        if (res.statusCode == 200) return res.bodyBytes;
+        if (res.statusCode == 403) throw Exception(_extractApiError(res, 'PDF export restricted'));
+      } catch (e) {
+        if (!e.toString().contains('SocketException')) rethrow;
+      }
+    }
+    throw Exception('Failed to download review PDF');
   }
 }

@@ -1,7 +1,9 @@
 import 'package:edu_shamiit_core/widgets/dropdowns/dropdowns.dart';
+import 'package:edu_shamiit_core/widgets/bulk_data_transfer_dialog.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../constants/app_fonts.dart';
+import '../../../../providers/role_provider.dart';
 import '../models/attendance_models.dart';
 import '../providers/attendance_provider.dart';
 
@@ -296,6 +298,78 @@ class _BulkOperationsTabState extends ConsumerState<BulkOperationsTab> {
                         horizontal: 16, vertical: 10),
                     shape: RoundedRectangleBorder(
                         borderRadius: BorderRadius.circular(8)),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 18),
+
+          // 4. Bulk Upload & Templates (Admin / Super Admin only)
+          if (ref.watch(isBulkAdminProvider))
+            _buildCard(
+            icon: Icons.cloud_upload_outlined,
+            iconColor: const Color(0xFF6366F1),
+            iconBgColor: const Color(0xFFEEF2FF),
+            title: '4. Bulk Upload & Templates (.xlsx / .csv)',
+            subtitle:
+                'Download editable templates, upload Student or Staff attendance sheets, and export complete logs tagged to your institute.',
+            isDark: isDark,
+            content: Wrap(
+              spacing: 10,
+              runSpacing: 8,
+              children: [
+                ElevatedButton.icon(
+                  onPressed: () {
+                    final dateStr = state.selectedDate.toIso8601String().split('T').first;
+                    showDialog(
+                      context: context,
+                      builder: (_) => BulkDataTransferDialog(
+                        title: 'Attendance — Bulk Upload & Templates',
+                        subtitle: 'Import or export Student & Staff attendance records tagged to your institute.',
+                        icon: Icons.fact_check_rounded,
+                        accentColor: const Color(0xFF6366F1),
+                        entities: [
+                          BulkTransferEntityConfig(
+                            key: 'student',
+                            label: 'Student Attendance',
+                            templateEndpoint: '/attendance/template',
+                            uploadEndpoint: '/attendance/bulk-import/upload',
+                            exportEndpoint: '/attendance/export/all',
+                            templateBaseFileName: 'student_attendance_template',
+                            exportBaseFileName: 'student_attendance_export',
+                            extraFormFields: const {'entity': 'student'},
+                            extraExportQuery: {'entity': 'student', 'attendance_date': dateStr},
+                            sampleCsvText: 'Student Email,Admission Number,Roll Number,Class Name,Attendance Date,Status,Remarks\naarav@shamiit.com,,1,10A,$dateStr,PRESENT,',
+                          ),
+                          BulkTransferEntityConfig(
+                            key: 'staff',
+                            label: 'Staff Attendance',
+                            templateEndpoint: '/attendance/template',
+                            uploadEndpoint: '/attendance/bulk-import/upload',
+                            exportEndpoint: '/attendance/export/all',
+                            templateBaseFileName: 'staff_attendance_template',
+                            exportBaseFileName: 'staff_attendance_export',
+                            extraFormFields: const {'entity': 'staff'},
+                            extraExportQuery: {'entity': 'staff', 'attendance_date': dateStr},
+                            sampleCsvText: 'Staff Email,Employee ID,Attendance Date,Status,Check In,Check Out,Is WFH,Remarks\nramesh@shamiit.com,,$dateStr,PRESENT,08:45,16:30,false,On time',
+                          ),
+                        ],
+                        onImportSuccess: () {
+                          notifier.refreshAllData();
+                        },
+                      ),
+                    );
+                  },
+                  icon: const Icon(Icons.upload_file_rounded, size: 16),
+                  label: const Text('Bulk Upload / Templates',
+                      style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700)),
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: const Color(0xFF6366F1),
+                    foregroundColor: Colors.white,
+                    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                    elevation: 0,
                   ),
                 ),
               ],

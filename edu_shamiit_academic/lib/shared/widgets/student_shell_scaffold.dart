@@ -81,7 +81,7 @@ class StudentShellScaffold extends ConsumerWidget {
     _NavItem(
         icon: Icons.emoji_events_rounded,
         emoji: '🏆',
-        label: 'Achievements',
+        label: 'Leaderboard & XP',
         route: '/student/achievements'),
     _NavItem(
         icon: Icons.videocam_rounded,

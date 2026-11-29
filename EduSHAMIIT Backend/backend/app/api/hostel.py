@@ -25,7 +25,7 @@ from psycopg2.extras import RealDictCursor, register_uuid
 register_uuid()
 
 from app.config import settings
-from app.middleware.auth import get_current_user
+from app.middleware.auth import get_current_user, require_bulk_admin
 from app.api.visitors import generate_qr_bytes, generate_qr_base64
 
 logger = logging.getLogger(__name__)
@@ -781,7 +781,7 @@ async def delete_room(
 @router.post("/rooms/bulk-generate")
 async def bulk_generate_rooms(
     payload: BulkGenerateRoomsPayload,
-    current_user: dict = Depends(get_current_user)
+    current_user: dict = Depends(require_bulk_admin)
 ):
     """Bulk create sequential rooms and beds with conflict detection."""
     school_id = _get_school_id(current_user)

@@ -4,6 +4,7 @@ import 'package:intl/intl.dart';
 import 'dart:typed_data';
 import 'package:image_picker/image_picker.dart';
 import 'package:image_cropper/image_cropper.dart';
+import 'institute_onboarding_wizard_dialog.dart';
 
 class AdminSchoolsScreen extends StatefulWidget {
   const AdminSchoolsScreen({super.key});
@@ -524,6 +525,32 @@ class _AdminSchoolsScreenState extends State<AdminSchoolsScreen> {
       }).toList(),
     );
 
+    final onboardWizardBtn = ElevatedButton.icon(
+      onPressed: () {
+        showDialog(
+          context: context,
+          barrierDismissible: false,
+          builder: (_) => InstituteOnboardingWizardDialog(
+            plans: _plans,
+            existingSchools: _schools,
+            onCompleted: () {
+              _fetchSchools();
+              _fetchMailSubscriptions(showLoading: false);
+            },
+          ),
+        );
+      },
+      icon: const Icon(Icons.rocket_launch_rounded, size: 14),
+      label: Text(isMobile ? 'Quick Onboard' : 'Quick Onboard Institute',
+          style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold)),
+      style: ElevatedButton.styleFrom(
+        backgroundColor: const Color(0xFF10B981),
+        foregroundColor: Colors.white,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+        padding: EdgeInsets.symmetric(horizontal: isMobile ? 10 : 14, vertical: isMobile ? 10 : 12),
+      ),
+    );
+
     final addTenantBtn = ElevatedButton.icon(
       onPressed: () => _showSchoolForm(),
       icon: const Icon(Icons.add_rounded, size: 14),
@@ -552,7 +579,9 @@ class _AdminSchoolsScreenState extends State<AdminSchoolsScreen> {
           Row(
             children: [
               Expanded(child: searchField),
-              const SizedBox(width: 8),
+              const SizedBox(width: 6),
+              onboardWizardBtn,
+              const SizedBox(width: 6),
               addTenantBtn,
               const SizedBox(width: 4),
               IconButton(
@@ -577,7 +606,9 @@ class _AdminSchoolsScreenState extends State<AdminSchoolsScreen> {
           Expanded(child: searchField),
           const SizedBox(width: 16),
           filterChips,
-          const SizedBox(width: 16),
+          const SizedBox(width: 12),
+          onboardWizardBtn,
+          const SizedBox(width: 8),
           addTenantBtn,
           const SizedBox(width: 8),
           refreshBtn,

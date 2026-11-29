@@ -37,11 +37,76 @@ class _HostelComplaintDetailDrawerState extends ConsumerState<HostelComplaintDet
 
     final detail = state.selectedComplaintDetail;
     final c = detail?.complaint;
+    final isStaleRecord = state.selectedComplaintId != null &&
+        c != null &&
+        c.id != state.selectedComplaintId &&
+        state.isComplaintDetailLoading;
 
-    if (c == null) {
+    if (c == null || isStaleRecord) {
       return Container(
         color: isDark ? const Color(0xFF1E293B) : Colors.white,
-        child: const Center(child: CircularProgressIndicator(strokeWidth: 2.5)),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
+              decoration: BoxDecoration(
+                border: Border(
+                  bottom: BorderSide(
+                    color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0),
+                  ),
+                ),
+              ),
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Text(
+                    'Complaint Details',
+                    style: TextStyle(
+                      fontSize: 16,
+                      fontWeight: FontWeight.w700,
+                      color: isDark ? Colors.white : const Color(0xFF0F172A),
+                    ),
+                  ),
+                  IconButton(
+                    tooltip: 'Close details',
+                    onPressed: () => notifier.closeComplaintDrawer(),
+                    icon: const Icon(Icons.close_rounded, size: 20),
+                    color: const Color(0xFF64748B),
+                    padding: EdgeInsets.zero,
+                    constraints: const BoxConstraints(),
+                  ),
+                ],
+              ),
+            ),
+            Expanded(
+              child: Center(
+                child: state.isComplaintDetailLoading
+                    ? const CircularProgressIndicator(strokeWidth: 2.5)
+                    : Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Text(
+                            'Unable to load complaint details.',
+                            style: TextStyle(
+                              fontSize: 13,
+                              color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B),
+                            ),
+                          ),
+                          if (state.selectedComplaintId != null) ...[
+                            const SizedBox(height: 12),
+                            OutlinedButton.icon(
+                              onPressed: () => notifier.fetchComplaintDetail(state.selectedComplaintId!),
+                              icon: const Icon(Icons.refresh_rounded, size: 16),
+                              label: const Text('Retry'),
+                            ),
+                          ],
+                        ],
+                      ),
+              ),
+            ),
+          ],
+        ),
       );
     }
 
@@ -54,9 +119,10 @@ class _HostelComplaintDetailDrawerState extends ConsumerState<HostelComplaintDet
     return LayoutBuilder(
       builder: (context, constraints) {
         final hasFiniteHeight = constraints.maxHeight.isFinite;
+        final resolvedWidth = constraints.maxWidth.isFinite ? constraints.maxWidth : drawerWidth;
 
         return Container(
-          width: drawerWidth,
+          width: resolvedWidth,
           decoration: BoxDecoration(
             color: isDark ? const Color(0xFF1E293B) : Colors.white,
             borderRadius: BorderRadius.circular(12),

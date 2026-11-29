@@ -10,6 +10,8 @@ import 'package:edu_shamiit_core/screens/work_management/widgets/list/work_list_
 import 'package:edu_shamiit_core/screens/work_management/widgets/board/work_board_tab_view.dart';
 import 'package:edu_shamiit_core/screens/work_management/widgets/sprints/work_sprints_tab_view.dart';
 import 'package:edu_shamiit_core/screens/work_management/widgets/sprints/sprint_team_tab_view.dart';
+import 'package:edu_shamiit_core/screens/work_management/widgets/sprints/sprint_capacity_tab_view.dart';
+import 'package:edu_shamiit_core/screens/work_management/widgets/dialogs/create_edit_work_item_dialog.dart';
 import 'package:edu_shamiit_core/screens/work_management/widgets/work_header_bar.dart';
 
 class _TestHttpOverrides extends HttpOverrides {
@@ -85,7 +87,7 @@ class MockWorkListNotifier extends WorkListNotifier {
 
   @override
   Future<void> loadPagedItems(
-      {String? boardId, bool forceRefresh = false}) async {}
+      {String? boardId, String? sprintId, bool forceRefresh = false}) async {}
 }
 
 class MockWorkBoardNotifier extends WorkBoardNotifier {
@@ -122,15 +124,21 @@ void main() {
 
   const testStory = WorkItemModel(
     id: 'story-1',
-    itemNumber: 'ST-101',
-    title: 'Student Portal Enhancement with Rich Features',
-    workType: 'STORY',
-    status: 'ACTIVE',
-    priority: 'HIGH',
+    itemNumber: 'TK-3028',
+    title: 'Automated Verification Task - Immediate Save and Full Responsive Check',
+    workType: 'TASK',
+    status: 'RESOLVED',
+    priority: 'MEDIUM',
     storyPoints: 5.0,
     estimatedHours: 40.0,
     remainingHours: 10.0,
-    progressPercentage: 75,
+    progressPercentage: 100,
+    dueDateFmt: 'Nov 28, 2026',
+    assignees: [
+      WorkAssigneeModel(id: 'u1', userId: 'u1', fullName: 'King Doe'),
+      WorkAssigneeModel(id: 'u2', userId: 'u2', fullName: 'Alok Pandey'),
+      WorkAssigneeModel(id: 'u3', userId: 'u3', fullName: 'Neha Sharma'),
+    ],
     children: [
       WorkItemModel(
         id: 'task-1',
@@ -176,28 +184,28 @@ void main() {
 
   const mockBoardState = WorkBoardState(
     columns: [
-      const KanbanColumnModel(
+      KanbanColumnModel(
         statusKey: 'NEW',
         name: 'To Do',
         color: '#94A3B8',
         count: 1,
         items: [testStory],
       ),
-      const KanbanColumnModel(
+      KanbanColumnModel(
         statusKey: 'ACTIVE',
         name: 'In Progress',
         color: '#3B82F6',
         count: 0,
         items: [],
       ),
-      const KanbanColumnModel(
+      KanbanColumnModel(
         statusKey: 'RESOLVED',
         name: 'Resolved',
         color: '#F59E0B',
         count: 0,
         items: [],
       ),
-      const KanbanColumnModel(
+      KanbanColumnModel(
         statusKey: 'COMPLETED',
         name: 'Done',
         color: '#10B981',
@@ -439,6 +447,58 @@ void main() {
         }
         expect(exc, isNull);
         expect(find.text('Total Teams'), findsOneWidget);
+      });
+
+      testWidgets(
+          'SprintCapacityTabView renders cleanly on $deviceName with zero overflow',
+          (tester) async {
+        tester.view.physicalSize = viewportSize;
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(() => tester.view.resetPhysicalSize());
+
+        await tester.pumpWidget(
+          const ProviderScope(
+            child: MaterialApp(
+              home: Scaffold(
+                body: SprintCapacityTabView(
+                  sprintId: 's8',
+                  selectedTeam: 'All Teams',
+                ),
+              ),
+            ),
+          ),
+        );
+        await tester.pump(const Duration(milliseconds: 200));
+
+        final exc = tester.takeException();
+        expect(exc, isNull);
+        expect(find.text('Capacity Scope Filters'), findsOneWidget);
+      });
+
+      testWidgets(
+          'CreateEditWorkItemDialog renders cleanly on $deviceName with zero overflow',
+          (tester) async {
+        tester.view.physicalSize = viewportSize;
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(() => tester.view.resetPhysicalSize());
+
+        await tester.pumpWidget(
+          ProviderScope(
+            overrides: [
+              workApiServiceProvider.overrideWithValue(FakeWorkApiService()),
+            ],
+            child: const MaterialApp(
+              home: Scaffold(
+                body: CreateEditWorkItemDialog(),
+              ),
+            ),
+          ),
+        );
+        await tester.pump(const Duration(milliseconds: 200));
+
+        final exc = tester.takeException();
+        expect(exc, isNull);
+        expect(find.text('Create New Work Item'), findsOneWidget);
       });
     }
   });

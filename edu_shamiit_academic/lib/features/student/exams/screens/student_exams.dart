@@ -304,31 +304,49 @@ class _StudentExamsScreenState extends ConsumerState<StudentExamsScreen> {
             if (status == 'graded' && exam.obtainedScore != null) {
               statusText = 'Graded: ${exam.obtainedScore}/${exam.totalMarks}';
               textCol = const Color(0xFF15803D);
-              return InkWell(
-                onTap: () => context.push('/student/exams/result/${exam.id}'),
-                borderRadius: BorderRadius.circular(4),
-                child: Padding(
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Icon(Icons.analytics_outlined, size: 14, color: textCol),
-                      const SizedBox(width: 4),
-                      Text(statusText,
-                          style: TextStyle(
-                              color: textCol, fontWeight: FontWeight.bold)),
-                    ],
+              return Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  InkWell(
+                    onTap: () => context.push('/student/exams/result/${exam.id}'),
+                    borderRadius: BorderRadius.circular(4),
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(Icons.analytics_outlined, size: 14, color: textCol),
+                          const SizedBox(width: 4),
+                          Text(statusText, style: TextStyle(color: textCol, fontWeight: FontWeight.bold)),
+                        ],
+                      ),
+                    ),
                   ),
-                ),
+                  const SizedBox(width: 6),
+                  TextButton(
+                    onPressed: () => context.push('/student/exams/review/${exam.id}'),
+                    style: TextButton.styleFrom(visualDensity: VisualDensity.compact, padding: const EdgeInsets.symmetric(horizontal: 6)),
+                    child: const Text('Review', style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold)),
+                  ),
+                ],
               );
             } else if (exam.sessionStatus == 'completed' &&
                 status != 'submitted') {
               statusText = 'Unsubmitted';
               textCol = const Color(0xFFF97316); // Orange
             }
-            return Text(statusText,
-                style: TextStyle(color: textCol, fontWeight: FontWeight.bold));
+            return Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(statusText, style: TextStyle(color: textCol, fontWeight: FontWeight.bold)),
+                const SizedBox(width: 6),
+                TextButton(
+                  onPressed: () => context.push('/student/exams/review/${exam.id}'),
+                  style: TextButton.styleFrom(visualDensity: VisualDensity.compact, padding: const EdgeInsets.symmetric(horizontal: 6)),
+                  child: const Text('Review', style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold)),
+                ),
+              ],
+            );
           }
 
           final isActive =

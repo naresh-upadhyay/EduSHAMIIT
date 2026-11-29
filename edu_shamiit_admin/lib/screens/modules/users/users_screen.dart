@@ -1,24 +1,23 @@
-import 'package:edu_shamiit_core/widgets/dropdowns/dropdowns.dart';
 import 'dart:convert';
 import 'dart:html' as html;
+import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
-import 'package:edu_shamiit_core/services/api_service.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:edu_shamiit_core/edu_shamiit_core.dart';
 import 'package:edu_shamiit_core/screens/classes/services/academic_lookup_helper.dart';
-import 'package:edu_shamiit_core/screens/classes/services/class_api_service.dart';
-import 'package:edu_shamiit_core/screens/classes/models/class_models.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 
-class AdminUsersScreen extends StatefulWidget {
+class AdminUsersScreen extends ConsumerStatefulWidget {
   final String? initialRole;
   const AdminUsersScreen({super.key, this.initialRole});
 
   @override
-  State<AdminUsersScreen> createState() => _AdminUsersScreenState();
+  ConsumerState<AdminUsersScreen> createState() => _AdminUsersScreenState();
 }
 
-class _AdminUsersScreenState extends State<AdminUsersScreen> {
+class _AdminUsersScreenState extends ConsumerState<AdminUsersScreen> {
   List<Map<String, dynamic>> _users = [];
   List<Map<String, dynamic>> _schools = [];
   List<AcademicLookupItem> _departmentLookups = [];
@@ -258,16 +257,34 @@ class _AdminUsersScreenState extends State<AdminUsersScreen> {
             uniqueSchools[name.toLowerCase()] = s;
           }
         }
-        setState(() {
-          _schools = uniqueSchools.values.toList();
-        });
+        if (mounted) {
+          setState(() {
+            _schools = uniqueSchools.values.toList();
+          });
+        }
+        return;
+      }
+    } catch (_) {
+      // Non-super_admin users fall back to their own institute endpoint
+    }
+    try {
+      final myRes = await ApiService().get('/auth/my-institute', useCache: false);
+      if (myRes['success'] == true && myRes['data'] is Map) {
+        final mySchool = Map<String, dynamic>.from(myRes['data'] as Map);
+        if (mounted) {
+          setState(() {
+            _schools = [mySchool];
+          });
+        }
       }
     } catch (e) {
-      _showSnackBar('Failed to load schools: $e', isError: true);
+      debugPrint('Failed to load institute: $e');
     } finally {
-      setState(() {
-        _loadingSchools = false;
-      });
+      if (mounted) {
+        setState(() {
+          _loadingSchools = false;
+        });
+      }
     }
   }
 
@@ -302,6 +319,48 @@ class _AdminUsersScreenState extends State<AdminUsersScreen> {
     if (role == 'student') return const Color(0xFF10B981); // green
     if (role == 'parent') return const Color(0xFFF59E0B); // orange
     return const Color(0xFF64748B); // slate
+  }
+
+  // ─── BACKEND EXPORT & TEMPLATE DOWNLOAD ────────────────────────────
+  Future<void> _downloadUsersFromBackend(String format, {List<String>? selectedIds}) async {
+    try {
+      final query = <String, dynamic>{'format': format};
+      if (_searchQuery.isNotEmpty) query['q'] = _searchQuery;
+      if (_selectedRole != 'All') {
+        final roleKey = _roleLabels.entries
+            .firstWhere((e) => e.value == _selectedRole, orElse: () => MapEntry(_selectedRole, _selectedRole))
+            .key;
+        query['role'] = roleKey;
+      }
+      if (_selectedStatus != 'All') query['status'] = _selectedStatus;
+      if (_selectedDepartment != 'All') query['department'] = _selectedDepartment;
+      if (_selectedInstitution != 'All') {
+        final school = _schools.firstWhere(
+          (s) => s['name'] == _selectedInstitution,
+          orElse: () => <String, dynamic>{},
+        );
+        if (school['id'] != null) query['school_id'] = school['id'];
+      }
+      if (selectedIds != null && selectedIds.isNotEmpty) {
+        query['ids'] = selectedIds.join(',');
+      }
+      final bytes = await ApiService().getBytes('/auth/users/export', query: query);
+      final stamp = DateFormat('yyyyMMdd_HHmmss').format(DateTime.now());
+      await getDownloadHelper().downloadBytes(bytes, 'users_export_$stamp.$format');
+      _showSnackBar('Downloaded users ($format) successfully');
+    } catch (e) {
+      _showSnackBar('Export failed: $e', isError: true);
+    }
+  }
+
+  Future<void> _downloadUserTemplateFromBackend(String format) async {
+    try {
+      final bytes = await ApiService().getBytes('/auth/users/template', query: {'format': format});
+      await getDownloadHelper().downloadBytes(bytes, 'user_bulk_upload_template.$format');
+      _showSnackBar('Downloaded .$format template');
+    } catch (e) {
+      _showSnackBar('Template download failed: $e', isError: true);
+    }
   }
 
   // ─── CSV EXPORT ────────────────────────────────────────────────────
@@ -353,102 +412,6 @@ class _AdminUsersScreenState extends State<AdminUsersScreen> {
       ..click();
     html.Url.revokeObjectUrl(url);
     _showSnackBar('Exported ${usersToExport.length} users successfully');
-  }
-
-  // ─── CSV TEMPLATE DOWNLOAD ─────────────────────────────────────────
-  void _downloadCSVTemplate() {
-    final StringBuffer csv = StringBuffer();
-    csv.writeln('Name,Email,Phone,Password,Class Name (Optional)');
-    csv.writeln('John Doe,john.doe@example.com,9876543210,Password123,10A');
-    csv.writeln('Jane Smith,jane.smith@example.com,8765432109,Password123,');
-
-    final bytes = utf8.encode(csv.toString());
-    final blob = html.Blob([bytes], 'text/csv');
-    final url = html.Url.createObjectUrlFromBlob(blob);
-    html.AnchorElement(href: url)
-      ..setAttribute("download", "user_import_template.csv")
-      ..click();
-    html.Url.revokeObjectUrl(url);
-    _showSnackBar('CSV Import Template downloaded');
-  }
-
-  // Helper for CSV line parsing
-  List<String> _splitCsvLine(String line) {
-    final List<String> result = [];
-    final StringBuffer current = StringBuffer();
-    bool inQuotes = false;
-
-    for (int i = 0; i < line.length; i++) {
-      final char = line[i];
-      if (char == '"') {
-        inQuotes = !inQuotes;
-      } else if (char == ',' && !inQuotes) {
-        result.add(current.toString());
-        current.clear();
-      } else {
-        current.write(char);
-      }
-    }
-    result.add(current.toString());
-    return result;
-  }
-
-  // CSV parsing engine - FIXED prioritised header checking
-  List<Map<String, String>> _parseCSV(String csvText) {
-    final List<Map<String, String>> parsedUsers = [];
-    final List<String> lines = csvText.split(RegExp(r'\r?\n'));
-    if (lines.isEmpty || lines[0].trim().isEmpty) return [];
-
-    // Parse header
-    final List<String> headers = _splitCsvLine(lines[0]);
-    if (headers.length < 3) return []; // Require Name, Email, Password at least
-
-    // Map headers to standard fields (PRIORITISED matches to prevent Class Name from matching full_name)
-    final Map<int, String> headerMap = {};
-    for (int i = 0; i < headers.length; i++) {
-      final h = headers[i].trim().toLowerCase();
-      if (h.contains('class')) {
-        headerMap[i] = 'class_name';
-      } else if (h.contains('phone') || h.contains('mobile') || h.contains('contact')) {
-        headerMap[i] = 'phone';
-      } else if (h.contains('email')) {
-        headerMap[i] = 'email';
-      } else if (h.contains('password') || h.contains('pass')) {
-        headerMap[i] = 'password';
-      } else if (h.contains('name')) {
-        headerMap[i] = 'full_name';
-      }
-    }
-
-    // Must map at least name, email, and password
-    if (!headerMap.values.contains('full_name') ||
-        !headerMap.values.contains('email') ||
-        !headerMap.values.contains('password')) {
-      return [];
-    }
-
-    for (int i = 1; i < lines.length; i++) {
-      final line = lines[i].trim();
-      if (line.isEmpty) continue;
-
-      final List<String> cells = _splitCsvLine(line);
-      final Map<String, String> user = {};
-
-      headerMap.forEach((index, field) {
-        if (index < cells.length) {
-          user[field] = cells[index].trim();
-        } else {
-          user[field] = '';
-        }
-      });
-
-      // Filter rows without names
-      if (user['full_name'] != null && user['full_name']!.isNotEmpty) {
-        parsedUsers.add(user);
-      }
-    }
-
-    return parsedUsers;
   }
 
   @override
@@ -637,6 +600,98 @@ class _AdminUsersScreenState extends State<AdminUsersScreen> {
             ),
           ),
         ),
+        if (ref.watch(isBulkAdminProvider)) ...[
+          PopupMenuButton<String>(
+          onSelected: (val) {
+            if (val == 'export_xlsx') _downloadUsersFromBackend('xlsx');
+            if (val == 'export_csv') _downloadUsersFromBackend('csv');
+            if (val == 'tpl_xlsx') _downloadUserTemplateFromBackend('xlsx');
+            if (val == 'tpl_csv') _downloadUserTemplateFromBackend('csv');
+          },
+          itemBuilder: (_) => const [
+            PopupMenuItem(
+              value: 'export_xlsx',
+              child: Row(
+                children: [
+                  Icon(Icons.table_chart_outlined, size: 16, color: Color(0xFF10B981)),
+                  SizedBox(width: 8),
+                  Text('Download Users (.xlsx)', style: TextStyle(fontSize: 12.5)),
+                ],
+              ),
+            ),
+            PopupMenuItem(
+              value: 'export_csv',
+              child: Row(
+                children: [
+                  Icon(Icons.file_download_outlined, size: 16, color: Color(0xFF10B981)),
+                  SizedBox(width: 8),
+                  Text('Download Users (.csv)', style: TextStyle(fontSize: 12.5)),
+                ],
+              ),
+            ),
+            PopupMenuDivider(),
+            PopupMenuItem(
+              value: 'tpl_xlsx',
+              child: Row(
+                children: [
+                  Icon(Icons.description_outlined, size: 16, color: Color(0xFF6366F1)),
+                  SizedBox(width: 8),
+                  Text('Download Template (.xlsx)', style: TextStyle(fontSize: 12.5)),
+                ],
+              ),
+            ),
+            PopupMenuItem(
+              value: 'tpl_csv',
+              child: Row(
+                children: [
+                  Icon(Icons.text_snippet_outlined, size: 16, color: Color(0xFF6366F1)),
+                  SizedBox(width: 8),
+                  Text('Download Template (.csv)', style: TextStyle(fontSize: 12.5)),
+                ],
+              ),
+            ),
+          ],
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+            decoration: BoxDecoration(
+              color: isDark ? const Color(0xFF13182C) : Colors.white,
+              borderRadius: BorderRadius.circular(8),
+              border: Border.all(color: isDark ? Colors.white12 : const Color(0xFFE2E8F0)),
+            ),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const Icon(Icons.download_rounded, size: 16, color: Color(0xFF10B981)),
+                const SizedBox(width: 6),
+                Text(
+                  'Download / Template',
+                  style: GoogleFonts.dmSans(
+                    color: textPrimary,
+                    fontWeight: FontWeight.w600,
+                    fontSize: 12.5,
+                  ),
+                ),
+                const SizedBox(width: 4),
+                Icon(Icons.keyboard_arrow_down, size: 16, color: textSecondary),
+              ],
+            ),
+          ),
+        ),
+        OutlinedButton.icon(
+          onPressed: _showBulkImportDialog,
+          icon: const Icon(Icons.cloud_upload_outlined, size: 16),
+          label: Text(
+            'Bulk Upload',
+            style: GoogleFonts.dmSans(fontWeight: FontWeight.bold, fontSize: 12.5),
+          ),
+          style: OutlinedButton.styleFrom(
+            foregroundColor: const Color(0xFF6366F1),
+            side: const BorderSide(color: Color(0xFF6366F1)),
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+          ),
+        ),
+        ],
         ElevatedButton.icon(
           onPressed: _showCreateUserDialog,
           icon: const Icon(Icons.add, size: 16),
@@ -3481,15 +3536,29 @@ class _AdminUsersScreenState extends State<AdminUsersScreen> {
 
   // ─── BULK IMPORT DIALOG ────────────────────────────────────────────
   void _showBulkImportDialog() {
-    final formKey = GlobalKey<FormState>();
+    final authUser = ref.read(authProvider).userData;
+    final loggedInSchoolId = authUser?['school_id']?.toString();
+    final loggedInSchoolName = authUser?['school_name']?.toString() ?? 'Your Institute';
+    final callerRole = (authUser?['role'] ?? '').toString().toLowerCase();
+    final isSuperAdmin = callerRole == 'super_admin';
+
     String selectedRole = 'student';
-    String? selectedSchoolId;
-    bool isSchoolSuspended = false;
-    
-    // Dialog state for parsed file preview
-    List<Map<String, String>> parsedRows = [];
+    String? selectedSchoolId = loggedInSchoolId;
+    if ((selectedSchoolId == null || selectedSchoolId.isEmpty) && _schools.isNotEmpty) {
+      selectedSchoolId = _schools.first['id']?.toString();
+    }
+
+    int inputMode = 0; // 0 = File (.xlsx/.csv), 1 = Edit CSV
+    List<int>? fileBytes;
     String fileName = '';
+    final pasteCtrl = TextEditingController(
+      text: 'Full Name,Email,Phone,Password,Role,Class,Department,Gender\n'
+          'Aarav Mehta,aarav.mehta@institute.edu,9876543210,Welcome@123,student,10A,Science,Male\n'
+          'Priya Nair,priya.nair@institute.edu,9876501234,Welcome@123,teacher,,Teaching,Female',
+    );
+    bool isBusy = false;
     String? fileError;
+    Map<String, dynamic>? previewRes;
 
     showDialog(
       context: context,
@@ -3498,200 +3567,261 @@ class _AdminUsersScreenState extends State<AdminUsersScreen> {
         return StatefulBuilder(
           builder: (context, setStateBuilder) {
             final isDark = Theme.of(context).brightness == Brightness.dark;
-            final isMobile = MediaQuery.of(context).size.width < 600;
-            final showSchoolSelect = selectedRole != 'super_admin';
+            final selectedSchoolObj = _schools.firstWhere(
+              (s) => s['id']?.toString() == selectedSchoolId,
+              orElse: () => <String, dynamic>{},
+            );
+            final effectiveSchoolName = selectedSchoolObj['name']?.toString() ?? loggedInSchoolName;
+            final isSchoolSuspended = selectedSchoolObj['subscription_status'] == 'suspended';
+            final summary = previewRes?['summary'] as Map<String, dynamic>? ?? {};
+            final errorsList = (previewRes?['errors'] as List?) ?? [];
+            final validCount = (summary['valid_count'] ?? previewRes?['imported'] ?? 0) as num;
 
-            // Find current school suspension state
-            if (showSchoolSelect && selectedSchoolId != null) {
-              final selectedSchoolObj = _schools.firstWhere(
-                (s) => s['id'] == selectedSchoolId,
-                orElse: () => {},
-              );
-              isSchoolSuspended = selectedSchoolObj['subscription_status'] == 'suspended';
-            } else {
-              isSchoolSuspended = false;
+            Future<void> runImport(String mode) async {
+              List<int> bytesToSend;
+              String nameToSend;
+              if (inputMode == 0) {
+                if (fileBytes == null || fileName.isEmpty) {
+                  setStateBuilder(() => fileError = 'Please select a .csv or .xlsx file first.');
+                  return;
+                }
+                bytesToSend = fileBytes!;
+                nameToSend = fileName;
+              } else {
+                final txt = pasteCtrl.text.trim();
+                if (txt.isEmpty) {
+                  setStateBuilder(() => fileError = 'Please paste or edit CSV content first.');
+                  return;
+                }
+                bytesToSend = utf8.encode(txt);
+                nameToSend = 'users_pasted.csv';
+              }
+
+              setStateBuilder(() {
+                isBusy = true;
+                fileError = null;
+              });
+              try {
+                final fields = <String, String>{
+                  'mode': mode,
+                  'role': selectedRole,
+                };
+                if (selectedSchoolId != null && selectedSchoolId!.isNotEmpty) {
+                  fields['school_id'] = selectedSchoolId!;
+                }
+                final res = await ApiService().multipartPostBytes(
+                  '/auth/bulk-import/upload',
+                  bytesToSend,
+                  nameToSend,
+                  'file',
+                  fields: fields,
+                  timeout: const Duration(seconds: 90),
+                );
+                if (mode == 'PREVIEW') {
+                  setStateBuilder(() {
+                    previewRes = res;
+                  });
+                } else {
+                  if (context.mounted) Navigator.of(context).pop();
+                  _showImportSummaryDialog(
+                    (res['imported'] ?? 0) as int,
+                    (res['failed'] ?? 0) as int,
+                    (res['errors'] as List?) ?? [],
+                  );
+                  _fetchUsers();
+                }
+              } catch (e) {
+                setStateBuilder(() => fileError = '$mode failed: $e');
+              } finally {
+                setStateBuilder(() => isBusy = false);
+              }
             }
 
             return AlertDialog(
-              insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-              title: Text(
-                'Bulk Import Users via CSV',
-                style: GoogleFonts.outfit(fontWeight: FontWeight.bold),
+              insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 20),
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+              title: Row(
+                children: [
+                  const Icon(Icons.cloud_upload_outlined, color: Color(0xFF4F46E5)),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Text(
+                      'Bulk Upload Users (.xlsx / .csv)',
+                      style: GoogleFonts.outfit(fontWeight: FontWeight.bold, fontSize: 17),
+                    ),
+                  ),
+                ],
               ),
               content: SizedBox(
-                width: (500.0 < MediaQuery.of(context).size.width - 48) ? 500.0 : MediaQuery.of(context).size.width - 48,
+                width: (640.0 < MediaQuery.of(context).size.width - 48)
+                    ? 640.0
+                    : MediaQuery.of(context).size.width - 48,
                 child: SingleChildScrollView(
-                  padding: const EdgeInsets.only(top: 10, bottom: 4),
-                  clipBehavior: Clip.none,
-                  child: Form(
-                    key: formKey,
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        AppSearchableDropdownFormField<String>.fromMenuItems(
-                          isExpanded: true,
-                          initialValue: selectedRole,
-                          decoration: const InputDecoration(
-                            labelText: 'Role to Assign',
-                            border: OutlineInputBorder(),
-                            contentPadding: EdgeInsets.symmetric(horizontal: 12, vertical: 4),
-                          ),
-                          style: TextStyle(
-                            fontSize: 13,
-                            color: Theme.of(context).brightness == Brightness.dark ? Colors.white : Colors.black87,
-                          ),
-                          dropdownColor: Theme.of(context).cardColor,
-                          items: _roleLabels.entries.map((e) {
-                            return DropdownMenuItem<String>(
-                              value: e.key,
-                              child: Text(e.value),
-                            );
-                          }).toList(),
-                          onChanged: (val) {
-                            if (val != null) {
-                              setStateBuilder(() {
-                                selectedRole = val;
-                                if (selectedRole == 'super_admin') {
-                                  selectedSchoolId = null;
-                                }
-                              });
-                            }
-                          },
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      // Institute Tagging Banner
+                      Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFF10B981).withValues(alpha: isDark ? 0.14 : 0.08),
+                          borderRadius: BorderRadius.circular(8),
+                          border: Border.all(color: const Color(0xFF10B981).withValues(alpha: 0.35)),
                         ),
-                        if (showSchoolSelect) ...[
-                          const SizedBox(height: 12),
-                          AppSearchableDropdownFormField<String>.fromMenuItems(
-                            isExpanded: true,
-                            initialValue: selectedSchoolId,
-                            decoration: const InputDecoration(
-                              labelText: 'School / Institution',
-                              border: OutlineInputBorder(),
-                              contentPadding: EdgeInsets.symmetric(horizontal: 12, vertical: 4),
-                            ),
-                            style: TextStyle(
-                              fontSize: 13,
-                              color: Theme.of(context).brightness == Brightness.dark ? Colors.white : Colors.black87,
-                            ),
-                            dropdownColor: Theme.of(context).cardColor,
-                            items: _schools.map((s) {
-                              final name = s['name'] as String;
-                              final isSusp = s['subscription_status'] == 'suspended';
-                              return DropdownMenuItem<String>(
-                                value: s['id'] as String,
-                                child: Text(isSusp ? '$name (SUSPENDED)' : name),
-                              );
-                            }).toList(),
-                            onChanged: (val) {
-                              setStateBuilder(() {
-                                selectedSchoolId = val;
-                              });
-                            },
-                            validator: (val) => (val == null) ? 'Required for non-superadmin users' : null,
-                          ),
-                        ],
-                        if (isSchoolSuspended) ...[
-                          const SizedBox(height: 12),
-                          Container(
-                            padding: const EdgeInsets.all(8),
-                            decoration: BoxDecoration(
-                              color: const Color(0xFFFEF2F2),
-                              borderRadius: BorderRadius.circular(4),
-                              border: Border.all(color: const Color(0xFFFCA5A5)),
-                            ),
-                            child: Row(
-                              children: [
-                                const Icon(Icons.warning_amber_rounded, color: Color(0xFFEF4444), size: 16),
-                                const SizedBox(width: 8),
-                                Expanded(
-                                  child: Text(
-                                    'Cannot import users: The selected school/institute is currently suspended.',
-                                    style: GoogleFonts.dmSans(
-                                      color: const Color(0xFFB91C1C),
-                                      fontSize: 10,
-                                      fontWeight: FontWeight.bold,
-                                    ),
-                                  ),
+                        child: Row(
+                          children: [
+                            const Icon(Icons.verified_user_rounded, color: Color(0xFF10B981), size: 18),
+                            const SizedBox(width: 8),
+                            Expanded(
+                              child: Text(
+                                'Tagged Institute: $effectiveSchoolName (All uploaded users will be tagged to this institute)',
+                                style: GoogleFonts.dmSans(
+                                  fontSize: 11.5,
+                                  fontWeight: FontWeight.w600,
+                                  color: isDark ? const Color(0xFF6EE7B7) : const Color(0xFF065F46),
                                 ),
-                              ],
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(height: 12),
+
+                      // Default Role & Institute Selector
+                      Row(
+                        children: [
+                          Expanded(
+                            child: AppSearchableDropdownFormField<String>.fromMenuItems(
+                              isExpanded: true,
+                              initialValue: selectedRole,
+                              decoration: const InputDecoration(
+                                labelText: 'Default Role (if Role column omitted)',
+                                border: OutlineInputBorder(),
+                                contentPadding: EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+                              ),
+                              style: TextStyle(fontSize: 13, color: isDark ? Colors.white : Colors.black87),
+                              dropdownColor: Theme.of(context).cardColor,
+                              items: _roleLabels.entries
+                                  .map((e) => DropdownMenuItem<String>(value: e.key, child: Text(e.value)))
+                                  .toList(),
+                              onChanged: (val) {
+                                if (val != null) setStateBuilder(() => selectedRole = val);
+                              },
                             ),
                           ),
-                        ],
-                        const SizedBox(height: 16),
-                        const Divider(),
-                        const SizedBox(height: 8),
-                        isMobile
-                            ? Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Text(
-                                    'Import Data File',
-                                    style: GoogleFonts.dmSans(fontWeight: FontWeight.bold, fontSize: 13),
-                                  ),
-                                  const SizedBox(height: 4),
-                                  TextButton.icon(
-                                    onPressed: _downloadCSVTemplate,
-                                    icon: const Icon(Icons.file_download, size: 14),
-                                    label: const Text('Download CSV Template', style: TextStyle(fontSize: 12)),
-                                    style: TextButton.styleFrom(
-                                      visualDensity: VisualDensity.compact,
-                                      padding: EdgeInsets.zero,
-                                    ),
-                                  ),
-                                ],
-                              )
-                            : Row(
-                                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                                children: [
-                                  Text(
-                                    'Import Data File',
-                                    style: GoogleFonts.dmSans(fontWeight: FontWeight.bold, fontSize: 13),
-                                  ),
-                                  TextButton.icon(
-                                    onPressed: _downloadCSVTemplate,
-                                    icon: const Icon(Icons.file_download, size: 16),
-                                    label: const Text('Download CSV Template'),
-                                    style: TextButton.styleFrom(visualDensity: VisualDensity.compact),
-                                  ),
-                                ],
+                          if (isSuperAdmin && _schools.isNotEmpty) ...[
+                            const SizedBox(width: 12),
+                            Expanded(
+                              child: AppSearchableDropdownFormField<String>.fromMenuItems(
+                                isExpanded: true,
+                                initialValue: _schools.any((s) => s['id']?.toString() == selectedSchoolId)
+                                    ? selectedSchoolId
+                                    : null,
+                                decoration: const InputDecoration(
+                                  labelText: 'Target Institute (Logged-in Default)',
+                                  border: OutlineInputBorder(),
+                                  contentPadding: EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+                                ),
+                                style: TextStyle(fontSize: 13, color: isDark ? Colors.white : Colors.black87),
+                                dropdownColor: Theme.of(context).cardColor,
+                                items: _schools.map((s) {
+                                  final name = s['name'].toString();
+                                  final isSusp = s['subscription_status'] == 'suspended';
+                                  return DropdownMenuItem<String>(
+                                    value: s['id'].toString(),
+                                    child: Text(isSusp ? '$name (SUSPENDED)' : name),
+                                  );
+                                }).toList(),
+                                onChanged: (val) => setStateBuilder(() => selectedSchoolId = val),
                               ),
-                        const SizedBox(height: 8),
+                            ),
+                          ],
+                        ],
+                      ),
+
+                      if (isSchoolSuspended) ...[
+                        const SizedBox(height: 10),
+                        Container(
+                          padding: const EdgeInsets.all(8),
+                          decoration: BoxDecoration(
+                            color: const Color(0xFFFEF2F2),
+                            borderRadius: BorderRadius.circular(6),
+                            border: Border.all(color: const Color(0xFFFCA5A5)),
+                          ),
+                          child: const Text(
+                            'Cannot import users: The selected institute is suspended.',
+                            style: TextStyle(color: Color(0xFFB91C1C), fontSize: 11, fontWeight: FontWeight.bold),
+                          ),
+                        ),
+                      ],
+                      const SizedBox(height: 14),
+
+                      // Templates & Export Row
+                      Wrap(
+                        spacing: 8,
+                        runSpacing: 8,
+                        children: [
+                          OutlinedButton.icon(
+                            onPressed: isBusy ? null : () => _downloadUserTemplateFromBackend('xlsx'),
+                            icon: const Icon(Icons.table_chart_outlined, size: 15),
+                            label: const Text('Template (.xlsx)', style: TextStyle(fontSize: 12)),
+                          ),
+                          OutlinedButton.icon(
+                            onPressed: isBusy ? null : () => _downloadUserTemplateFromBackend('csv'),
+                            icon: const Icon(Icons.description_outlined, size: 15),
+                            label: const Text('Template (.csv)', style: TextStyle(fontSize: 12)),
+                          ),
+                          OutlinedButton.icon(
+                            onPressed: isBusy ? null : () => _downloadUsersFromBackend('xlsx'),
+                            icon: const Icon(Icons.download_rounded, size: 15, color: Color(0xFF10B981)),
+                            label: const Text('Download All (.xlsx)', style: TextStyle(fontSize: 12, color: Color(0xFF10B981))),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 14),
+
+                      // Mode switcher: File vs Paste/Edit CSV
+                      SegmentedButton<int>(
+                        segments: const [
+                          ButtonSegment(value: 0, label: Text('Upload .xlsx / .csv File', style: TextStyle(fontSize: 11.5))),
+                          ButtonSegment(value: 1, label: Text('Paste / Edit CSV Rows', style: TextStyle(fontSize: 11.5))),
+                        ],
+                        selected: {inputMode},
+                        onSelectionChanged: (s) => setStateBuilder(() {
+                          inputMode = s.first;
+                          fileError = null;
+                          previewRes = null;
+                        }),
+                      ),
+                      const SizedBox(height: 10),
+
+                      if (inputMode == 0)
                         Row(
                           children: [
                             ElevatedButton.icon(
-                              onPressed: isSchoolSuspended
+                              onPressed: (isSchoolSuspended || isBusy)
                                   ? null
-                                  : () {
-                                      final uploadInput = html.FileUploadInputElement()..accept = '.csv';
-                                      uploadInput.click();
-                                      uploadInput.onChange.listen((e) {
-                                        final files = uploadInput.files;
-                                        if (files != null && files.isNotEmpty) {
-                                          final file = files[0];
-                                          final reader = html.FileReader();
-                                          reader.readAsText(file);
-                                          reader.onLoadEnd.listen((e) {
-                                            final text = reader.result as String;
-                                            final parsed = _parseCSV(text);
-                                            setStateBuilder(() {
-                                              fileName = file.name;
-                                              if (parsed.isEmpty) {
-                                                fileError = 'Invalid CSV format or headers are missing. Required: Name, Email, Password';
-                                                parsedRows = [];
-                                              } else {
-                                                fileError = null;
-                                                parsedRows = parsed;
-                                              }
-                                            });
-                                          });
-                                        }
-                                      });
+                                  : () async {
+                                      final picked = await FilePicker.platform.pickFiles(
+                                        type: FileType.custom,
+                                        allowedExtensions: ['csv', 'xlsx'],
+                                        withData: true,
+                                      );
+                                      if (picked != null && picked.files.isNotEmpty) {
+                                        final f = picked.files.first;
+                                        setStateBuilder(() {
+                                          fileName = f.name;
+                                          fileBytes = f.bytes;
+                                          fileError = (f.bytes == null || f.bytes!.isEmpty) ? 'File is empty' : null;
+                                          previewRes = null;
+                                        });
+                                      }
                                     },
                               icon: const Icon(Icons.upload_file, size: 16),
-                              label: const Text('Upload File'),
+                              label: const Text('Choose File (.xlsx/.csv)'),
                               style: ElevatedButton.styleFrom(
-                                backgroundColor: isSchoolSuspended ? Colors.grey : const Color(0xFF4F46E5),
+                                backgroundColor: const Color(0xFF4F46E5),
                                 foregroundColor: Colors.white,
                               ),
                             ),
@@ -3699,112 +3829,83 @@ class _AdminUsersScreenState extends State<AdminUsersScreen> {
                             Expanded(
                               child: Text(
                                 fileName.isNotEmpty ? fileName : 'No file selected',
-                                style: GoogleFonts.dmSans(
+                                style: TextStyle(
                                   fontSize: 12,
-                                  color: fileName.isNotEmpty ? Colors.green : Colors.grey,
+                                  color: fileName.isNotEmpty ? const Color(0xFF10B981) : Colors.grey,
                                   fontWeight: fileName.isNotEmpty ? FontWeight.bold : FontWeight.normal,
                                 ),
                                 overflow: TextOverflow.ellipsis,
                               ),
                             ),
                           ],
+                        )
+                      else
+                        TextField(
+                          controller: pasteCtrl,
+                          maxLines: 6,
+                          style: const TextStyle(fontFamily: 'monospace', fontSize: 11.5),
+                          decoration: const InputDecoration(
+                            border: OutlineInputBorder(),
+                            hintText: 'Full Name,Email,Phone,Password,Role,Class,Department,Gender',
+                          ),
                         ),
-                        if (fileError != null) ...[
-                          const SizedBox(height: 8),
-                          Text(
-                            fileError!,
-                            style: GoogleFonts.dmSans(color: Colors.red, fontSize: 11, fontWeight: FontWeight.bold),
-                          ),
-                        ],
-                        if (parsedRows.isNotEmpty) ...[
-                          const SizedBox(height: 14),
-                          Container(
-                            width: double.infinity,
-                            padding: const EdgeInsets.all(10),
-                            decoration: BoxDecoration(
-                              color: isDark ? const Color(0xFF1B2A1C) : const Color(0xFFECFDF5),
-                              borderRadius: BorderRadius.circular(6),
-                              border: Border.all(color: Colors.green.shade300),
-                            ),
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Row(
-                                  children: [
-                                    const Icon(Icons.check_circle_outline, color: Colors.green, size: 18),
-                                    const SizedBox(width: 8),
-                                    Text(
-                                      'File Parsed Successfully!',
-                                      style: GoogleFonts.dmSans(
-                                        color: Colors.green.shade800,
-                                        fontWeight: FontWeight.bold,
-                                        fontSize: 12,
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                                const SizedBox(height: 6),
-                                Text(
-                                  'Ready to import ${parsedRows.length} users. Valid rows will be created in the selected role and institute.',
-                                  style: GoogleFonts.dmSans(
-                                    color: isDark ? Colors.green.shade300 : Colors.green.shade900,
-                                    fontSize: 11,
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                        ],
+
+                      if (fileError != null) ...[
+                        const SizedBox(height: 8),
+                        Text(fileError!, style: const TextStyle(color: Colors.red, fontSize: 11.5, fontWeight: FontWeight.bold)),
                       ],
-                    ),
+
+                      if (previewRes != null) ...[
+                        const SizedBox(height: 12),
+                        Container(
+                          padding: const EdgeInsets.all(10),
+                          decoration: BoxDecoration(
+                            color: isDark ? const Color(0xFF1E293B) : const Color(0xFFF8FAFC),
+                            borderRadius: BorderRadius.circular(8),
+                            border: Border.all(color: isDark ? Colors.white12 : const Color(0xFFE2E8F0)),
+                          ),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                'Validation Summary — Total: ${summary['total_rows'] ?? 0} | Valid: $validCount | Failed: ${errorsList.length}',
+                                style: GoogleFonts.dmSans(fontSize: 12, fontWeight: FontWeight.bold),
+                              ),
+                              if (errorsList.isNotEmpty) ...[
+                                const SizedBox(height: 6),
+                                ...errorsList.take(5).map((e) => Text(
+                                  '• Row ${e['row'] ?? '-'}: [${e['email'] ?? e['identifier'] ?? ''}] ${e['error']}',
+                                  style: const TextStyle(fontSize: 11, color: Color(0xFFEF4444)),
+                                )),
+                              ],
+                            ],
+                          ),
+                        ),
+                      ],
+                    ],
                   ),
                 ),
               ),
               actions: [
                 TextButton(
-                  onPressed: () => Navigator.of(context).pop(),
+                  onPressed: isBusy ? null : () => Navigator.of(context).pop(),
                   child: const Text('Cancel'),
                 ),
+                OutlinedButton(
+                  onPressed: (isBusy || isSchoolSuspended) ? null : () => runImport('PREVIEW'),
+                  child: isBusy
+                      ? const SizedBox(width: 14, height: 14, child: CircularProgressIndicator(strokeWidth: 2))
+                      : const Text('Validate & Preview'),
+                ),
                 ElevatedButton(
-                  onPressed: (parsedRows.isEmpty || isSchoolSuspended)
+                  onPressed: (isBusy || isSchoolSuspended || (previewRes != null && validCount == 0))
                       ? null
-                      : () async {
-                          if (formKey.currentState!.validate()) {
-                            final payload = {
-                              'school_id': selectedSchoolId ?? '',
-                              'role': selectedRole,
-                              'users': parsedRows,
-                            };
-                            Navigator.of(context).pop();
-                            setState(() {
-                              _loadingUsers = true;
-                            });
-                            try {
-                              final res = await ApiService().post('/auth/bulk-import', payload);
-                              if (res['success'] == true) {
-                                final int imported = res['imported'] ?? 0;
-                                final int failed = res['failed'] ?? 0;
-                                final List<dynamic> errorsList = res['errors'] ?? [];
-                                
-                                _showImportSummaryDialog(imported, failed, errorsList);
-                                _fetchUsers();
-                              } else {
-                                _showSnackBar(res['detail'] ?? 'Bulk import failed', isError: true);
-                              }
-                            } catch (e) {
-                              _showSnackBar('Bulk import error: $e', isError: true);
-                            } finally {
-                              setState(() {
-                                _loadingUsers = false;
-                              });
-                            }
-                          }
-                        },
+                      : () => runImport('COMMIT'),
                   style: ElevatedButton.styleFrom(
-                    backgroundColor: const Color(0xFF4F46E5),
+                    backgroundColor: const Color(0xFF10B981),
                     foregroundColor: Colors.white,
                   ),
-                  child: const Text('Confirm Import'),
+                  child: const Text('Confirm Upload'),
                 ),
               ],
             );

@@ -2,7 +2,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:edu_shamiit_core/screens/hostel/models/hostel_leave_outing_models.dart';
+import 'package:edu_shamiit_core/screens/hostel/providers/hostel_provider.dart';
 import 'package:edu_shamiit_core/screens/hostel/widgets/leave/hostel_leave_tab.dart';
+import 'package:edu_shamiit_core/screens/hostel/widgets/leave/hostel_leave_request_table.dart';
 import 'package:edu_shamiit_core/screens/hostel/widgets/leave/hostel_leave_detail_drawer.dart';
 
 void main() {
@@ -351,5 +353,123 @@ void main() {
       await tester.tap(find.text('Cancel'));
       await tester.pumpAndSettle();
     });
+
+    testWidgets(
+      'HostelLeaveTab does not auto-open drawer on tab switch, docks side-by-side on row click, and updates on switching rows',
+      (tester) async {
+        await tester.binding.setSurfaceSize(const Size(1440, 900));
+        addTearDown(() => tester.binding.setSurfaceSize(null));
+
+        const req1 = LeaveOutingRequestItem(
+          id: 'req-001',
+          displayIndex: 1,
+          requestNumber: 'LOR-2026-001',
+          studentId: 'stud-001',
+          studentName: 'Vikram Singh',
+          rollNumber: '103',
+          className: 'Class 11',
+          hostelName: 'Boys Hostel B',
+          roomNumber: 'B-205',
+          bedNumber: '1',
+          requestType: 'OUTING',
+          status: 'RETURNED',
+          durationText: '3 hours',
+          reason: 'Weekend market visit',
+          destination: 'City Market',
+        );
+        const req2 = LeaveOutingRequestItem(
+          id: 'req-002',
+          displayIndex: 2,
+          requestNumber: 'LOR-2026-002',
+          studentId: 'stud-002',
+          studentName: 'Riya Nair',
+          rollNumber: '204',
+          className: 'Class 12',
+          hostelName: 'Girls Hostel B',
+          roomNumber: 'G-203',
+          bedNumber: '2',
+          requestType: 'LEAVE',
+          status: 'PENDING',
+          durationText: '18 hours',
+          reason: 'Family function',
+          destination: 'Home',
+        );
+
+        // 1. Verify selectTab(5) clears any stale selection/drawer state
+        final fakeNotifier = _FakeLeaveHostelNotifier(
+          HostelState.initial().copyWith(
+            leaveRequests: const [req1, req2],
+            leavePagination: const {'total': 2, 'page': 1, 'page_size': 10, 'total_pages': 1},
+            isLeaveLoading: false,
+            selectedLeaveRequest: req1,
+            isLeaveDrawerOpen: true,
+          ),
+        );
+        fakeNotifier.selectTab(5);
+        expect(fakeNotifier.state.selectedLeaveRequest, isNull);
+        expect(fakeNotifier.state.isLeaveDrawerOpen, isFalse);
+
+        // 2. Render HostelLeaveTab using the same notifier
+        final container = ProviderContainer(
+          overrides: [
+            hostelProvider.overrideWith((ref) => fakeNotifier),
+          ],
+        );
+        addTearDown(container.dispose);
+
+        await tester.pumpWidget(
+          UncontrolledProviderScope(
+            container: container,
+            child: const MaterialApp(
+              home: Scaffold(
+                body: HostelLeaveTab(),
+              ),
+            ),
+          ),
+        );
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 200));
+
+        // 1. Drawer must stay closed initially when entering Leave & Outing tab
+        expect(find.byType(HostelLeaveDetailDrawer), findsNothing);
+        final dataTable = tester.widget<DataTable>(find.byType(DataTable));
+        expect(dataTable.showCheckboxColumn, isFalse);
+
+        // 2. Clicking row 1 opens docked right sidebar with req1 details without overlapping grid
+        await tester.tap(find.text('Vikram Singh'));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 200));
+
+        expect(find.byType(HostelLeaveDetailDrawer), findsOneWidget);
+        expect(find.textContaining('LOR-2026-001'), findsOneWidget);
+
+        final tableRect = tester.getRect(find.byType(HostelLeaveRequestTable));
+        final drawerRect = tester.getRect(find.byType(HostelLeaveDetailDrawer));
+        expect(tableRect.right <= drawerRect.left, isTrue);
+
+        // 3. Clicking row 2 updates the right sidebar to req2 details
+        await tester.ensureVisible(find.text('Riya Nair'));
+        await tester.tap(find.text('Riya Nair'));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 200));
+
+        expect(find.byType(HostelLeaveDetailDrawer), findsOneWidget);
+        expect(find.textContaining('LOR-2026-002'), findsOneWidget);
+        expect(find.textContaining('LOR-2026-001'), findsNothing);
+        expect(tester.takeException(), isNull);
+      },
+    );
   });
+}
+
+class _FakeLeaveHostelNotifier extends HostelNotifier {
+  _FakeLeaveHostelNotifier(HostelState initialState) {
+    state = initialState;
+  }
+
+  @override
+  Future<void> loadLeaveOutingData({bool refreshKPIs = true}) async {}
+
+  @override
+  Future<void> refreshSelectedLeaveRequest(String id) async {}
 }

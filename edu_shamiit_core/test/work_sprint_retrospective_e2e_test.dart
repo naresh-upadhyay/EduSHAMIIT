@@ -912,18 +912,18 @@ void main() {
       addTearDown(() => tester.view.resetPhysicalSize());
 
       const mockWs = SprintRetroWorkspaceModel(
-        retrospective: const SprintRetroHeaderModel(
+        retrospective: SprintRetroHeaderModel(
           id: 'retro-8-id',
           sprintId: 'sprint-8-id',
           title: 'Sprint Retrospective',
           status: 'COMPLETED',
         ),
-        sprintOverview: const SprintRetroOverviewModel(
+        sprintOverview: SprintRetroOverviewModel(
           sprintId: 'sprint-8-id',
           sprintName: 'Sprint 8',
           dateRange: 'Nov 15, 2026 – Nov 28, 2026',
         ),
-        wentWell: const SprintRetroCategoryColumnModel(
+        wentWell: SprintRetroCategoryColumnModel(
           title: 'What Went Well?',
           key: 'WENT_WELL',
           count: 1,
@@ -939,13 +939,13 @@ void main() {
             ),
           ],
         ),
-        didNotGoWell: const SprintRetroCategoryColumnModel(
+        didNotGoWell: SprintRetroCategoryColumnModel(
           title: "What Didn't Go Well?",
           key: 'DID_NOT_GO_WELL',
           count: 0,
           entries: [],
         ),
-        shouldImprove: const SprintRetroCategoryColumnModel(
+        shouldImprove: SprintRetroCategoryColumnModel(
           title: 'What Should Improve?',
           key: 'TO_IMPROVE',
           count: 0,
@@ -955,10 +955,10 @@ void main() {
         participants: [],
         history: [],
         feedback: [],
-        feedbackStats: const SprintRetroFeedbackStatsModel(),
+        feedbackStats: SprintRetroFeedbackStatsModel(),
       );
 
-      final notifier = MockWorkSprintRetroNotifier(WorkSprintRetroState(
+      final notifier = MockWorkSprintRetroNotifier(const WorkSprintRetroState(
         sprintId: 'sprint-8-id',
         workspace: mockWs,
         activeTab: 'Discussion Board',

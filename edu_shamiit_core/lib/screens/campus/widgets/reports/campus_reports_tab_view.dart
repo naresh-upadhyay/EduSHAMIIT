@@ -188,108 +188,127 @@ class _CampusReportsTabViewState extends ConsumerState<CampusReportsTabView> {
               borderRadius: BorderRadius.circular(10),
               border: Border.all(color: borderColor),
             ),
-            child: Wrap(
-              spacing: 12,
-              runSpacing: 10,
-              crossAxisAlignment: WrapCrossAlignment.center,
-              alignment: WrapAlignment.spaceBetween,
-              children: [
-                // Time Range Dropdown
-                Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 10),
-                  decoration: BoxDecoration(
-                    color: isDark ? const Color(0xFF0F172A) : const Color(0xFFF8FAFC),
-                    borderRadius: BorderRadius.circular(6),
-                    border: Border.all(color: borderColor),
-                  ),
-                  child: DropdownButtonHideUnderline(
-                    child: AppSearchableDropdown<String>.fromMenuItems(
-                      value: timeRange,
-                      isDense: true,
-                      dropdownColor: bgCard,
-                      items: _timeRanges
-                          .map((t) => DropdownMenuItem(value: t, child: Text(t, style: TextStyle(fontSize: 12, color: textPrimary))))
-                          .toList(),
-                      onChanged: (v) => repNotifier.setTimeRange(v ?? timeRange),
-                    ),
-                  ),
-                ),
-
-                // Building Scope Dropdown
-                Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 10),
-                  decoration: BoxDecoration(
-                    color: isDark ? const Color(0xFF0F172A) : const Color(0xFFF8FAFC),
-                    borderRadius: BorderRadius.circular(6),
-                    border: Border.all(color: borderColor),
-                  ),
-                  child: DropdownButtonHideUnderline(
-                    child: AppSearchableDropdown<String?>.fromMenuItems(
-                      value: (selectedBuildingId != null && buildings.any((b) => b.id == selectedBuildingId))
-                          ? selectedBuildingId
-                          : null,
-                      isDense: true,
-                      dropdownColor: bgCard,
-                      items: [
-                        const DropdownMenuItem(value: null, child: Text('All Campus Infrastructure', style: TextStyle(fontSize: 12))),
-                        ...buildings.map((b) => DropdownMenuItem(
-                              value: b.id,
-                              child: Text('${b.code} - ${b.name}', style: TextStyle(fontSize: 12, color: textPrimary)),
-                            )),
-                      ],
-                      onChanged: (v) => repNotifier.setBuildingId(v),
-                    ),
-                  ),
-                ),
-
-                // Search Box
-                SizedBox(
-                  width: 200,
-                  child: TextField(
-                    controller: _searchCtrl,
-                    onChanged: (v) => repNotifier.setSearchQuery(v),
-                    decoration: InputDecoration(
-                      hintText: 'Search records...',
-                      hintStyle: TextStyle(fontSize: 12, color: textSecondary),
-                      prefixIcon: const Icon(Icons.search, size: 16, color: Color(0xFF94A3B8)),
-                      filled: true,
-                      fillColor: isDark ? const Color(0xFF0F172A) : const Color(0xFFF8FAFC),
-                      isDense: true,
-                      contentPadding: const EdgeInsets.symmetric(vertical: 8),
-                      border: OutlineInputBorder(borderRadius: BorderRadius.circular(6), borderSide: BorderSide(color: borderColor)),
-                      enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(6), borderSide: BorderSide(color: borderColor)),
-                    ),
-                    style: TextStyle(fontSize: 12.5, color: textPrimary),
-                  ),
-                ),
-
-                // Dual Export Actions: CSV & Executive PDF Dossier
-                Row(
-                  mainAxisSize: MainAxisSize.min,
+            child: LayoutBuilder(
+              builder: (context, fltConstraints) {
+                final maxW = fltConstraints.maxWidth;
+                final isMobile = maxW < 600;
+                final dropMaxW = isMobile ? ((maxW - 10) / 2).clamp(120.0, 240.0) : 210.0;
+                return Wrap(
+                  spacing: 10,
+                  runSpacing: 10,
+                  crossAxisAlignment: WrapCrossAlignment.center,
                   children: [
-                    OutlinedButton.icon(
-                      onPressed: _exportReport,
-                      icon: const Icon(Icons.table_chart_outlined, size: 16),
-                      label: const Text('Export CSV', style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600)),
-                      style: OutlinedButton.styleFrom(
-                        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
-                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(7)),
+                    // Time Range Dropdown
+                    Container(
+                      height: 36,
+                      constraints: BoxConstraints(maxWidth: isMobile ? dropMaxW : 175),
+                      padding: const EdgeInsets.symmetric(horizontal: 10),
+                      decoration: BoxDecoration(
+                        color: isDark ? const Color(0xFF0F172A) : const Color(0xFFF8FAFC),
+                        borderRadius: BorderRadius.circular(6),
+                        border: Border.all(color: borderColor),
+                      ),
+                      child: DropdownButtonHideUnderline(
+                        child: AppSearchableDropdown<String>.fromMenuItems(
+                          value: timeRange,
+                          isExpanded: false,
+                          isDense: true,
+                          dropdownColor: bgCard,
+                          items: _timeRanges
+                              .map((t) => DropdownMenuItem(value: t, child: Text(t, style: TextStyle(fontSize: 12, color: textPrimary))))
+                              .toList(),
+                          onChanged: (v) => repNotifier.setTimeRange(v ?? timeRange),
+                        ),
                       ),
                     ),
-                    const SizedBox(width: 8),
-                    ElevatedButton.icon(
-                      onPressed: _generatePdfDossier,
-                      icon: const Icon(Icons.picture_as_pdf_rounded, size: 16, color: Colors.white),
-                      label: const Text('Executive PDF Dossier', style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600, color: Colors.white)),
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: primaryColor,
-                        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
-                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(7)),
+
+                    // Building Scope Dropdown
+                    Container(
+                      height: 36,
+                      constraints: BoxConstraints(maxWidth: isMobile ? dropMaxW : 230),
+                      padding: const EdgeInsets.symmetric(horizontal: 10),
+                      decoration: BoxDecoration(
+                        color: isDark ? const Color(0xFF0F172A) : const Color(0xFFF8FAFC),
+                        borderRadius: BorderRadius.circular(6),
+                        border: Border.all(color: borderColor),
                       ),
+                      child: DropdownButtonHideUnderline(
+                        child: AppSearchableDropdown<String?>.fromMenuItems(
+                          value: (selectedBuildingId != null && buildings.any((b) => b.id == selectedBuildingId))
+                              ? selectedBuildingId
+                              : null,
+                          isExpanded: false,
+                          isDense: true,
+                          dropdownColor: bgCard,
+                          items: [
+                            const DropdownMenuItem(value: null, child: Text('All Campus Infrastructure', style: TextStyle(fontSize: 12))),
+                            ...buildings.map((b) => DropdownMenuItem(
+                                  value: b.id,
+                                  child: Text('${b.code} - ${b.name}', style: TextStyle(fontSize: 12, color: textPrimary)),
+                                )),
+                          ],
+                          onChanged: (v) => repNotifier.setBuildingId(v),
+                        ),
+                      ),
+                    ),
+
+                    // Search Box
+                    SizedBox(
+                      width: isMobile ? maxW : 210,
+                      height: 36,
+                      child: TextField(
+                        controller: _searchCtrl,
+                        onChanged: (v) => repNotifier.setSearchQuery(v),
+                        decoration: InputDecoration(
+                          hintText: 'Search records...',
+                          hintStyle: TextStyle(fontSize: 12, color: textSecondary),
+                          prefixIcon: const Icon(Icons.search, size: 16, color: Color(0xFF94A3B8)),
+                          filled: true,
+                          fillColor: isDark ? const Color(0xFF0F172A) : const Color(0xFFF8FAFC),
+                          isDense: true,
+                          contentPadding: const EdgeInsets.symmetric(vertical: 8),
+                          border: OutlineInputBorder(borderRadius: BorderRadius.circular(6), borderSide: BorderSide(color: borderColor)),
+                          enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(6), borderSide: BorderSide(color: borderColor)),
+                        ),
+                        style: TextStyle(fontSize: 12.5, color: textPrimary),
+                      ),
+                    ),
+
+                    // Dual Export Actions: CSV & Executive PDF Dossier
+                    Wrap(
+                      spacing: 8,
+                      runSpacing: 8,
+                      children: [
+                        SizedBox(
+                          height: 36,
+                          child: OutlinedButton.icon(
+                            onPressed: _exportReport,
+                            icon: const Icon(Icons.table_chart_outlined, size: 16),
+                            label: const Text('Export CSV', style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600)),
+                            style: OutlinedButton.styleFrom(
+                              padding: const EdgeInsets.symmetric(horizontal: 12),
+                              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(7)),
+                            ),
+                          ),
+                        ),
+                        SizedBox(
+                          height: 36,
+                          child: ElevatedButton.icon(
+                            onPressed: _generatePdfDossier,
+                            icon: const Icon(Icons.picture_as_pdf_rounded, size: 16, color: Colors.white),
+                            label: const Text('Executive PDF Dossier', style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600, color: Colors.white)),
+                            style: ElevatedButton.styleFrom(
+                              backgroundColor: primaryColor,
+                              padding: const EdgeInsets.symmetric(horizontal: 14),
+                              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(7)),
+                            ),
+                          ),
+                        ),
+                      ],
                     ),
                   ],
-                ),
-              ],
+                );
+              },
             ),
           ),
           const SizedBox(height: 14),
@@ -310,17 +329,43 @@ class _CampusReportsTabViewState extends ConsumerState<CampusReportsTabView> {
               children: [
                 Padding(
                   padding: const EdgeInsets.all(16),
-                  child: Row(
-                    children: [
-                      Icon(Icons.assessment_rounded, size: 18, color: primaryColor),
-                      const SizedBox(width: 8),
-                      Text(
-                        _getReportTitle(selectedReportType),
-                        style: TextStyle(fontSize: 14.5, fontWeight: FontWeight.w700, color: textPrimary),
-                      ),
-                      const Spacer(),
-                      Text('Period: $timeRange', style: TextStyle(fontSize: 12, color: textSecondary)),
-                    ],
+                  child: LayoutBuilder(
+                    builder: (context, headerConstraints) {
+                      final isCompactHeader = headerConstraints.maxWidth < 520;
+                      final titleRow = Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(Icons.assessment_rounded, size: 18, color: primaryColor),
+                          const SizedBox(width: 8),
+                          Flexible(
+                            child: Text(
+                              _getReportTitle(selectedReportType),
+                              style: TextStyle(fontSize: 14.5, fontWeight: FontWeight.w700, color: textPrimary),
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ),
+                        ],
+                      );
+                      final periodText = Text('Period: $timeRange', style: TextStyle(fontSize: 12, color: textSecondary));
+
+                      if (isCompactHeader) {
+                        return Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            titleRow,
+                            const SizedBox(height: 4),
+                            periodText,
+                          ],
+                        );
+                      }
+                      return Row(
+                        children: [
+                          Expanded(child: titleRow),
+                          const SizedBox(width: 12),
+                          periodText,
+                        ],
+                      );
+                    },
                   ),
                 ),
                 const Divider(height: 1),
@@ -390,67 +435,89 @@ class _CampusReportsTabViewState extends ConsumerState<CampusReportsTabView> {
   }
 
   Widget _buildReportSummaryKpis(int selectedReportType, Color primaryColor, bool isDark) {
+    final List<Widget> cards;
     if (selectedReportType == 0) {
-      return Row(
-        children: [
-          Expanded(child: _buildMetricCard('Total Bookable Spaces', '48 Spaces', 'Across 6 blocks', Icons.meeting_room_rounded, primaryColor, isDark)),
-          const SizedBox(width: 12),
-          Expanded(child: _buildMetricCard('Avg Room Utilization', '74.6%', '+5.2% vs last month', Icons.donut_large_rounded, const Color(0xFF10B981), isDark)),
-          const SizedBox(width: 12),
-          Expanded(child: _buildMetricCard('Peak Demand Windows', '09:00 AM - 11:30 AM', 'Max academic load', Icons.schedule_rounded, const Color(0xFFF59E0B), isDark)),
-          const SizedBox(width: 12),
-          Expanded(child: _buildMetricCard('Idle Space Capacity', '1,198 Seats', 'Available for booking', Icons.event_seat_rounded, const Color(0xFF6366F1), isDark)),
-        ],
-      );
+      cards = [
+        _buildMetricCard('Total Bookable Spaces', '48 Spaces', 'Across 6 blocks', Icons.meeting_room_rounded, primaryColor, isDark),
+        _buildMetricCard('Avg Room Utilization', '74.6%', '+5.2% vs last month', Icons.donut_large_rounded, const Color(0xFF10B981), isDark),
+        _buildMetricCard('Peak Demand Windows', '09:00 AM - 11:30 AM', 'Max academic load', Icons.schedule_rounded, const Color(0xFFF59E0B), isDark),
+        _buildMetricCard('Idle Space Capacity', '1,198 Seats', 'Available for booking', Icons.event_seat_rounded, const Color(0xFF6366F1), isDark),
+      ];
     } else if (selectedReportType == 1) {
-      return Row(
-        children: [
-          Expanded(child: _buildMetricCard('Tracked Assets', '3,480 Units', 'AV, Furniture, Lab, IT', Icons.inventory_2_rounded, primaryColor, isDark)),
-          const SizedBox(width: 12),
-          Expanded(child: _buildMetricCard('Asset Health Index', '94.2%', 'Good or Excellent condition', Icons.health_and_safety_rounded, const Color(0xFF10B981), isDark)),
-          const SizedBox(width: 12),
-          Expanded(child: _buildMetricCard('Service Overdue', '18 Items', 'Scheduled preventive check', Icons.warning_amber_rounded, const Color(0xFFF59E0B), isDark)),
-          const SizedBox(width: 12),
-          Expanded(child: _buildMetricCard('Annual Depreciation', '₹ 14.8 Lakhs', 'Depreciation standard: SLM', Icons.trending_down_rounded, const Color(0xFF0284C7), isDark)),
-        ],
-      );
+      cards = [
+        _buildMetricCard('Tracked Assets', '3,480 Units', 'AV, Furniture, Lab, IT', Icons.inventory_2_rounded, primaryColor, isDark),
+        _buildMetricCard('Asset Health Index', '94.2%', 'Good or Excellent condition', Icons.health_and_safety_rounded, const Color(0xFF10B981), isDark),
+        _buildMetricCard('Service Overdue', '18 Items', 'Scheduled preventive check', Icons.warning_amber_rounded, const Color(0xFFF59E0B), isDark),
+        _buildMetricCard('Annual Depreciation', '₹ 14.8 Lakhs', 'Depreciation standard: SLM', Icons.trending_down_rounded, const Color(0xFF0284C7), isDark),
+      ];
     } else if (selectedReportType == 2) {
-      return Row(
-        children: [
-          Expanded(child: _buildMetricCard('Total Work Orders', '142 Orders', 'In period', Icons.build_rounded, primaryColor, isDark)),
-          const SizedBox(width: 12),
-          Expanded(child: _buildMetricCard('SLA Compliance Rate', '96.4%', 'Resolved within target SLA', Icons.verified_rounded, const Color(0xFF10B981), isDark)),
-          const SizedBox(width: 12),
-          Expanded(child: _buildMetricCard('Mean Time to Resolve', '3.8 Hours', 'Down 22% this quarter', Icons.timer_rounded, const Color(0xFF0284C7), isDark)),
-          const SizedBox(width: 12),
-          Expanded(child: _buildMetricCard('Total AMC Expenditure', '₹ 2.45 Lakhs', 'Under budget by 8%', Icons.account_balance_wallet_rounded, const Color(0xFF8B5CF6), isDark)),
-        ],
-      );
+      cards = [
+        _buildMetricCard('Total Work Orders', '142 Orders', 'In period', Icons.build_rounded, primaryColor, isDark),
+        _buildMetricCard('SLA Compliance Rate', '96.4%', 'Resolved within target SLA', Icons.verified_rounded, const Color(0xFF10B981), isDark),
+        _buildMetricCard('Mean Time to Resolve', '3.8 Hours', 'Down 22% this quarter', Icons.timer_rounded, const Color(0xFF0284C7), isDark),
+        _buildMetricCard('Total AMC Expenditure', '₹ 2.45 Lakhs', 'Under budget by 8%', Icons.account_balance_wallet_rounded, const Color(0xFF8B5CF6), isDark),
+      ];
     } else if (selectedReportType == 3) {
-      return Row(
-        children: [
-          Expanded(child: _buildMetricCard('Active Statutory NOCs', '6 of 6 Valid', '100% compliance met', Icons.shield_rounded, const Color(0xFF10B981), isDark)),
-          const SizedBox(width: 12),
-          Expanded(child: _buildMetricCard('Next Expiring Cert', 'Dec 31, 2028', 'Karnataka Fire Services NOC', Icons.event_rounded, const Color(0xFF3B82F6), isDark)),
-          const SizedBox(width: 12),
-          Expanded(child: _buildMetricCard('Emergency Drills Held', '4 Drills', 'Avg evacuation time: 3m 42s', Icons.campaign_rounded, const Color(0xFFF59E0B), isDark)),
-          const SizedBox(width: 12),
-          Expanded(child: _buildMetricCard('Open Safety Hazards', '0 Critical', 'All minor audits resolved', Icons.check_circle_rounded, const Color(0xFF059669), isDark)),
-        ],
-      );
+      cards = [
+        _buildMetricCard('Active Statutory NOCs', '6 of 6 Valid', '100% compliance met', Icons.shield_rounded, const Color(0xFF10B981), isDark),
+        _buildMetricCard('Next Expiring Cert', 'Dec 31, 2028', 'Karnataka Fire Services NOC', Icons.event_rounded, const Color(0xFF3B82F6), isDark),
+        _buildMetricCard('Emergency Drills Held', '4 Drills', 'Avg evacuation time: 3m 42s', Icons.campaign_rounded, const Color(0xFFF59E0B), isDark),
+        _buildMetricCard('Open Safety Hazards', '0 Critical', 'All minor audits resolved', Icons.check_circle_rounded, const Color(0xFF059669), isDark),
+      ];
     } else {
-      return Row(
-        children: [
-          Expanded(child: _buildMetricCard('Grid Electricity', '45,210 kWh', 'Peak load 245 kW', Icons.electric_bolt_rounded, const Color(0xFFF59E0B), isDark)),
-          const SizedBox(width: 12),
-          Expanded(child: _buildMetricCard('Solar Generation', '12,480 kWh', '27.6% Clean energy offset', Icons.solar_power_rounded, const Color(0xFF10B981), isDark)),
-          const SizedBox(width: 12),
-          Expanded(child: _buildMetricCard('Water Consumption', '1.85 Lakh L', 'STP recycled: 62,000 L', Icons.water_drop_rounded, const Color(0xFF0284C7), isDark)),
-          const SizedBox(width: 12),
-          Expanded(child: _buildMetricCard('Carbon Footprint', '36.8 MT CO2', 'Reduced 14% YoY', Icons.eco_rounded, const Color(0xFF059669), isDark)),
-        ],
-      );
+      cards = [
+        _buildMetricCard('Grid Electricity', '45,210 kWh', 'Peak load 245 kW', Icons.electric_bolt_rounded, const Color(0xFFF59E0B), isDark),
+        _buildMetricCard('Solar Generation', '12,480 kWh', '27.6% Clean energy offset', Icons.solar_power_rounded, const Color(0xFF10B981), isDark),
+        _buildMetricCard('Water Consumption', '1.85 Lakh L', 'STP recycled: 62,000 L', Icons.water_drop_rounded, const Color(0xFF0284C7), isDark),
+        _buildMetricCard('Carbon Footprint', '36.8 MT CO2', 'Reduced 14% YoY', Icons.eco_rounded, const Color(0xFF059669), isDark),
+      ];
     }
+
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final maxW = constraints.maxWidth;
+        if (maxW >= 900) {
+          return Row(
+            children: [
+              for (int i = 0; i < cards.length; i++) ...[
+                Expanded(child: cards[i]),
+                if (i < cards.length - 1) const SizedBox(width: 12),
+              ],
+            ],
+          );
+        }
+        if (maxW >= 420) {
+          return Column(
+            children: [
+              Row(
+                children: [
+                  Expanded(child: cards[0]),
+                  const SizedBox(width: 12),
+                  Expanded(child: cards[1]),
+                ],
+              ),
+              const SizedBox(height: 12),
+              Row(
+                children: [
+                  Expanded(child: cards[2]),
+                  const SizedBox(width: 12),
+                  Expanded(child: cards[3]),
+                ],
+              ),
+            ],
+          );
+        }
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            for (int i = 0; i < cards.length; i++) ...[
+              cards[i],
+              if (i < cards.length - 1) const SizedBox(height: 10),
+            ],
+          ],
+        );
+      },
+    );
   }
 
   Widget _buildReportTable(

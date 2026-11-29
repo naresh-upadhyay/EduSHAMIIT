@@ -51,6 +51,12 @@ class _CreateEditWorkItemDialogState extends ConsumerState<CreateEditWorkItemDia
   // Academic specific fields
   final TextEditingController _subjectController = TextEditingController();
   final TextEditingController _maxMarksController = TextEditingController();
+  final TextEditingController _xpRewardController = TextEditingController(text: '25');
+  bool _countsTowardResult = false;
+  bool _isAcademicEvaluationType([String? type]) {
+    final t = (type ?? _workType).trim().toUpperCase();
+    return t == 'HOMEWORK' || t == 'ASSIGNMENT';
+  }
 
   DateTime? _dueDate;
   DateTime? _startDate;
@@ -79,10 +85,12 @@ class _CreateEditWorkItemDialogState extends ConsumerState<CreateEditWorkItemDia
   List<Map<String, dynamic>> _currentClassSubjects = [];
   String? _selectedSubjectId;
 
-  // Sprints & Parent Work Items
+  // Sprints, Boards & Parent Work Items
+  List<WorkBoardModel> _availableBoards = [];
   List<WorkSprintModel> _availableSprints = [];
   List<BacklogEpicModel> _availableEpics = [];
   List<WorkItemModel> _availableStories = [];
+  String? _selectedBoardId;
   String? _selectedSprintId;
   String? _selectedParentId;
   String? _selectedTeamName;
@@ -111,36 +119,35 @@ class _CreateEditWorkItemDialogState extends ConsumerState<CreateEditWorkItemDia
   final List<String> _priorities = ['LOW', 'MEDIUM', 'HIGH', 'URGENT', 'CRITICAL'];
   final List<String> _statuses = ['NEW', 'ACTIVE', 'RESOLVED', 'COMPLETED', 'BLOCKED', 'CLOSED'];
 
-  final List<String> _categories = [
+  List<String> _categories = [
     'Academic',
-    'IT Services',
     'Administration',
     'Department',
-    'Student Activity',
     'Examination',
     'Facilities',
+    'General',
+    'IT Services',
     'Other',
+    'Safety',
+    'Student Activity',
   ];
 
-  final List<String> _rolesList = [
-    'teacher',
-    'student',
-    'admin',
-    'staff',
-    'hostel',
-    'security',
-    'super_admin',
-  ];
+  List<String> _departmentsList = List<String>.from(WorkFilterHelper.defaultDepartments);
+
+  List<String> _rolesList = WorkFilterHelper.defaultRoles.where((r) => r != 'All').toList();
 
   @override
   void initState() {
     super.initState();
     final rawType = (widget.initialWorkType ?? widget.existingItem?.workType ?? 'TASK').toUpperCase();
     _workType = _types.contains(rawType) ? rawType : 'TASK';
-    if (_workType == 'HOMEWORK' || _workType == 'ASSIGNMENT') {
+    if (_isAcademicEvaluationType(_workType)) {
       _assignmentMode = 'CLASS_SECTION';
+      _countsTowardResult = widget.existingItem?.countsTowardResult ?? true;
     } else {
       _assignmentMode = 'INDIVIDUAL';
+      _countsTowardResult = false;
+      _xpRewardController.text = '0';
     }
 
     final rawPriority = (widget.initialPriority ?? widget.existingItem?.priority ?? 'MEDIUM').toUpperCase();
@@ -152,7 +159,8 @@ class _CreateEditWorkItemDialogState extends ConsumerState<CreateEditWorkItemDia
     _status = _statuses.contains(rawStatus) ? rawStatus : 'NEW';
 
     _category = widget.initialCategory ?? widget.existingItem?.category ?? (_workType == 'HOMEWORK' || _workType == 'ASSIGNMENT' ? 'Academic' : 'General');
-    if (!_categories.contains(_category)) _categories.add(_category);
+    if (!_categories.contains(_category)) _categories = [..._categories, _category]..sort();
+    _selectedBoardId = widget.existingItem?.boardId ?? _effectiveBoardId();
     _selectedSprintId = widget.sprintId ?? widget.existingItem?.sprintId;
     _selectedParentId = widget.parentId ?? widget.existingItem?.parentId;
     _selectedTeamName = widget.existingItem?.teamName;
@@ -177,6 +185,25 @@ class _CreateEditWorkItemDialogState extends ConsumerState<CreateEditWorkItemDia
         _targetClassRole = item.targetRole!;
         _selectedRole = item.targetRole!;
       }
+      if (_isAcademicEvaluationType()) {
+        if (item.subjectId != null && item.subjectId!.isNotEmpty) {
+          _selectedSubjectId = item.subjectId;
+        }
+        if (item.subjectName != null && item.subjectName!.isNotEmpty) {
+          _subjectController.text = item.subjectName!;
+        }
+        if (item.maxMarks != null && item.maxMarks! > 0) {
+          _maxMarksController.text = '${item.maxMarks!.toInt() == item.maxMarks! ? item.maxMarks!.toInt() : item.maxMarks}';
+        }
+        _countsTowardResult = item.countsTowardResult;
+        _xpRewardController.text = '${item.xpReward}';
+      } else {
+        _selectedSubjectId = null;
+        _subjectController.clear();
+        _maxMarksController.clear();
+        _countsTowardResult = false;
+        _xpRewardController.text = '0';
+      }
       for (final a in item.assignees) {
         final uid = a.userId.isNotEmpty ? a.userId : a.id;
         if (uid.isNotEmpty) {
@@ -200,10 +227,14 @@ class _CreateEditWorkItemDialogState extends ConsumerState<CreateEditWorkItemDia
     _searchUserController.dispose();
     _subjectController.dispose();
     _maxMarksController.dispose();
+    _xpRewardController.dispose();
     super.dispose();
   }
 
   String? _effectiveBoardId() {
+    if (_selectedBoardId != null && _selectedBoardId != 'all' && _selectedBoardId!.isNotEmpty) {
+      return _selectedBoardId;
+    }
     if (widget.boardId != null && widget.boardId != 'all' && widget.boardId!.isNotEmpty) {
       return widget.boardId;
     }
@@ -219,6 +250,9 @@ class _CreateEditWorkItemDialogState extends ConsumerState<CreateEditWorkItemDia
     if (backlogTabState.boardId != null && backlogTabState.boardId != 'all' && backlogTabState.boardId!.isNotEmpty) {
       return backlogTabState.boardId;
     }
+    if (_availableBoards.isNotEmpty) {
+      return _availableBoards.first.id;
+    }
     return null;
   }
 
@@ -226,18 +260,55 @@ class _CreateEditWorkItemDialogState extends ConsumerState<CreateEditWorkItemDia
     final api = ref.read(workApiServiceProvider);
     try {
       final activeBoard = _effectiveBoardId();
+      final metaFuture = WorkFilterHelper.loadMetadata(api);
       final usersFuture = api.getAssignableUsers(limit: 200);
       final academicOptionsFuture = api.getAcademicOptions();
       final sprintsFuture = api.getSprints(boardId: activeBoard);
       final backlogFuture = api.getBacklogTree(boardId: activeBoard, pageSize: 100);
+      final deptsFuture = api.getDepartments();
+      final detailFuture = widget.existingItem != null ? api.getItemDetail(widget.existingItem!.id) : Future<WorkItemModel?>.value(null);
 
-      final results = await Future.wait([usersFuture, academicOptionsFuture, sprintsFuture, backlogFuture]);
-      final users = results[0] as List<WorkAssigneeModel>;
-      final academicData = results[1] as Map<String, dynamic>;
-      final sprints = results[2] as List<WorkSprintModel>;
-      final backlog = results[3] as Map<String, dynamic>;
+      final results = await Future.wait([metaFuture, usersFuture, academicOptionsFuture, sprintsFuture, backlogFuture, deptsFuture, detailFuture]);
+      final meta = results[0] as WorkFilterMetadata;
+      final users = results[1] as List<WorkAssigneeModel>;
+      final academicData = results[2] as Map<String, dynamic>;
+      final sprints = results[3] as List<WorkSprintModel>;
+      final backlog = results[4] as Map<String, dynamic>;
+      final depts = results[5] as List<String>;
+      final freshDetail = results[6] as WorkItemModel?;
       final epics = (backlog['epics'] as List<BacklogEpicModel>?) ?? [];
       final items = (backlog['items'] as List<WorkItemModel>?) ?? [];
+
+      if (freshDetail != null) {
+        for (final a in freshDetail.assignees) {
+          final uid = a.userId.isNotEmpty ? a.userId : a.id;
+          if (uid.isNotEmpty && !_selectedUserIds.contains(uid)) {
+            _selectedUserIds.add(uid);
+            _selectedUsersMap[uid] = a;
+          }
+        }
+        _selectedClassId ??= freshDetail.classId;
+        _selectedClassName ??= freshDetail.className;
+        _selectedSectionId ??= freshDetail.sectionId;
+        _selectedSectionName ??= freshDetail.sectionName;
+        if (_isAcademicEvaluationType()) {
+          _selectedSubjectId ??= freshDetail.subjectId;
+          if (_subjectController.text.trim().isEmpty && (freshDetail.subjectName ?? '').isNotEmpty) {
+            _subjectController.text = freshDetail.subjectName!;
+          }
+          if (_maxMarksController.text.trim().isEmpty && (freshDetail.maxMarks ?? 0) > 0) {
+            _maxMarksController.text = '${freshDetail.maxMarks}';
+          }
+          _countsTowardResult = freshDetail.countsTowardResult;
+          _xpRewardController.text = '${freshDetail.xpReward}';
+        } else {
+          _selectedSubjectId = null;
+          _subjectController.clear();
+          _maxMarksController.clear();
+          _countsTowardResult = false;
+          _xpRewardController.text = '0';
+        }
+      }
 
       List<WorkAcademicClassModel> classes = [];
       if (academicData['classes'] is List) {
@@ -270,6 +341,39 @@ class _CreateEditWorkItemDialogState extends ConsumerState<CreateEditWorkItemDia
 
       if (mounted) {
         setState(() {
+          _availableBoards = meta.boards;
+          if (_selectedBoardId == null || _selectedBoardId == 'all' || _selectedBoardId!.isEmpty) {
+            if (freshDetail?.boardId != null && freshDetail!.boardId!.isNotEmpty) {
+              _selectedBoardId = freshDetail.boardId;
+            } else if (_availableBoards.isNotEmpty) {
+              _selectedBoardId = _availableBoards.first.id;
+            }
+          }
+          if (meta.roles.isNotEmpty) {
+            final cleanRoles = meta.roles.where((r) => r != 'All').toList();
+            if (cleanRoles.isNotEmpty) {
+              _rolesList = cleanRoles;
+              if (!_rolesList.any((r) => r.toLowerCase() == _selectedRole.toLowerCase())) {
+                _selectedRole = _rolesList.firstWhere(
+                  (r) => r.toLowerCase() == 'teacher',
+                  orElse: () => _rolesList.first,
+                );
+              }
+            }
+          }
+          final mergedDepts = <String>{
+            ...WorkFilterHelper.defaultDepartments.where((d) => d != 'All'),
+            ...depts.where((d) => d.trim().isNotEmpty),
+          }.toList()
+            ..sort((a, b) => a.toLowerCase().compareTo(b.toLowerCase()));
+          _departmentsList = ['All', ...mergedDepts];
+
+          final lookupCats = WorkFilterHelper.areaOptions.where((c) => c != 'All').toList();
+          if (lookupCats.isNotEmpty) {
+            _categories = <String>{...lookupCats, 'General', _category}.toList()
+              ..sort((a, b) => a.toLowerCase().compareTo(b.toLowerCase()));
+          }
+
           _allUsers = users;
           if (_assignmentMode == 'CLASS_SECTION') {
             _displayedUsers = [];
@@ -308,22 +412,24 @@ class _CreateEditWorkItemDialogState extends ConsumerState<CreateEditWorkItemDia
             _currentClassSubjects = allSubjects;
           }
 
-          // Default or match subject for HOMEWORK / ASSIGNMENT
-          if (_subjectController.text.trim().isNotEmpty) {
-            final match = _currentClassSubjects.firstWhere(
-              (s) => s['name']?.toString().toLowerCase() == _subjectController.text.trim().toLowerCase(),
-              orElse: () => _allSubjects.firstWhere(
+          // Default or match subject strictly for HOMEWORK / ASSIGNMENT
+          if (_isAcademicEvaluationType()) {
+            if (_subjectController.text.trim().isNotEmpty) {
+              final match = _currentClassSubjects.firstWhere(
                 (s) => s['name']?.toString().toLowerCase() == _subjectController.text.trim().toLowerCase(),
-                orElse: () => {},
-              ),
-            );
-            if (match.isNotEmpty) {
-              _selectedSubjectId = match['id']?.toString();
-              _subjectController.text = match['name']?.toString() ?? _subjectController.text;
+                orElse: () => _allSubjects.firstWhere(
+                  (s) => s['name']?.toString().toLowerCase() == _subjectController.text.trim().toLowerCase(),
+                  orElse: () => {},
+                ),
+              );
+              if (match.isNotEmpty) {
+                _selectedSubjectId = match['id']?.toString();
+                _subjectController.text = match['name']?.toString() ?? _subjectController.text;
+              }
+            } else if (_currentClassSubjects.isNotEmpty) {
+              _selectedSubjectId = _currentClassSubjects.first['id']?.toString();
+              _subjectController.text = _currentClassSubjects.first['name']?.toString() ?? '';
             }
-          } else if (_currentClassSubjects.isNotEmpty && (_workType == 'HOMEWORK' || _workType == 'ASSIGNMENT')) {
-            _selectedSubjectId = _currentClassSubjects.first['id']?.toString();
-            _subjectController.text = _currentClassSubjects.first['name']?.toString() ?? '';
           }
 
           _availableSprints = sprints;
@@ -380,9 +486,11 @@ class _CreateEditWorkItemDialogState extends ConsumerState<CreateEditWorkItemDia
 
   void _filterUsers() {
     final query = _searchUserController.text.trim().toLowerCase();
+    final rf = _userRoleFilter.toLowerCase().trim();
     setState(() {
       _displayedUsers = _allUsers.where((u) {
-        final matchesRole = _userRoleFilter == 'All' || u.role.toLowerCase() == _userRoleFilter.toLowerCase();
+        final ur = u.role.toLowerCase().trim();
+        final matchesRole = _userRoleFilter == 'All' || ur == rf || ur.contains(rf) || rf.contains(ur);
         final matchesDept = _userDeptFilter == 'All' || (u.department != null && u.department!.toLowerCase().contains(_userDeptFilter.toLowerCase()));
         final matchesQuery = query.isEmpty ||
             u.fullName.toLowerCase().contains(query) ||
@@ -490,6 +598,7 @@ class _CreateEditWorkItemDialogState extends ConsumerState<CreateEditWorkItemDia
     setState(() => _isSubmitting = true);
     final api = ref.read(workApiServiceProvider);
 
+    final isAcademicEval = _isAcademicEvaluationType();
     final payload = {
       'title': _titleController.text.trim(),
       'description': _descController.text.trim(),
@@ -516,10 +625,12 @@ class _CreateEditWorkItemDialogState extends ConsumerState<CreateEditWorkItemDia
       'labels': _tagsController.text.isNotEmpty
           ? _tagsController.text.split(',').map((e) => e.trim()).where((e) => e.isNotEmpty).toList()
           : [],
-      // Academic
-      'subject_id': _selectedSubjectId,
-      'subject_name': _subjectController.text.trim().isNotEmpty ? _subjectController.text.trim() : null,
-      'max_marks': double.tryParse(_maxMarksController.text.trim()),
+      // Academic Evaluation applies strictly to HOMEWORK and ASSIGNMENT types only
+      'subject_id': isAcademicEval ? _selectedSubjectId : null,
+      'subject_name': isAcademicEval && _subjectController.text.trim().isNotEmpty ? _subjectController.text.trim() : null,
+      'max_marks': isAcademicEval && _countsTowardResult ? (double.tryParse(_maxMarksController.text.trim()) ?? 0.0) : 0.0,
+      'counts_toward_result': isAcademicEval ? _countsTowardResult : false,
+      'xp_reward': isAcademicEval ? (int.tryParse(_xpRewardController.text.trim()) ?? 0) : 0,
     };
 
     final bool isEdit = widget.existingItem != null;
@@ -640,7 +751,10 @@ class _CreateEditWorkItemDialogState extends ConsumerState<CreateEditWorkItemDia
     return Dialog(
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
       backgroundColor: isDark ? const Color(0xFF13182C) : Colors.white,
-      insetPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 20),
+      insetPadding: EdgeInsets.symmetric(
+        horizontal: screenWidth < 600 ? 10 : 20,
+        vertical: screenWidth < 600 ? 12 : 20,
+      ),
       child: ConstrainedBox(
         constraints: BoxConstraints(
           maxWidth: 980,
@@ -733,7 +847,10 @@ class _CreateEditWorkItemDialogState extends ConsumerState<CreateEditWorkItemDia
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Row(
+                Wrap(
+                  spacing: 10,
+                  runSpacing: 6,
+                  crossAxisAlignment: WrapCrossAlignment.center,
                   children: [
                     Text(
                       widget.existingItem != null ? 'Edit ${widget.existingItem!.itemNumber}' : 'Create New Work Item',
@@ -743,7 +860,6 @@ class _CreateEditWorkItemDialogState extends ConsumerState<CreateEditWorkItemDia
                         color: isDark ? Colors.white : const Color(0xFF0F172A),
                       ),
                     ),
-                    const SizedBox(width: 10),
                     Container(
                       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
                       decoration: BoxDecoration(
@@ -765,6 +881,8 @@ class _CreateEditWorkItemDialogState extends ConsumerState<CreateEditWorkItemDia
                 const SizedBox(height: 2),
                 Text(
                   'Enterprise Work Management • Define specifications, effort & dispatch to audience',
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
                   style: TextStyle(
                     fontSize: 12,
                     color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B),
@@ -788,11 +906,14 @@ class _CreateEditWorkItemDialogState extends ConsumerState<CreateEditWorkItemDia
       width: double.infinity,
       padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 10),
       color: isDark ? const Color(0xFF131D31) : const Color(0xFFF1F5F9),
-      child: SingleChildScrollView(
-        scrollDirection: Axis.horizontal,
-        child: Row(
-          children: [
-            Text(
+      child: Wrap(
+        spacing: 8,
+        runSpacing: 8,
+        crossAxisAlignment: WrapCrossAlignment.center,
+        children: [
+          Padding(
+            padding: const EdgeInsets.only(right: 4),
+            child: Text(
               'Work Type',
               style: TextStyle(
                 fontSize: 12,
@@ -800,99 +921,132 @@ class _CreateEditWorkItemDialogState extends ConsumerState<CreateEditWorkItemDia
                 color: isDark ? const Color(0xFFCBD5E1) : const Color(0xFF475569),
               ),
             ),
-            const SizedBox(width: 12),
-            ..._types.map((type) {
+          ),
+          ..._types.map((type) {
             final isSelected = _workType == type;
             final color = _getTypeColor(type);
-            return Padding(
-              padding: const EdgeInsets.only(right: 8),
-              child: InkWell(
-                onTap: () => setState(() {
-                  _workType = type;
-                  if (type == 'STORY' && _selectedParentId == null) {
-                    final activeEpic = ref.read(workBacklogProvider).selectedEpic;
-                    if (activeEpic != null) {
-                      final match = _availableEpics.firstWhere(
-                        (e) => (activeEpic.id.isNotEmpty && e.id == activeEpic.id) ||
-                               (activeEpic.itemNumber.isNotEmpty && e.itemNumber.toUpperCase() == activeEpic.itemNumber.toUpperCase()),
-                        orElse: () => activeEpic,
-                      );
-                      _selectedParentId = match.id.isNotEmpty ? match.id : match.itemNumber;
-                    } else if (_availableEpics.isNotEmpty) {
-                      _selectedParentId = _availableEpics.first.id.isNotEmpty ? _availableEpics.first.id : _availableEpics.first.itemNumber;
+            return InkWell(
+              onTap: () => setState(() {
+                _workType = type;
+                if (type == 'STORY' && _selectedParentId == null) {
+                  final activeEpic = ref.read(workBacklogProvider).selectedEpic;
+                  if (activeEpic != null) {
+                    final match = _availableEpics.firstWhere(
+                      (e) => (activeEpic.id.isNotEmpty && e.id == activeEpic.id) ||
+                             (activeEpic.itemNumber.isNotEmpty && e.itemNumber.toUpperCase() == activeEpic.itemNumber.toUpperCase()),
+                      orElse: () => activeEpic,
+                    );
+                    _selectedParentId = match.id.isNotEmpty ? match.id : match.itemNumber;
+                  } else if (_availableEpics.isNotEmpty) {
+                    _selectedParentId = _availableEpics.first.id.isNotEmpty ? _availableEpics.first.id : _availableEpics.first.itemNumber;
+                  }
+                }
+                if (_isAcademicEvaluationType(type)) {
+                  _category = 'Academic';
+                  _assignmentMode = 'CLASS_SECTION';
+                  _countsTowardResult = (widget.existingItem != null &&
+                          widget.existingItem!.workType.toUpperCase() == type.toUpperCase())
+                      ? widget.existingItem!.countsTowardResult
+                      : true;
+                  if (_xpRewardController.text.trim().isEmpty || _xpRewardController.text.trim() == '0') {
+                    _xpRewardController.text = '25';
+                  }
+                  if (_classesList.isNotEmpty) {
+                    final cls = _classesList.firstWhere(
+                      (c) => c.id == _selectedClassId,
+                      orElse: () => _classesList.firstWhere((c) => c.sections.isNotEmpty, orElse: () => _classesList.first),
+                    );
+                    _selectedClassId = cls.id;
+                    _selectedClassName = cls.name;
+                    if (cls.sections.isNotEmpty && (_selectedSectionId == null || !cls.sections.any((s) => s.id == _selectedSectionId))) {
+                      _selectedSectionId = cls.sections.first.id;
+                      _selectedSectionName = cls.sections.first.name;
                     }
                   }
-                  if (type == 'HOMEWORK' || type == 'ASSIGNMENT') {
-                    _category = 'Academic';
-                    _assignmentMode = 'CLASS_SECTION';
-                    if (_classesList.isNotEmpty) {
-                      final cls = _classesList.firstWhere(
-                        (c) => c.id == _selectedClassId,
-                        orElse: () => _classesList.firstWhere((c) => c.sections.isNotEmpty, orElse: () => _classesList.first),
-                      );
-                      _selectedClassId = cls.id;
-                      _selectedClassName = cls.name;
-                      if (cls.sections.isNotEmpty && (_selectedSectionId == null || !cls.sections.any((s) => s.id == _selectedSectionId))) {
-                        _selectedSectionId = cls.sections.first.id;
-                        _selectedSectionName = cls.sections.first.name;
-                      }
-                    }
-                    if (_subjectController.text.trim().isEmpty && _currentClassSubjects.isNotEmpty) {
-                      _selectedSubjectId = _currentClassSubjects.first['id']?.toString();
-                      _subjectController.text = _currentClassSubjects.first['name']?.toString() ?? '';
-                    }
-                    _selectedUserIds.clear();
-                    _selectedUsersMap.clear();
-                    _displayedUsers = [];
-                    _isLoadingUsers = true;
-                    _refreshPreview();
-                  } else {
-                    _assignmentMode = 'INDIVIDUAL';
-                    _filterUsers();
+                  if (_subjectController.text.trim().isEmpty && _currentClassSubjects.isNotEmpty) {
+                    _selectedSubjectId = _currentClassSubjects.first['id']?.toString();
+                    _subjectController.text = _currentClassSubjects.first['name']?.toString() ?? '';
                   }
-                }),
-                borderRadius: BorderRadius.circular(8),
-                child: AnimatedContainer(
-                  duration: const Duration(milliseconds: 180),
-                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-                  decoration: BoxDecoration(
-                    color: isSelected ? color : (isDark ? const Color(0xFF13182C) : Colors.white),
-                    borderRadius: BorderRadius.circular(8),
-                    border: Border.all(
-                      color: isSelected ? color : (isDark ? const Color(0xFF1F293D) : const Color(0xFFCBD5E1)),
-                    ),
+                  _selectedUserIds.clear();
+                  _selectedUsersMap.clear();
+                  _displayedUsers = [];
+                  _isLoadingUsers = true;
+                  _refreshPreview();
+                } else {
+                  _countsTowardResult = false;
+                  _selectedSubjectId = null;
+                  _subjectController.clear();
+                  _maxMarksController.clear();
+                  _xpRewardController.text = '0';
+                  _assignmentMode = 'INDIVIDUAL';
+                  _filterUsers();
+                }
+              }),
+              borderRadius: BorderRadius.circular(8),
+              child: AnimatedContainer(
+                duration: const Duration(milliseconds: 180),
+                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                decoration: BoxDecoration(
+                  color: isSelected ? color : (isDark ? const Color(0xFF13182C) : Colors.white),
+                  borderRadius: BorderRadius.circular(8),
+                  border: Border.all(
+                    color: isSelected ? color : (isDark ? const Color(0xFF1F293D) : const Color(0xFFCBD5E1)),
                   ),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Icon(
-                        _getTypeIcon(type),
-                        size: 15,
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(
+                      _getTypeIcon(type),
+                      size: 15,
+                      color: isSelected ? Colors.white : (isDark ? const Color(0xFFCBD5E1) : const Color(0xFF475569)),
+                    ),
+                    const SizedBox(width: 6),
+                    Text(
+                      type,
+                      style: TextStyle(
+                        fontSize: 12,
+                        fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
                         color: isSelected ? Colors.white : (isDark ? const Color(0xFFCBD5E1) : const Color(0xFF475569)),
                       ),
-                      const SizedBox(width: 6),
-                      Text(
-                        type,
-                        style: TextStyle(
-                          fontSize: 12,
-                          fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
-                          color: isSelected ? Colors.white : (isDark ? const Color(0xFFCBD5E1) : const Color(0xFF475569)),
-                        ),
-                      ),
-                    ],
-                  ),
+                    ),
+                  ],
                 ),
               ),
             );
           }),
-          ],
-        ),
+        ],
       ),
     );
   }
 
+  Widget _responsivePair(Widget left, Widget right, {double breakpoint = 400}) {
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        if (constraints.maxWidth < breakpoint) {
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              left,
+              const SizedBox(height: 12),
+              right,
+            ],
+          );
+        }
+        return Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Expanded(child: left),
+            const SizedBox(width: 14),
+            Expanded(child: right),
+          ],
+        );
+      },
+    );
+  }
+
   Widget _buildSpecificationsColumn(bool isDark) {
-    final isAcademic = _workType == 'HOMEWORK' || _workType == 'ASSIGNMENT' || _category == 'Academic';
+    final isAcademic = _isAcademicEvaluationType();
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -916,12 +1070,21 @@ class _CreateEditWorkItemDialogState extends ConsumerState<CreateEditWorkItemDia
         const SizedBox(height: 16),
 
         // Description
-        Row(
+        Wrap(
+          spacing: 6,
+          runSpacing: 6,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          alignment: WrapAlignment.spaceBetween,
           children: [
-            Expanded(child: _buildLabel('Description', isDark)),
-            _buildTemplateSnippet('Acceptance Criteria', isDark),
-            const SizedBox(width: 6),
-            _buildTemplateSnippet('Steps', isDark),
+            _buildLabel('Description', isDark),
+            Wrap(
+              spacing: 6,
+              runSpacing: 4,
+              children: [
+                _buildTemplateSnippet('Acceptance Criteria', isDark),
+                _buildTemplateSnippet('Steps', isDark),
+              ],
+            ),
           ],
         ),
         const SizedBox(height: 6),
@@ -937,117 +1100,86 @@ class _CreateEditWorkItemDialogState extends ConsumerState<CreateEditWorkItemDia
         const SizedBox(height: 18),
 
         // Status & Priority Row
-        Row(
-          children: [
-            Expanded(
-              child: _buildStatusDropdown(isDark),
-            ),
-            const SizedBox(width: 14),
-            Expanded(
-              child: _buildPriorityDropdown(isDark),
-            ),
-          ],
+        _responsivePair(
+          _buildStatusDropdown(isDark),
+          _buildPriorityDropdown(isDark),
         ),
         const SizedBox(height: 16),
 
         // Category & Target Team Row
-        Row(
-          children: [
-            Expanded(
-              child: _buildDropdown(
-                label: 'Category',
-                value: _categories.contains(_category) ? _category : _categories.first,
-                items: _categories,
-                onChanged: (v) => setState(() => _category = v!),
-                isDark: isDark,
-              ),
-            ),
-            const SizedBox(width: 14),
-            Expanded(
-              child: _buildTeamDropdown(isDark),
-            ),
-          ],
+        _responsivePair(
+          _buildDropdown(
+            label: 'Category',
+            value: _categories.contains(_category) ? _category : _categories.first,
+            items: _categories,
+            onChanged: (v) => setState(() => _category = v!),
+            isDark: isDark,
+          ),
+          _buildTeamDropdown(isDark),
         ),
         const SizedBox(height: 16),
 
         // Effort & Story Points
-        Row(
-          children: [
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  _buildLabel('Story Points', isDark),
-                  const SizedBox(height: 6),
-                  TextFormField(
-                    controller: _pointsController,
-                    keyboardType: TextInputType.number,
-                    style: TextStyle(fontSize: 13, color: isDark ? Colors.white : Colors.black),
-                    decoration: _inputDecoration('e.g., 5', isDark, prefixIcon: Icons.star_border_rounded),
-                  ),
-                ],
+        _responsivePair(
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              _buildLabel('Story Points', isDark),
+              const SizedBox(height: 6),
+              TextFormField(
+                controller: _pointsController,
+                keyboardType: TextInputType.number,
+                style: TextStyle(fontSize: 13, color: isDark ? Colors.white : Colors.black),
+                decoration: _inputDecoration('e.g., 5', isDark, prefixIcon: Icons.star_border_rounded),
               ),
-            ),
-            const SizedBox(width: 14),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  _buildLabel('Estimated Hours', isDark),
-                  const SizedBox(height: 6),
-                  TextFormField(
-                    controller: _estimateController,
-                    keyboardType: TextInputType.number,
-                    style: TextStyle(fontSize: 13, color: isDark ? Colors.white : Colors.black),
-                    decoration: _inputDecoration('e.g., 16', isDark, prefixIcon: Icons.schedule_rounded),
-                  ),
-                ],
+            ],
+          ),
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              _buildLabel('Estimated Hours', isDark),
+              const SizedBox(height: 6),
+              TextFormField(
+                controller: _estimateController,
+                keyboardType: TextInputType.number,
+                style: TextStyle(fontSize: 13, color: isDark ? Colors.white : Colors.black),
+                decoration: _inputDecoration('e.g., 16', isDark, prefixIcon: Icons.schedule_rounded),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
         const SizedBox(height: 16),
 
         // Start Date & Due Date Row
-        Row(
-          children: [
-            Expanded(
-              child: _buildDatePicker(
-                label: 'Start Date',
-                selectedDate: _startDate,
-                onSelect: (d) => setState(() => _startDate = d),
-                isDark: isDark,
-              ),
-            ),
-            const SizedBox(width: 14),
-            Expanded(
-              child: _buildDatePicker(
-                label: 'Due Date',
-                selectedDate: _dueDate,
-                onSelect: (d) => setState(() => _dueDate = d),
-                isDark: isDark,
-              ),
-            ),
-          ],
+        _responsivePair(
+          _buildDatePicker(
+            label: 'Start Date',
+            selectedDate: _startDate,
+            onSelect: (d) => setState(() => _startDate = d),
+            isDark: isDark,
+          ),
+          _buildDatePicker(
+            label: 'Due Date',
+            selectedDate: _dueDate,
+            onSelect: (d) => setState(() => _dueDate = d),
+            isDark: isDark,
+          ),
         ),
+        const SizedBox(height: 16),
+
+        // Target Board & Sprint Row
+        _buildBoardDropdown(isDark),
         const SizedBox(height: 16),
 
         // Target Sprint & Parent Work Item Row
-        Row(
-          children: [
-            Expanded(
-              child: _buildSprintDropdown(isDark),
-            ),
-            const SizedBox(width: 14),
-            Expanded(
-              child: _buildParentDropdown(isDark),
-            ),
-          ],
+        _responsivePair(
+          _buildSprintDropdown(isDark),
+          _buildParentDropdown(isDark),
         ),
         const SizedBox(height: 16),
 
 
-        // Academic Extra Fields
+        // Academic Extra Fields (Strictly shown ONLY for HOMEWORK & ASSIGNMENT)
         if (isAcademic) ...[
           Container(
             padding: const EdgeInsets.all(12),
@@ -1063,46 +1195,119 @@ class _CreateEditWorkItemDialogState extends ConsumerState<CreateEditWorkItemDia
                   children: [
                     const Icon(Icons.school_rounded, color: Color(0xFF3B82F6), size: 16),
                     const SizedBox(width: 8),
-                    Text(
-                      'Academic Evaluation Specifications',
-                      style: TextStyle(
-                        fontSize: 12,
-                        fontWeight: FontWeight.w700,
-                        color: isDark ? Colors.white : const Color(0xFF0F172A),
+                    Expanded(
+                      child: Text(
+                        'Academic Evaluation Specifications',
+                        style: TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w700,
+                          color: isDark ? Colors.white : const Color(0xFF0F172A),
+                        ),
                       ),
                     ),
                   ],
                 ),
                 const SizedBox(height: 10),
-                Row(
-                  children: [
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
+                LayoutBuilder(
+                  builder: (context, constraints) {
+                    final subjectCol = Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        _buildLabel('Subject', isDark),
+                        const SizedBox(height: 4),
+                        _buildSubjectDropdown(isDark),
+                      ],
+                    );
+                    final maxMarksCol = Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        _buildLabel('Max Marks', isDark),
+                        const SizedBox(height: 4),
+                        TextFormField(
+                          controller: _maxMarksController,
+                          keyboardType: TextInputType.number,
+                          style: TextStyle(fontSize: 12, color: isDark ? Colors.white : Colors.black),
+                          decoration: _inputDecoration('Marks (e.g. 50)', isDark),
+                        ),
+                      ],
+                    );
+                    final xpCol = Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        _buildLabel('XP Reward Points', isDark),
+                        const SizedBox(height: 4),
+                        TextFormField(
+                          controller: _xpRewardController,
+                          keyboardType: TextInputType.number,
+                          style: TextStyle(fontSize: 12, color: isDark ? Colors.white : Colors.black),
+                          decoration: _inputDecoration('XP (e.g. 25)', isDark, prefixIcon: Icons.bolt_rounded),
+                        ),
+                      ],
+                    );
+                    if (constraints.maxWidth < 430) {
+                      return Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
-                          _buildLabel('Subject', isDark),
-                          const SizedBox(height: 4),
-                          _buildSubjectDropdown(isDark),
+                          subjectCol,
+                          if (_countsTowardResult) ...[
+                            const SizedBox(height: 10),
+                            maxMarksCol,
+                          ],
+                          const SizedBox(height: 10),
+                          xpCol,
                         ],
+                      );
+                    }
+                    return Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Expanded(child: subjectCol),
+                        if (_countsTowardResult) ...[
+                          const SizedBox(width: 12),
+                          Expanded(child: maxMarksCol),
+                        ],
+                        const SizedBox(width: 12),
+                        Expanded(child: xpCol),
+                      ],
+                    );
+                  },
+                ),
+                const SizedBox(height: 8),
+                Text(
+                  'Academic Year is automatically derived from Start / Due Date in Results & Assessment.',
+                  style: TextStyle(fontSize: 10.5, color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B)),
+                ),
+                const SizedBox(height: 10),
+                Material(
+                  color: _countsTowardResult
+                      ? const Color(0xFF10B981).withValues(alpha: 0.08)
+                      : const Color(0xFFF59E0B).withValues(alpha: 0.10),
+                  borderRadius: BorderRadius.circular(8),
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                    decoration: BoxDecoration(
+                      borderRadius: BorderRadius.circular(8),
+                      border: Border.all(
+                        color: (_countsTowardResult ? const Color(0xFF10B981) : const Color(0xFFF59E0B)).withValues(alpha: 0.35),
                       ),
                     ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          _buildLabel('Max Marks', isDark),
-                          const SizedBox(height: 4),
-                          TextFormField(
-                            controller: _maxMarksController,
-                            keyboardType: TextInputType.number,
-                            style: TextStyle(fontSize: 12, color: isDark ? Colors.white : Colors.black),
-                            decoration: _inputDecoration('e.g. 50', isDark),
-                          ),
-                        ],
+                    child: SwitchListTile.adaptive(
+                      dense: true,
+                      contentPadding: EdgeInsets.zero,
+                      value: _countsTowardResult,
+                      onChanged: (v) => setState(() => _countsTowardResult = v),
+                      title: Text(
+                        _countsTowardResult ? 'Counts Toward Academic Results & Report Card' : 'XP Improvement / Practice Only (Excluded from Results)',
+                        style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700, color: isDark ? Colors.white : const Color(0xFF0F172A)),
+                      ),
+                      subtitle: Text(
+                        _countsTowardResult
+                            ? 'Syncs into Results & Assessment and earns XP on completion'
+                            : 'Students earn XP Points without affecting official academic grades',
+                        style: TextStyle(fontSize: 10.5, color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B)),
                       ),
                     ),
-                  ],
+                  ),
                 ),
               ],
             ),
@@ -1153,6 +1358,54 @@ class _CreateEditWorkItemDialogState extends ConsumerState<CreateEditWorkItemDia
         if (_assignmentMode == 'CLASS_SECTION') _buildClassSectionAssignmentControls(isDark),
 
         const SizedBox(height: 12),
+
+        // Selected Assignees Summary Bar (always allows inspecting & deselecting tagged people on Edit)
+        if (_selectedUserIds.isNotEmpty) ...[
+          Container(
+            width: double.infinity,
+            padding: const EdgeInsets.all(8),
+            margin: const EdgeInsets.only(bottom: 10),
+            decoration: BoxDecoration(
+              color: const Color(0xFF2563EB).withValues(alpha: isDark ? 0.14 : 0.07),
+              borderRadius: BorderRadius.circular(8),
+              border: Border.all(color: const Color(0xFF2563EB).withValues(alpha: 0.3)),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'Currently Tagged (${_selectedUserIds.length}) — click × to remove',
+                  style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w700, color: isDark ? const Color(0xFF93C5FD) : const Color(0xFF1D4ED8)),
+                ),
+                const SizedBox(height: 6),
+                ConstrainedBox(
+                  constraints: const BoxConstraints(maxHeight: 68),
+                  child: SingleChildScrollView(
+                    child: Wrap(
+                      spacing: 6,
+                      runSpacing: 6,
+                      children: _selectedUserIds.map((uid) {
+                        final u = _selectedUsersMap[uid];
+                        final name = u?.fullName ?? 'User ${uid.substring(0, uid.length > 6 ? 6 : uid.length)}';
+                        return InputChip(
+                          label: Text(name, style: TextStyle(fontSize: 11, color: isDark ? Colors.white : const Color(0xFF0F172A))),
+                          backgroundColor: isDark ? const Color(0xFF1E293B) : Colors.white,
+                          deleteIconColor: const Color(0xFFEF4444),
+                          visualDensity: VisualDensity.compact,
+                          materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                          onDeleted: () => setState(() {
+                            _selectedUserIds.remove(uid);
+                            _selectedUsersMap.remove(uid);
+                          }),
+                        );
+                      }).toList(),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
 
         // Roster / User List Header
         Row(
@@ -1446,34 +1699,28 @@ class _CreateEditWorkItemDialogState extends ConsumerState<CreateEditWorkItemDia
           ),
         ),
         const SizedBox(height: 8),
-        Row(
-          children: [
-            Expanded(
-              child: _buildFilterDropdown(
-                label: 'Role',
-                value: _userRoleFilter,
-                items: ['All', ..._rolesList],
-                onChanged: (v) {
-                  setState(() => _userRoleFilter = v!);
-                  _filterUsers();
-                },
-                isDark: isDark,
-              ),
-            ),
-            const SizedBox(width: 8),
-            Expanded(
-              child: _buildFilterDropdown(
-                label: 'Department',
-                value: _userDeptFilter,
-                items: ['All', 'Academics', 'IT Services', 'Administration', 'Facilities'],
-                onChanged: (v) {
-                  setState(() => _userDeptFilter = v!);
-                  _filterUsers();
-                },
-                isDark: isDark,
-              ),
-            ),
-          ],
+        _responsivePair(
+          _buildFilterDropdown(
+            label: 'Role',
+            value: _userRoleFilter,
+            items: ['All', ..._rolesList],
+            onChanged: (v) {
+              setState(() => _userRoleFilter = v!);
+              _filterUsers();
+            },
+            isDark: isDark,
+          ),
+          _buildFilterDropdown(
+            label: 'Department',
+            value: _userDeptFilter,
+            items: _departmentsList,
+            onChanged: (v) {
+              setState(() => _userDeptFilter = v!);
+              _filterUsers();
+            },
+            isDark: isDark,
+          ),
+          breakpoint: 360,
         ),
       ],
     );
@@ -1510,34 +1757,28 @@ class _CreateEditWorkItemDialogState extends ConsumerState<CreateEditWorkItemDia
             style: TextStyle(fontSize: 11, color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B)),
           ),
           const SizedBox(height: 10),
-          Row(
-            children: [
-              Expanded(
-                child: _buildFilterDropdown(
-                  label: 'Target Role',
-                  value: _selectedRole,
-                  items: _rolesList,
-                  onChanged: (v) {
-                    setState(() => _selectedRole = v!);
-                    _refreshPreview();
-                  },
-                  isDark: isDark,
-                ),
-              ),
-              const SizedBox(width: 8),
-              Expanded(
-                child: _buildFilterDropdown(
-                  label: 'Department (Optional)',
-                  value: _selectedRoleDept,
-                  items: ['All', 'Academics', 'IT Services', 'Administration', 'Facilities'],
-                  onChanged: (v) {
-                    setState(() => _selectedRoleDept = v!);
-                    _refreshPreview();
-                  },
-                  isDark: isDark,
-                ),
-              ),
-            ],
+          _responsivePair(
+            _buildFilterDropdown(
+              label: 'Target Role',
+              value: _selectedRole,
+              items: _rolesList,
+              onChanged: (v) {
+                setState(() => _selectedRole = v!);
+                _refreshPreview();
+              },
+              isDark: isDark,
+            ),
+            _buildFilterDropdown(
+              label: 'Department (Optional)',
+              value: _selectedRoleDept,
+              items: _departmentsList,
+              onChanged: (v) {
+                setState(() => _selectedRoleDept = v!);
+                _refreshPreview();
+              },
+              isDark: isDark,
+            ),
+            breakpoint: 360,
           ),
         ],
       ),
@@ -1579,12 +1820,14 @@ class _CreateEditWorkItemDialogState extends ConsumerState<CreateEditWorkItemDia
             children: [
               const Icon(Icons.school_rounded, color: Color(0xFF3B82F6), size: 16),
               const SizedBox(width: 8),
-              Text(
-                'Academic Class & Section Assignment',
-                style: TextStyle(
-                  fontSize: 12,
-                  fontWeight: FontWeight.w700,
-                  color: isDark ? Colors.white : const Color(0xFF0F172A),
+              Expanded(
+                child: Text(
+                  'Academic Class & Section Assignment',
+                  style: TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w700,
+                    color: isDark ? Colors.white : const Color(0xFF0F172A),
+                  ),
                 ),
               ),
             ],
@@ -1595,20 +1838,12 @@ class _CreateEditWorkItemDialogState extends ConsumerState<CreateEditWorkItemDia
             style: TextStyle(fontSize: 11, color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B)),
           ),
           const SizedBox(height: 10),
-          Row(
-            children: [
-              // Class dropdown
-              Expanded(
-                child: _isLoadingClasses
-                    ? const LinearProgressIndicator()
-                    : _buildClassDropdown(isDark),
-              ),
-              const SizedBox(width: 8),
-              // Section dropdown
-              Expanded(
-                child: _buildSectionDropdown(sections, isDark),
-              ),
-            ],
+          _responsivePair(
+            _isLoadingClasses
+                ? const LinearProgressIndicator()
+                : _buildClassDropdown(isDark),
+            _buildSectionDropdown(sections, isDark),
+            breakpoint: 360,
           ),
           const SizedBox(height: 8),
           // Target Role within Class
@@ -1623,8 +1858,10 @@ class _CreateEditWorkItemDialogState extends ConsumerState<CreateEditWorkItemDia
                     if (v == null) return;
                     setState(() {
                       _targetClassRole = v;
-                      _selectedUserIds.clear();
-                      _selectedUsersMap.clear();
+                      if (widget.existingItem == null) {
+                        _selectedUserIds.clear();
+                        _selectedUsersMap.clear();
+                      }
                       _displayedUsers = [];
                       _isLoadingUsers = true;
                     });
@@ -1696,9 +1933,11 @@ class _CreateEditWorkItemDialogState extends ConsumerState<CreateEditWorkItemDia
                     _subjectController.clear();
                   }
 
-                  // Clear assignees so students/teachers from previous class aren't left selected
-                  _selectedUserIds.clear();
-                  _selectedUsersMap.clear();
+                  // Only reset auto-selected roster when creating new item; on Edit preserve existing tagged assignees so user can adjust freely
+                  if (widget.existingItem == null) {
+                    _selectedUserIds.clear();
+                    _selectedUsersMap.clear();
+                  }
                   _displayedUsers = [];
                   _isLoadingUsers = true;
                 });
@@ -1747,8 +1986,10 @@ class _CreateEditWorkItemDialogState extends ConsumerState<CreateEditWorkItemDia
                 setState(() {
                   _selectedSectionId = sec.id;
                   _selectedSectionName = sec.name;
-                  _selectedUserIds.clear();
-                  _selectedUsersMap.clear();
+                  if (widget.existingItem == null) {
+                    _selectedUserIds.clear();
+                    _selectedUsersMap.clear();
+                  }
                   _displayedUsers = [];
                   _isLoadingUsers = true;
                 });
@@ -1768,11 +2009,16 @@ class _CreateEditWorkItemDialogState extends ConsumerState<CreateEditWorkItemDia
         color: isDark ? const Color(0xFF13182C) : const Color(0xFFF8FAFC),
         borderRadius: const BorderRadius.vertical(bottom: Radius.circular(16)),
       ),
-      child: Row(
-        children: [
-          // Dynamic Summary Badge
-          Expanded(
-            child: Row(
+      child: SizedBox(
+        width: double.infinity,
+        child: Wrap(
+          alignment: WrapAlignment.spaceBetween,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          spacing: 12,
+          runSpacing: 10,
+          children: [
+            // Dynamic Summary Badge
+            Row(
               mainAxisSize: MainAxisSize.min,
               children: [
                 Icon(
@@ -1794,43 +2040,49 @@ class _CreateEditWorkItemDialogState extends ConsumerState<CreateEditWorkItemDia
                 ),
               ],
             ),
-          ),
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(),
-            child: Text(
-              'Cancel',
-              style: TextStyle(color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B)),
-            ),
-          ),
-          const SizedBox(width: 10),
-          ElevatedButton(
-            onPressed: _isSubmitting ? null : _submit,
-            style: ElevatedButton.styleFrom(
-              backgroundColor: const Color(0xFF2563EB),
-              foregroundColor: Colors.white,
-              padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 10),
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-              elevation: 2,
-            ),
-            child: _isSubmitting
-                ? const SizedBox(
-                    width: 18,
-                    height: 18,
-                    child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
-                  )
-                : Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Icon(widget.existingItem != null ? Icons.save_rounded : Icons.add_task_rounded, size: 16),
-                      const SizedBox(width: 6),
-                      Text(
-                        widget.existingItem != null ? 'Update Work Item' : 'Create Work Item',
-                        style: const TextStyle(fontWeight: FontWeight.w700),
-                      ),
-                    ],
+            Wrap(
+              spacing: 10,
+              runSpacing: 8,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                TextButton(
+                  onPressed: () => Navigator.of(context).pop(),
+                  child: Text(
+                    'Cancel',
+                    style: TextStyle(color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B)),
                   ),
-          ),
-        ],
+                ),
+                ElevatedButton(
+                  onPressed: _isSubmitting ? null : _submit,
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: const Color(0xFF2563EB),
+                    foregroundColor: Colors.white,
+                    padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 10),
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                    elevation: 2,
+                  ),
+                  child: _isSubmitting
+                      ? const SizedBox(
+                          width: 18,
+                          height: 18,
+                          child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
+                        )
+                      : Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(widget.existingItem != null ? Icons.save_rounded : Icons.add_task_rounded, size: 16),
+                            const SizedBox(width: 6),
+                            Text(
+                              widget.existingItem != null ? 'Update Work Item' : 'Create Work Item',
+                              style: const TextStyle(fontWeight: FontWeight.w700),
+                            ),
+                          ],
+                        ),
+                ),
+              ],
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -1842,12 +2094,14 @@ class _CreateEditWorkItemDialogState extends ConsumerState<CreateEditWorkItemDia
       children: [
         Icon(icon, size: 18, color: const Color(0xFF2563EB)),
         const SizedBox(width: 8),
-        Text(
-          title,
-          style: TextStyle(
-            fontSize: 14,
-            fontWeight: FontWeight.w700,
-            color: isDark ? Colors.white : const Color(0xFF0F172A),
+        Expanded(
+          child: Text(
+            title,
+            style: TextStyle(
+              fontSize: 14,
+              fontWeight: FontWeight.w700,
+              color: isDark ? Colors.white : const Color(0xFF0F172A),
+            ),
           ),
         ),
       ],
@@ -2037,6 +2291,60 @@ class _CreateEditWorkItemDialogState extends ConsumerState<CreateEditWorkItemDia
                 );
               }).toList(),
               onChanged: onChanged,
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildBoardDropdown(bool isDark) {
+    final providerBoards = ref.watch(workBoardsProvider);
+    final effectiveBoards = providerBoards.isNotEmpty
+        ? providerBoards
+        : (_availableBoards.isNotEmpty ? _availableBoards : WorkFilterHelper.cachedBoards);
+    if (effectiveBoards.isEmpty) {
+      return const SizedBox.shrink();
+    }
+    final hasMatch = effectiveBoards.any((b) => b.id == _selectedBoardId);
+    final effectiveValue = hasMatch ? _selectedBoardId : effectiveBoards.first.id;
+    _selectedBoardId ??= effectiveValue;
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        _buildLabel('Work Board (Lookup SSOT)', isDark),
+        const SizedBox(height: 6),
+        Container(
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(8),
+            border: Border.all(color: isDark ? const Color(0xFF1F293D) : const Color(0xFFCBD5E1)),
+          ),
+          child: DropdownButtonHideUnderline(
+            child: AppSearchableDropdown<String?>.fromMenuItems(
+              value: effectiveValue,
+              isExpanded: true,
+              dropdownColor: isDark ? const Color(0xFF13182C) : Colors.white,
+              items: effectiveBoards.map((b) {
+                return DropdownMenuItem<String?>(
+                  value: b.id,
+                  child: Row(
+                    children: [
+                      const Icon(Icons.dashboard_outlined, size: 15, color: Color(0xFF2563EB)),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Text(
+                          b.code.isNotEmpty ? '${b.name} (${b.code})' : b.name,
+                          style: TextStyle(fontSize: 12, color: isDark ? Colors.white : Colors.black),
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
+                    ],
+                  ),
+                );
+              }).toList(),
+              onChanged: (v) => setState(() => _selectedBoardId = v),
             ),
           ),
         ),

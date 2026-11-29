@@ -265,12 +265,18 @@ async def mark_attendance(request: dict, user=Depends(require_teacher), school_i
     if db_records:
         await sb.rpc("batch_upsert_attendance", {"p_records": db_records}).aexecute()
         
-        # Award XP for attending classes
+        # Award XP for attending classes via centralized XP Engine
         try:
             from app.services.supabase_client import award_xp
             for r in records:
                 if r.get("status") == "present":
-                    await award_xp(sb, school_id, r["student_id"], 10, "attendance", None, f"Attended class on {date}")
+                    await award_xp(
+                        sb, school_id, r["student_id"], None, "attendance", None,
+                        f"Attended class on {date}",
+                        idempotency_key=f"att:{date}:{r['student_id']}",
+                        rule_code="STU_ATTENDANCE",
+                        awarded_by=user.get("id"),
+                    )
         except Exception as e:
             print(f"Error awarding attendance XP: {str(e)}", flush=True)
         
@@ -646,13 +652,37 @@ async def grade_submission(request: dict, user=Depends(require_teacher), school_
         "graded_at": datetime.now().isoformat(),
     }).eq("id", sub_id).eq("school_id", school_id).aexecute()
 
-    # Award XP dynamically based on homework grade
+    # Award XP dynamically based on homework grade & teacher evaluation
     if marks is not None:
         try:
             from app.services.supabase_client import award_xp
-            xp_to_add = int((float(marks) / (float(max_marks) or 25.0)) * 50)
-            if xp_to_add > 0:
-                await award_xp(sb, school_id, submission["student_id"], xp_to_add, "homework", sub_id, f"Homework graded: {marks}/{max_marks} marks")
+            from app.services.xp_engine import award_xp_event
+            ratio = float(marks) / (float(max_marks) or 25.0)
+            await award_xp_event(
+                school_id=school_id,
+                recipient_id=submission["student_id"],
+                amount=None,
+                source_type="homework",
+                source_id=sub_id,
+                description=f"Homework graded: {marks}/{max_marks} marks",
+                rule_code="STU_HOMEWORK_GRADED",
+                percentage_ratio=ratio,
+                idempotency_key=f"hw_grade:{sub_id}",
+                awarded_by=user.get("id"),
+            )
+            await award_xp_event(
+                school_id=school_id,
+                recipient_id=user["id"],
+                amount=None,
+                source_type="teacher_evaluation",
+                source_id=sub_id,
+                description=f"Evaluated homework submission",
+                rule_code="TCH_EXAM_EVALUATION",
+                idempotency_key=f"tch_hw_eval:{sub_id}",
+                awarded_by=user.get("id"),
+            )
+            from app.services.supabase_client import check_and_award_achievements
+            await check_and_award_achievements(sb, school_id, submission["student_id"], "homework")
         except Exception as e:
             print(f"Error awarding homework XP: {str(e)}", flush=True)
 
@@ -968,19 +998,23 @@ async def create_exam(request: dict, user=Depends(require_exam_access), school_i
 
     # 1. Map subject name to subject_id if needed
     subject_id = request.get("subject_id")
-    subject_name = request.get("subject")
+    subject_name = request.get("subject_name") or request.get("subject")
     if not subject_id and subject_name:
-        class_val = target_classes[0] if (target_classes and len(target_classes) > 0) else None
-        subj_query = sb.table("subjects").select("id").eq("school_id", school_id).eq("name", subject_name)
-        if class_val:
-            subj_query = subj_query.eq("class", class_val)
-        subj_res = await subj_query.limit(1).maybe_single().aexecute()
-        if subj_res.data:
-            subject_id = subj_res.data["id"]
+        subj_acad = await sb.table("academic_subjects").select("id").eq("school_id", school_id).eq("name", subject_name).is_("deleted_at", "null").limit(1).maybe_single().aexecute()
+        if subj_acad.data:
+            subject_id = subj_acad.data["id"]
         else:
-            subj_res_fallback = await sb.table("subjects").select("id").eq("school_id", school_id).eq("name", subject_name).limit(1).maybe_single().aexecute()
-            if subj_res_fallback.data:
-                subject_id = subj_res_fallback.data["id"]
+            class_val = target_classes[0] if (target_classes and len(target_classes) > 0) else None
+            subj_query = sb.table("subjects").select("id").eq("school_id", school_id).eq("name", subject_name)
+            if class_val:
+                subj_query = subj_query.eq("class", class_val)
+            subj_res = await subj_query.limit(1).maybe_single().aexecute()
+            if subj_res.data:
+                subject_id = subj_res.data["id"]
+            else:
+                subj_res_fallback = await sb.table("subjects").select("id").eq("school_id", school_id).eq("name", subject_name).limit(1).maybe_single().aexecute()
+                if subj_res_fallback.data:
+                    subject_id = subj_res_fallback.data["id"]
 
     # Verify teacher is assigned to these target classes (only strictly checked for teacher role)
     if target_classes and user.get("role") == "teacher":
@@ -1047,20 +1081,34 @@ async def create_exam(request: dict, user=Depends(require_exam_access), school_i
             detail="Cannot schedule or publish an exam with 0 questions. Please add questions using the Paper Builder first."
         )
 
+    term_code_val = request.get("term_code")
+    if isinstance(term_code_val, str) and term_code_val.strip().upper() in ("", "NONE", "OPTIONAL"):
+        term_code_val = None
+    counts_toward_result = bool(request.get("counts_toward_result", True))
+    xp_reward = int(request.get("xp_reward") or (50 if not counts_toward_result else 0))
+
     exam = await sb.table("exams").insert({
         "school_id": school_id,
         "subject_id": subject_id,
+        "subject_name": subject_name or "General",
         "teacher_id": request.get("teacher_id") or user["id"],
         "title": request.get("title"),
         "exam_type": request.get("exam_type", "offline"),
+        "exam_mode": request.get("exam_mode", "offline"),
         "exam_category": request.get("exam_category") or request.get("exam_type", "Unit Test"),
+        "academic_session": request.get("academic_session", "2026-27"),
+        "term_code": term_code_val,
+        "counts_toward_result": counts_toward_result,
+        "xp_reward": xp_reward,
         "exam_date": exam_date,
         "start_time": start_time,
         "end_time": end_time,
         "duration_minutes": duration_minutes,
         "total_marks": int(request.get("total_marks") or 100),
+        "passing_marks": int(request.get("passing_marks") or 33),
         "venue": venue,
         "target_classes": target_classes,
+        "applicable_sections": request.get("applicable_sections") or [],
         "status": status_val,
         "instructions": request.get("instructions"),
         "syllabus": request.get("syllabus"),
@@ -1125,7 +1173,7 @@ async def teacher_gradebook(
         # Fetch exam submissions (published exams only)
         subs_query = sb.table("exam_submissions").select(
             "student_id, score, grade_letter, is_pass, graded_at, "
-            "exams(id, title, total_marks, exam_type, results_published_at, subject_id, subjects(name))"
+            "exams(id, title, total_marks, exam_type, results_published_at, subject_id, subject_name)"
         ).in_("student_id", [s["id"] for s in students])
         subs_data = (await subs_query.aexecute()).data or []
 
@@ -1169,8 +1217,7 @@ async def teacher_gradebook(
                 if exam_type != assessment_type:
                     continue
 
-            subj = exam.get("subjects") or {}
-            subj_name = subj.get("name") or "Unknown"
+            subj_name = exam.get("subject_name") or (exam.get("subjects") or {}).get("name") or "Unknown"
             marks = float(sub.get("score") or 0)
             total = float(exam.get("total_marks") or 100)
             pct = (marks / total * 100) if total > 0 else 0
@@ -2078,7 +2125,7 @@ async def teacher_get_exams(
 ):
     sb = get_supabase()
     await _auto_publish_scheduled_exams(sb, school_id)
-    query = sb.table("exams").select("*, subjects(name, class)").eq("school_id", school_id)
+    query = sb.table("exams").select("*").eq("school_id", school_id)
     if user.get("role") == "teacher":
         query = query.eq("teacher_id", user["id"])
     elif teacher_id:
@@ -2169,7 +2216,7 @@ async def teacher_get_exams(
 async def teacher_get_exam_details(exam_id: str, user=Depends(require_exam_access), school_id=Depends(require_school_id)):
     sb = get_supabase()
     await _auto_publish_scheduled_exams(sb, school_id)
-    exam_res = await sb.table("exams").select("*, subjects(name, class)").eq("id", exam_id).eq("school_id", school_id).maybe_single().aexecute()
+    exam_res = await sb.table("exams").select("*").eq("id", exam_id).eq("school_id", school_id).maybe_single().aexecute()
     exam = exam_res.data
     if not exam:
         raise HTTPException(status_code=404, detail="Exam not found")
@@ -3102,17 +3149,40 @@ async def teacher_grade_exam_submission(exam_id: str, submission_id: str, reques
 
     res = await sb.table("exam_submissions").update(update_data).eq("id", submission_id).eq("exam_id", exam_id).aexecute()
 
-    # Award XP dynamically based on exam score
+    # Award XP dynamically based on exam score & teacher evaluation
     if score is not None:
         try:
             sub_res = await sb.table("exam_submissions").select("student_id").eq("id", submission_id).maybe_single().aexecute()
             sub_data = sub_res.data or {}
             student_id = sub_data.get("student_id")
             if student_id:
-                from app.services.supabase_client import award_xp
-                xp_to_add = int((float(score) / (total_marks or 100.0)) * 150)
-                if xp_to_add > 0:
-                    await award_xp(sb, school_id, student_id, xp_to_add, "exam", submission_id, f"Exam graded: {score}/{total_marks} marks")
+                from app.services.xp_engine import award_xp_event
+                from app.services.supabase_client import check_and_award_achievements
+                ratio = float(score) / (total_marks or 100.0)
+                await award_xp_event(
+                    school_id=school_id,
+                    recipient_id=student_id,
+                    amount=None,
+                    source_type="exam",
+                    source_id=submission_id,
+                    description=f"Exam graded: {score}/{total_marks} marks",
+                    rule_code="STU_EXAM_GRADED",
+                    percentage_ratio=ratio,
+                    idempotency_key=f"exam_grade:{submission_id}",
+                    awarded_by=user.get("id"),
+                )
+                await award_xp_event(
+                    school_id=school_id,
+                    recipient_id=user["id"],
+                    amount=None,
+                    source_type="teacher_evaluation",
+                    source_id=submission_id,
+                    description=f"Evaluated exam submission",
+                    rule_code="TCH_EXAM_EVALUATION",
+                    idempotency_key=f"tch_exam_eval:{submission_id}",
+                    awarded_by=user.get("id"),
+                )
+                await check_and_award_achievements(sb, school_id, student_id, "exam")
         except Exception as e:
             print(f"Error awarding exam XP: {str(e)}", flush=True)
 
@@ -3127,12 +3197,12 @@ async def teacher_download_exam_pdf(
 ):
     sb = get_supabase()
     # 1. Fetch exam details
-    exam_res = await sb.table("exams").select("*, subjects(name)").eq("id", exam_id).eq("school_id", school_id).maybe_single().aexecute()
+    exam_res = await sb.table("exams").select("*").eq("id", exam_id).eq("school_id", school_id).maybe_single().aexecute()
     exam = exam_res.data
     if not exam:
         raise HTTPException(status_code=404, detail="Exam not found")
         
-    subject_name = exam.get("subjects", {}).get("name") if exam.get("subjects") else "General"
+    subject_name = exam.get("subject_name") or (exam.get("subjects") or {}).get("name") or "General"
     
     # 2. Fetch all questions
     q_res = await sb.table("exam_questions").select("*").eq("exam_id", exam_id).order("order_number").aexecute()
@@ -3801,16 +3871,29 @@ async def teacher_update_exam(
         raise HTTPException(status_code=403, detail="You do not have permission to modify this exam")
 
     allowed = {
-        "title", "exam_type", "exam_category", "exam_date", "start_time", "end_time", 
-        "duration_minutes", "total_marks", "venue", "target_classes", "status", 
-        "instructions", "syllabus", "subject_id",
-        "duration_minutes", "total_marks", "passing_marks", "venue", "target_classes", "applicable_sections", "status", 
-        "instructions", "syllabus", "subject_id", "academic_session", "exam_mode", "exam_purpose", "exam_code",
-        "negative_marking", "shuffle_questions", "shuffle_options", "allow_calculator", 
+        "title", "exam_type", "exam_category", "exam_date", "start_time", "end_time",
+        "duration_minutes", "total_marks", "passing_marks", "venue", "target_classes",
+        "applicable_sections", "status", "instructions", "syllabus", "subject_id", "subject_name",
+        "academic_session", "term_code", "counts_toward_result", "xp_reward",
+        "exam_mode", "exam_purpose", "exam_code",
+        "negative_marking", "shuffle_questions", "shuffle_options", "allow_calculator",
         "camera_required", "mic_required", "auto_submit_on_timer",
         "passcode", "target_students", "scope", "release_time"
     }
     update_data = {k: v for k, v in request.items() if k in allowed}
+
+    if "term_code" in update_data and isinstance(update_data["term_code"], str):
+        if update_data["term_code"].strip().upper() in ("", "NONE", "OPTIONAL"):
+            update_data["term_code"] = None
+
+    if "counts_toward_result" in update_data:
+        update_data["counts_toward_result"] = bool(update_data["counts_toward_result"])
+
+    if "xp_reward" in update_data and update_data["xp_reward"] is not None:
+        update_data["xp_reward"] = int(update_data["xp_reward"])
+
+    if "subject" in request and request.get("subject") and not update_data.get("subject_name"):
+        update_data["subject_name"] = request.get("subject")
 
     if "target_classes" in request:
         update_data["target_classes"] = request.get("target_classes") or []
@@ -3851,21 +3934,25 @@ async def teacher_update_exam(
         update_data["target_classes"] = [class_val]
 
     # translate subject name to subject_id
-    subject_name = request.get("subject")
+    subject_name = request.get("subject_name") or request.get("subject")
     if subject_name and not update_data.get("subject_id"):
-        target_classes = update_data.get("target_classes") or check_exam.data.get("target_classes")
-        class_val = target_classes[0] if (target_classes and len(target_classes) > 0) else None
-        
-        subj_query = sb.table("subjects").select("id").eq("school_id", school_id).eq("name", subject_name)
-        if class_val:
-            subj_query = subj_query.eq("class", class_val)
-        subj_res = await subj_query.limit(1).maybe_single().aexecute()
-        if subj_res.data:
-            update_data["subject_id"] = subj_res.data["id"]
+        subj_acad = await sb.table("academic_subjects").select("id").eq("school_id", school_id).eq("name", subject_name).is_("deleted_at", "null").limit(1).maybe_single().aexecute()
+        if subj_acad.data:
+            update_data["subject_id"] = subj_acad.data["id"]
         else:
-            subj_res_fallback = await sb.table("subjects").select("id").eq("school_id", school_id).eq("name", subject_name).limit(1).maybe_single().aexecute()
-            if subj_res_fallback.data:
-                update_data["subject_id"] = subj_res_fallback.data["id"]
+            target_classes = update_data.get("target_classes") or check_exam.data.get("target_classes")
+            class_val = target_classes[0] if (target_classes and len(target_classes) > 0) else None
+
+            subj_query = sb.table("subjects").select("id").eq("school_id", school_id).eq("name", subject_name)
+            if class_val:
+                subj_query = subj_query.eq("class", class_val)
+            subj_res = await subj_query.limit(1).maybe_single().aexecute()
+            if subj_res.data:
+                update_data["subject_id"] = subj_res.data["id"]
+            else:
+                subj_res_fallback = await sb.table("subjects").select("id").eq("school_id", school_id).eq("name", subject_name).limit(1).maybe_single().aexecute()
+                if subj_res_fallback.data:
+                    update_data["subject_id"] = subj_res_fallback.data["id"]
 
     # Verify teacher is assigned to these target classes on update
     if "target_classes" in update_data and update_data["target_classes"] and user.get("role") == "teacher":

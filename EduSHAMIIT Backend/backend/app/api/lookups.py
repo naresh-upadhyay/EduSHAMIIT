@@ -15,7 +15,7 @@ import psycopg2
 from psycopg2.extras import RealDictCursor
 
 from app.config import settings
-from app.middleware.auth import get_current_user, require_school_id
+from app.middleware.auth import get_current_user, require_bulk_admin, require_school_id
 
 logger = logging.getLogger(__name__)
 router = APIRouter()
@@ -143,6 +143,25 @@ async def get_lookup_by_code(
             res = rows[0]["result"]
             if not res.get("success"):
                 raise HTTPException(status_code=404, detail=res.get("error", "Lookup key not found"))
+            if str(key_code).strip().upper() == "WORK_BOARD" and isinstance(res.get("values"), list):
+                wb_rows = await exec_sql(
+                    """
+                    SELECT id, UPPER(TRIM(code)) AS code, LOWER(TRIM(name)) AS name, board_type
+                    FROM public.work_boards
+                    WHERE school_id = %s::UUID AND is_active = TRUE;
+                    """,
+                    (school_id,),
+                )
+                by_code = {r["code"]: r for r in wb_rows}
+                by_name = {r["name"]: r for r in wb_rows}
+                for item in res["values"]:
+                    if isinstance(item, dict):
+                        c = str(item.get("code") or "").strip().upper()
+                        l = str(item.get("label") or "").strip().lower()
+                        wb = by_code.get(c) or by_name.get(l)
+                        if wb:
+                            item["board_id"] = str(wb["id"])
+                            item["board_type"] = wb.get("board_type") or "KANBAN"
             return _serialize_datetime(res)
         raise HTTPException(status_code=404, detail="Lookup key not found")
     except HTTPException:
@@ -588,7 +607,7 @@ async def export_lookup_key(
 async def import_lookup_values(
     lookup_id: str,
     req: LookupImportRequest,
-    user=Depends(get_current_user),
+    user=Depends(require_bulk_admin),
     school_id=Depends(require_school_id),
 ):
     """Import values from raw CSV string or parsed array with validation & error report."""

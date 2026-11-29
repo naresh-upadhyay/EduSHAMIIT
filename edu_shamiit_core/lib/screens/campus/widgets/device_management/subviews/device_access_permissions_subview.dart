@@ -718,8 +718,9 @@ class _DeviceAccessPermissionsSubviewState
   }
 
   Future<void> _filterUsersFromBackend() async {
-    if (widget.apiBaseUrl != null && widget.apiBaseUrl!.contains('mock'))
+    if (widget.apiBaseUrl != null && widget.apiBaseUrl!.contains('mock')) {
       return;
+    }
     final headers = await _getHeaders();
     try {
       final queryParams = <String, String>{

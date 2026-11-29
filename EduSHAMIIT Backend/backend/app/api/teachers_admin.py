@@ -386,15 +386,14 @@ async def list_exams(
     school_id=Depends(require_school_id),
 ):
     sb = get_supabase()
-    query = sb.table("exams").select("*, subjects(name, class, icon), profiles!teacher_id(full_name)").eq("school_id", school_id)
+    query = sb.table("exams").select("*, profiles!teacher_id(full_name)").eq("school_id", school_id)
     if exam_type and exam_type.lower() != "all":
         query = query.eq("exam_type", exam_type)
     if teacher_id:
         query = query.eq("teacher_id", teacher_id)
     exams = (await query.order("start_time", ascending=False).aexecute()).data
     for e in exams:
-        subj = e.get("subjects") or {}
-        e["subject"] = subj.get("name", "Unknown")
+        e["subject"] = e.get("subject_name") or "Unknown"
         if not e.get("class"):
             e["class"] = subj.get("class", "Unknown")
         if not e.get("exam_date"):

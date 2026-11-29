@@ -1738,6 +1738,23 @@ async def generate_training_certificate(
         detail = res[0]["data"].get("message") if res and res[0].get("data") else "Failed to issue certificate."
         raise HTTPException(status_code=400, detail=detail)
 
+    try:
+        from app.services.xp_engine import award_xp_event
+        await award_xp_event(
+            school_id=school_id,
+            recipient_id=str(payload.employee_id),
+            amount=None,
+            source_type="hr_training",
+            source_id=str(payload.program_id),
+            description=f"Completed HR Training & earned certificate {payload.certificate_number or ''}".strip(),
+            rule_code="TCH_PD_COMPLETED",
+            requires_approval=False,
+            idempotency_key=f"hr_cert:{payload.program_id}:{payload.employee_id}",
+            awarded_by=user_id,
+        )
+    except Exception:
+        pass
+
     return res[0]["data"]
 
 

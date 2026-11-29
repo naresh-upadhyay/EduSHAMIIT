@@ -296,7 +296,7 @@ class _BookingDetailsDrawerState extends ConsumerState<BookingDetailsDrawer> {
                         style: TextStyle(fontSize: 13, color: textPrimary),
                         decoration: InputDecoration(
                           hintText: 'Add review comments or approval notes...',
-                          hintStyle: TextStyle(fontSize: 12, color: isDark ? const Color(0xFF64748B) : const Color(0xFF94A3B8)),
+                          hintStyle: TextStyle(fontSize: 12, color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B)),
                           filled: true,
                           fillColor: cardBg,
                           border: OutlineInputBorder(borderRadius: BorderRadius.circular(8), borderSide: BorderSide(color: drawerBorder)),

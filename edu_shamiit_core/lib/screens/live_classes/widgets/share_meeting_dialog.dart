@@ -1,7 +1,7 @@
-import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import '../models/live_class_models.dart';
+import '../utils/meeting_link_helper.dart';
 
 class ShareMeetingDialog extends StatelessWidget {
   final ActiveLiveSession session;
@@ -18,16 +18,6 @@ class ShareMeetingDialog extends StatelessWidget {
     );
   }
 
-  String _getBaseOrigin() {
-    if (kIsWeb) {
-      final origin = Uri.base.origin;
-      if (origin.isNotEmpty && !origin.contains('null')) {
-        return origin;
-      }
-    }
-    return 'http://localhost:60969';
-  }
-
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
@@ -37,9 +27,9 @@ class ShareMeetingDialog extends StatelessWidget {
     final border = isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0);
     final cardBg = isDark ? const Color(0xFF0F172A) : const Color(0xFFF8FAFC);
 
-    final roomCode = session.roomCode.isNotEmpty ? session.roomCode : '10A-MATH';
-    final origin = _getBaseOrigin();
-    final orgLink = '$origin/admin/live-classes?code=$roomCode';
+    final roomCode = session.roomCode.isNotEmpty ? session.roomCode : session.id;
+    final origin = MeetingLinkHelper.getWebOrigin();
+    final orgLink = MeetingLinkHelper.buildUniqueMeetingUrl(code: roomCode);
     final guestLink = '$origin/admin/live-classes?guest_code=$roomCode';
 
     final fullInviteText = '''

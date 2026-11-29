@@ -269,7 +269,7 @@ def get_student_tools(school_id: str) -> list:
         if not profile:
             return "Could not find your class."
 
-        exams = sb.table("exams").select("*, subjects(name, icon)").eq("school_id", school_id).contains("target_classes", f'["{profile["class"]}"]').gte("exam_date", datetime.now().date().isoformat()).order("exam_date").execute().data
+        exams = sb.table("exams").select("*").eq("school_id", school_id).contains("target_classes", f'["{profile["class"]}"]').gte("exam_date", datetime.now().date().isoformat()).order("exam_date").execute().data
 
         if not exams:
             return "No upcoming exams scheduled. Use this time to prepare! 📚"
@@ -277,7 +277,7 @@ def get_student_tools(school_id: str) -> list:
         buf = ["📝 Upcoming Exams:"]
         for ex in exams:
             subj = ex.get("subjects") or {}
-            buf.append(f"  {subj.get('icon', '📝')} {ex.get('title', 'Exam')} ({subj.get('name', 'Unknown')})")
+            buf.append(f"  {subj.get('icon', '📝')} {ex.get('title', 'Exam')} ({ex.get('subject_name') or subj.get('name', 'Unknown')})")
             buf.append(f"     📅 {ex.get('exam_date', '')} | ⏰ {ex.get('start_time', 'TBD')} | ⏱️ {ex.get('duration_minutes', 90)} min")
             buf.append(f"     📍 {ex.get('venue', 'TBD')} | 📊 Total Marks: {ex.get('total_marks', 100)}")
 
@@ -370,9 +370,9 @@ def get_student_tools(school_id: str) -> list:
         user_id = get_current_user_id()
         profile = sb.table("profiles").select("class").eq("id", user_id).single().execute().data
 
-        exams = sb.table("exams").select("title, exam_date, subjects(name)").eq("school_id", school_id).contains("target_classes", f'["{profile.get("class", "")}"]').gte("exam_date", datetime.now().date().isoformat()).order("exam_date").limit(5).execute().data
+        exams = sb.table("exams").select("title, exam_date, subject_name").eq("school_id", school_id).contains("target_classes", f'["{profile.get("class", "")}"]').gte("exam_date", datetime.now().date().isoformat()).order("exam_date").limit(5).execute().data
 
-        exam_info = "\n".join([f"- {e.get('title', '')} ({(e.get('subjects') or {}).get('name', '')}) on {e.get('exam_date', '')}" for e in exams]) if exams else "No upcoming exams found"
+        exam_info = "\n".join([f"- {e.get('title', '')} ({e.get('subject_name') or ''}) on {e.get('exam_date', '')}" for e in exams]) if exams else "No upcoming exams found"
 
         prompt = f"Create a practical study plan for a Class {profile.get('class', '')} student.\n\nUpcoming exams:\n{exam_info}\n\nWeak subjects: {weak_subjects if weak_subjects else 'Auto-detect from exam dates'}\n\nInclude: Daily schedule, subject prioritization, break times, revision strategies, quick tips. Keep it concise and actionable."
 

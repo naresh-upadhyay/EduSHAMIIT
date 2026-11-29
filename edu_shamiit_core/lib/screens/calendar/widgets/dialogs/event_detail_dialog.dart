@@ -8,6 +8,7 @@ import 'package:edu_shamiit_core/providers/auth_provider.dart';
 import 'package:edu_shamiit_core/services/api_service.dart';
 import '../../models/calendar_models.dart';
 import '../../providers/calendar_provider.dart';
+import '../../../live_classes/utils/meeting_link_helper.dart';
 
 class EventDetailDialog extends ConsumerStatefulWidget {
   final ScheduleModel schedule;
@@ -522,7 +523,7 @@ class _EventDetailDialogState extends ConsumerState<EventDetailDialog> {
                   ],
 
                   // Virtual Video Meeting
-                  if (s.virtualMeetingUrl != null) ...[
+                  if (s.virtualMeetingUrl != null || s.scheduleType.toLowerCase() == 'class') ...[
                     Container(
                       padding: const EdgeInsets.all(12),
                       decoration: BoxDecoration(
@@ -544,7 +545,18 @@ class _EventDetailDialogState extends ConsumerState<EventDetailDialog> {
                           const SizedBox(width: 8),
                           ElevatedButton(
                             onPressed: () async {
-                              final uri = Uri.parse(s.virtualMeetingUrl!);
+                              final rawUrl = s.virtualMeetingUrl;
+                              if (rawUrl == null ||
+                                  rawUrl.trim().isEmpty ||
+                                  MeetingLinkHelper.isInternalMeetingUrl(rawUrl)) {
+                                final meetingRef =
+                                    MeetingLinkHelper.extractMeetingRef(rawUrl) ?? s.id;
+                                final router = GoRouter.of(context);
+                                Navigator.of(context).pop();
+                                router.push(MeetingLinkHelper.buildMeetingRoutePath(meetingRef));
+                                return;
+                              }
+                              final uri = Uri.parse(rawUrl);
                               if (await canLaunchUrl(uri)) {
                                 await launchUrl(uri, mode: LaunchMode.externalApplication);
                               }

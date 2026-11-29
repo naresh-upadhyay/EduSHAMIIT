@@ -312,8 +312,8 @@ class LiveParticipant {
       name: json['name'] ?? '',
       role: json['role'] ?? 'Student',
       initials: json['initials'] ?? (json['name'] != null && json['name'].isNotEmpty ? json['name'].substring(0, 1) : 'U'),
-      micMuted: json['mic_muted'] ?? true,
-      camOff: json['cam_off'] ?? false,
+      micMuted: json['mic_muted'] ?? json['is_muted'] ?? true,
+      camOff: json['cam_off'] ?? (json['is_video_on'] != null ? !(json['is_video_on'] == true) : true),
       isSpeaking: json['is_speaking'] ?? false,
       color: json['color'] ?? '#2563EB',
     );
@@ -2113,6 +2113,8 @@ class WeeklyClassTrendDay {
 
 class MyClassItem {
   final String id;
+  final String? scheduleId;
+  final String? scheduledAt;
   final String classSection;
   final String? classId;
   final String? sectionId;
@@ -2141,6 +2143,8 @@ class MyClassItem {
 
   MyClassItem({
     required this.id,
+    this.scheduleId,
+    this.scheduledAt,
     required this.classSection,
     this.classId,
     this.sectionId,
@@ -2171,6 +2175,8 @@ class MyClassItem {
   factory MyClassItem.fromJson(Map<String, dynamic> json) {
     return MyClassItem(
       id: json['id'] ?? '',
+      scheduleId: json['schedule_id']?.toString(),
+      scheduledAt: json['scheduled_at']?.toString(),
       classSection: json['class_section'] ?? 'Class 10 - A',
       classId: json['class_id'],
       sectionId: json['section_id'],

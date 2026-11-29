@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:math';
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:intl/intl.dart';
 import 'package:image_picker/image_picker.dart';
@@ -12,15 +13,15 @@ import 'package:edu_shamiit_core/edu_shamiit_core.dart';
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'dart:html' as html;
 
-class FleetManagementScreen extends StatefulWidget {
+class FleetManagementScreen extends ConsumerStatefulWidget {
   final int initialTab;
   const FleetManagementScreen({super.key, this.initialTab = 0});
 
   @override
-  State<FleetManagementScreen> createState() => _FleetManagementScreenState();
+  ConsumerState<FleetManagementScreen> createState() => _FleetManagementScreenState();
 }
 
-class _FleetManagementScreenState extends State<FleetManagementScreen>
+class _FleetManagementScreenState extends ConsumerState<FleetManagementScreen>
     with SingleTickerProviderStateMixin {
   late TabController _tabController;
 
@@ -530,20 +531,48 @@ class _FleetManagementScreenState extends State<FleetManagementScreen>
     if (_tabController.index == 1) {
       title = 'Fleet Management';
       desc = 'Manage and monitor all vehicles in your fleet.';
+      final isBulkAdmin = ref.watch(isBulkAdminProvider);
       actions = Row(
         children: [
-          OutlinedButton.icon(
-            onPressed: () {},
-            icon: const Icon(Icons.file_download_outlined, size: 16),
-            label: const Text('Import Vehicles'),
-            style: OutlinedButton.styleFrom(
-              foregroundColor: _textPrimary,
-              side: BorderSide(color: _border),
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+          if (isBulkAdmin) ...[
+            OutlinedButton.icon(
+              onPressed: () {
+                showDialog(
+                  context: context,
+                  builder: (_) => BulkDataTransferDialog(
+                    title: 'Fleet Vehicles — Bulk Upload & Export',
+                    subtitle: 'Download templates, import fleet vehicles, or export vehicle roster tagged to your institute.',
+                    icon: Icons.directions_bus_rounded,
+                    accentColor: _accent,
+                    entities: const [
+                      BulkTransferEntityConfig(
+                        key: 'vehicles',
+                        label: 'Fleet Vehicles',
+                        templateEndpoint: '/transport/bulk/template',
+                        uploadEndpoint: '/transport/bulk-import/upload',
+                        exportEndpoint: '/transport/bulk/export',
+                        templateBaseFileName: 'transport_vehicles_template',
+                        exportBaseFileName: 'transport_vehicles_export',
+                        extraFormFields: {'entity': 'vehicles'},
+                        extraExportQuery: {'entity': 'vehicles'},
+                        sampleCsvText: 'Vehicle No,Bus Number,Registration No,Make Model,Year,Fuel Type,Seating Capacity,Chassis No,Engine No,Status\nKA01-EDU-1001,BUS-01,KA01AB1001,Tata Starbus Ultra,2024,Diesel,48,CHS1001,ENG1001,Active',
+                      ),
+                    ],
+                    onImportSuccess: () => _loadTabIfNeeded(1, forceReload: true),
+                  ),
+                );
+              },
+              icon: const Icon(Icons.cloud_upload_outlined, size: 16),
+              label: const Text('Import / Export Vehicles'),
+              style: OutlinedButton.styleFrom(
+                foregroundColor: _textPrimary,
+                side: BorderSide(color: _border),
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+              ),
             ),
-          ),
-          const SizedBox(width: 12),
+            const SizedBox(width: 12),
+          ],
           ElevatedButton.icon(
             onPressed: () => _showAddVehicleDialog(),
             icon: const Icon(Icons.add, size: 16),

@@ -1,7 +1,9 @@
 import 'package:edu_shamiit_core/widgets/dropdowns/dropdowns.dart';
+import 'package:edu_shamiit_core/widgets/bulk_data_transfer_dialog.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_fonts/google_fonts.dart';
+import '../../../providers/role_provider.dart';
 import '../../../utils/tab_url_sync.dart';
 import '../providers/hostel_provider.dart';
 
@@ -184,6 +186,59 @@ class HostelHeaderBar extends ConsumerWidget {
                       ),
                     ),
                     const SizedBox(width: 12),
+                    if (ref.watch(isBulkAdminProvider)) ...[
+                      OutlinedButton.icon(
+                        onPressed: () {
+                          showDialog(
+                            context: context,
+                            builder: (_) => BulkDataTransferDialog(
+                              title: 'Hostel Management — Bulk Upload & Export',
+                              subtitle: 'Download templates, import Hostel Buildings & Rooms, or export occupancy setup.',
+                              icon: Icons.apartment_rounded,
+                              accentColor: const Color(0xFF2563EB),
+                              entities: const [
+                                BulkTransferEntityConfig(
+                                  key: 'buildings',
+                                  label: 'Hostel Buildings',
+                                  templateEndpoint: '/hostel/bulk/template',
+                                  uploadEndpoint: '/hostel/bulk-import/upload',
+                                  exportEndpoint: '/hostel/bulk/export',
+                                  templateBaseFileName: 'hostel_buildings_template',
+                                  exportBaseFileName: 'hostel_buildings_export',
+                                  extraFormFields: {'entity': 'buildings'},
+                                  extraExportQuery: {'entity': 'buildings'},
+                                  sampleCsvText: 'Hostel Code,Hostel Name,Gender Policy,Building Type,Total Floors,Address,Description,Status\nHB1,Aryabhatta Boys Hostel,BOYS,Hostel,4,North Campus,Senior Boys Residence,OPERATIONAL',
+                                ),
+                                BulkTransferEntityConfig(
+                                  key: 'rooms',
+                                  label: 'Hostel Rooms',
+                                  templateEndpoint: '/hostel/bulk/template',
+                                  uploadEndpoint: '/hostel/bulk-import/upload',
+                                  exportEndpoint: '/hostel/bulk/export',
+                                  templateBaseFileName: 'hostel_rooms_template',
+                                  exportBaseFileName: 'hostel_rooms_export',
+                                  extraFormFields: {'entity': 'rooms'},
+                                  extraExportQuery: {'entity': 'rooms'},
+                                  sampleCsvText: 'Hostel Code,Floor Code,Floor Number,Room Number,Room Name,Room Type,Capacity,Monthly Fee,Gender Restriction,Status\nHB1,G,0,G-101,Room G-101,Double Sharing,2,6500,BOYS,AVAILABLE',
+                                ),
+                              ],
+                              onImportSuccess: () => notifier.refreshAll(),
+                            ),
+                          );
+                        },
+                        icon: const Icon(Icons.cloud_upload_outlined, size: 16, color: Color(0xFF4F46E5)),
+                        label: const Text(
+                          'Bulk Upload',
+                          style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600, color: Color(0xFF4F46E5)),
+                        ),
+                        style: OutlinedButton.styleFrom(
+                          side: const BorderSide(color: Color(0xFF4F46E5)),
+                          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                        ),
+                      ),
+                      const SizedBox(width: 10),
+                    ],
                     Container(
                       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
                       decoration: BoxDecoration(

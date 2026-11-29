@@ -1,7 +1,7 @@
-from fastapi import APIRouter, HTTPException, status, Depends, Request
-from fastapi.responses import JSONResponse
+from fastapi import APIRouter, HTTPException, status, Depends, Request, Query, UploadFile, File, Form
+from fastapi.responses import JSONResponse, StreamingResponse
 from pydantic import BaseModel, validator
-from typing import Optional, Dict, Any, List
+from typing import Optional, Dict, Any, List, Union
 from app.services.supabase_client import get_supabase
 from app.services.email_service import get_email_service
 from app.config import settings
@@ -19,7 +19,18 @@ import uuid
 import random
 import logging
 import re
-from app.middleware.auth import get_current_user
+import asyncio
+import psycopg2
+import psycopg2.extras
+from app.middleware.auth import get_current_user, require_bulk_admin, resolve_school_id
+from app.services.bulk_spreadsheet import (
+    build_csv_bytes,
+    build_xlsx_bytes,
+    get_field,
+    parse_tabular_bytes,
+    safe_date_str,
+    safe_int,
+)
 
 router = APIRouter()
 
@@ -2200,117 +2211,481 @@ async def assign_manager(
 
 
 # ──────────────────────────────────────────────────────────────
-# BULK IMPORT ENDPOINT
+# INSTITUTE CONTEXT, TEMPLATE, EXPORT & BULK IMPORT ENDPOINTS
 # ──────────────────────────────────────────────────────────────
 
+USER_TEMPLATE_HEADERS = [
+    "Full Name",
+    "Email",
+    "Phone",
+    "Password",
+    "Role",
+    "Class",
+    "Department",
+    "Designation",
+    "Roll Number",
+    "Employee ID",
+    "Admission Number",
+    "Gender",
+    "Date of Birth",
+    "Address",
+    "Status",
+]
+
+
+async def _exec_proc(sql: str, params: tuple = ()) -> Any:
+    """Execute a stored procedure / PostgreSQL function cleanly via psycopg2."""
+    def _run():
+        conn = psycopg2.connect(settings.DATABASE_URL, connect_timeout=8)
+        conn.set_client_encoding("UTF8")
+        try:
+            with conn.cursor(cursor_factory=psycopg2.extras.RealDictCursor) as cur:
+                cur.execute(sql, params)
+                row = cur.fetchone() if cur.description else None
+                conn.commit()
+                if not row:
+                    return None
+                return next(iter(row.values()))
+        except Exception:
+            conn.rollback()
+            raise
+        finally:
+            conn.close()
+
+    return await asyncio.to_thread(_run)
+
+
+@router.get("/my-institute", summary="Get currently logged-in user's institute details")
+async def get_my_institute(user=Depends(get_current_user)):
+    """Return the institute details associated with the currently logged-in user (or active X-School-Id)."""
+    try:
+        school_id = None
+        try:
+            school_id = resolve_school_id(user, fallback_default=None)
+        except HTTPException:
+            school_id = user.get("school_id")
+        if not school_id:
+            return {"success": True, "data": None}
+        ctx = await _exec_proc("SELECT public.fn_bulk_get_school_context(%s::UUID) AS result;", (school_id,))
+        return {"success": True, "data": (ctx or {}).get("data")}
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"Failed to load institute: {str(e)}")
+
+
+@router.get("/users/template", summary="Download User Bulk Upload Template (CSV / XLSX)")
+async def download_users_template(
+    format: str = Query("xlsx", pattern="^(csv|xlsx)$"),
+    user=Depends(require_bulk_admin),
+):
+    """Download editable CSV or Excel template for bulk user onboarding."""
+    sample_rows = [
+        ["Aarav Mehta", "aarav.mehta@institute.edu", "9876543210", "Welcome@123", "student", "10A", "Science", "Student", "101", "", "ADM-2026-101", "Male", "2010-05-14", "Sector 62, Noida", "Active"],
+        ["Priya Nair", "priya.nair@institute.edu", "9876501234", "Welcome@123", "teacher", "", "Teaching", "Senior Lecturer", "", "EMP-2026-011", "", "Female", "1989-11-22", "Indirapuram, Ghaziabad", "Active"],
+        ["Rohan Kulkarni", "rohan.k@institute.edu", "9811122233", "Welcome@123", "finance", "", "Finance & Accounts", "Accounts Officer", "", "EMP-2026-012", "", "Male", "1992-03-08", "South Extension, Delhi", "Active"],
+    ]
+    if format.lower() == "csv":
+        content = build_csv_bytes(USER_TEMPLATE_HEADERS, sample_rows)
+        return StreamingResponse(
+            iter([content]),
+            media_type="text/csv; charset=utf-8",
+            headers={"Content-Disposition": "attachment; filename=user_bulk_upload_template.csv"},
+        )
+
+    instructions = [
+        ["Field", "Required", "Accepted Values / Notes"],
+        ["Full Name", "Yes", "Full name of the student, teacher, or staff member"],
+        ["Email", "Yes", "Unique valid email address (used for login)"],
+        ["Phone", "No", "10-15 digit phone number"],
+        ["Password", "Yes", "Minimum 8 characters"],
+        ["Role", "No (defaults to selected role)", "student, teacher, parent, admin, principal, director, finance, hr, library, transport, hostel, security, support, driver, exam_ctrl"],
+        ["Class", "No", "For students, e.g., 10A, Grade 9, B.Tech CSE"],
+        ["Department", "No", "e.g., Science, Teaching, Finance, Human Resources"],
+        ["Designation", "No", "e.g., Senior Teacher, Accountant, Warden"],
+        ["Roll Number", "No", "Numeric roll number (students)"],
+        ["Employee ID", "No", "Unique employee code (staff)"],
+        ["Admission Number", "No", "Admission reference (students)"],
+        ["Gender", "No", "Male, Female, or Other"],
+        ["Date of Birth", "No", "YYYY-MM-DD (e.g., 2008-04-15)"],
+        ["Address", "No", "Residential address"],
+        ["Status", "No (defaults to Active)", "Active, Inactive, or Locked"],
+        ["Institute Tagging", "Automatic", "All uploaded users are automatically tagged to your logged-in Institute."],
+    ]
+    content = build_xlsx_bytes([
+        {"name": "Users_Template", "headers": USER_TEMPLATE_HEADERS, "rows": sample_rows},
+        {"name": "Instructions", "headers": instructions[0], "rows": instructions[1:]},
+    ])
+    return StreamingResponse(
+        iter([content]),
+        media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        headers={"Content-Disposition": "attachment; filename=user_bulk_upload_template.xlsx"},
+    )
+
+
+@router.get("/users/export", summary="Bulk Download Users (CSV / XLSX)")
+async def export_users(
+    format: str = Query("csv", pattern="^(csv|xlsx)$"),
+    q: Optional[str] = None,
+    role: Optional[str] = None,
+    school_id: Optional[str] = None,
+    status_filter: Optional[str] = Query(None, alias="status"),
+    department: Optional[str] = None,
+    ids: Optional[str] = None,
+    user=Depends(require_bulk_admin),
+):
+    """Export filtered or selected users as CSV or XLSX via stored procedure, strictly scoped by institute."""
+    try:
+        caller_role = str(user.get("role") or "").lower()
+        caller_school_id = resolve_school_id(user) if caller_role != "super_admin" else None
+        filter_sid = school_id.strip() if (caller_role == "super_admin" and school_id and school_id.strip() and school_id.lower() != "all") else None
+        id_list = [x.strip() for x in ids.split(",") if x.strip()] if ids else None
+
+        users = await _exec_proc(
+            "SELECT public.fn_bulk_export_users(%s, %s::UUID, %s::UUID, %s, %s, %s, %s, %s::TEXT[]) AS result;",
+            (caller_role, caller_school_id, filter_sid, role, q, status_filter, department, id_list),
+        ) or []
+
+        headers = [
+            "User ID", "Full Name", "Email", "Phone", "Role", "Institute",
+            "Class", "Department", "Designation", "Roll Number", "Employee ID",
+            "Admission Number", "Gender", "Status", "Created At"
+        ]
+        export_rows = [
+            [
+                u.get("user_id") or "",
+                u.get("full_name") or "",
+                u.get("email") or "",
+                u.get("phone") or "",
+                u.get("role") or "",
+                u.get("institute_name") or "",
+                u.get("class_name") or "",
+                u.get("department") or "",
+                u.get("designation") or "",
+                u.get("roll_number") if u.get("roll_number") is not None else "",
+                u.get("employee_id") or "",
+                u.get("admission_number") or "",
+                u.get("gender") or "",
+                u.get("status") or "Active",
+                u.get("created_at") or "",
+            ]
+            for u in users
+        ]
+
+        stamp = datetime.now().strftime("%Y%m%d_%H%M%S")
+        if format.lower() == "xlsx":
+            content = build_xlsx_bytes([{"name": "Users", "headers": headers, "rows": export_rows}])
+            return StreamingResponse(
+                iter([content]),
+                media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                headers={"Content-Disposition": f"attachment; filename=users_export_{stamp}.xlsx"},
+            )
+        content = build_csv_bytes(headers, export_rows)
+        return StreamingResponse(
+            iter([content]),
+            media_type="text/csv; charset=utf-8",
+            headers={"Content-Disposition": f"attachment; filename=users_export_{stamp}.csv"},
+        )
+    except HTTPException:
+        raise
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"Failed to export users: {str(e)}")
+
+
 class BulkImportUser(BaseModel):
-    full_name: str
-    email: str
+    full_name: str = ""
+    email: str = ""
     phone: Optional[str] = None
-    password: str
+    password: str = ""
+    role: Optional[str] = None
     class_name: Optional[str] = None
+    department: Optional[str] = None
+    designation: Optional[str] = None
+    roll_number: Optional[Union[int, str]] = None
+    employee_id: Optional[str] = None
+    admission_number: Optional[str] = None
+    gender: Optional[str] = None
+    date_of_birth: Optional[str] = None
+    address: Optional[str] = None
+    status: Optional[str] = "Active"
 
 
 class BulkImportRequest(BaseModel):
     school_id: Optional[str] = None
-    role: str
+    role: str = "student"
+    mode: str = "COMMIT"  # PREVIEW or COMMIT
     users: List[BulkImportUser]
+
+
+def _normalize_gender(val: Optional[str]) -> Optional[str]:
+    if not val or not str(val).strip():
+        return None
+    s = str(val).strip().lower()
+    if s in ("m", "male"):
+        return "Male"
+    if s in ("f", "female"):
+        return "Female"
+    if s in ("o", "other"):
+        return "Other"
+    return "__INVALID__"
+
+
+def _normalize_user_status(val: Optional[str]) -> str:
+    if not val or not str(val).strip():
+        return "Active"
+    s = str(val).strip().lower()
+    if s == "active":
+        return "Active"
+    if s == "inactive":
+        return "Inactive"
+    if s == "locked":
+        return "Locked"
+    return "__INVALID__"
+
+
+async def _execute_bulk_import_users_logic(
+    users_payload: List[Dict[str, Any]],
+    default_role: str,
+    requested_school_id: Optional[str],
+    mode: str,
+    caller_user: dict,
+) -> Dict[str, Any]:
+    caller_role = str(caller_user.get("role") or "").lower()
+    if caller_role not in ("super_admin", "admin"):
+        raise HTTPException(status_code=403, detail="Access denied: Only Institute Admin or Super Admin can perform bulk upload")
+
+    # Tag to logged-in user's institute by default; non-super_admin cannot cross-tag
+    target_school_id = resolve_school_id(caller_user, explicit_school_id=requested_school_id or None)
+    sb = get_supabase()
+
+    school_ctx = await _exec_proc("SELECT public.fn_bulk_get_school_context(%s::UUID) AS result;", (target_school_id,)) or {}
+    if not school_ctx.get("exists") or not school_ctx.get("data"):
+        raise HTTPException(status_code=400, detail="The target school/institute does not exist")
+    school_name = school_ctx["data"].get("name") or ""
+    if school_ctx.get("suspended"):
+        raise HTTPException(status_code=400, detail="Cannot import users: The selected school/institute is suspended")
+
+    if not users_payload:
+        raise HTTPException(status_code=400, detail="No user rows provided for import")
+
+    lookups = await _exec_proc("SELECT public.fn_bulk_get_user_import_lookups() AS result;") or {}
+    valid_roles_set = set(lookups.get("valid_roles") or []) or {
+        "super_admin", "admin", "teacher", "student", "parent", "director", "principal",
+        "finance", "hr", "transport", "library", "security", "sports", "support",
+        "driver", "hostel", "exam_ctrl",
+    }
+    existing_emails = set(lookups.get("existing_emails") or [])
+
+    seen_batch_emails = set()
+    valid_rows: List[Dict[str, Any]] = []
+    errors: List[Dict[str, Any]] = []
+    is_preview = str(mode or "COMMIT").upper() == "PREVIEW"
+
+    for idx, raw_u in enumerate(users_payload, start=1):
+        row_num = safe_int(raw_u.get("_row_number"), idx) or idx
+        full_name = get_field(raw_u, "full_name", "name", "student_name", "staff_name")
+        email = get_field(raw_u, "email", "email_address").lower()
+        phone = get_field(raw_u, "phone", "mobile", "contact") or None
+        password = get_field(raw_u, "password", "pass")
+        row_role = (get_field(raw_u, "role") or default_role or "student").strip().lower().replace(" ", "_")
+        class_name = get_field(raw_u, "class_name", "class", "grade") or None
+        department = get_field(raw_u, "department", "dept") or None
+        designation = get_field(raw_u, "designation", "title") or None
+        roll_raw = get_field(raw_u, "roll_number", "roll_no")
+        roll_num = safe_int(roll_raw) if roll_raw else None
+        employee_id = get_field(raw_u, "employee_id", "emp_id") or None
+        admission_number = get_field(raw_u, "admission_number", "adm_no") or None
+        gender_raw = get_field(raw_u, "gender")
+        gender = _normalize_gender(gender_raw) if gender_raw else None
+        dob_raw = get_field(raw_u, "date_of_birth", "dob")
+        dob = safe_date_str(dob_raw) if dob_raw else None
+        address = get_field(raw_u, "address") or None
+        status_norm = _normalize_user_status(get_field(raw_u, "status") or "Active")
+
+        row_errs = []
+        if not full_name:
+            row_errs.append("Full Name is required")
+        if not email or not re.match(r"^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$", email):
+            row_errs.append("Invalid email address format")
+        if not password or len(password) < 8:
+            row_errs.append("Password must be at least 8 characters long")
+        if valid_roles_set and row_role not in valid_roles_set:
+            row_errs.append(f"Unknown role '{row_role}'")
+        if row_role == "super_admin" and caller_role != "super_admin":
+            row_errs.append("Only Super Admin can import super_admin accounts")
+        if roll_raw and roll_num is None:
+            row_errs.append(f"Invalid Roll Number '{roll_raw}' (must be numeric)")
+        if gender == "__INVALID__":
+            row_errs.append(f"Invalid Gender '{gender_raw}' (use Male, Female, or Other)")
+        if dob_raw and dob is None:
+            row_errs.append(f"Invalid Date of Birth '{dob_raw}' (use YYYY-MM-DD)")
+        if status_norm == "__INVALID__":
+            row_errs.append(f"Invalid Status (use Active, Inactive, or Locked)")
+        if email and email in seen_batch_emails:
+            row_errs.append("Duplicate email inside uploaded file")
+        if email and email in existing_emails:
+            row_errs.append("Email already exists in system")
+
+        if row_errs:
+            errors.append({"row": row_num, "email": email or "(blank)", "identifier": email or full_name or f"Row {row_num}", "error": "; ".join(row_errs)})
+            continue
+
+        seen_batch_emails.add(email)
+        valid_rows.append({
+            "row": row_num,
+            "full_name": full_name,
+            "email": email,
+            "phone": phone,
+            "password": password,
+            "role": row_role,
+            "class_name": class_name,
+            "department": department,
+            "designation": designation,
+            "roll_number": roll_num,
+            "employee_id": employee_id,
+            "admission_number": admission_number,
+            "gender": gender,
+            "date_of_birth": dob,
+            "address": address,
+            "status": status_norm,
+            "school_id": target_school_id,
+            "school_name": school_name,
+        })
+
+    if is_preview:
+        return {
+            "success": True,
+            "mode": "PREVIEW",
+            "school_id": target_school_id,
+            "school_name": school_name,
+            "imported": len(valid_rows),
+            "failed": len(errors),
+            "summary": {
+                "total_rows": len(users_payload),
+                "valid_count": len(valid_rows),
+                "imported_count": 0,
+                "failed_count": len(errors),
+            },
+            "preview": [{k: v for k, v in r.items() if k != "password"} for r in valid_rows[:100]],
+            "errors": errors,
+        }
+
+    success_count = 0
+    for u in valid_rows:
+        created_auth_id = None
+        try:
+            auth_response = await sb.auth().admin_create_user({
+                "email": u["email"],
+                "password": u["password"],
+                "email_confirm": True,
+                "app_metadata": {"role": u["role"], "school_id": target_school_id},
+            })
+            created_auth_id = auth_response.user.id
+
+            role_lower = u["role"].lower()
+            if "student" in role_lower:
+                prefix = "STU"
+            elif "teacher" in role_lower:
+                prefix = "TEA"
+            elif "super" in role_lower:
+                prefix = "SUP"
+            elif "admin" in role_lower:
+                prefix = "ADM"
+            elif role_lower in ("principal", "director"):
+                prefix = "MGT"
+            else:
+                prefix = (role_lower[:3] or "USR").upper()
+            generated_user_id = f"{prefix}-{uuid.uuid4().hex[:6].upper()}"
+
+            await _exec_proc(
+                """
+                SELECT public.fn_bulk_create_user_profile(
+                    %s::UUID, %s::UUID, %s, %s, %s, %s, %s, %s, %s,
+                    %s::INTEGER, %s, %s, %s, %s::DATE, %s, %s, %s
+                ) AS result;
+                """,
+                (
+                    created_auth_id, target_school_id, generated_user_id, u["full_name"], u["email"], u["role"],
+                    u["class_name"], u["department"], u["designation"], u["roll_number"],
+                    u["employee_id"], u["admission_number"], u["gender"], u["date_of_birth"],
+                    u["address"], u["phone"], u["status"],
+                ),
+            )
+            success_count += 1
+        except Exception as e:
+            # Rollback GoTrue user if profile insertion failed
+            if created_auth_id:
+                try:
+                    admin_url = f"{settings.SUPABASE_URL}/auth/v1/admin/users/{created_auth_id}"
+                    headers = {
+                        "apikey": settings.SUPABASE_SERVICE_ROLE_KEY,
+                        "Authorization": f"Bearer {settings.SUPABASE_SERVICE_ROLE_KEY}",
+                    }
+                    async with httpx.AsyncClient() as client:
+                        await client.delete(admin_url, headers=headers, timeout=5.0)
+                except Exception:
+                    pass
+            errors.append({"row": u["row"], "email": u["email"], "identifier": u["email"], "error": str(e)})
+
+    return {
+        "success": True,
+        "mode": "COMMIT",
+        "school_id": target_school_id,
+        "school_name": school_name,
+        "imported": success_count,
+        "failed": len(errors),
+        "summary": {
+            "total_rows": len(users_payload),
+            "valid_count": len(valid_rows),
+            "imported_count": success_count,
+            "failed_count": len(errors),
+        },
+        "errors": errors,
+    }
+
+
+@router.post("/bulk-import/upload", summary="Bulk Import Users from CSV or Excel (.xlsx) file")
+async def bulk_import_users_file(
+    file: UploadFile = File(...),
+    mode: str = Form("PREVIEW"),
+    role: str = Form("student"),
+    school_id: Optional[str] = Form(None),
+    user=Depends(require_bulk_admin),
+):
+    """Upload a .csv or .xlsx file to validate (PREVIEW) or import (COMMIT) users tagged to logged-in institute."""
+    try:
+        raw_bytes = await file.read()
+        _, parsed_rows = parse_tabular_bytes(raw_bytes, file.filename or "users.csv")
+        return await _execute_bulk_import_users_logic(
+            users_payload=parsed_rows,
+            default_role=role,
+            requested_school_id=school_id,
+            mode=mode,
+            caller_user=user,
+        )
+    except ValueError as ve:
+        raise HTTPException(status_code=400, detail=str(ve))
+    except HTTPException:
+        raise
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"Failed to process file upload: {str(e)}")
 
 
 @router.post("/bulk-import",
     summary="Bulk Import Users",
-    description="Import a list of users under a specific role and school. Validates school presence and suspension."
+    description="Import a list of users tagged to the logged-in user's institute (or selected institute for super_admin)."
 )
 async def bulk_import_users(
     request: BulkImportRequest,
-    user=Depends(get_current_user)
+    user=Depends(require_bulk_admin)
 ):
     try:
-        # Verify permission (only super_admin or admin can import)
-        caller_role = user.get("role", "").lower()
-        if caller_role != "super_admin" and request.school_id != user.get("school_id"):
-            raise HTTPException(status_code=403, detail="Access denied: Cannot import users to another school")
-            
-        sb = get_supabase()
-        
-        # 1. Validation (suspension check)
-        is_superadmin = request.role.lower() == "super_admin"
-        if not is_superadmin:
-            if not request.school_id:
-                raise HTTPException(status_code=400, detail="School ID is required for non-superadmin users")
-            school_res = await sb.table("schools").select("subscription_status").eq("id", request.school_id).maybe_single().aexecute()
-            if not school_res.data:
-                raise HTTPException(status_code=400, detail="The specified school does not exist")
-            if school_res.data.get("subscription_status") == "suspended":
-                raise HTTPException(status_code=400, detail="Cannot import users: The selected school/institute is suspended")
-                
-        success_count = 0
-        errors = []
-        
-        for u in request.users:
-            try:
-                email = u.email.strip()
-                # Basic validation
-                if not email or "@" not in email:
-                    errors.append({"email": email, "error": "Invalid email address format"})
-                    continue
-                if len(u.password) < 8:
-                    errors.append({"email": email, "error": "Password must be at least 8 characters long"})
-                    continue
-                    
-                # Check existing email in profiles
-                existing = await sb.table("profiles").select("id").eq("email", email).maybe_single().aexecute()
-                if existing.data:
-                    errors.append({"email": email, "error": "Email already exists"})
-                    continue
-                    
-                # Create in auth
-                auth_response = await sb.auth().admin_create_user({
-                    "email": email,
-                    "password": u.password,
-                    "app_metadata": {
-                        "role": request.role
-                    }
-                })
-                
-                # Generate role-specific prefix
-                role_lower = request.role.lower()
-                if "student" in role_lower:
-                    prefix = "STU"
-                elif "teacher" in role_lower:
-                    prefix = "TEA"
-                elif "super" in role_lower:
-                    prefix = "SUP"
-                elif "admin" in role_lower:
-                    prefix = "ADM"
-                elif role_lower in ["principal", "director"]:
-                    prefix = "MGT"
-                else:
-                    prefix = role_lower[:3].upper()
-                generated_user_id = f"{prefix}-{uuid.uuid4().hex[:6].upper()}"
-                
-                # Insert profile
-                await sb.table("profiles").insert({
-                    "id": auth_response.user.id,
-                    "school_id": request.school_id if not is_superadmin else None,
-                    "user_id": generated_user_id,
-                    "full_name": u.full_name,
-                    "email": email,
-                    "role": request.role,
-                    "class": u.class_name,
-                    "phone": u.phone,
-                }).aexecute()
-                
-                success_count += 1
-            except Exception as e:
-                errors.append({"email": u.email, "error": str(e)})
-                
-        return {
-            "success": True,
-            "imported": success_count,
-            "failed": len(errors),
-            "errors": errors
-        }
+        users_dicts = [u.model_dump() if hasattr(u, "model_dump") else u.dict() for u in request.users]
+        return await _execute_bulk_import_users_logic(
+            users_payload=users_dicts,
+            default_role=request.role,
+            requested_school_id=request.school_id,
+            mode=request.mode,
+            caller_user=user,
+        )
     except HTTPException:
         raise
     except Exception as e:

@@ -603,44 +603,47 @@ def get_supabase() -> SupabaseClient:
     return _client
 
 
-async def award_xp(sb, school_id: str, student_id: str, amount: int, source_type: str, source_id: str = None, description: str = None):
+async def award_xp(
+    sb,
+    school_id: str,
+    student_id: str,
+    amount: int,
+    source_type: str,
+    source_id: str = None,
+    description: str = None,
+    idempotency_key: str = None,
+    rule_code: str = None,
+    awarded_by: str = None,
+):
     """
-    Awards (or deducts if amount is negative) XP points to a student,
-    inserts a record into xp_transactions, and updates the profiles table.
+    Awards (or deducts if amount is negative) XP points through the centralized XP Engine,
+    updating xp_transactions, recipient_xp_wallets, profiles.xp_points, levels, and notifications.
     """
     try:
-        # 1. Insert transaction record
-        tx_data = {
-            "school_id": school_id,
-            "student_id": student_id,
-            "amount": amount,
-            "source_type": source_type,
-            "source_id": source_id,
-            "description": description,
-        }
-        await sb.table("xp_transactions").insert(tx_data).aexecute()
-        
-        # 2. Update profiles.xp_points
-        prof_res = await sb.table("profiles").select("xp_points").eq("id", student_id).eq("school_id", school_id).maybe_single().aexecute()
-        prof = prof_res.data
-        current_xp = 0
-        if prof:
-            current_xp = prof.get("xp_points") or 0
-        
-        new_xp = max(0, current_xp + amount)
-        await sb.table("profiles").update({"xp_points": new_xp}).eq("id", student_id).eq("school_id", school_id).aexecute()
-        
-        # 3. Trigger automatic achievement checking! (Only if it's a positive XP award)
-        if amount > 0:
+        from app.services.xp_engine import award_xp_event
+        res = await award_xp_event(
+            school_id=school_id,
+            recipient_id=student_id,
+            amount=amount,
+            source_type=source_type,
+            source_id=source_id,
+            description=description,
+            idempotency_key=idempotency_key,
+            rule_code=rule_code,
+            awarded_by=awarded_by,
+        )
+        if not res.get("success") and not res.get("skipped"):
+            return False
+
+        if amount and amount > 0:
             await check_and_award_achievements(sb, school_id, student_id, source_type)
 
-        # 4. Invalidate achievements cache
         try:
             from app.cache.redis_client import invalidate_student_achievements
             await invalidate_student_achievements(school_id, student_id)
         except Exception:
             pass
-        
+
         return True
     except Exception as e:
         print(f"Error awarding XP: {str(e)}", flush=True)

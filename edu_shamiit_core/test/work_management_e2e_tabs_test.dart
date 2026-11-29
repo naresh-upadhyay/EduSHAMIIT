@@ -127,13 +127,14 @@ void main() {
       expect(find.text('Backlog'), findsOneWidget);
       expect(find.text('Sprints'), findsOneWidget);
 
-      // Verify Board Tab Sub-filters Bar
+      // Verify Board Tab Sub-filters Bar (No 'View' dropdown; Search Bar always visible + 'More Filters')
+      expect(find.text('Search work items, #ID, label...'), findsOneWidget);
       expect(find.text('Board: '), findsOneWidget);
-      expect(find.text('Institute Work Board'), findsWidgets);
-      expect(find.text('View: '), findsOneWidget);
+      expect(find.text('All Boards'), findsWidgets);
+      expect(find.text('View: '), findsNothing);
       expect(find.text('Sprint: '), findsOneWidget);
       expect(find.text('Group by: '), findsOneWidget);
-      expect(find.text('Filters'), findsOneWidget);
+      expect(find.text('More Filters'), findsOneWidget);
 
       // Verify 4 Kanban Columns
       expect(find.text('New'), findsWidgets);
@@ -213,8 +214,9 @@ void main() {
       expect(find.textContaining('EP-001'), findsWidgets);
       expect(find.textContaining('Campus Digitalization'), findsWidgets);
 
-      // Verify Backlog Action Bar
-      expect(find.text('Search in backlog...'), findsOneWidget);
+      // Verify Backlog Action Bar & Primary Search Bar
+      expect(find.text('Search epics, stories, #ID...'), findsOneWidget);
+      expect(find.text('More Filters'), findsOneWidget);
       expect(find.text('Add Work Item'), findsWidgets);
       expect(find.text('Reorder'), findsOneWidget);
       expect(find.text('Bulk Actions'), findsOneWidget);
@@ -391,7 +393,7 @@ void main() {
       expect(find.text('Total Capacity'), findsWidgets);
       expect(find.text('Planned Work'), findsWidgets);
       expect(find.text('Remaining'), findsWidgets);
-      expect(find.text('Capacity vs Workload (Daily)'), findsOneWidget);
+      expect(find.text('More Filters'), findsWidgets);
       expect(find.text('Team Member Capacity & Workload (7)'), findsOneWidget);
 
       // 6. Switch to Team
@@ -401,7 +403,10 @@ void main() {
       expect(find.text('Total Teams'), findsWidgets);
       expect(find.text('Total Members'), findsWidgets);
 
-      // 7. Switch to Retrospective
+      // 7. Switch back to Sprints -> Retrospective
+      await tester.tap(find.text('Sprints'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 200));
       await tester.tap(find.text('Retrospective'));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 200));

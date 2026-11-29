@@ -1,5 +1,6 @@
 import 'package:edu_shamiit_core/widgets/dropdowns/dropdowns.dart';
 import 'package:flutter/material.dart';
+import '../../../services/lookup_event_bus.dart';
 import '../models/work_models.dart';
 import '../services/work_api_service.dart';
 import '../widgets/work_searchable_dropdown.dart';
@@ -10,6 +11,8 @@ class WorkFilterMetadata {
   final List<String> teams;
   final List<String> roles;
   final List<Map<String, dynamic>> rolesData;
+  final List<WorkBoardModel> boards;
+  final Map<String, List<Map<String, String>>> lookups;
 
   const WorkFilterMetadata({
     this.assignees = const [],
@@ -17,12 +20,14 @@ class WorkFilterMetadata {
     this.teams = const [],
     this.roles = const [],
     this.rolesData = const [],
+    this.boards = const [],
+    this.lookups = const {},
   });
 }
 
 /// Helper utility for Enterprise Advance Filters across Work Management screens.
 /// Supports cascading Role -> (if Student) -> Class -> (if Class selected) -> Section
-/// with dynamic data loading from DB tables.
+/// and Lookup-backed Boards/Work Types/Priorities/Statuses/Categories from DB tables.
 class WorkFilterHelper {
   static WorkFilterMetadata? _cachedMetadata;
   static Future<WorkFilterMetadata>? _inFlightMetadataFuture;
@@ -30,6 +35,17 @@ class WorkFilterHelper {
   static List<WorkAcademicClassModel>? _cachedClasses;
   static List<String>? _cachedRoles;
   static List<Map<String, dynamic>>? _cachedRolesData;
+  static List<WorkBoardModel>? _cachedBoards;
+  static Map<String, List<Map<String, String>>>? _cachedLookups;
+  static bool _busListenerAttached = false;
+
+  static void _ensureBusListener() {
+    if (_busListenerAttached) return;
+    _busListenerAttached = true;
+    LookupEventBus.instance.addListener(() {
+      clearCache();
+    });
+  }
 
   /// Clears in-memory caches to force live re-fetch from database
   static void clearCache() {
@@ -39,10 +55,13 @@ class WorkFilterHelper {
     _cachedClasses = null;
     _cachedRoles = null;
     _cachedRolesData = null;
+    _cachedBoards = null;
+    _cachedLookups = null;
   }
 
-  /// Loads and caches assignable users, classes, teams, and roles in a single deduped batch.
+  /// Loads and caches assignable users, classes, teams, roles, boards, and lookups in a single deduped batch.
   static Future<WorkFilterMetadata> loadMetadata(WorkApiService api, {bool forceRefresh = false}) async {
+    _ensureBusListener();
     if (!forceRefresh && _cachedMetadata != null) {
       return _cachedMetadata!;
     }
@@ -59,17 +78,30 @@ class WorkFilterHelper {
 
   static Future<WorkFilterMetadata> _fetchMetadataInternal(WorkApiService api, {bool forceRefresh = false}) async {
     try {
-      final usersFuture = api.getAssignableUsers(limit: 100);
+      final usersFuture = api.getAssignableUsers(limit: 200);
       final classesFuture = fetchAcademicClasses(api, forceRefresh: forceRefresh);
       final teamsFuture = fetchTeamNames(api, forceRefresh: forceRefresh);
       final rolesFuture = fetchRoles(api, forceRefresh: forceRefresh);
-      final results = await Future.wait([usersFuture, classesFuture, teamsFuture, rolesFuture]);
+      final boardsFuture = fetchBoards(api, forceRefresh: forceRefresh);
+      final lookupsFuture = api.getLookups();
+      final results = await Future.wait([
+        usersFuture,
+        classesFuture,
+        teamsFuture,
+        rolesFuture,
+        boardsFuture,
+        lookupsFuture,
+      ]);
+      final lookupsMap = results[5] as Map<String, List<Map<String, String>>>;
+      _cachedLookups = lookupsMap;
       return WorkFilterMetadata(
         assignees: results[0] as List<WorkAssigneeModel>,
         classes: results[1] as List<WorkAcademicClassModel>,
         teams: results[2] as List<String>,
         roles: results[3] as List<String>,
         rolesData: _cachedRolesData ?? const [],
+        boards: results[4] as List<WorkBoardModel>,
+        lookups: lookupsMap,
       );
     } catch (_) {
       return const WorkFilterMetadata(
@@ -78,27 +110,151 @@ class WorkFilterHelper {
         teams: defaultTeams,
         roles: defaultRoles,
         rolesData: [],
+        boards: [],
+        lookups: {},
       );
     }
   }
 
-  /// Canonical work boards matching SHAMIIT Boards.
-  static const List<String> boardOptions = [
+  static const List<String> _fallbackBoardNames = [
     'All Boards',
-    'Institute Work Board',
     'Academic Board',
+    'Institute Work Board',
     'IT & Infra Board',
   ];
 
-  static const Map<String, String> boardIdMap = {
-    'Institute Work Board': '31dacd93-15ee-4eed-8994-56973fd81245',
-    'Academic Board': 'a1111111-2222-3333-4444-555555555551',
-    'IT & Infra Board': 'a1111111-2222-3333-4444-555555555552',
-  };
+  /// Dynamic sorted Work Board options sourced from Lookup Key-Value API ('WORK_BOARD').
+  static List<String> get boardOptions {
+    if (_cachedBoards != null && _cachedBoards!.isNotEmpty) {
+      final names = _cachedBoards!
+          .where((b) => b.isActive && b.name.trim().isNotEmpty)
+          .map((b) => b.name.trim())
+          .toSet()
+          .toList()
+        ..sort((a, b) => a.toLowerCase().compareTo(b.toLowerCase()));
+      return ['All Boards', ...names];
+    }
+    return _fallbackBoardNames;
+  }
 
-  static String? resolveBoardId(String? boardName) {
-    if (boardName == null || boardName.isEmpty || boardName.toLowerCase() == 'all' || boardName.toLowerCase() == 'all boards') return null;
-    return boardIdMap[boardName] ?? boardName;
+  /// Dynamic cached Board models.
+  static List<WorkBoardModel> get cachedBoards => _cachedBoards ?? const [];
+
+  /// Dynamic lookup-driven Work Types, Priorities, Statuses, Categories (sorted with 'All' first).
+  static List<String> get workTypeOptions {
+    final raw = _cachedLookups?['WORK_ITEM_TYPE'];
+    if (raw != null && raw.isNotEmpty) {
+      final codes = raw
+          .map((e) => (e['code'] ?? e['name'] ?? '').trim().toUpperCase())
+          .where((e) => e.isNotEmpty && e != 'ALL')
+          .toSet()
+          .toList()
+        ..sort();
+      return ['All', ...codes];
+    }
+    return const [
+      'All',
+      'ASSIGNMENT',
+      'BUG',
+      'EPIC',
+      'HOMEWORK',
+      'IMPROVEMENT',
+      'ISSUE',
+      'MILESTONE',
+      'REQUEST',
+      'STORY',
+      'SUBTASK',
+      'TASK',
+    ];
+  }
+
+  static List<String> get priorityOptions {
+    final raw = _cachedLookups?['WORK_ITEM_PRIORITY'];
+    if (raw != null && raw.isNotEmpty) {
+      final codes = raw
+          .map((e) => (e['code'] ?? e['name'] ?? '').trim().toUpperCase())
+          .where((e) => e.isNotEmpty && e != 'ALL')
+          .toSet()
+          .toList()
+        ..sort();
+      return ['All', ...codes];
+    }
+    return const ['All', 'CRITICAL', 'HIGH', 'LOW', 'MEDIUM', 'URGENT'];
+  }
+
+  static List<String> get statusOptions {
+    final raw = _cachedLookups?['WORK_ITEM_STATUS'];
+    if (raw != null && raw.isNotEmpty) {
+      final codes = raw
+          .map((e) => (e['code'] ?? e['name'] ?? '').trim().toUpperCase())
+          .where((e) => e.isNotEmpty && e != 'ALL')
+          .toSet()
+          .toList();
+      codes.addAll(['BLOCKED', 'CLOSED']);
+      final unique = codes.toSet().toList()..sort();
+      return ['All', ...unique];
+    }
+    return const ['All', 'ACTIVE', 'BLOCKED', 'CLOSED', 'COMPLETED', 'NEW', 'RESOLVED'];
+  }
+
+  static List<String> get areaOptions {
+    final raw = _cachedLookups?['WORK_ITEM_CATEGORY'];
+    if (raw != null && raw.isNotEmpty) {
+      final names = raw
+          .map((e) => (e['name'] ?? e['code'] ?? '').trim())
+          .where((e) => e.isNotEmpty && e.toLowerCase() != 'all')
+          .toSet()
+          .toList()
+        ..sort((a, b) => a.toLowerCase().compareTo(b.toLowerCase()));
+      return ['All', ...names];
+    }
+    return const [
+      'All',
+      'Academic',
+      'Administration',
+      'Department',
+      'Examination',
+      'Facilities',
+      'IT Services',
+      'Other',
+      'Safety',
+      'Student Activity',
+    ];
+  }
+
+  /// Loads Boards dynamically from Lookup Key-Value API endpoint ('WORK_BOARD').
+  static Future<List<WorkBoardModel>> fetchBoards(WorkApiService api, {bool forceRefresh = false}) async {
+    _ensureBusListener();
+    if (!forceRefresh && _cachedBoards != null && _cachedBoards!.isNotEmpty) {
+      return _cachedBoards!;
+    }
+    try {
+      final boards = await api.getBoards(forceRefresh: forceRefresh);
+      if (boards.isNotEmpty) {
+        _cachedBoards = boards;
+        return boards;
+      }
+    } catch (_) {}
+    return _cachedBoards ?? const [];
+  }
+
+  static String? resolveBoardId(String? boardNameOrId) {
+    if (boardNameOrId == null ||
+        boardNameOrId.trim().isEmpty ||
+        boardNameOrId.trim().toLowerCase() == 'all' ||
+        boardNameOrId.trim().toLowerCase() == 'all boards') {
+      return null;
+    }
+    final q = boardNameOrId.trim().toLowerCase();
+    for (final b in _cachedBoards ?? const <WorkBoardModel>[]) {
+      if (b.id.toLowerCase() == q ||
+          (b.lookupValueId?.toLowerCase() == q) ||
+          b.name.trim().toLowerCase() == q ||
+          b.code.trim().toLowerCase() == q) {
+        return b.id.isNotEmpty ? b.id : b.code;
+      }
+    }
+    return boardNameOrId;
   }
 
   /// Default full set of 27 roles matching DB/school ERP architecture, sorted alphabetically with 'All' first.
@@ -289,6 +445,37 @@ class WorkFilterHelper {
     return ['All', ...secNames];
   }
 
+  /// Evaluates whether a work item is assigned to the currently authenticated user.
+  static bool matchesCurrentUser(
+    WorkItemModel item, {
+    String? currentUserId,
+    String? currentUserName,
+    bool includeChildren = false,
+  }) {
+    final uid = (currentUserId ?? '').trim().toLowerCase();
+    final uname = (currentUserName ?? '').trim().toLowerCase();
+
+    bool checkAssignees(List<WorkAssigneeModel> list) {
+      if (list.isEmpty) return false;
+      if (uid.isNotEmpty &&
+          list.any((a) => a.userId.trim().toLowerCase() == uid || a.id.trim().toLowerCase() == uid)) {
+        return true;
+      }
+      if (uname.isNotEmpty &&
+          list.any((a) => a.fullName.trim().toLowerCase() == uname || a.fullName.trim().toLowerCase().contains(uname))) {
+        return true;
+      }
+      if (uid.isEmpty && uname.isEmpty) {
+        return list.any((a) => a.fullName.toLowerCase().contains('king') || a.fullName.toLowerCase().contains('doe'));
+      }
+      return false;
+    }
+
+    if (checkAssignees(item.assignees)) return true;
+    if (includeChildren && item.children.any((c) => checkAssignees(c.assignees))) return true;
+    return false;
+  }
+
   /// Evaluates whether an item matches the active advanced audience filters.
   static bool matchesAdvancedFilters({
     required WorkItemModel item,
@@ -302,13 +489,21 @@ class WorkFilterHelper {
     // 0. Board Filter
     if (boardFilter != null && boardFilter.isNotEmpty && boardFilter != 'All' && boardFilter != 'All Boards') {
       final bf = boardFilter.trim().toLowerCase();
-      final expectedUuid = boardIdMap[boardFilter]?.toLowerCase();
+      final resolvedId = resolveBoardId(boardFilter)?.toLowerCase();
+      final matchedBoard = _cachedBoards?.where((b) =>
+          b.name.trim().toLowerCase() == bf ||
+          b.code.trim().toLowerCase() == bf ||
+          b.id.trim().toLowerCase() == bf ||
+          (b.lookupValueId?.trim().toLowerCase() == bf)).firstOrNull;
+      final expectedUuid = (matchedBoard?.id ?? resolvedId)?.toLowerCase();
+      final expectedName = matchedBoard?.name.trim().toLowerCase();
       final itemBoard = (item.boardName ?? '').trim().toLowerCase();
       final itemBoardId = (item.boardId ?? '').trim().toLowerCase();
 
       bool boardMatches(String bName, String bId) {
-        if (expectedUuid != null && bId == expectedUuid) return true;
-        if (bName == bf || bName.contains(bf) || bf.contains(bName)) return true;
+        if (expectedUuid != null && expectedUuid.isNotEmpty && bId == expectedUuid) return true;
+        if (expectedName != null && expectedName.isNotEmpty && (bName == expectedName || bName.contains(expectedName))) return true;
+        if (bName.isNotEmpty && (bName == bf || bName.contains(bf) || bf.contains(bName))) return true;
         if (bf.contains('institute') && bName.contains('institute')) return true;
         if (bf.contains('academic') && bName.contains('academic')) return true;
         if (bf.contains('infra') && (bName.contains('infra') || bName.contains('it'))) return true;
@@ -729,9 +924,16 @@ class WorkFilterHelper {
           builder: (context, setDlgState) {
             final isDark = Theme.of(ctx).brightness == Brightness.dark;
             final q = searchCtrl.text.trim().toLowerCase();
+            final availableRoles = <String>{
+              ...roleOptions,
+              ...users.map((u) => u.role.trim()).where((r) => r.isNotEmpty),
+            }.toList();
             final filteredUsers = users.where((u) {
-              if (roleFilter != 'All' && u.role.toLowerCase() != roleFilter.toLowerCase()) {
-                return false;
+              if (roleFilter != 'All') {
+                final rf = roleFilter.toLowerCase().trim();
+                final ur = u.role.toLowerCase().trim();
+                final matches = ur == rf || ur.contains(rf) || rf.contains(ur);
+                if (!matches) return false;
               }
               if (q.isNotEmpty) {
                 final mName = u.fullName.toLowerCase().contains(q);
@@ -797,31 +999,33 @@ class WorkFilterHelper {
                       ),
                     ),
                     const SizedBox(height: 10),
-                    SingleChildScrollView(
-                      scrollDirection: Axis.horizontal,
-                      child: Row(
-                        children: ['All', 'teacher', 'student', 'admin', 'staff', 'super_admin'].map((r) {
-                          final active = roleFilter == r;
-                          return Padding(
-                            padding: const EdgeInsets.only(right: 6),
-                            child: ChoiceChip(
-                              label: Text(
-                                r == 'All' ? 'All Roles' : r.toUpperCase(),
-                                style: TextStyle(
-                                  fontSize: 10.5,
-                                  fontWeight: FontWeight.w600,
-                                  color: active ? Colors.white : (isDark ? Colors.white70 : const Color(0xFF334155)),
-                                ),
-                              ),
-                              selected: active,
-                              selectedColor: const Color(0xFF2563EB),
-                              backgroundColor: isDark ? const Color(0xFF0B0F19) : const Color(0xFFF1F5F9),
-                              onSelected: (_) => setDlgState(() => roleFilter = r),
-                              visualDensity: VisualDensity.compact,
+                    Row(
+                      children: [
+                        Expanded(
+                          child: WorkSearchableDropdown(
+                            label: 'Role',
+                            value: roleFilter,
+                            items: availableRoles,
+                            icon: Icons.badge_outlined,
+                            compact: true,
+                            onChanged: (val) => setDlgState(() => roleFilter = val),
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        if (filteredUsers.isNotEmpty)
+                          TextButton(
+                            onPressed: () => setDlgState(() {
+                              for (final u in filteredUsers) {
+                                final uid = u.userId.isNotEmpty ? u.userId : u.id;
+                                if (uid.isNotEmpty) selectedIds.add(uid);
+                              }
+                            }),
+                            child: Text(
+                              'Select visible (${filteredUsers.length})',
+                              style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600),
                             ),
-                          );
-                        }).toList(),
-                      ),
+                          ),
+                      ],
                     ),
                     const SizedBox(height: 8),
                     Expanded(

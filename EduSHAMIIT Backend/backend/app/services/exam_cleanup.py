@@ -127,6 +127,7 @@ async def auto_submit_expired_exams():
 
                         await sb.table("exam_submissions").update({
                             "status": submission_status,
+                            "submission_type": "auto_expired",
                             "score": total_score if not has_subjective else None,
                             "submitted_at": now_iso,
                             "graded_at": now_iso if not has_subjective else None,
@@ -137,6 +138,7 @@ async def auto_submit_expired_exams():
                         "student_id": student_id,
                         "school_id": exam.get("school_id"),
                         "answers": {},
+                        "submission_type": "auto_expired",
                         "score": 0 if not has_subjective else None,
                         "status": submission_status,
                         "submitted_at": now_iso,

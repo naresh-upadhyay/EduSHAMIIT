@@ -863,7 +863,13 @@ class HostelNotifier extends StateNotifier<HostelState> {
   }
 
   void selectTab(int index) {
-    state = state.copyWith(activeTab: index);
+    state = state.copyWith(
+      activeTab: index,
+      isLeaveDrawerOpen: index == 5 ? false : state.isLeaveDrawerOpen,
+      clearSelectedLeaveRequest: index == 5,
+      isComplaintDrawerOpen: index == 6 ? false : state.isComplaintDrawerOpen,
+      clearSelectedComplaint: index == 6,
+    );
     if (index == 0) {
       loadOverviewData();
     } else if (index == 1) {
@@ -2822,6 +2828,7 @@ class HostelNotifier extends StateNotifier<HostelState> {
     state = state.copyWith(
       selectedLeaveRequest: req,
       isLeaveDrawerOpen: req != null,
+      clearSelectedLeaveRequest: req == null,
     );
     if (req != null) {
       refreshSelectedLeaveRequest(req.id);
@@ -3359,31 +3366,19 @@ class HostelNotifier extends StateNotifier<HostelState> {
       final records = listMap['records'] as List<HostelComplaintItem>;
       final pagination = listMap['pagination'] as ComplaintPagination;
 
-      String? autoSelectId = state.selectedComplaintId;
-      if (autoSelectId == null || !records.any((r) => r.id == autoSelectId)) {
-        if (records.isNotEmpty) {
-          final match001 = records.firstWhere(
-            (r) => r.complaintNumber == 'HC-2026-001' || r.complaintNumber == 'HC-2024-001',
-            orElse: () => records.first,
-          );
-          autoSelectId = match001.id;
-        } else {
-          autoSelectId = null;
-        }
-      }
+      final currentOpenId = state.isComplaintDrawerOpen ? state.selectedComplaintId : null;
+      final keepOpen = currentOpenId != null && records.any((r) => r.id == currentOpenId);
 
       state = state.copyWith(
         complaintKpis: kpis,
         complaintsList: records,
         complaintsPagination: pagination,
         isComplaintsLoading: false,
-        selectedComplaintId: autoSelectId,
-        selectedComplaintDetail: autoSelectId == null ? null : state.selectedComplaintDetail,
-        isComplaintDrawerOpen: autoSelectId != null,
+        isComplaintDrawerOpen: keepOpen,
       );
 
-      if (autoSelectId != null) {
-        await fetchComplaintDetail(autoSelectId);
+      if (keepOpen) {
+        await fetchComplaintDetail(currentOpenId);
       }
     } catch (e) {
       state = state.copyWith(
@@ -3432,18 +3427,31 @@ class HostelNotifier extends StateNotifier<HostelState> {
   }
 
   Future<void> fetchComplaintDetail(String complaintId) async {
+    final isSwitching = state.selectedComplaintDetail?.complaint.id != complaintId;
+    final listMatches = state.complaintsList.where((r) => r.id == complaintId);
+    final previewItem = listMatches.isNotEmpty ? listMatches.first : null;
+
     state = state.copyWith(
       isComplaintDetailLoading: true,
       selectedComplaintId: complaintId,
+      selectedComplaintDetail: isSwitching && previewItem != null
+          ? HostelComplaintDetail360(complaint: previewItem)
+          : state.selectedComplaintDetail,
+      complaintDrawerTab: isSwitching ? 0 : state.complaintDrawerTab,
       isComplaintDrawerOpen: true,
     );
     try {
       final detail = await _complaintService.getComplaintById(complaintId);
+      if (state.selectedComplaintId != complaintId) return;
       state = state.copyWith(
-        selectedComplaintDetail: detail,
+        selectedComplaintDetail: detail ??
+            (previewItem != null
+                ? HostelComplaintDetail360(complaint: previewItem)
+                : state.selectedComplaintDetail),
         isComplaintDetailLoading: false,
       );
     } catch (e) {
+      if (state.selectedComplaintId != complaintId) return;
       state = state.copyWith(
         isComplaintDetailLoading: false,
         errorMessage: 'Failed to load complaint details: $e',

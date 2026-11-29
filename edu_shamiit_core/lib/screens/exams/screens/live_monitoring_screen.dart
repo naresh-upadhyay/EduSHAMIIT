@@ -122,7 +122,8 @@ class _LiveMonitoringScreenState extends ConsumerState<LiveMonitoringScreen> {
   int _examRemainingSeconds = 0;
 
   // Main navigation & grid state
-  int _activeMainTab = 0; // 0: Live Monitoring, 1: Student List, 2: Violations, 3: Audit Logs, 4: Controls
+  int _activeMainTab =
+      0; // 0: Live Monitoring, 1: Student List, 2: Violations, 3: Audit Logs, 4: Controls
   _GridViewMode _gridMode = _GridViewMode.grid4;
   final String _selectedClassFilter = 'All';
   String _selectedStatusFilter = 'All';
@@ -142,7 +143,8 @@ class _LiveMonitoringScreenState extends ConsumerState<LiveMonitoringScreen> {
   // Right inspector panel
   String? _inspectedCandidateId;
   Map<String, dynamic>? _inspectedDetail;
-  int _inspectorSubTab = 0; // 0: Monitoring, 1: Activity, 2: Violations, 3: More
+  int _inspectorSubTab =
+      0; // 0: Monitoring, 1: Activity, 2: Violations, 3: More
   bool _showScreenSharePreview = false;
   bool _listenAudioSelected = false;
 
@@ -154,7 +156,8 @@ class _LiveMonitoringScreenState extends ConsumerState<LiveMonitoringScreen> {
   List<Map<String, dynamic>> _auditLogs = [];
 
   // Announcement composer state (Exam Controls tab)
-  final TextEditingController _annTitleCtrl = TextEditingController(text: 'Important Invigilator Notice');
+  final TextEditingController _annTitleCtrl =
+      TextEditingController(text: 'Important Invigilator Notice');
   final TextEditingController _annMsgCtrl = TextEditingController();
   String _annPriority = 'normal';
   String _annTargetScope = 'all';
@@ -254,20 +257,25 @@ class _LiveMonitoringScreenState extends ConsumerState<LiveMonitoringScreen> {
     final logRes = Map<String, dynamic>.from(seed['audit_logs'] as Map? ?? {});
 
     final rawCands = List<dynamic>.from(candRes['candidates'] as List? ?? []);
-    final cands = rawCands.map((e) => Map<String, dynamic>.from(e as Map)).toList();
+    final cands =
+        rawCands.map((e) => Map<String, dynamic>.from(e as Map)).toList();
 
     setState(() {
       _isLoading = false;
       _exam = Map<String, dynamic>.from(overview['exam'] as Map? ?? {});
-      _monitoringSession = Map<String, dynamic>.from(overview['monitoring_session'] as Map? ?? {});
+      _monitoringSession = Map<String, dynamic>.from(
+          overview['monitoring_session'] as Map? ?? {});
       _kpis = Map<String, dynamic>.from(overview['kpis'] as Map? ?? {});
-      _statusBreakdown = List<dynamic>.from(overview['status_breakdown'] as List? ?? [])
-          .map((e) => Map<String, dynamic>.from(e as Map))
-          .toList();
-      _announcements = List<dynamic>.from(overview['announcements'] as List? ?? [])
-          .map((e) => Map<String, dynamic>.from(e as Map))
-          .toList();
-      _examRemainingSeconds = (_exam['exam_remaining_seconds'] as num?)?.toInt() ?? 5256;
+      _statusBreakdown =
+          List<dynamic>.from(overview['status_breakdown'] as List? ?? [])
+              .map((e) => Map<String, dynamic>.from(e as Map))
+              .toList();
+      _announcements =
+          List<dynamic>.from(overview['announcements'] as List? ?? [])
+              .map((e) => Map<String, dynamic>.from(e as Map))
+              .toList();
+      _examRemainingSeconds =
+          (_exam['exam_remaining_seconds'] as num?)?.toInt() ?? 5256;
       _candidates = cands;
       final pg = Map<String, dynamic>.from(candRes['pagination'] as Map? ?? {});
       _totalCandidates = (pg['total'] as num?)?.toInt() ?? cands.length;
@@ -275,7 +283,8 @@ class _LiveMonitoringScreenState extends ConsumerState<LiveMonitoringScreen> {
       _incidents = List<dynamic>.from(incRes['incidents'] as List? ?? [])
           .map((e) => Map<String, dynamic>.from(e as Map))
           .toList();
-      _incidentsSummary = Map<String, dynamic>.from(incRes['summary'] as Map? ?? {});
+      _incidentsSummary =
+          Map<String, dynamic>.from(incRes['summary'] as Map? ?? {});
       _auditLogs = List<dynamic>.from(logRes['logs'] as List? ?? [])
           .map((e) => Map<String, dynamic>.from(e as Map))
           .toList();
@@ -285,8 +294,12 @@ class _LiveMonitoringScreenState extends ConsumerState<LiveMonitoringScreen> {
             ? Map<String, dynamic>.from(seed['candidate_detail'] as Map)
             : {
                 'candidate': cands.first,
-                'incidents': _incidents.where((i) => i['candidate_id'] == _inspectedCandidateId).toList(),
-                'actions': _auditLogs.where((a) => a['candidate_id'] == _inspectedCandidateId).toList(),
+                'incidents': _incidents
+                    .where((i) => i['candidate_id'] == _inspectedCandidateId)
+                    .toList(),
+                'actions': _auditLogs
+                    .where((a) => a['candidate_id'] == _inspectedCandidateId)
+                    .toList(),
                 'reentry_requests': [],
                 'time_adjustments': [],
               };
@@ -328,11 +341,13 @@ class _LiveMonitoringScreenState extends ConsumerState<LiveMonitoringScreen> {
     final exam = Map<String, dynamic>.from(ov['exam'] as Map? ?? {});
     setState(() {
       _exam = exam;
-      _monitoringSession = Map<String, dynamic>.from(ov['monitoring_session'] as Map? ?? {});
+      _monitoringSession =
+          Map<String, dynamic>.from(ov['monitoring_session'] as Map? ?? {});
       _kpis = Map<String, dynamic>.from(ov['kpis'] as Map? ?? {});
-      _statusBreakdown = List<dynamic>.from(ov['status_breakdown'] as List? ?? [])
-          .map((e) => Map<String, dynamic>.from(e as Map))
-          .toList();
+      _statusBreakdown =
+          List<dynamic>.from(ov['status_breakdown'] as List? ?? [])
+              .map((e) => Map<String, dynamic>.from(e as Map))
+              .toList();
       _announcements = List<dynamic>.from(ov['announcements'] as List? ?? [])
           .map((e) => Map<String, dynamic>.from(e as Map))
           .toList();
@@ -357,7 +372,8 @@ class _LiveMonitoringScreenState extends ConsumerState<LiveMonitoringScreen> {
     } catch (e) {
       if (!silent && mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Refresh failed: $e'), backgroundColor: Colors.red),
+          SnackBar(
+              content: Text('Refresh failed: $e'), backgroundColor: Colors.red),
         );
       }
     }
@@ -371,8 +387,10 @@ class _LiveMonitoringScreenState extends ConsumerState<LiveMonitoringScreen> {
       final res = await _apiService.getMonitoringCandidates(
         widget.examId,
         status: _selectedStatusFilter == 'All' ? null : _selectedStatusFilter,
-        violationFilter: _selectedViolationFilter == 'All' ? null : _selectedViolationFilter,
-        classFilter: _selectedClassFilter == 'All' ? null : _selectedClassFilter,
+        violationFilter:
+            _selectedViolationFilter == 'All' ? null : _selectedViolationFilter,
+        classFilter:
+            _selectedClassFilter == 'All' ? null : _selectedClassFilter,
         search: _searchQuery.trim().isEmpty ? null : _searchQuery.trim(),
         page: _currentPage,
         pageSize: _pageSize,
@@ -405,13 +423,18 @@ class _LiveMonitoringScreenState extends ConsumerState<LiveMonitoringScreen> {
     if (_isTestMode) {
       final match = _candidates.firstWhere(
         (c) => c['candidate_id']?.toString() == candidateId,
-        orElse: () => _candidates.isNotEmpty ? _candidates.first : <String, dynamic>{},
+        orElse: () =>
+            _candidates.isNotEmpty ? _candidates.first : <String, dynamic>{},
       );
       setState(() {
         _inspectedDetail = {
           'candidate': match,
-          'incidents': _incidents.where((i) => i['candidate_id'] == candidateId).toList(),
-          'actions': _auditLogs.where((a) => a['candidate_id'] == candidateId).toList(),
+          'incidents': _incidents
+              .where((i) => i['candidate_id'] == candidateId)
+              .toList(),
+          'actions': _auditLogs
+              .where((a) => a['candidate_id'] == candidateId)
+              .toList(),
           'reentry_requests': [],
           'time_adjustments': [],
         };
@@ -419,7 +442,8 @@ class _LiveMonitoringScreenState extends ConsumerState<LiveMonitoringScreen> {
       return;
     }
     try {
-      final detail = await _apiService.getMonitoringCandidateDetail(widget.examId, candidateId);
+      final detail = await _apiService.getMonitoringCandidateDetail(
+          widget.examId, candidateId);
       if (!mounted) return;
       setState(() => _inspectedDetail = detail);
     } catch (_) {}
@@ -430,7 +454,8 @@ class _LiveMonitoringScreenState extends ConsumerState<LiveMonitoringScreen> {
     try {
       final res = await _apiService.getMonitoringIncidents(
         widget.examId,
-        severity: _incidentSeverityFilter == 'all' ? null : _incidentSeverityFilter,
+        severity:
+            _incidentSeverityFilter == 'all' ? null : _incidentSeverityFilter,
         status: _incidentStatusFilter == 'all' ? null : _incidentStatusFilter,
       );
       if (!mounted) return;
@@ -438,7 +463,8 @@ class _LiveMonitoringScreenState extends ConsumerState<LiveMonitoringScreen> {
         _incidents = List<dynamic>.from(res['incidents'] as List? ?? [])
             .map((e) => Map<String, dynamic>.from(e as Map))
             .toList();
-        _incidentsSummary = Map<String, dynamic>.from(res['summary'] as Map? ?? {});
+        _incidentsSummary =
+            Map<String, dynamic>.from(res['summary'] as Map? ?? {});
       });
     } catch (_) {}
   }
@@ -463,7 +489,8 @@ class _LiveMonitoringScreenState extends ConsumerState<LiveMonitoringScreen> {
   Future<void> _connectLivekitInvigilatorRoom() async {
     if (_isTestMode) return;
     try {
-      final tokenRes = await _apiService.getExamMonitoringLivekitToken(widget.examId, mode: 'invigilator');
+      final tokenRes = await _apiService
+          .getExamMonitoringLivekitToken(widget.examId, mode: 'invigilator');
       final token = tokenRes['token']?.toString() ?? '';
       final url = tokenRes['livekit_url']?.toString() ?? '';
       if (token.isEmpty || url.isEmpty) return;
@@ -531,7 +558,8 @@ class _LiveMonitoringScreenState extends ConsumerState<LiveMonitoringScreen> {
       for (final pub in p.audioTrackPublications) {
         final track = pub.track;
         if (track != null) {
-          final allowAudio = _listenAudioSelected && _inspectedCandidateId?.trim().toLowerCase() == cid;
+          final allowAudio = _listenAudioSelected &&
+              _inspectedCandidateId?.trim().toLowerCase() == cid;
           if (allowAudio) {
             pub.enable();
             try {
@@ -577,7 +605,8 @@ class _LiveMonitoringScreenState extends ConsumerState<LiveMonitoringScreen> {
     } catch (_) {}
 
     try {
-      final uri = await _apiService.buildMonitoringWsUri(widget.examId, isInvigilator: true);
+      final uri = await _apiService.buildMonitoringWsUri(widget.examId,
+          isInvigilator: true);
       final channel = WebSocketChannel.connect(uri);
       _wsChannel = channel;
       _wsSub = channel.stream.listen(
@@ -608,7 +637,8 @@ class _LiveMonitoringScreenState extends ConsumerState<LiveMonitoringScreen> {
   void _scheduleWsReconnect() {
     if (!mounted || _isTestMode) return;
     _wsReconnectTimer?.cancel();
-    _wsReconnectTimer = Timer(const Duration(seconds: 5), _connectMonitoringWebSocket);
+    _wsReconnectTimer =
+        Timer(const Duration(seconds: 5), _connectMonitoringWebSocket);
   }
 
   void _handleWsEnvelope(Map<String, dynamic> msg) {
@@ -616,10 +646,13 @@ class _LiveMonitoringScreenState extends ConsumerState<LiveMonitoringScreen> {
     if (ev == 'pong') return;
 
     if (ev == 'reentry_requested' && mounted) {
-      final data = msg['data'] is Map ? Map<String, dynamic>.from(msg['data']) : <String, dynamic>{};
+      final data = msg['data'] is Map
+          ? Map<String, dynamic>.from(msg['data'])
+          : <String, dynamic>{};
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text('Re-entry requested by ${data['candidate_name'] ?? 'a candidate'}'),
+          content: Text(
+              'Re-entry requested by ${data['candidate_name'] ?? 'a candidate'}'),
           backgroundColor: const Color(0xFFD97706),
         ),
       );
@@ -645,10 +678,13 @@ class _LiveMonitoringScreenState extends ConsumerState<LiveMonitoringScreen> {
   }
 
   String _formatDurationLabel(dynamic minutes) {
-    if (_exam['duration_display'] != null && _exam['duration_display'].toString().trim().isNotEmpty) {
+    if (_exam['duration_display'] != null &&
+        _exam['duration_display'].toString().trim().isNotEmpty) {
       return _exam['duration_display'].toString().trim();
     }
-    final m = (minutes as num?)?.toInt() ?? (_exam['duration_minutes'] as num?)?.toInt() ?? 60;
+    final m = (minutes as num?)?.toInt() ??
+        (_exam['duration_minutes'] as num?)?.toInt() ??
+        60;
     if (m >= 60) {
       final h = m ~/ 60;
       final rem = m % 60;
@@ -665,12 +701,26 @@ class _LiveMonitoringScreenState extends ConsumerState<LiveMonitoringScreen> {
     }
     final dt = DateTime.tryParse(str);
     if (dt == null) return str;
-    const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+    const months = [
+      'Jan',
+      'Feb',
+      'Mar',
+      'Apr',
+      'May',
+      'Jun',
+      'Jul',
+      'Aug',
+      'Sep',
+      'Oct',
+      'Nov',
+      'Dec'
+    ];
     return '${months[dt.month - 1]} ${dt.day.toString().padLeft(2, '0')}, ${dt.year}';
   }
 
   String _formatTimeWindow() {
-    if (_exam['time_window'] != null && _exam['time_window'].toString().trim().isNotEmpty) {
+    if (_exam['time_window'] != null &&
+        _exam['time_window'].toString().trim().isNotEmpty) {
       return _exam['time_window'].toString().trim();
     }
     final sRaw = _exam['start_time'];
@@ -681,14 +731,18 @@ class _LiveMonitoringScreenState extends ConsumerState<LiveMonitoringScreen> {
       if (r == null) return '';
       final s = r.toString().trim();
       if (s.isEmpty) return '';
-      if (RegExp(r'^\d{1,2}:\d{2}\s+(?:AM|PM)$', caseSensitive: false).hasMatch(s)) {
+      if (RegExp(r'^\d{1,2}:\d{2}\s+(?:AM|PM)$', caseSensitive: false)
+          .hasMatch(s)) {
         return s.toUpperCase();
       }
-      final ampmMatch = RegExp(r'(\d{1,2}:\d{2}\s+(?:AM|PM))', caseSensitive: false).firstMatch(s);
+      final ampmMatch =
+          RegExp(r'(\d{1,2}:\d{2}\s+(?:AM|PM))', caseSensitive: false)
+              .firstMatch(s);
       if (ampmMatch != null) {
         return ampmMatch.group(1)!.toUpperCase();
       }
-      final timePartMatch = RegExp(r'(\d{1,2}):(\d{2})(?::\d{2})?').firstMatch(s);
+      final timePartMatch =
+          RegExp(r'(\d{1,2}):(\d{2})(?::\d{2})?').firstMatch(s);
       if (timePartMatch != null) {
         int h = int.tryParse(timePartMatch.group(1)!) ?? 0;
         final m = int.tryParse(timePartMatch.group(2)!) ?? 0;
@@ -703,7 +757,9 @@ class _LiveMonitoringScreenState extends ConsumerState<LiveMonitoringScreen> {
     var eFormatted = cleanTime(eRaw);
 
     if (sFormatted.isNotEmpty && eFormatted.isEmpty) {
-      final timePartMatch = RegExp(r'(\d{1,2}):(\d{2})\s+(AM|PM)', caseSensitive: false).firstMatch(sFormatted);
+      final timePartMatch =
+          RegExp(r'(\d{1,2}):(\d{2})\s+(AM|PM)', caseSensitive: false)
+              .firstMatch(sFormatted);
       if (timePartMatch != null) {
         var h = int.tryParse(timePartMatch.group(1)!) ?? 9;
         final m = int.tryParse(timePartMatch.group(2)!) ?? 0;
@@ -774,15 +830,21 @@ class _LiveMonitoringScreenState extends ConsumerState<LiveMonitoringScreen> {
       case 'DISCONNECTED':
         return (
           label: 'Disconnected',
-          bg: palette.isDark ? const Color(0xFF1E293B) : const Color(0xFFF1F5F9),
+          bg: palette.isDark
+              ? const Color(0xFF1E293B)
+              : const Color(0xFFF1F5F9),
           fg: palette.secondaryText,
           border: palette.borderColor,
         );
       case 'SUBMITTED':
       case 'AUTO_SUBMITTED':
         return (
-          label: monStatus.toUpperCase() == 'AUTO_SUBMITTED' ? 'Auto-Submitted' : 'Submitted',
-          bg: palette.isDark ? const Color(0xFF0C4A6E) : const Color(0xFFE0F2FE),
+          label: monStatus.toUpperCase() == 'AUTO_SUBMITTED'
+              ? 'Auto-Submitted'
+              : 'Submitted',
+          bg: palette.isDark
+              ? const Color(0xFF0C4A6E)
+              : const Color(0xFFE0F2FE),
           fg: const Color(0xFF0284C7),
           border: const Color(0xFF0284C7).withValues(alpha: 0.35),
         );
@@ -825,7 +887,9 @@ class _LiveMonitoringScreenState extends ConsumerState<LiveMonitoringScreen> {
   }) async {
     if (_isTestMode) {
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Executed $actionType on ${candidateIds.length} candidate(s)')),
+        SnackBar(
+            content: Text(
+                'Executed $actionType on ${candidateIds.length} candidate(s)')),
       );
       return;
     }
@@ -838,7 +902,8 @@ class _LiveMonitoringScreenState extends ConsumerState<LiveMonitoringScreen> {
         reason: reason,
         message: message,
         minutes: minutes,
-        idempotencyKey: '${actionType}_${candidateIds.join(",")}_${DateTime.now().millisecondsSinceEpoch ~/ 1000}',
+        idempotencyKey:
+            '${actionType}_${candidateIds.join(",")}_${DateTime.now().millisecondsSinceEpoch ~/ 1000}',
       );
 
       // Instant WebRTC Data Channel dispatch directly to student devices via LiveKit SFU (<30ms)
@@ -879,7 +944,8 @@ class _LiveMonitoringScreenState extends ConsumerState<LiveMonitoringScreen> {
       final cnt = res['affected_count'] ?? candidateIds.length;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text('${actionType.replaceAll('_', ' ').toUpperCase()} completed ($cnt candidate(s))'),
+          content: Text(
+              '${actionType.replaceAll('_', ' ').toUpperCase()} completed ($cnt candidate(s))'),
           backgroundColor: const Color(0xFF16A34A),
         ),
       );
@@ -888,11 +954,14 @@ class _LiveMonitoringScreenState extends ConsumerState<LiveMonitoringScreen> {
       if (actionType == 'force_disable_cam' || actionType == 'turn_off_cam') {
         for (final cid in candidateIds) {
           _remoteCameraTracks.remove(cid);
-          if (_inspectedCandidateId == cid && _inspectedDetail != null && _inspectedDetail!['candidate'] is Map) {
+          if (_inspectedCandidateId == cid &&
+              _inspectedDetail != null &&
+              _inspectedDetail!['candidate'] is Map) {
             (_inspectedDetail!['candidate'] as Map)['camera_active'] = false;
           }
           for (final cand in _candidates) {
-            if (cand['student_id']?.toString() == cid || cand['candidate_id']?.toString() == cid) {
+            if (cand['student_id']?.toString() == cid ||
+                cand['candidate_id']?.toString() == cid) {
               cand['camera_active'] = false;
             }
           }
@@ -900,24 +969,31 @@ class _LiveMonitoringScreenState extends ConsumerState<LiveMonitoringScreen> {
         setState(() {});
       } else if (actionType == 'enable_cam' || actionType == 'turn_on_cam') {
         for (final cid in candidateIds) {
-          if (_inspectedCandidateId == cid && _inspectedDetail != null && _inspectedDetail!['candidate'] is Map) {
+          if (_inspectedCandidateId == cid &&
+              _inspectedDetail != null &&
+              _inspectedDetail!['candidate'] is Map) {
             (_inspectedDetail!['candidate'] as Map)['camera_active'] = true;
           }
           for (final cand in _candidates) {
-            if (cand['student_id']?.toString() == cid || cand['candidate_id']?.toString() == cid) {
+            if (cand['student_id']?.toString() == cid ||
+                cand['candidate_id']?.toString() == cid) {
               cand['camera_active'] = true;
             }
           }
         }
         setState(() {});
-      } else if (actionType == 'force_mute_mic' || actionType == 'turn_off_mic') {
+      } else if (actionType == 'force_mute_mic' ||
+          actionType == 'turn_off_mic') {
         for (final cid in candidateIds) {
           _remoteAudioTracks.remove(cid);
-          if (_inspectedCandidateId == cid && _inspectedDetail != null && _inspectedDetail!['candidate'] is Map) {
+          if (_inspectedCandidateId == cid &&
+              _inspectedDetail != null &&
+              _inspectedDetail!['candidate'] is Map) {
             (_inspectedDetail!['candidate'] as Map)['mic_active'] = false;
           }
           for (final cand in _candidates) {
-            if (cand['student_id']?.toString() == cid || cand['candidate_id']?.toString() == cid) {
+            if (cand['student_id']?.toString() == cid ||
+                cand['candidate_id']?.toString() == cid) {
               cand['mic_active'] = false;
             }
           }
@@ -925,11 +1001,14 @@ class _LiveMonitoringScreenState extends ConsumerState<LiveMonitoringScreen> {
         setState(() {});
       } else if (actionType == 'unmute_mic' || actionType == 'turn_on_mic') {
         for (final cid in candidateIds) {
-          if (_inspectedCandidateId == cid && _inspectedDetail != null && _inspectedDetail!['candidate'] is Map) {
+          if (_inspectedCandidateId == cid &&
+              _inspectedDetail != null &&
+              _inspectedDetail!['candidate'] is Map) {
             (_inspectedDetail!['candidate'] as Map)['mic_active'] = true;
           }
           for (final cand in _candidates) {
-            if (cand['student_id']?.toString() == cid || cand['candidate_id']?.toString() == cid) {
+            if (cand['student_id']?.toString() == cid ||
+                cand['candidate_id']?.toString() == cid) {
               cand['mic_active'] = true;
             }
           }
@@ -952,13 +1031,18 @@ class _LiveMonitoringScreenState extends ConsumerState<LiveMonitoringScreen> {
   void _openWarnDialog(List<String> candidateIds, String label) {
     final palette = _MonitorPalette.of(context);
     final ctrl = TextEditingController(
-      text: 'Suspicious activity detected. Please keep your face visible and stay on the exam screen.',
+      text:
+          'Suspicious activity detected. Please keep your face visible and stay on the exam screen.',
     );
     showDialog(
       context: context,
       builder: (ctx) => AlertDialog(
         backgroundColor: palette.cardBg,
-        title: Text('Send Warning — $label', style: TextStyle(color: palette.primaryText, fontSize: 16, fontWeight: FontWeight.bold)),
+        title: Text('Send Warning — $label',
+            style: TextStyle(
+                color: palette.primaryText,
+                fontSize: 16,
+                fontWeight: FontWeight.bold)),
         content: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 420),
           child: Column(
@@ -971,15 +1055,18 @@ class _LiveMonitoringScreenState extends ConsumerState<LiveMonitoringScreen> {
                 children: [
                   ActionChip(
                     label: const Text('Focus on Screen'),
-                    onPressed: () => ctrl.text = 'Please keep your eyes on the screen and avoid looking away.',
+                    onPressed: () => ctrl.text =
+                        'Please keep your eyes on the screen and avoid looking away.',
                   ),
                   ActionChip(
                     label: const Text('Enable Camera'),
-                    onPressed: () => ctrl.text = 'Your camera feed is obscured or off. Please ensure clear visibility.',
+                    onPressed: () => ctrl.text =
+                        'Your camera feed is obscured or off. Please ensure clear visibility.',
                   ),
                   ActionChip(
                     label: const Text('Stop Tab Switching'),
-                    onPressed: () => ctrl.text = 'Multiple tab switches detected. Further violations may terminate your exam.',
+                    onPressed: () => ctrl.text =
+                        'Multiple tab switches detected. Further violations may terminate your exam.',
                   ),
                 ],
               ),
@@ -997,14 +1084,22 @@ class _LiveMonitoringScreenState extends ConsumerState<LiveMonitoringScreen> {
           ),
         ),
         actions: [
-          TextButton(onPressed: () => Navigator.of(ctx).pop(), child: const Text('Cancel')),
+          TextButton(
+              onPressed: () => Navigator.of(ctx).pop(),
+              child: const Text('Cancel')),
           ElevatedButton(
             onPressed: () {
               final msg = ctrl.text.trim();
               Navigator.of(ctx).pop();
-              _executeAction(actionType: 'warn', candidateIds: candidateIds, reason: msg, message: msg);
+              _executeAction(
+                  actionType: 'warn',
+                  candidateIds: candidateIds,
+                  reason: msg,
+                  message: msg);
             },
-            style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFFD97706), foregroundColor: Colors.white),
+            style: ElevatedButton.styleFrom(
+                backgroundColor: const Color(0xFFD97706),
+                foregroundColor: Colors.white),
             child: const Text('Send Warning'),
           ),
         ],
@@ -1015,20 +1110,27 @@ class _LiveMonitoringScreenState extends ConsumerState<LiveMonitoringScreen> {
   void _openExtraTimeDialog(List<String> candidateIds, String label) {
     final palette = _MonitorPalette.of(context);
     int mins = 10;
-    final reasonCtrl = TextEditingController(text: 'Technical / connectivity interruption accommodation');
+    final reasonCtrl = TextEditingController(
+        text: 'Technical / connectivity interruption accommodation');
     showDialog(
       context: context,
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setS) => AlertDialog(
           backgroundColor: palette.cardBg,
-          title: Text('Grant Extra Time — $label', style: TextStyle(color: palette.primaryText, fontSize: 16, fontWeight: FontWeight.bold)),
+          title: Text('Grant Extra Time — $label',
+              style: TextStyle(
+                  color: palette.primaryText,
+                  fontSize: 16,
+                  fontWeight: FontWeight.bold)),
           content: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 420),
             child: Column(
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text('Select minutes to add:', style: TextStyle(color: palette.secondaryText, fontSize: 12.5)),
+                Text('Select minutes to add:',
+                    style: TextStyle(
+                        color: palette.secondaryText, fontSize: 12.5)),
                 const SizedBox(height: 8),
                 Wrap(
                   spacing: 8,
@@ -1054,15 +1156,23 @@ class _LiveMonitoringScreenState extends ConsumerState<LiveMonitoringScreen> {
             ),
           ),
           actions: [
-            TextButton(onPressed: () => Navigator.of(ctx).pop(), child: const Text('Cancel')),
+            TextButton(
+                onPressed: () => Navigator.of(ctx).pop(),
+                child: const Text('Cancel')),
             ElevatedButton(
               onPressed: () {
                 final r = reasonCtrl.text.trim();
                 if (r.isEmpty) return;
                 Navigator.of(ctx).pop();
-                _executeAction(actionType: 'extend_time', candidateIds: candidateIds, minutes: mins, reason: r);
+                _executeAction(
+                    actionType: 'extend_time',
+                    candidateIds: candidateIds,
+                    minutes: mins,
+                    reason: r);
               },
-              style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF2563EB), foregroundColor: Colors.white),
+              style: ElevatedButton.styleFrom(
+                  backgroundColor: const Color(0xFF2563EB),
+                  foregroundColor: Colors.white),
               child: Text('Grant +$mins Mins'),
             ),
           ],
@@ -1074,7 +1184,8 @@ class _LiveMonitoringScreenState extends ConsumerState<LiveMonitoringScreen> {
   void _openStopExamDialog(List<String> candidateIds, String label) {
     final palette = _MonitorPalette.of(context);
     String mode = 'terminate';
-    final reasonCtrl = TextEditingController(text: 'Severe proctoring rule violation / malpractice');
+    final reasonCtrl = TextEditingController(
+        text: 'Severe proctoring rule violation / malpractice');
     showDialog(
       context: context,
       builder: (ctx) => StatefulBuilder(
@@ -1087,7 +1198,10 @@ class _LiveMonitoringScreenState extends ConsumerState<LiveMonitoringScreen> {
               Expanded(
                 child: Text(
                   'Stop Exam — $label',
-                  style: TextStyle(color: palette.primaryText, fontSize: 16, fontWeight: FontWeight.bold),
+                  style: TextStyle(
+                      color: palette.primaryText,
+                      fontSize: 16,
+                      fontWeight: FontWeight.bold),
                 ),
               ),
             ],
@@ -1108,14 +1222,28 @@ class _LiveMonitoringScreenState extends ConsumerState<LiveMonitoringScreen> {
                     children: [
                       RadioListTile<String>(
                         value: 'terminate',
-                        title: Text('Terminate Attempt', style: TextStyle(color: palette.primaryText, fontSize: 13.5, fontWeight: FontWeight.w600)),
-                        subtitle: Text('Immediately locks session & prevents further edits.', style: TextStyle(color: palette.secondaryText, fontSize: 12)),
+                        title: Text('Terminate Attempt',
+                            style: TextStyle(
+                                color: palette.primaryText,
+                                fontSize: 13.5,
+                                fontWeight: FontWeight.w600)),
+                        subtitle: Text(
+                            'Immediately locks session & prevents further edits.',
+                            style: TextStyle(
+                                color: palette.secondaryText, fontSize: 12)),
                         contentPadding: EdgeInsets.zero,
                       ),
                       RadioListTile<String>(
                         value: 'force_submit',
-                        title: Text('Force Submit Existing Answers', style: TextStyle(color: palette.primaryText, fontSize: 13.5, fontWeight: FontWeight.w600)),
-                        subtitle: Text('Marks session Auto-Submitted preserving saved work.', style: TextStyle(color: palette.secondaryText, fontSize: 12)),
+                        title: Text('Force Submit Existing Answers',
+                            style: TextStyle(
+                                color: palette.primaryText,
+                                fontSize: 13.5,
+                                fontWeight: FontWeight.w600)),
+                        subtitle: Text(
+                            'Marks session Auto-Submitted preserving saved work.',
+                            style: TextStyle(
+                                color: palette.secondaryText, fontSize: 12)),
                         contentPadding: EdgeInsets.zero,
                       ),
                     ],
@@ -1135,16 +1263,22 @@ class _LiveMonitoringScreenState extends ConsumerState<LiveMonitoringScreen> {
             ),
           ),
           actions: [
-            TextButton(onPressed: () => Navigator.of(ctx).pop(), child: const Text('Cancel')),
+            TextButton(
+                onPressed: () => Navigator.of(ctx).pop(),
+                child: const Text('Cancel')),
             ElevatedButton(
               onPressed: () {
                 final r = reasonCtrl.text.trim();
                 if (r.isEmpty) return;
                 Navigator.of(ctx).pop();
-                _executeAction(actionType: mode, candidateIds: candidateIds, reason: r);
+                _executeAction(
+                    actionType: mode, candidateIds: candidateIds, reason: r);
               },
-              style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFFDC2626), foregroundColor: Colors.white),
-              child: Text(mode == 'terminate' ? 'Terminate Session' : 'Force Submit'),
+              style: ElevatedButton.styleFrom(
+                  backgroundColor: const Color(0xFFDC2626),
+                  foregroundColor: Colors.white),
+              child: Text(
+                  mode == 'terminate' ? 'Terminate Session' : 'Force Submit'),
             ),
           ],
         ),
@@ -1162,13 +1296,16 @@ class _LiveMonitoringScreenState extends ConsumerState<LiveMonitoringScreen> {
       );
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Monitoring report CSV downloaded.'), backgroundColor: Color(0xFF16A34A)),
+          const SnackBar(
+              content: Text('Monitoring report CSV downloaded.'),
+              backgroundColor: Color(0xFF16A34A)),
         );
       }
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Export failed: $e'), backgroundColor: Colors.red),
+          SnackBar(
+              content: Text('Export failed: $e'), backgroundColor: Colors.red),
         );
       }
     }
@@ -1191,7 +1328,8 @@ class _LiveMonitoringScreenState extends ConsumerState<LiveMonitoringScreen> {
             children: [
               CircularProgressIndicator(color: palette.accentBlue),
               const SizedBox(height: 14),
-              Text('Loading Live Monitoring Console...', style: TextStyle(color: palette.secondaryText)),
+              Text('Loading Live Monitoring Console...',
+                  style: TextStyle(color: palette.secondaryText)),
             ],
           ),
         ),
@@ -1214,15 +1352,25 @@ class _LiveMonitoringScreenState extends ConsumerState<LiveMonitoringScreen> {
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                Icon(Icons.lock_outline_rounded, size: 46, color: palette.redText),
+                Icon(Icons.lock_outline_rounded,
+                    size: 46, color: palette.redText),
                 const SizedBox(height: 14),
-                Text('Monitoring Access Error', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: palette.primaryText)),
+                Text('Monitoring Access Error',
+                    style: TextStyle(
+                        fontSize: 18,
+                        fontWeight: FontWeight.bold,
+                        color: palette.primaryText)),
                 const SizedBox(height: 8),
-                Text(_errorMessage!, textAlign: TextAlign.center, style: TextStyle(color: palette.secondaryText, fontSize: 13)),
+                Text(_errorMessage!,
+                    textAlign: TextAlign.center,
+                    style:
+                        TextStyle(color: palette.secondaryText, fontSize: 13)),
                 const SizedBox(height: 18),
                 ElevatedButton(
                   onPressed: () => safeGoBack(context),
-                  style: ElevatedButton.styleFrom(backgroundColor: palette.accentBlue, foregroundColor: Colors.white),
+                  style: ElevatedButton.styleFrom(
+                      backgroundColor: palette.accentBlue,
+                      foregroundColor: Colors.white),
                   child: const Text('Back to Examinations'),
                 ),
               ],
@@ -1253,18 +1401,26 @@ class _LiveMonitoringScreenState extends ConsumerState<LiveMonitoringScreen> {
                   _buildExamContextBar(palette, isMobile),
                   const SizedBox(height: 12),
                   _buildKpiRow(palette, width),
-                  if (((_kpis['pending_reentry_requests'] as num?)?.toInt() ?? 0) > 0) ...[
+                  if (((_kpis['pending_reentry_requests'] as num?)?.toInt() ??
+                          0) >
+                      0) ...[
                     const SizedBox(height: 10),
                     _buildPendingReentryBanner(palette),
                   ],
                   const SizedBox(height: 14),
                   _buildMainNavigationTabs(palette),
                   const SizedBox(height: 14),
-                  if (_activeMainTab == 0) _buildLiveMonitoringTab(palette, width, isDesktop, isMobile),
-                  if (_activeMainTab == 1) _buildStudentListTab(palette, isMobile),
-                  if (_activeMainTab == 2) _buildViolationReportsTab(palette, isMobile),
-                  if (_activeMainTab == 3) _buildIncidentLogsTab(palette, isMobile),
-                  if (_activeMainTab == 4) _buildExamControlsTab(palette, isDesktop, isMobile),
+                  if (_activeMainTab == 0)
+                    _buildLiveMonitoringTab(
+                        palette, width, isDesktop, isMobile),
+                  if (_activeMainTab == 1)
+                    _buildStudentListTab(palette, isMobile),
+                  if (_activeMainTab == 2)
+                    _buildViolationReportsTab(palette, isMobile),
+                  if (_activeMainTab == 3)
+                    _buildIncidentLogsTab(palette, isMobile),
+                  if (_activeMainTab == 4)
+                    _buildExamControlsTab(palette, isDesktop, isMobile),
                 ],
               ),
             ),
@@ -1301,7 +1457,8 @@ class _LiveMonitoringScreenState extends ConsumerState<LiveMonitoringScreen> {
                 color: palette.accentBlue.withValues(alpha: 0.12),
                 borderRadius: BorderRadius.circular(12),
               ),
-              child: Icon(Icons.live_tv_rounded, color: palette.accentBlue, size: 22),
+              child: Icon(Icons.live_tv_rounded,
+                  color: palette.accentBlue, size: 22),
             ),
             const SizedBox(width: 12),
             Flexible(
@@ -1314,16 +1471,24 @@ class _LiveMonitoringScreenState extends ConsumerState<LiveMonitoringScreen> {
                     children: [
                       Text(
                         'Exam Monitoring',
-                        style: TextStyle(fontSize: isMobile ? 18 : 22, fontWeight: FontWeight.w800, color: palette.primaryText),
+                        style: TextStyle(
+                            fontSize: isMobile ? 18 : 22,
+                            fontWeight: FontWeight.w800,
+                            color: palette.primaryText),
                       ),
                       Text(
                         '(Live Proctoring)',
-                        style: TextStyle(fontSize: isMobile ? 14 : 16, fontWeight: FontWeight.w600, color: palette.secondaryText),
+                        style: TextStyle(
+                            fontSize: isMobile ? 14 : 16,
+                            fontWeight: FontWeight.w600,
+                            color: palette.secondaryText),
                       ),
                       Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 8, vertical: 3),
                         decoration: BoxDecoration(
-                          color: _wsConnected ? palette.greenBg : palette.amberBg,
+                          color:
+                              _wsConnected ? palette.greenBg : palette.amberBg,
                           borderRadius: BorderRadius.circular(20),
                         ),
                         child: Row(
@@ -1334,16 +1499,24 @@ class _LiveMonitoringScreenState extends ConsumerState<LiveMonitoringScreen> {
                               height: 7,
                               decoration: BoxDecoration(
                                 shape: BoxShape.circle,
-                                color: _wsConnected ? palette.greenText : palette.amberText,
+                                color: _wsConnected
+                                    ? palette.greenText
+                                    : palette.amberText,
                               ),
                             ),
                             const SizedBox(width: 5),
                             Text(
-                              _wsConnected ? 'Live Sync' : (_livekitConnected ? 'Room Active' : 'Polling'),
+                              _wsConnected
+                                  ? 'Live Sync'
+                                  : (_livekitConnected
+                                      ? 'Room Active'
+                                      : 'Polling'),
                               style: TextStyle(
                                 fontSize: 11,
                                 fontWeight: FontWeight.w700,
-                                color: _wsConnected ? palette.greenText : palette.amberText,
+                                color: _wsConnected
+                                    ? palette.greenText
+                                    : palette.amberText,
                               ),
                             ),
                           ],
@@ -1353,7 +1526,8 @@ class _LiveMonitoringScreenState extends ConsumerState<LiveMonitoringScreen> {
                   ),
                   Text(
                     'Monitor students in real-time, detect violations and take proctoring actions',
-                    style: TextStyle(fontSize: 12.5, color: palette.secondaryText),
+                    style:
+                        TextStyle(fontSize: 12.5, color: palette.secondaryText),
                   ),
                 ],
               ),
@@ -1365,15 +1539,19 @@ class _LiveMonitoringScreenState extends ConsumerState<LiveMonitoringScreen> {
           runSpacing: 8,
           children: [
             OutlinedButton.icon(
-              onPressed: () => setState(() => _activeMainTab = _activeMainTab == 3 ? 0 : 3),
+              onPressed: () =>
+                  setState(() => _activeMainTab = _activeMainTab == 3 ? 0 : 3),
               icon: const Icon(Icons.receipt_long_rounded, size: 16),
-              label: Text(_activeMainTab == 3 ? 'Back to Live Grid' : 'Switch to Logs'),
+              label: Text(
+                  _activeMainTab == 3 ? 'Back to Live Grid' : 'Switch to Logs'),
               style: OutlinedButton.styleFrom(
                 foregroundColor: palette.primaryText,
                 backgroundColor: palette.cardBg,
                 side: BorderSide(color: palette.borderColor),
-                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
+                shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(10)),
               ),
             ),
             PopupMenuButton<String>(
@@ -1383,7 +1561,9 @@ class _LiveMonitoringScreenState extends ConsumerState<LiveMonitoringScreen> {
                   await _apiService.executeExamMonitoringControl(
                     widget.examId,
                     controlAction: isExamPaused ? 'resume_exam' : 'pause_exam',
-                    reason: isExamPaused ? 'Exam resumed from header menu' : 'Exam paused from header menu',
+                    reason: isExamPaused
+                        ? 'Exam resumed from header menu'
+                        : 'Exam paused from header menu',
                   );
                   _refreshMonitoringData(silent: true);
                 } else if (val == 'export_csv') {
@@ -1397,9 +1577,15 @@ class _LiveMonitoringScreenState extends ConsumerState<LiveMonitoringScreen> {
                   value: 'pause_resume',
                   child: Row(
                     children: [
-                      Icon(isExamPaused ? Icons.play_arrow_rounded : Icons.pause_rounded, size: 18),
+                      Icon(
+                          isExamPaused
+                              ? Icons.play_arrow_rounded
+                              : Icons.pause_rounded,
+                          size: 18),
                       const SizedBox(width: 8),
-                      Text(isExamPaused ? 'Resume Entire Exam' : 'Pause Entire Exam'),
+                      Text(isExamPaused
+                          ? 'Resume Entire Exam'
+                          : 'Pause Entire Exam'),
                     ],
                   ),
                 ),
@@ -1425,7 +1611,8 @@ class _LiveMonitoringScreenState extends ConsumerState<LiveMonitoringScreen> {
                 ),
               ],
               child: Container(
-                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
                 decoration: BoxDecoration(
                   color: palette.accentBlue,
                   borderRadius: BorderRadius.circular(10),
@@ -1438,12 +1625,16 @@ class _LiveMonitoringScreenState extends ConsumerState<LiveMonitoringScreen> {
                     Flexible(
                       child: Text(
                         'Monitoring Settings',
-                        style: TextStyle(color: Colors.white, fontWeight: FontWeight.w600, fontSize: 13),
+                        style: TextStyle(
+                            color: Colors.white,
+                            fontWeight: FontWeight.w600,
+                            fontSize: 13),
                         overflow: TextOverflow.ellipsis,
                       ),
                     ),
                     SizedBox(width: 4),
-                    Icon(Icons.keyboard_arrow_down_rounded, size: 18, color: Colors.white),
+                    Icon(Icons.keyboard_arrow_down_rounded,
+                        size: 18, color: Colors.white),
                   ],
                 ),
               ),
@@ -1457,13 +1648,17 @@ class _LiveMonitoringScreenState extends ConsumerState<LiveMonitoringScreen> {
   Widget _buildExamContextBar(_MonitorPalette palette, bool isMobile) {
     final title = (_exam['title'] ?? 'Examination').toString();
     final subject = (_exam['subject_name'] ?? 'General').toString();
-    final classesList = _exam['target_classes'] is List ? (_exam['target_classes'] as List).join(', ') : '';
-    final subTitle = [if (classesList.isNotEmpty) classesList, subject].join(' • ');
+    final classesList = _exam['target_classes'] is List
+        ? (_exam['target_classes'] as List).join(', ')
+        : '';
+    final subTitle =
+        [if (classesList.isNotEmpty) classesList, subject].join(' • ');
     final isPaused = (_monitoringSession['status'] ?? '') == 'PAUSED';
 
     return Container(
       width: double.infinity,
-      padding: EdgeInsets.symmetric(horizontal: isMobile ? 10 : 16, vertical: isMobile ? 10 : 14),
+      padding: EdgeInsets.symmetric(
+          horizontal: isMobile ? 10 : 16, vertical: isMobile ? 10 : 14),
       decoration: BoxDecoration(
         color: palette.cardBg,
         borderRadius: BorderRadius.circular(14),
@@ -1486,7 +1681,8 @@ class _LiveMonitoringScreenState extends ConsumerState<LiveMonitoringScreen> {
                   borderRadius: BorderRadius.circular(10),
                   border: Border.all(color: palette.borderColor),
                 ),
-                child: Icon(Icons.assignment_rounded, color: palette.accentBlue, size: 22),
+                child: Icon(Icons.assignment_rounded,
+                    color: palette.accentBlue, size: 22),
               ),
               const SizedBox(width: 12),
               Flexible(
@@ -1497,13 +1693,19 @@ class _LiveMonitoringScreenState extends ConsumerState<LiveMonitoringScreen> {
                     children: [
                       Text(
                         title,
-                        style: TextStyle(fontSize: 15.5, fontWeight: FontWeight.w800, color: palette.primaryText),
+                        style: TextStyle(
+                            fontSize: 15.5,
+                            fontWeight: FontWeight.w800,
+                            color: palette.primaryText),
                         overflow: TextOverflow.ellipsis,
                       ),
                       const SizedBox(height: 2),
                       Text(
-                        subTitle.isNotEmpty ? subTitle : 'Scheduled Examination',
-                        style: TextStyle(fontSize: 12, color: palette.secondaryText),
+                        subTitle.isNotEmpty
+                            ? subTitle
+                            : 'Scheduled Examination',
+                        style: TextStyle(
+                            fontSize: 12, color: palette.secondaryText),
                         overflow: TextOverflow.ellipsis,
                       ),
                     ],
@@ -1512,9 +1714,17 @@ class _LiveMonitoringScreenState extends ConsumerState<LiveMonitoringScreen> {
               ),
             ],
           ),
-          _buildContextMeta(Icons.calendar_today_rounded, 'Exam Date', _formatDateLabel(_exam['exam_date'] ?? _exam['exam_date_raw'] ?? _exam['start_time']), palette),
-          _buildContextMeta(Icons.schedule_rounded, 'Exam Time', _formatTimeWindow(), palette),
-          _buildContextMeta(Icons.timer_outlined, 'Duration', _formatDurationLabel(_exam['duration_minutes']), palette),
+          _buildContextMeta(
+              Icons.calendar_today_rounded,
+              'Exam Date',
+              _formatDateLabel(_exam['exam_date'] ??
+                  _exam['exam_date_raw'] ??
+                  _exam['start_time']),
+              palette),
+          _buildContextMeta(Icons.schedule_rounded, 'Exam Time',
+              _formatTimeWindow(), palette),
+          _buildContextMeta(Icons.timer_outlined, 'Duration',
+              _formatDurationLabel(_exam['duration_minutes']), palette),
           _buildContextMeta(
             Icons.hourglass_bottom_rounded,
             'Time Remaining',
@@ -1532,7 +1742,9 @@ class _LiveMonitoringScreenState extends ConsumerState<LiveMonitoringScreen> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text('Exam Mode', style: TextStyle(fontSize: 11, color: palette.secondaryText)),
+                    Text('Exam Mode',
+                        style: TextStyle(
+                            fontSize: 11, color: palette.secondaryText)),
                     Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
@@ -1543,7 +1755,12 @@ class _LiveMonitoringScreenState extends ConsumerState<LiveMonitoringScreen> {
                             shape: BoxShape.circle,
                             color: isPaused
                                 ? palette.purpleText
-                                : ((_exam['exam_mode'] ?? _exam['exam_type'] ?? 'online').toString().toLowerCase() == 'offline'
+                                : ((_exam['exam_mode'] ??
+                                                _exam['exam_type'] ??
+                                                'online')
+                                            .toString()
+                                            .toLowerCase() ==
+                                        'offline'
                                     ? const Color(0xFFD97706)
                                     : palette.greenText),
                           ),
@@ -1553,10 +1770,18 @@ class _LiveMonitoringScreenState extends ConsumerState<LiveMonitoringScreen> {
                           child: Text(
                             isPaused
                                 ? 'Paused (Proctored)'
-                                : ((_exam['exam_mode'] ?? _exam['exam_type'] ?? 'online').toString().toLowerCase() == 'offline'
+                                : ((_exam['exam_mode'] ??
+                                                _exam['exam_type'] ??
+                                                'online')
+                                            .toString()
+                                            .toLowerCase() ==
+                                        'offline'
                                     ? 'Offline (Invigilation)'
                                     : 'Online (Proctored)'),
-                            style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: palette.primaryText),
+                            style: TextStyle(
+                                fontSize: 13,
+                                fontWeight: FontWeight.w700,
+                                color: palette.primaryText),
                             overflow: TextOverflow.ellipsis,
                           ),
                         ),
@@ -1621,12 +1846,54 @@ class _LiveMonitoringScreenState extends ConsumerState<LiveMonitoringScreen> {
     final completed = (_kpis['completed'] as num?)?.toInt() ?? 0;
 
     final cards = [
-      (label: 'Total Students', value: '$total', icon: Icons.people_alt_rounded, bg: palette.greenBg, fg: palette.greenText, filterKey: 'All'),
-      (label: 'Online / In Exam', value: '$online', icon: Icons.desktop_windows_rounded, bg: const Color(0xFFDBEAFE), fg: const Color(0xFF2563EB), filterKey: 'active'),
-      (label: 'In Progress', value: '$inProg', icon: Icons.hourglass_top_rounded, bg: palette.amberBg, fg: palette.amberText, filterKey: 'in_exam'),
-      (label: 'Violations', value: '$violations', icon: Icons.warning_rounded, bg: palette.purpleBg, fg: palette.purpleText, filterKey: 'flagged_vio'),
-      (label: 'Exited / Disconnected', value: '$disconn', icon: Icons.logout_rounded, bg: palette.redBg, fg: palette.redText, filterKey: 'disconnected'),
-      (label: 'Completed', value: '$completed', icon: Icons.check_circle_rounded, bg: palette.subtleBg, fg: palette.secondaryText, filterKey: 'completed'),
+      (
+        label: 'Total Students',
+        value: '$total',
+        icon: Icons.people_alt_rounded,
+        bg: palette.greenBg,
+        fg: palette.greenText,
+        filterKey: 'All'
+      ),
+      (
+        label: 'Online / In Exam',
+        value: '$online',
+        icon: Icons.desktop_windows_rounded,
+        bg: const Color(0xFFDBEAFE),
+        fg: const Color(0xFF2563EB),
+        filterKey: 'active'
+      ),
+      (
+        label: 'In Progress',
+        value: '$inProg',
+        icon: Icons.hourglass_top_rounded,
+        bg: palette.amberBg,
+        fg: palette.amberText,
+        filterKey: 'in_exam'
+      ),
+      (
+        label: 'Violations',
+        value: '$violations',
+        icon: Icons.warning_rounded,
+        bg: palette.purpleBg,
+        fg: palette.purpleText,
+        filterKey: 'flagged_vio'
+      ),
+      (
+        label: 'Exited / Disconnected',
+        value: '$disconn',
+        icon: Icons.logout_rounded,
+        bg: palette.redBg,
+        fg: palette.redText,
+        filterKey: 'disconnected'
+      ),
+      (
+        label: 'Completed',
+        value: '$completed',
+        icon: Icons.check_circle_rounded,
+        bg: palette.subtleBg,
+        fg: palette.secondaryText,
+        filterKey: 'completed'
+      ),
     ];
 
     final int cols = width >= 1100 ? 6 : (width >= 680 ? 3 : 2);
@@ -1670,7 +1937,9 @@ class _LiveMonitoringScreenState extends ConsumerState<LiveMonitoringScreen> {
                   width: 38,
                   height: 38,
                   decoration: BoxDecoration(
-                    color: palette.isDark ? item.fg.withValues(alpha: 0.16) : item.bg,
+                    color: palette.isDark
+                        ? item.fg.withValues(alpha: 0.16)
+                        : item.bg,
                     borderRadius: BorderRadius.circular(10),
                   ),
                   child: Icon(item.icon, color: item.fg, size: 20),
@@ -1683,13 +1952,19 @@ class _LiveMonitoringScreenState extends ConsumerState<LiveMonitoringScreen> {
                     children: [
                       Text(
                         item.label,
-                        style: TextStyle(fontSize: 11, color: palette.secondaryText, fontWeight: FontWeight.w600),
+                        style: TextStyle(
+                            fontSize: 11,
+                            color: palette.secondaryText,
+                            fontWeight: FontWeight.w600),
                         overflow: TextOverflow.ellipsis,
                       ),
                       const SizedBox(height: 2),
                       Text(
                         item.value,
-                        style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800, color: palette.primaryText),
+                        style: TextStyle(
+                            fontSize: 20,
+                            fontWeight: FontWeight.w800,
+                            color: palette.primaryText),
                       ),
                     ],
                   ),
@@ -1718,7 +1993,10 @@ class _LiveMonitoringScreenState extends ConsumerState<LiveMonitoringScreen> {
           Expanded(
             child: Text(
               '$cnt candidate(s) requested re-entry approval after interruption.',
-              style: TextStyle(color: palette.primaryText, fontSize: 13, fontWeight: FontWeight.w600),
+              style: TextStyle(
+                  color: palette.primaryText,
+                  fontSize: 13,
+                  fontWeight: FontWeight.w600),
             ),
           ),
           TextButton(
@@ -1730,7 +2008,9 @@ class _LiveMonitoringScreenState extends ConsumerState<LiveMonitoringScreen> {
               });
               _loadCandidates();
             },
-            child: Text('Review Requests', style: TextStyle(color: palette.amberText, fontWeight: FontWeight.w700)),
+            child: Text('Review Requests',
+                style: TextStyle(
+                    color: palette.amberText, fontWeight: FontWeight.w700)),
           ),
         ],
       ),
@@ -1761,7 +2041,8 @@ class _LiveMonitoringScreenState extends ConsumerState<LiveMonitoringScreen> {
                 if (idx == 3) _loadAuditLogs();
               },
               child: Container(
-                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 11),
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 16, vertical: 11),
                 decoration: BoxDecoration(
                   border: Border(
                     bottom: BorderSide(
@@ -1773,14 +2054,21 @@ class _LiveMonitoringScreenState extends ConsumerState<LiveMonitoringScreen> {
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    Icon(tabs[idx].icon, size: 17, color: selected ? palette.accentBlue : palette.secondaryText),
+                    Icon(tabs[idx].icon,
+                        size: 17,
+                        color: selected
+                            ? palette.accentBlue
+                            : palette.secondaryText),
                     const SizedBox(width: 7),
                     Text(
                       tabs[idx].label,
                       style: TextStyle(
                         fontSize: 13,
-                        fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
-                        color: selected ? palette.accentBlue : palette.secondaryText,
+                        fontWeight:
+                            selected ? FontWeight.w700 : FontWeight.w500,
+                        color: selected
+                            ? palette.accentBlue
+                            : palette.secondaryText,
                       ),
                     ),
                   ],
@@ -1871,9 +2159,12 @@ class _LiveMonitoringScreenState extends ConsumerState<LiveMonitoringScreen> {
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              _gridToggleBtn(Icons.grid_view_rounded, _GridViewMode.grid4, palette, 'Grid 4x2'),
-              _gridToggleBtn(Icons.view_agenda_rounded, _GridViewMode.grid2, palette, 'Large 2x2'),
-              _gridToggleBtn(Icons.view_list_rounded, _GridViewMode.list, palette, 'Compact List'),
+              _gridToggleBtn(Icons.grid_view_rounded, _GridViewMode.grid4,
+                  palette, 'Grid 4x2'),
+              _gridToggleBtn(Icons.view_agenda_rounded, _GridViewMode.grid2,
+                  palette, 'Large 2x2'),
+              _gridToggleBtn(Icons.view_list_rounded, _GridViewMode.list,
+                  palette, 'Compact List'),
             ],
           ),
         ),
@@ -1939,9 +2230,11 @@ class _LiveMonitoringScreenState extends ConsumerState<LiveMonitoringScreen> {
             decoration: InputDecoration(
               hintText: 'Search student by name or roll...',
               hintStyle: TextStyle(fontSize: 12, color: palette.secondaryText),
-              prefixIcon: Icon(Icons.search_rounded, size: 17, color: palette.secondaryText),
+              prefixIcon: Icon(Icons.search_rounded,
+                  size: 17, color: palette.secondaryText),
               isDense: true,
-              contentPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+              contentPadding:
+                  const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
               filled: true,
               fillColor: palette.subtleBg,
               border: OutlineInputBorder(
@@ -1957,18 +2250,21 @@ class _LiveMonitoringScreenState extends ConsumerState<LiveMonitoringScreen> {
         ),
         IconButton(
           onPressed: () => _refreshMonitoringData(silent: false),
-          icon: Icon(Icons.refresh_rounded, size: 19, color: palette.secondaryText),
+          icon: Icon(Icons.refresh_rounded,
+              size: 19, color: palette.secondaryText),
           tooltip: 'Refresh Live State',
         ),
       ],
     );
   }
 
-  Widget _gridToggleBtn(IconData icon, _GridViewMode mode, _MonitorPalette palette, String tip) {
+  Widget _gridToggleBtn(
+      IconData icon, _GridViewMode mode, _MonitorPalette palette, String tip) {
     final active = _gridMode == mode;
     return IconButton(
       onPressed: () => setState(() => _gridMode = mode),
-      icon: Icon(icon, size: 17, color: active ? palette.accentBlue : palette.secondaryText),
+      icon: Icon(icon,
+          size: 17, color: active ? palette.accentBlue : palette.secondaryText),
       tooltip: tip,
       constraints: const BoxConstraints(minWidth: 34, minHeight: 34),
       padding: EdgeInsets.zero,
@@ -1994,9 +2290,13 @@ class _LiveMonitoringScreenState extends ConsumerState<LiveMonitoringScreen> {
         child: AppSearchableDropdown<String>.fromMenuItems(
           value: safeVal,
           dropdownColor: palette.cardBg,
-          style: TextStyle(fontSize: 12.5, color: palette.primaryText, fontWeight: FontWeight.w500),
+          style: TextStyle(
+              fontSize: 12.5,
+              color: palette.primaryText,
+              fontWeight: FontWeight.w500),
           items: items.entries
-              .map((e) => DropdownMenuItem<String>(value: e.key, child: Text(e.value)))
+              .map((e) =>
+                  DropdownMenuItem<String>(value: e.key, child: Text(e.value)))
               .toList(),
           onChanged: (v) {
             if (v != null) onChanged(v);
@@ -2018,9 +2318,11 @@ class _LiveMonitoringScreenState extends ConsumerState<LiveMonitoringScreen> {
         alignment: Alignment.center,
         child: Column(
           children: [
-            Icon(Icons.groups_2_outlined, size: 44, color: palette.secondaryText),
+            Icon(Icons.groups_2_outlined,
+                size: 44, color: palette.secondaryText),
             const SizedBox(height: 10),
-            Text('No candidates match the current filters.', style: TextStyle(color: palette.secondaryText, fontSize: 13.5)),
+            Text('No candidates match the current filters.',
+                style: TextStyle(color: palette.secondaryText, fontSize: 13.5)),
           ],
         ),
       );
@@ -2032,7 +2334,8 @@ class _LiveMonitoringScreenState extends ConsumerState<LiveMonitoringScreen> {
         physics: const NeverScrollableScrollPhysics(),
         itemCount: _candidates.length,
         separatorBuilder: (_, __) => const SizedBox(height: 8),
-        itemBuilder: (_, idx) => _buildCompactCandidateTile(_candidates[idx], palette),
+        itemBuilder: (_, idx) =>
+            _buildCompactCandidateTile(_candidates[idx], palette),
       );
     }
 
@@ -2049,11 +2352,13 @@ class _LiveMonitoringScreenState extends ConsumerState<LiveMonitoringScreen> {
         mainAxisSpacing: 10,
         childAspectRatio: _gridMode == _GridViewMode.grid2 ? 1.45 : 1.08,
       ),
-      itemBuilder: (_, idx) => _buildCandidateFeedCard(_candidates[idx], palette),
+      itemBuilder: (_, idx) =>
+          _buildCandidateFeedCard(_candidates[idx], palette),
     );
   }
 
-  Widget _buildCandidateFeedCard(Map<String, dynamic> cand, _MonitorPalette palette) {
+  Widget _buildCandidateFeedCard(
+      Map<String, dynamic> cand, _MonitorPalette palette) {
     final cid = (cand['candidate_id'] ?? '').toString().trim().toLowerCase();
     final name = (cand['full_name'] ?? 'Candidate').toString();
     final roll = (cand['roll_number'] ?? '').toString();
@@ -2067,8 +2372,10 @@ class _LiveMonitoringScreenState extends ConsumerState<LiveMonitoringScreen> {
     final activeTrack = camTrack ?? screenTrack;
 
     final camActive = cand['camera_active'] == true || camTrack != null;
-    final micActive = cand['mic_active'] == true || _remoteAudioTracks.containsKey(cid);
-    final screenActive = cand['screen_share_active'] == true || screenTrack != null;
+    final micActive =
+        cand['mic_active'] == true || _remoteAudioTracks.containsKey(cid);
+    final screenActive =
+        cand['screen_share_active'] == true || screenTrack != null;
     final hasReentry = cand['pending_request_id'] != null;
 
     return InkWell(
@@ -2089,7 +2396,8 @@ class _LiveMonitoringScreenState extends ConsumerState<LiveMonitoringScreen> {
             // Video feed / honest permission status surface
             Expanded(
               child: ClipRRect(
-                borderRadius: const BorderRadius.vertical(top: Radius.circular(10)),
+                borderRadius:
+                    const BorderRadius.vertical(top: Radius.circular(10)),
                 child: Stack(
                   fit: StackFit.expand,
                   children: [
@@ -2108,7 +2416,8 @@ class _LiveMonitoringScreenState extends ConsumerState<LiveMonitoringScreen> {
                         children: [
                           Flexible(
                             child: Container(
-                              padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
+                              padding: const EdgeInsets.symmetric(
+                                  horizontal: 7, vertical: 3),
                               decoration: BoxDecoration(
                                 color: st.bg.withValues(alpha: 0.94),
                                 borderRadius: BorderRadius.circular(6),
@@ -2116,7 +2425,10 @@ class _LiveMonitoringScreenState extends ConsumerState<LiveMonitoringScreen> {
                               ),
                               child: Text(
                                 st.label,
-                                style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w700, color: st.fg),
+                                style: TextStyle(
+                                    fontSize: 10.5,
+                                    fontWeight: FontWeight.w700,
+                                    color: st.fg),
                                 overflow: TextOverflow.ellipsis,
                               ),
                             ),
@@ -2129,40 +2441,77 @@ class _LiveMonitoringScreenState extends ConsumerState<LiveMonitoringScreen> {
                                 color: palette.cardBg.withValues(alpha: 0.88),
                                 borderRadius: BorderRadius.circular(6),
                               ),
-                              child: Icon(Icons.more_vert_rounded, size: 15, color: palette.primaryText),
+                              child: Icon(Icons.more_vert_rounded,
+                                  size: 15, color: palette.primaryText),
                             ),
-                            onSelected: (act) => _handleCandidateMenuAction(act, cand),
+                            onSelected: (act) =>
+                                _handleCandidateMenuAction(act, cand),
                             itemBuilder: (_) => [
-                              const PopupMenuItem(value: 'inspect', child: Text('Inspect Candidate')),
-                              const PopupMenuItem(value: 'warn', child: Text('Send Warning')),
-                              const PopupMenuItem(value: 'give_chance', child: Text('Give Chance')),
-                              const PopupMenuItem(value: 'extend_time', child: Text('Grant Extra Time')),
+                              const PopupMenuItem(
+                                  value: 'inspect',
+                                  child: Text('Inspect Candidate')),
+                              const PopupMenuItem(
+                                  value: 'warn', child: Text('Send Warning')),
+                              const PopupMenuItem(
+                                  value: 'give_chance',
+                                  child: Text('Give Chance')),
+                              const PopupMenuItem(
+                                  value: 'extend_time',
+                                  child: Text('Grant Extra Time')),
                               PopupMenuItem(
-                                value: cand['is_paused'] == true ? 'resume' : 'pause',
-                                child: Text(cand['is_paused'] == true ? 'Resume Session' : 'Pause Session'),
+                                value: cand['is_paused'] == true
+                                    ? 'resume'
+                                    : 'pause',
+                                child: Text(cand['is_paused'] == true
+                                    ? 'Resume Session'
+                                    : 'Pause Session'),
                               ),
                               PopupMenuItem(
-                                value: camActive ? 'turn_off_cam' : 'turn_on_cam',
+                                value:
+                                    camActive ? 'turn_off_cam' : 'turn_on_cam',
                                 child: Row(
                                   children: [
-                                    Icon(camActive ? Icons.videocam_off_rounded : Icons.videocam_rounded, size: 16, color: camActive ? palette.amberText : palette.accentBlue),
+                                    Icon(
+                                        camActive
+                                            ? Icons.videocam_off_rounded
+                                            : Icons.videocam_rounded,
+                                        size: 16,
+                                        color: camActive
+                                            ? palette.amberText
+                                            : palette.accentBlue),
                                     const SizedBox(width: 8),
-                                    Text(camActive ? 'Turn Off Camera' : 'Turn On Camera'),
+                                    Text(camActive
+                                        ? 'Turn Off Camera'
+                                        : 'Turn On Camera'),
                                   ],
                                 ),
                               ),
                               PopupMenuItem(
-                                value: micActive ? 'turn_off_mic' : 'turn_on_mic',
+                                value:
+                                    micActive ? 'turn_off_mic' : 'turn_on_mic',
                                 child: Row(
                                   children: [
-                                    Icon(micActive ? Icons.mic_off_rounded : Icons.mic_rounded, size: 16, color: micActive ? palette.amberText : palette.greenText),
+                                    Icon(
+                                        micActive
+                                            ? Icons.mic_off_rounded
+                                            : Icons.mic_rounded,
+                                        size: 16,
+                                        color: micActive
+                                            ? palette.amberText
+                                            : palette.greenText),
                                     const SizedBox(width: 8),
-                                    Text(micActive ? 'Turn Off Microphone' : 'Turn On Microphone'),
+                                    Text(micActive
+                                        ? 'Turn Off Microphone'
+                                        : 'Turn On Microphone'),
                                   ],
                                 ),
                               ),
-                              const PopupMenuItem(value: 'approve_reentry', child: Text('Allow Rejoin')),
-                              const PopupMenuItem(value: 'stop', child: Text('Stop / Terminate Exam')),
+                              const PopupMenuItem(
+                                  value: 'approve_reentry',
+                                  child: Text('Allow Rejoin')),
+                              const PopupMenuItem(
+                                  value: 'stop',
+                                  child: Text('Stop / Terminate Exam')),
                             ],
                           ),
                         ],
@@ -2174,14 +2523,18 @@ class _LiveMonitoringScreenState extends ConsumerState<LiveMonitoringScreen> {
                         bottom: 6,
                         left: 6,
                         child: Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 7, vertical: 2),
                           decoration: BoxDecoration(
                             color: palette.amberText,
                             borderRadius: BorderRadius.circular(6),
                           ),
                           child: const Text(
                             'Re-entry Req',
-                            style: TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.w700),
+                            style: TextStyle(
+                                color: Colors.white,
+                                fontSize: 10,
+                                fontWeight: FontWeight.w700),
                           ),
                         ),
                       ),
@@ -2195,7 +2548,8 @@ class _LiveMonitoringScreenState extends ConsumerState<LiveMonitoringScreen> {
               padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 7),
               decoration: BoxDecoration(
                 color: palette.cardBg,
-                borderRadius: const BorderRadius.vertical(bottom: Radius.circular(10)),
+                borderRadius:
+                    const BorderRadius.vertical(bottom: Radius.circular(10)),
               ),
               child: Row(
                 children: [
@@ -2211,22 +2565,30 @@ class _LiveMonitoringScreenState extends ConsumerState<LiveMonitoringScreen> {
                               height: 7,
                               decoration: BoxDecoration(
                                 shape: BoxShape.circle,
-                                color: cand['is_online'] == true ? palette.greenText : palette.secondaryText,
+                                color: cand['is_online'] == true
+                                    ? palette.greenText
+                                    : palette.secondaryText,
                               ),
                             ),
                             const SizedBox(width: 5),
                             Expanded(
                               child: Text(
                                 name,
-                                style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: palette.primaryText),
+                                style: TextStyle(
+                                    fontSize: 12,
+                                    fontWeight: FontWeight.w700,
+                                    color: palette.primaryText),
                                 overflow: TextOverflow.ellipsis,
                               ),
                             ),
                           ],
                         ),
                         Text(
-                          roll.isNotEmpty ? 'Roll: $roll' : (cand['class_name'] ?? '').toString(),
-                          style: TextStyle(fontSize: 10.5, color: palette.secondaryText),
+                          roll.isNotEmpty
+                              ? 'Roll: $roll'
+                              : (cand['class_name'] ?? '').toString(),
+                          style: TextStyle(
+                              fontSize: 10.5, color: palette.secondaryText),
                           overflow: TextOverflow.ellipsis,
                         ),
                       ],
@@ -2250,13 +2612,19 @@ class _LiveMonitoringScreenState extends ConsumerState<LiveMonitoringScreen> {
     return Icon(
       icon,
       size: 14,
-      color: active ? palette.accentBlue : palette.secondaryText.withValues(alpha: 0.45),
+      color: active
+          ? palette.accentBlue
+          : palette.secondaryText.withValues(alpha: 0.45),
     );
   }
 
-  Widget _buildHonestFeedPlaceholder(Map<String, dynamic> cand, _MonitorPalette palette) {
-    final monStatus = (cand['monitoring_status'] ?? 'NOT_STARTED').toString().toUpperCase();
-    final camPerm = (cand['camera_permission_state'] ?? 'NOT_CHECKED').toString().toUpperCase();
+  Widget _buildHonestFeedPlaceholder(
+      Map<String, dynamic> cand, _MonitorPalette palette) {
+    final monStatus =
+        (cand['monitoring_status'] ?? 'NOT_STARTED').toString().toUpperCase();
+    final camPerm = (cand['camera_permission_state'] ?? 'NOT_CHECKED')
+        .toString()
+        .toUpperCase();
 
     IconData ic = Icons.videocam_off_rounded;
     String msg = 'Camera Feed Inactive';
@@ -2274,7 +2642,10 @@ class _LiveMonitoringScreenState extends ConsumerState<LiveMonitoringScreen> {
       msg = 'Session Terminated';
     }
 
-    final isOffline = (_exam['exam_mode'] ?? _exam['exam_type'] ?? 'online').toString().toLowerCase() == 'offline';
+    final isOffline = (_exam['exam_mode'] ?? _exam['exam_type'] ?? 'online')
+            .toString()
+            .toLowerCase() ==
+        'offline';
     if (isOffline) {
       ic = Icons.assignment_outlined;
       if (monStatus == 'SUBMITTED' || monStatus == 'AUTO_SUBMITTED') {
@@ -2302,7 +2673,10 @@ class _LiveMonitoringScreenState extends ConsumerState<LiveMonitoringScreen> {
           Text(
             msg,
             textAlign: TextAlign.center,
-            style: TextStyle(fontSize: 10.5, color: palette.secondaryText, fontWeight: FontWeight.w500),
+            style: TextStyle(
+                fontSize: 10.5,
+                color: palette.secondaryText,
+                fontWeight: FontWeight.w500),
             maxLines: 2,
             overflow: TextOverflow.ellipsis,
           ),
@@ -2311,7 +2685,8 @@ class _LiveMonitoringScreenState extends ConsumerState<LiveMonitoringScreen> {
     );
   }
 
-  Widget _buildCompactCandidateTile(Map<String, dynamic> cand, _MonitorPalette palette) {
+  Widget _buildCompactCandidateTile(
+      Map<String, dynamic> cand, _MonitorPalette palette) {
     final cid = (cand['candidate_id'] ?? '').toString().trim().toLowerCase();
     final st = _statusStyle(
       (cand['monitoring_status'] ?? 'NOT_STARTED').toString(),
@@ -2322,10 +2697,15 @@ class _LiveMonitoringScreenState extends ConsumerState<LiveMonitoringScreen> {
       color: Colors.transparent,
       child: ListTile(
         onTap: () => _loadCandidateDetail(cid),
-        tileColor: cid == _inspectedCandidateId ? palette.accentBlue.withValues(alpha: 0.08) : palette.subtleBg,
+        tileColor: cid == _inspectedCandidateId
+            ? palette.accentBlue.withValues(alpha: 0.08)
+            : palette.subtleBg,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(10),
-          side: BorderSide(color: cid == _inspectedCandidateId ? palette.accentBlue : palette.borderColor),
+          side: BorderSide(
+              color: cid == _inspectedCandidateId
+                  ? palette.accentBlue
+                  : palette.borderColor),
         ),
         leading: CircleAvatar(
           backgroundColor: st.bg,
@@ -2334,22 +2714,31 @@ class _LiveMonitoringScreenState extends ConsumerState<LiveMonitoringScreen> {
             style: TextStyle(color: st.fg, fontWeight: FontWeight.bold),
           ),
         ),
-        title: Text('${cand['full_name']} (Roll: ${cand['roll_number'] ?? '-'})', style: TextStyle(color: palette.primaryText, fontSize: 13.5, fontWeight: FontWeight.w600)),
+        title: Text(
+            '${cand['full_name']} (Roll: ${cand['roll_number'] ?? '-'})',
+            style: TextStyle(
+                color: palette.primaryText,
+                fontSize: 13.5,
+                fontWeight: FontWeight.w600)),
         subtitle: Text(
           'Answered ${cand['answered_count'] ?? 0}/${cand['total_questions'] ?? 0} • ${cand['network_status'] ?? 'GOOD'}',
           style: TextStyle(color: palette.secondaryText, fontSize: 12),
         ),
         trailing: Container(
           padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-          decoration: BoxDecoration(color: st.bg, borderRadius: BorderRadius.circular(20)),
-          child: Text(st.label, style: TextStyle(color: st.fg, fontSize: 11.5, fontWeight: FontWeight.w700)),
+          decoration: BoxDecoration(
+              color: st.bg, borderRadius: BorderRadius.circular(20)),
+          child: Text(st.label,
+              style: TextStyle(
+                  color: st.fg, fontSize: 11.5, fontWeight: FontWeight.w700)),
         ),
       ),
     );
   }
 
   Widget _buildPaginationBar(_MonitorPalette palette, bool isMobile) {
-    final start = _totalCandidates == 0 ? 0 : (_currentPage - 1) * _pageSize + 1;
+    final start =
+        _totalCandidates == 0 ? 0 : (_currentPage - 1) * _pageSize + 1;
     final end = (_currentPage * _pageSize).clamp(0, _totalCandidates);
     return Wrap(
       alignment: WrapAlignment.spaceBetween,
@@ -2375,7 +2764,11 @@ class _LiveMonitoringScreenState extends ConsumerState<LiveMonitoringScreen> {
               icon: const Icon(Icons.chevron_left_rounded, size: 18),
               constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
             ),
-            Text('Page $_currentPage of $_totalPages', style: TextStyle(fontSize: 12, color: palette.primaryText, fontWeight: FontWeight.w600)),
+            Text('Page $_currentPage of $_totalPages',
+                style: TextStyle(
+                    fontSize: 12,
+                    color: palette.primaryText,
+                    fontWeight: FontWeight.w600)),
             IconButton(
               onPressed: _currentPage < _totalPages
                   ? () {
@@ -2387,13 +2780,19 @@ class _LiveMonitoringScreenState extends ConsumerState<LiveMonitoringScreen> {
               constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
             ),
             const SizedBox(width: 10),
-            Text('Rows per page:', style: TextStyle(fontSize: 12, color: palette.secondaryText)),
+            Text('Rows per page:',
+                style: TextStyle(fontSize: 12, color: palette.secondaryText)),
             const SizedBox(width: 6),
             AppSearchableDropdown<int>.fromMenuItems(
               value: _pageSize,
               dropdownColor: palette.cardBg,
-              style: TextStyle(fontSize: 12, color: palette.primaryText, fontWeight: FontWeight.w600),
-              items: const [4, 8, 12, 24].map((n) => DropdownMenuItem(value: n, child: Text('$n'))).toList(),
+              style: TextStyle(
+                  fontSize: 12,
+                  color: palette.primaryText,
+                  fontWeight: FontWeight.w600),
+              items: const [4, 8, 12, 24]
+                  .map((n) => DropdownMenuItem(value: n, child: Text('$n')))
+                  .toList(),
               onChanged: (n) {
                 if (n != null) {
                   setState(() {
@@ -2430,11 +2829,15 @@ class _LiveMonitoringScreenState extends ConsumerState<LiveMonitoringScreen> {
               Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  Icon(Icons.groups_rounded, color: palette.accentBlue, size: 20),
+                  Icon(Icons.groups_rounded,
+                      color: palette.accentBlue, size: 20),
                   const SizedBox(width: 8),
                   Text(
                     'Students ($_totalCandidates)',
-                    style: TextStyle(fontSize: 15, fontWeight: FontWeight.w800, color: palette.primaryText),
+                    style: TextStyle(
+                        fontSize: 15,
+                        fontWeight: FontWeight.w800,
+                        color: palette.primaryText),
                   ),
                 ],
               ),
@@ -2446,45 +2849,103 @@ class _LiveMonitoringScreenState extends ConsumerState<LiveMonitoringScreen> {
                     enabled: _selectedCandidateIds.isNotEmpty,
                     onSelected: (act) {
                       final ids = _selectedCandidateIds.toList();
-                      if (act == 'warn') _openWarnDialog(ids, '${ids.length} Selected');
-                      if (act == 'extend') _openExtraTimeDialog(ids, '${ids.length} Selected');
-                      if (act == 'pause') _executeAction(actionType: 'pause', candidateIds: ids, reason: 'Bulk paused by invigilator');
-                      if (act == 'resume') _executeAction(actionType: 'resume', candidateIds: ids, reason: 'Bulk resumed by invigilator');
-                      if (act == 'mute') _executeAction(actionType: 'force_mute_mic', candidateIds: ids, reason: 'Muted via bulk control');
-                      if (act == 'unmute') _executeAction(actionType: 'unmute_mic', candidateIds: ids, reason: 'Unmuted via bulk control');
-                      if (act == 'disable_cam') _executeAction(actionType: 'force_disable_cam', candidateIds: ids, reason: 'Turned off camera via bulk control');
-                      if (act == 'enable_cam') _executeAction(actionType: 'enable_cam', candidateIds: ids, reason: 'Turned on camera via bulk control');
+                      if (act == 'warn') {
+                        _openWarnDialog(ids, '${ids.length} Selected');
+                      }
+                      if (act == 'extend') {
+                        _openExtraTimeDialog(ids, '${ids.length} Selected');
+                      }
+                      if (act == 'pause') {
+                        _executeAction(
+                            actionType: 'pause',
+                            candidateIds: ids,
+                            reason: 'Bulk paused by invigilator');
+                      }
+                      if (act == 'resume') {
+                        _executeAction(
+                            actionType: 'resume',
+                            candidateIds: ids,
+                            reason: 'Bulk resumed by invigilator');
+                      }
+                      if (act == 'mute') {
+                        _executeAction(
+                            actionType: 'force_mute_mic',
+                            candidateIds: ids,
+                            reason: 'Muted via bulk control');
+                      }
+                      if (act == 'unmute') {
+                        _executeAction(
+                            actionType: 'unmute_mic',
+                            candidateIds: ids,
+                            reason: 'Unmuted via bulk control');
+                      }
+                      if (act == 'disable_cam') {
+                        _executeAction(
+                            actionType: 'force_disable_cam',
+                            candidateIds: ids,
+                            reason: 'Turned off camera via bulk control');
+                      }
+                      if (act == 'enable_cam') {
+                        _executeAction(
+                            actionType: 'enable_cam',
+                            candidateIds: ids,
+                            reason: 'Turned on camera via bulk control');
+                      }
                     },
                     itemBuilder: (_) => const [
-                      PopupMenuItem(value: 'warn', child: Text('Warn Selected')),
-                      PopupMenuItem(value: 'extend', child: Text('Grant Extra Time')),
-                      PopupMenuItem(value: 'pause', child: Text('Pause Selected')),
-                      PopupMenuItem(value: 'resume', child: Text('Resume Selected')),
-                      PopupMenuItem(value: 'mute', child: Text('Turn Off Mic Selected')),
-                      PopupMenuItem(value: 'unmute', child: Text('Turn On Mic Selected')),
-                      PopupMenuItem(value: 'disable_cam', child: Text('Turn Off Cam Selected')),
-                      PopupMenuItem(value: 'enable_cam', child: Text('Turn On Cam Selected')),
+                      PopupMenuItem(
+                          value: 'warn', child: Text('Warn Selected')),
+                      PopupMenuItem(
+                          value: 'extend', child: Text('Grant Extra Time')),
+                      PopupMenuItem(
+                          value: 'pause', child: Text('Pause Selected')),
+                      PopupMenuItem(
+                          value: 'resume', child: Text('Resume Selected')),
+                      PopupMenuItem(
+                          value: 'mute', child: Text('Turn Off Mic Selected')),
+                      PopupMenuItem(
+                          value: 'unmute', child: Text('Turn On Mic Selected')),
+                      PopupMenuItem(
+                          value: 'disable_cam',
+                          child: Text('Turn Off Cam Selected')),
+                      PopupMenuItem(
+                          value: 'enable_cam',
+                          child: Text('Turn On Cam Selected')),
                     ],
                     child: Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 12, vertical: 8),
                       decoration: BoxDecoration(
-                        color: _selectedCandidateIds.isEmpty ? palette.subtleBg : palette.accentBlue.withValues(alpha: 0.1),
+                        color: _selectedCandidateIds.isEmpty
+                            ? palette.subtleBg
+                            : palette.accentBlue.withValues(alpha: 0.1),
                         borderRadius: BorderRadius.circular(8),
-                        border: Border.all(color: _selectedCandidateIds.isEmpty ? palette.borderColor : palette.accentBlue),
+                        border: Border.all(
+                            color: _selectedCandidateIds.isEmpty
+                                ? palette.borderColor
+                                : palette.accentBlue),
                       ),
                       child: Row(
                         mainAxisSize: MainAxisSize.min,
                         children: [
                           Text(
-                            _selectedCandidateIds.isEmpty ? 'Bulk Actions' : 'Bulk Actions (${_selectedCandidateIds.length})',
+                            _selectedCandidateIds.isEmpty
+                                ? 'Bulk Actions'
+                                : 'Bulk Actions (${_selectedCandidateIds.length})',
                             style: TextStyle(
                               fontSize: 12.5,
                               fontWeight: FontWeight.w600,
-                              color: _selectedCandidateIds.isEmpty ? palette.secondaryText : palette.accentBlue,
+                              color: _selectedCandidateIds.isEmpty
+                                  ? palette.secondaryText
+                                  : palette.accentBlue,
                             ),
                           ),
                           const SizedBox(width: 4),
-                          Icon(Icons.keyboard_arrow_down_rounded, size: 17, color: _selectedCandidateIds.isEmpty ? palette.secondaryText : palette.accentBlue),
+                          Icon(Icons.keyboard_arrow_down_rounded,
+                              size: 17,
+                              color: _selectedCandidateIds.isEmpty
+                                  ? palette.secondaryText
+                                  : palette.accentBlue),
                         ],
                       ),
                     ),
@@ -2496,8 +2957,10 @@ class _LiveMonitoringScreenState extends ConsumerState<LiveMonitoringScreen> {
                     style: OutlinedButton.styleFrom(
                       foregroundColor: palette.primaryText,
                       side: BorderSide(color: palette.borderColor),
-                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 12, vertical: 10),
+                      shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(8)),
                     ),
                   ),
                 ],
@@ -2513,15 +2976,34 @@ class _LiveMonitoringScreenState extends ConsumerState<LiveMonitoringScreen> {
                 headingRowColor: WidgetStateProperty.all(palette.subtleBg),
                 horizontalMargin: 10,
                 columnSpacing: 16,
-                sortColumnIndex: const [null, null, 'roll', 'name', 'status', 'violations', 'activity', null]
-                    .indexOf(_sortBy) >= 0
-                    ? const [null, null, 'roll', 'name', 'status', 'violations', 'activity', null].indexOf(_sortBy)
+                sortColumnIndex: const [
+                  null,
+                  null,
+                  'roll',
+                  'name',
+                  'status',
+                  'violations',
+                  'activity',
+                  null
+                ].contains(_sortBy)
+                    ? const [
+                        null,
+                        null,
+                        'roll',
+                        'name',
+                        'status',
+                        'violations',
+                        'activity',
+                        null
+                      ].indexOf(_sortBy)
                     : null,
                 sortAscending: _sortDir == 'asc',
                 columns: [
                   DataColumn(
                     label: Checkbox(
-                      value: _candidates.isNotEmpty && _candidates.every((c) => _selectedCandidateIds.contains(c['candidate_id']?.toString())),
+                      value: _candidates.isNotEmpty &&
+                          _candidates.every((c) => _selectedCandidateIds
+                              .contains(c['candidate_id']?.toString())),
                       onChanged: (v) {
                         setState(() {
                           if (v == true) {
@@ -2596,7 +3078,10 @@ class _LiveMonitoringScreenState extends ConsumerState<LiveMonitoringScreen> {
                 ],
                 rows: List.generate(_candidates.length, (i) {
                   final cand = _candidates[i];
-                  final cid = (cand['candidate_id'] ?? '').toString().trim().toLowerCase();
+                  final cid = (cand['candidate_id'] ?? '')
+                      .toString()
+                      .trim()
+                      .toLowerCase();
                   final st = _statusStyle(
                     (cand['monitoring_status'] ?? 'NOT_STARTED').toString(),
                     (cand['warnings_count'] as num?)?.toInt() ?? 0,
@@ -2622,29 +3107,47 @@ class _LiveMonitoringScreenState extends ConsumerState<LiveMonitoringScreen> {
                           },
                         ),
                       ),
-                      DataCell(Text('$rowNum', style: TextStyle(color: palette.secondaryText, fontSize: 12.5))),
-                      DataCell(Text('${cand['roll_number'] ?? '-'}', style: TextStyle(color: palette.primaryText, fontSize: 12.5))),
+                      DataCell(Text('$rowNum',
+                          style: TextStyle(
+                              color: palette.secondaryText, fontSize: 12.5))),
+                      DataCell(Text('${cand['roll_number'] ?? '-'}',
+                          style: TextStyle(
+                              color: palette.primaryText, fontSize: 12.5))),
                       DataCell(
                         InkWell(
                           onTap: () => _loadCandidateDetail(cid),
                           child: Text(
                             (cand['full_name'] ?? 'Candidate').toString(),
-                            style: TextStyle(color: palette.primaryText, fontWeight: FontWeight.w600, fontSize: 13),
+                            style: TextStyle(
+                                color: palette.primaryText,
+                                fontWeight: FontWeight.w600,
+                                fontSize: 13),
                           ),
                         ),
                       ),
                       DataCell(
                         Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 3),
-                          decoration: BoxDecoration(color: st.bg, borderRadius: BorderRadius.circular(20)),
-                          child: Text(st.label, style: TextStyle(color: st.fg, fontSize: 11.5, fontWeight: FontWeight.w700)),
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 9, vertical: 3),
+                          decoration: BoxDecoration(
+                              color: st.bg,
+                              borderRadius: BorderRadius.circular(20)),
+                          child: Text(st.label,
+                              style: TextStyle(
+                                  color: st.fg,
+                                  fontSize: 11.5,
+                                  fontWeight: FontWeight.w700)),
                         ),
                       ),
-                      DataCell(Text('${cand['warnings_count'] ?? 0}', style: TextStyle(color: palette.primaryText, fontWeight: FontWeight.w700))),
+                      DataCell(Text('${cand['warnings_count'] ?? 0}',
+                          style: TextStyle(
+                              color: palette.primaryText,
+                              fontWeight: FontWeight.w700))),
                       DataCell(
                         Text(
                           '${_formatRelativeTime(cand['last_activity_at'])}${cand['last_incident_title'] != null ? ' (${cand['last_incident_title']})' : ''}',
-                          style: TextStyle(color: palette.secondaryText, fontSize: 12),
+                          style: TextStyle(
+                              color: palette.secondaryText, fontSize: 12),
                           overflow: TextOverflow.ellipsis,
                         ),
                       ),
@@ -2653,34 +3156,57 @@ class _LiveMonitoringScreenState extends ConsumerState<LiveMonitoringScreen> {
                           mainAxisSize: MainAxisSize.min,
                           children: [
                             IconButton(
-                              icon: Icon(Icons.desktop_windows_outlined, size: 17, color: palette.accentBlue),
+                              icon: Icon(Icons.desktop_windows_outlined,
+                                  size: 17, color: palette.accentBlue),
                               tooltip: 'Inspect Candidate',
                               onPressed: () => _loadCandidateDetail(cid),
                             ),
                             IconButton(
-                              icon: Icon(Icons.warning_amber_rounded, size: 17, color: palette.amberText),
+                              icon: Icon(Icons.warning_amber_rounded,
+                                  size: 17, color: palette.amberText),
                               tooltip: 'Send Warning',
-                              onPressed: () => _openWarnDialog([cid], (cand['full_name'] ?? '').toString()),
+                              onPressed: () => _openWarnDialog(
+                                  [cid], (cand['full_name'] ?? '').toString()),
                             ),
                             PopupMenuButton<String>(
-                              icon: Icon(Icons.more_vert_rounded, size: 17, color: palette.secondaryText),
-                              onSelected: (act) => _handleCandidateMenuAction(act, cand),
+                              icon: Icon(Icons.more_vert_rounded,
+                                  size: 17, color: palette.secondaryText),
+                              onSelected: (act) =>
+                                  _handleCandidateMenuAction(act, cand),
                               itemBuilder: (_) {
-                                final rowCamOn = cand['camera_active'] == true || _remoteCameraTracks.containsKey(cid);
-                                final rowMicOn = cand['mic_active'] == true || _remoteAudioTracks.containsKey(cid);
+                                final rowCamOn =
+                                    cand['camera_active'] == true ||
+                                        _remoteCameraTracks.containsKey(cid);
+                                final rowMicOn = cand['mic_active'] == true ||
+                                    _remoteAudioTracks.containsKey(cid);
                                 return [
-                                  const PopupMenuItem(value: 'give_chance', child: Text('Give Chance')),
-                                  const PopupMenuItem(value: 'extend_time', child: Text('Grant Extra Time')),
+                                  const PopupMenuItem(
+                                      value: 'give_chance',
+                                      child: Text('Give Chance')),
+                                  const PopupMenuItem(
+                                      value: 'extend_time',
+                                      child: Text('Grant Extra Time')),
                                   PopupMenuItem(
-                                    value: rowCamOn ? 'turn_off_cam' : 'turn_on_cam',
-                                    child: Text(rowCamOn ? 'Turn Off Camera' : 'Turn On Camera'),
+                                    value: rowCamOn
+                                        ? 'turn_off_cam'
+                                        : 'turn_on_cam',
+                                    child: Text(rowCamOn
+                                        ? 'Turn Off Camera'
+                                        : 'Turn On Camera'),
                                   ),
                                   PopupMenuItem(
-                                    value: rowMicOn ? 'turn_off_mic' : 'turn_on_mic',
-                                    child: Text(rowMicOn ? 'Turn Off Microphone' : 'Turn On Microphone'),
+                                    value: rowMicOn
+                                        ? 'turn_off_mic'
+                                        : 'turn_on_mic',
+                                    child: Text(rowMicOn
+                                        ? 'Turn Off Microphone'
+                                        : 'Turn On Microphone'),
                                   ),
-                                  const PopupMenuItem(value: 'approve_reentry', child: Text('Allow Rejoin')),
-                                  const PopupMenuItem(value: 'stop', child: Text('Stop Exam')),
+                                  const PopupMenuItem(
+                                      value: 'approve_reentry',
+                                      child: Text('Allow Rejoin')),
+                                  const PopupMenuItem(
+                                      value: 'stop', child: Text('Stop Exam')),
                                 ];
                               },
                             ),
@@ -2706,23 +3232,47 @@ class _LiveMonitoringScreenState extends ConsumerState<LiveMonitoringScreen> {
     } else if (act == 'warn') {
       _openWarnDialog([cid], name);
     } else if (act == 'give_chance') {
-      _executeAction(actionType: 'give_chance', candidateIds: [cid], reason: 'Extra chance granted by invigilator');
+      _executeAction(
+          actionType: 'give_chance',
+          candidateIds: [cid],
+          reason: 'Extra chance granted by invigilator');
     } else if (act == 'extend_time') {
       _openExtraTimeDialog([cid], name);
     } else if (act == 'pause') {
-      _executeAction(actionType: 'pause', candidateIds: [cid], reason: 'Session paused by invigilator');
+      _executeAction(
+          actionType: 'pause',
+          candidateIds: [cid],
+          reason: 'Session paused by invigilator');
     } else if (act == 'resume') {
-      _executeAction(actionType: 'resume', candidateIds: [cid], reason: 'Session resumed by invigilator');
+      _executeAction(
+          actionType: 'resume',
+          candidateIds: [cid],
+          reason: 'Session resumed by invigilator');
     } else if (act == 'approve_reentry') {
-      _executeAction(actionType: 'approve_reentry', candidateIds: [cid], reason: 'Re-entry approved by invigilator');
+      _executeAction(
+          actionType: 'approve_reentry',
+          candidateIds: [cid],
+          reason: 'Re-entry approved by invigilator');
     } else if (act == 'turn_off_cam') {
-      _executeAction(actionType: 'force_disable_cam', candidateIds: [cid], reason: 'Camera turned off by invigilator');
+      _executeAction(
+          actionType: 'force_disable_cam',
+          candidateIds: [cid],
+          reason: 'Camera turned off by invigilator');
     } else if (act == 'turn_on_cam') {
-      _executeAction(actionType: 'enable_cam', candidateIds: [cid], reason: 'Camera enabled by invigilator');
+      _executeAction(
+          actionType: 'enable_cam',
+          candidateIds: [cid],
+          reason: 'Camera enabled by invigilator');
     } else if (act == 'turn_off_mic') {
-      _executeAction(actionType: 'force_mute_mic', candidateIds: [cid], reason: 'Microphone muted by invigilator');
+      _executeAction(
+          actionType: 'force_mute_mic',
+          candidateIds: [cid],
+          reason: 'Microphone muted by invigilator');
     } else if (act == 'turn_on_mic') {
-      _executeAction(actionType: 'unmute_mic', candidateIds: [cid], reason: 'Microphone unmuted by invigilator');
+      _executeAction(
+          actionType: 'unmute_mic',
+          candidateIds: [cid],
+          reason: 'Microphone unmuted by invigilator');
     } else if (act == 'stop') {
       _openStopExamDialog([cid], name);
     }
@@ -2746,7 +3296,8 @@ class _LiveMonitoringScreenState extends ConsumerState<LiveMonitoringScreen> {
           border: Border.all(color: palette.borderColor),
         ),
         child: Center(
-          child: Text('Select a student to inspect live details.', style: TextStyle(color: palette.secondaryText)),
+          child: Text('Select a student to inspect live details.',
+              style: TextStyle(color: palette.secondaryText)),
         ),
       );
     }
@@ -2763,11 +3314,16 @@ class _LiveMonitoringScreenState extends ConsumerState<LiveMonitoringScreen> {
     final screenTrack = _remoteScreenTracks[cid];
     final hasLiveTrack = camTrack != null || screenTrack != null;
     final isCamOn = cand['camera_active'] == true || camTrack != null;
-    final isMicOn = cand['mic_active'] == true || _remoteAudioTracks.containsKey(cid);
-    final incidents = List<dynamic>.from(_inspectedDetail?['incidents'] as List? ?? []);
-    final actions = List<dynamic>.from(_inspectedDetail?['actions'] as List? ?? []);
-    final reentries = List<dynamic>.from(_inspectedDetail?['reentry_requests'] as List? ?? []);
-    final pendingReq = cand['pending_request_id'] != null || reentries.any((r) => (r is Map && r['status'] == 'pending'));
+    final isMicOn =
+        cand['mic_active'] == true || _remoteAudioTracks.containsKey(cid);
+    final incidents =
+        List<dynamic>.from(_inspectedDetail?['incidents'] as List? ?? []);
+    final actions =
+        List<dynamic>.from(_inspectedDetail?['actions'] as List? ?? []);
+    final reentries = List<dynamic>.from(
+        _inspectedDetail?['reentry_requests'] as List? ?? []);
+    final pendingReq = cand['pending_request_id'] != null ||
+        reentries.any((r) => (r is Map && r['status'] == 'pending'));
 
     return Container(
       padding: const EdgeInsets.all(16),
@@ -2784,12 +3340,18 @@ class _LiveMonitoringScreenState extends ConsumerState<LiveMonitoringScreen> {
               Icon(Icons.badge_rounded, size: 18, color: palette.accentBlue),
               const SizedBox(width: 8),
               Expanded(
-                child: Text('Student Details', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w800, color: palette.primaryText)),
+                child: Text('Student Details',
+                    style: TextStyle(
+                        fontSize: 15,
+                        fontWeight: FontWeight.w800,
+                        color: palette.primaryText)),
               ),
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                 decoration: BoxDecoration(
-                  color: hasLiveTrack || cand['is_online'] == true ? palette.greenBg : palette.subtleBg,
+                  color: hasLiveTrack || cand['is_online'] == true
+                      ? palette.greenBg
+                      : palette.subtleBg,
                   borderRadius: BorderRadius.circular(12),
                 ),
                 child: Row(
@@ -2800,16 +3362,22 @@ class _LiveMonitoringScreenState extends ConsumerState<LiveMonitoringScreen> {
                       height: 6,
                       decoration: BoxDecoration(
                         shape: BoxShape.circle,
-                        color: hasLiveTrack || cand['is_online'] == true ? palette.greenText : palette.secondaryText,
+                        color: hasLiveTrack || cand['is_online'] == true
+                            ? palette.greenText
+                            : palette.secondaryText,
                       ),
                     ),
                     const SizedBox(width: 5),
                     Text(
-                      hasLiveTrack ? 'Live' : (cand['is_online'] == true ? 'Online' : 'Offline'),
+                      hasLiveTrack
+                          ? 'Live'
+                          : (cand['is_online'] == true ? 'Online' : 'Offline'),
                       style: TextStyle(
                         fontSize: 11,
                         fontWeight: FontWeight.w700,
-                        color: hasLiveTrack || cand['is_online'] == true ? palette.greenText : palette.secondaryText,
+                        color: hasLiveTrack || cand['is_online'] == true
+                            ? palette.greenText
+                            : palette.secondaryText,
                       ),
                     ),
                   ],
@@ -2825,7 +3393,10 @@ class _LiveMonitoringScreenState extends ConsumerState<LiveMonitoringScreen> {
                 backgroundColor: palette.accentBlue.withValues(alpha: 0.14),
                 child: Text(
                   name.substring(0, 1).toUpperCase(),
-                  style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: palette.accentBlue),
+                  style: TextStyle(
+                      fontSize: 16,
+                      fontWeight: FontWeight.bold,
+                      color: palette.accentBlue),
                 ),
               ),
               const SizedBox(width: 12),
@@ -2833,18 +3404,28 @@ class _LiveMonitoringScreenState extends ConsumerState<LiveMonitoringScreen> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(name, style: TextStyle(fontSize: 15, fontWeight: FontWeight.w800, color: palette.primaryText)),
+                    Text(name,
+                        style: TextStyle(
+                            fontSize: 15,
+                            fontWeight: FontWeight.w800,
+                            color: palette.primaryText)),
                     Text(
                       'Roll No: ${roll.isEmpty ? '-' : roll}${className.isNotEmpty ? ' • $className' : ''}',
-                      style: TextStyle(fontSize: 12, color: palette.secondaryText),
+                      style:
+                          TextStyle(fontSize: 12, color: palette.secondaryText),
                     ),
                   ],
                 ),
               ),
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
-                decoration: BoxDecoration(color: st.bg, borderRadius: BorderRadius.circular(8)),
-                child: Text(st.label, style: TextStyle(color: st.fg, fontSize: 11.5, fontWeight: FontWeight.w700)),
+                decoration: BoxDecoration(
+                    color: st.bg, borderRadius: BorderRadius.circular(8)),
+                child: Text(st.label,
+                    style: TextStyle(
+                        color: st.fg,
+                        fontSize: 11.5,
+                        fontWeight: FontWeight.w700)),
               ),
             ],
           ),
@@ -2877,7 +3458,6 @@ class _LiveMonitoringScreenState extends ConsumerState<LiveMonitoringScreen> {
                       lk.VideoTrackRenderer(camTrack)
                     else
                       _buildHonestFeedPlaceholder(cand, palette),
-
                     if (screenTrack != null || camTrack != null)
                       Positioned(
                         top: 8,
@@ -2891,13 +3471,17 @@ class _LiveMonitoringScreenState extends ConsumerState<LiveMonitoringScreen> {
                             mainAxisSize: MainAxisSize.min,
                             children: [
                               InkWell(
-                                onTap: () => setState(() => _showScreenSharePreview = false),
+                                onTap: () => setState(
+                                    () => _showScreenSharePreview = false),
                                 child: Padding(
-                                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                                  padding: const EdgeInsets.symmetric(
+                                      horizontal: 8, vertical: 4),
                                   child: Text(
                                     'Camera',
                                     style: TextStyle(
-                                      color: !_showScreenSharePreview ? Colors.lightBlueAccent : Colors.white70,
+                                      color: !_showScreenSharePreview
+                                          ? Colors.lightBlueAccent
+                                          : Colors.white70,
                                       fontSize: 11,
                                       fontWeight: FontWeight.w700,
                                     ),
@@ -2905,13 +3489,17 @@ class _LiveMonitoringScreenState extends ConsumerState<LiveMonitoringScreen> {
                                 ),
                               ),
                               InkWell(
-                                onTap: () => setState(() => _showScreenSharePreview = true),
+                                onTap: () => setState(
+                                    () => _showScreenSharePreview = true),
                                 child: Padding(
-                                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                                  padding: const EdgeInsets.symmetric(
+                                      horizontal: 8, vertical: 4),
                                   child: Text(
                                     'Screen',
                                     style: TextStyle(
-                                      color: _showScreenSharePreview ? Colors.lightBlueAccent : Colors.white70,
+                                      color: _showScreenSharePreview
+                                          ? Colors.lightBlueAccent
+                                          : Colors.white70,
                                       fontSize: 11,
                                       fontWeight: FontWeight.w700,
                                     ),
@@ -2934,7 +3522,9 @@ class _LiveMonitoringScreenState extends ConsumerState<LiveMonitoringScreen> {
               cand['camera_active'] == true || camTrack != null
                   ? 'Active'
                   : (cand['camera_permission_state'] ?? 'Pending').toString(),
-              cand['camera_active'] == true || camTrack != null ? palette.greenText : palette.amberText,
+              cand['camera_active'] == true || camTrack != null
+                  ? palette.greenText
+                  : palette.amberText,
               palette,
             ),
             _telemetryRow(
@@ -2943,41 +3533,56 @@ class _LiveMonitoringScreenState extends ConsumerState<LiveMonitoringScreen> {
               cand['mic_active'] == true || _remoteAudioTracks.containsKey(cid)
                   ? 'Active'
                   : (cand['mic_permission_state'] ?? 'Pending').toString(),
-              cand['mic_active'] == true || _remoteAudioTracks.containsKey(cid) ? palette.greenText : palette.amberText,
+              cand['mic_active'] == true || _remoteAudioTracks.containsKey(cid)
+                  ? palette.greenText
+                  : palette.amberText,
               palette,
-              trailing: (cand['mic_active'] == true || _remoteAudioTracks.containsKey(cid))
+              trailing: (cand['mic_active'] == true ||
+                      _remoteAudioTracks.containsKey(cid))
                   ? InkWell(
                       borderRadius: BorderRadius.circular(6),
                       onTap: () async {
-                        setState(() => _listenAudioSelected = !_listenAudioSelected);
+                        setState(
+                            () => _listenAudioSelected = !_listenAudioSelected);
                         try {
                           await _livekitRoom?.startAudio();
                         } catch (_) {}
                         _syncLivekitRemoteTracks();
                       },
                       child: Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 8, vertical: 3),
                         decoration: BoxDecoration(
-                          color: _listenAudioSelected ? palette.greenBg : palette.subtleBg,
+                          color: _listenAudioSelected
+                              ? palette.greenBg
+                              : palette.subtleBg,
                           borderRadius: BorderRadius.circular(6),
                           border: Border.all(
-                            color: _listenAudioSelected ? palette.greenText : palette.borderColor,
+                            color: _listenAudioSelected
+                                ? palette.greenText
+                                : palette.borderColor,
                           ),
                         ),
                         child: Row(
                           mainAxisSize: MainAxisSize.min,
                           children: [
                             Icon(
-                              _listenAudioSelected ? Icons.volume_up_rounded : Icons.volume_off_rounded,
+                              _listenAudioSelected
+                                  ? Icons.volume_up_rounded
+                                  : Icons.volume_off_rounded,
                               size: 13,
-                              color: _listenAudioSelected ? palette.greenText : palette.secondaryText,
+                              color: _listenAudioSelected
+                                  ? palette.greenText
+                                  : palette.secondaryText,
                             ),
                             const SizedBox(width: 4),
                             Text(
                               _listenAudioSelected ? 'Listening' : 'Listen',
                               style: TextStyle(
                                 fontSize: 11,
-                                color: _listenAudioSelected ? palette.greenText : palette.accentBlue,
+                                color: _listenAudioSelected
+                                    ? palette.greenText
+                                    : palette.accentBlue,
                                 fontWeight: FontWeight.w700,
                               ),
                             ),
@@ -2990,15 +3595,21 @@ class _LiveMonitoringScreenState extends ConsumerState<LiveMonitoringScreen> {
             _telemetryRow(
               Icons.screen_share_rounded,
               'Screen Share',
-              cand['screen_share_active'] == true ? 'Shared' : (cand['screen_share_state'] ?? 'Not Shared').toString(),
-              cand['screen_share_active'] == true ? palette.greenText : palette.secondaryText,
+              cand['screen_share_active'] == true
+                  ? 'Shared'
+                  : (cand['screen_share_state'] ?? 'Not Shared').toString(),
+              cand['screen_share_active'] == true
+                  ? palette.greenText
+                  : palette.secondaryText,
               palette,
             ),
             _telemetryRow(
               Icons.wifi_rounded,
               'Internet Quality',
               '${cand['network_status'] ?? 'GOOD'}${cand['latency_ms'] != null ? ' (${cand['latency_ms']}ms)' : ''}',
-              (cand['network_status'] ?? 'GOOD') == 'OFFLINE' ? palette.redText : palette.greenText,
+              (cand['network_status'] ?? 'GOOD') == 'OFFLINE'
+                  ? palette.redText
+                  : palette.greenText,
               palette,
             ),
             _telemetryRow(
@@ -3023,33 +3634,56 @@ class _LiveMonitoringScreenState extends ConsumerState<LiveMonitoringScreen> {
                 decoration: BoxDecoration(
                   color: palette.amberBg,
                   borderRadius: BorderRadius.circular(10),
-                  border: Border.all(color: palette.amberText.withValues(alpha: 0.4)),
+                  border: Border.all(
+                      color: palette.amberText.withValues(alpha: 0.4)),
                 ),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text('Pending Re-entry Request', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 12.5, color: palette.primaryText)),
+                    Text('Pending Re-entry Request',
+                        style: TextStyle(
+                            fontWeight: FontWeight.w700,
+                            fontSize: 12.5,
+                            color: palette.primaryText)),
                     const SizedBox(height: 4),
                     Text(
-                      (cand['reentry_reason'] ?? 'Candidate requested permission to rejoin.').toString(),
-                      style: TextStyle(fontSize: 12, color: palette.secondaryText),
+                      (cand['reentry_reason'] ??
+                              'Candidate requested permission to rejoin.')
+                          .toString(),
+                      style:
+                          TextStyle(fontSize: 12, color: palette.secondaryText),
                     ),
                     const SizedBox(height: 8),
                     Row(
                       children: [
                         Expanded(
                           child: ElevatedButton(
-                            onPressed: () => _executeAction(actionType: 'approve_reentry', candidateIds: [cid], reason: 'Re-entry request approved'),
-                            style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF16A34A), foregroundColor: Colors.white, padding: const EdgeInsets.symmetric(vertical: 8)),
-                            child: const Text('Approve Rejoin', style: TextStyle(fontSize: 12)),
+                            onPressed: () => _executeAction(
+                                actionType: 'approve_reentry',
+                                candidateIds: [cid],
+                                reason: 'Re-entry request approved'),
+                            style: ElevatedButton.styleFrom(
+                                backgroundColor: const Color(0xFF16A34A),
+                                foregroundColor: Colors.white,
+                                padding:
+                                    const EdgeInsets.symmetric(vertical: 8)),
+                            child: const Text('Approve Rejoin',
+                                style: TextStyle(fontSize: 12)),
                           ),
                         ),
                         const SizedBox(width: 8),
                         Expanded(
                           child: OutlinedButton(
-                            onPressed: () => _executeAction(actionType: 'reject_reentry', candidateIds: [cid], reason: 'Re-entry request declined'),
-                            style: OutlinedButton.styleFrom(foregroundColor: palette.redText, padding: const EdgeInsets.symmetric(vertical: 8)),
-                            child: const Text('Reject', style: TextStyle(fontSize: 12)),
+                            onPressed: () => _executeAction(
+                                actionType: 'reject_reentry',
+                                candidateIds: [cid],
+                                reason: 'Re-entry request declined'),
+                            style: OutlinedButton.styleFrom(
+                                foregroundColor: palette.redText,
+                                padding:
+                                    const EdgeInsets.symmetric(vertical: 8)),
+                            child: const Text('Reject',
+                                style: TextStyle(fontSize: 12)),
                           ),
                         ),
                       ],
@@ -3062,12 +3696,16 @@ class _LiveMonitoringScreenState extends ConsumerState<LiveMonitoringScreen> {
             const SizedBox(height: 14),
             Row(
               children: [
-                Icon(Icons.shield_outlined, size: 16, color: palette.accentBlue),
+                Icon(Icons.shield_outlined,
+                    size: 16, color: palette.accentBlue),
                 const SizedBox(width: 6),
                 Flexible(
                   child: Text(
                     'Proctoring Actions',
-                    style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w800, color: palette.primaryText),
+                    style: TextStyle(
+                        fontSize: 13.5,
+                        fontWeight: FontWeight.w800,
+                        color: palette.primaryText),
                     overflow: TextOverflow.ellipsis,
                   ),
                 ),
@@ -3086,15 +3724,47 @@ class _LiveMonitoringScreenState extends ConsumerState<LiveMonitoringScreen> {
                   mainAxisSpacing: 8,
                   childAspectRatio: ratio,
                   children: [
-                    _actionBtn('Give Chance', Icons.verified_user_outlined, palette.accentBlue, () => _executeAction(actionType: 'give_chance', candidateIds: [cid], reason: 'Extra chance granted by invigilator'), palette),
-                    _actionBtn('Send Warning', Icons.warning_amber_rounded, palette.amberText, () => _openWarnDialog([cid], name), palette, filledBg: palette.amberBg),
-                    _actionBtn('Stop Exam', Icons.stop_circle_outlined, palette.redText, () => _openStopExamDialog([cid], name), palette, filledBg: palette.redBg),
                     _actionBtn(
-                      cand['is_paused'] == true ? 'Resume' : (monStatus == 'DISCONNECTED' ? 'Allow Rejoin' : 'Pause'),
-                      cand['is_paused'] == true ? Icons.play_arrow_rounded : (monStatus == 'DISCONNECTED' ? Icons.login_rounded : Icons.pause_rounded),
+                        'Give Chance',
+                        Icons.verified_user_outlined,
+                        palette.accentBlue,
+                        () => _executeAction(
+                            actionType: 'give_chance',
+                            candidateIds: [cid],
+                            reason: 'Extra chance granted by invigilator'),
+                        palette),
+                    _actionBtn(
+                        'Send Warning',
+                        Icons.warning_amber_rounded,
+                        palette.amberText,
+                        () => _openWarnDialog([cid], name),
+                        palette,
+                        filledBg: palette.amberBg),
+                    _actionBtn(
+                        'Stop Exam',
+                        Icons.stop_circle_outlined,
+                        palette.redText,
+                        () => _openStopExamDialog([cid], name),
+                        palette,
+                        filledBg: palette.redBg),
+                    _actionBtn(
+                      cand['is_paused'] == true
+                          ? 'Resume'
+                          : (monStatus == 'DISCONNECTED'
+                              ? 'Allow Rejoin'
+                              : 'Pause'),
+                      cand['is_paused'] == true
+                          ? Icons.play_arrow_rounded
+                          : (monStatus == 'DISCONNECTED'
+                              ? Icons.login_rounded
+                              : Icons.pause_rounded),
                       palette.primaryText,
                       () => _executeAction(
-                        actionType: cand['is_paused'] == true ? 'resume' : (monStatus == 'DISCONNECTED' ? 'approve_reentry' : 'pause'),
+                        actionType: cand['is_paused'] == true
+                            ? 'resume'
+                            : (monStatus == 'DISCONNECTED'
+                                ? 'approve_reentry'
+                                : 'pause'),
                         candidateIds: [cid],
                         reason: 'Invigilator control',
                       ),
@@ -3107,22 +3777,31 @@ class _LiveMonitoringScreenState extends ConsumerState<LiveMonitoringScreen> {
                       () => _executeAction(
                         actionType: isMicOn ? 'force_mute_mic' : 'unmute_mic',
                         candidateIds: [cid],
-                        reason: isMicOn ? 'Mic muted by invigilator' : 'Mic unmuted by invigilator',
+                        reason: isMicOn
+                            ? 'Mic muted by invigilator'
+                            : 'Mic unmuted by invigilator',
                       ),
                       palette,
                       filledBg: isMicOn ? null : palette.greenBg,
                     ),
                     _actionBtn(
                       isCamOn ? 'Turn Off Cam' : 'Turn On Cam',
-                      isCamOn ? Icons.videocam_off_rounded : Icons.videocam_rounded,
+                      isCamOn
+                          ? Icons.videocam_off_rounded
+                          : Icons.videocam_rounded,
                       isCamOn ? palette.primaryText : palette.accentBlue,
                       () => _executeAction(
-                        actionType: isCamOn ? 'force_disable_cam' : 'enable_cam',
+                        actionType:
+                            isCamOn ? 'force_disable_cam' : 'enable_cam',
                         candidateIds: [cid],
-                        reason: isCamOn ? 'Camera disabled by invigilator' : 'Camera enabled by invigilator',
+                        reason: isCamOn
+                            ? 'Camera disabled by invigilator'
+                            : 'Camera enabled by invigilator',
                       ),
                       palette,
-                      filledBg: isCamOn ? null : palette.accentBlue.withValues(alpha: 0.14),
+                      filledBg: isCamOn
+                          ? null
+                          : palette.accentBlue.withValues(alpha: 0.14),
                     ),
                   ],
                 );
@@ -3136,17 +3815,27 @@ class _LiveMonitoringScreenState extends ConsumerState<LiveMonitoringScreen> {
                 OutlinedButton.icon(
                   onPressed: () => _openExtraTimeDialog([cid], name),
                   icon: const Icon(Icons.more_time_rounded, size: 15),
-                  label: const Text('+ Extra Time', style: TextStyle(fontSize: 12)),
+                  label: const Text('+ Extra Time',
+                      style: TextStyle(fontSize: 12)),
                 ),
                 OutlinedButton.icon(
-                  onPressed: () => _executeAction(actionType: 'request_camera', candidateIds: [cid], reason: 'Please re-enable your camera feed'),
+                  onPressed: () => _executeAction(
+                      actionType: 'request_camera',
+                      candidateIds: [cid],
+                      reason: 'Please re-enable your camera feed'),
                   icon: const Icon(Icons.videocam_rounded, size: 15),
-                  label: const Text('Req Cam Check', style: TextStyle(fontSize: 12)),
+                  label: const Text('Req Cam Check',
+                      style: TextStyle(fontSize: 12)),
                 ),
                 OutlinedButton.icon(
-                  onPressed: () => _executeAction(actionType: 'escalate', candidateIds: [cid], reason: 'Escalated to Chief Invigilator for review'),
-                  icon: Icon(Icons.flag_rounded, size: 15, color: palette.redText),
-                  label: Text('Escalate', style: TextStyle(fontSize: 12, color: palette.redText)),
+                  onPressed: () => _executeAction(
+                      actionType: 'escalate',
+                      candidateIds: [cid],
+                      reason: 'Escalated to Chief Invigilator for review'),
+                  icon: Icon(Icons.flag_rounded,
+                      size: 15, color: palette.redText),
+                  label: Text('Escalate',
+                      style: TextStyle(fontSize: 12, color: palette.redText)),
                 ),
               ],
             ),
@@ -3154,34 +3843,74 @@ class _LiveMonitoringScreenState extends ConsumerState<LiveMonitoringScreen> {
             if (actions.isEmpty)
               Padding(
                 padding: const EdgeInsets.symmetric(vertical: 20),
-                child: Center(child: Text('No invigilator actions logged yet.', style: TextStyle(color: palette.secondaryText, fontSize: 12.5))),
+                child: Center(
+                    child: Text('No invigilator actions logged yet.',
+                        style: TextStyle(
+                            color: palette.secondaryText, fontSize: 12.5))),
               )
             else
               ...actions.take(10).map((a) => ListTile(
                     dense: true,
                     contentPadding: EdgeInsets.zero,
-                    leading: Icon(Icons.history_rounded, size: 18, color: palette.accentBlue),
-                    title: Text('${(a['action_type'] ?? '').toString().toUpperCase()} by ${a['actor_name'] ?? 'Invigilator'}', style: TextStyle(color: palette.primaryText, fontSize: 12.5, fontWeight: FontWeight.w600)),
-                    subtitle: Text('${a['reason'] ?? ''} • ${_formatRelativeTime(a['created_at'])}', style: TextStyle(color: palette.secondaryText, fontSize: 11.5)),
+                    leading: Icon(Icons.history_rounded,
+                        size: 18, color: palette.accentBlue),
+                    title: Text(
+                        '${(a['action_type'] ?? '').toString().toUpperCase()} by ${a['actor_name'] ?? 'Invigilator'}',
+                        style: TextStyle(
+                            color: palette.primaryText,
+                            fontSize: 12.5,
+                            fontWeight: FontWeight.w600)),
+                    subtitle: Text(
+                        '${a['reason'] ?? ''} • ${_formatRelativeTime(a['created_at'])}',
+                        style: TextStyle(
+                            color: palette.secondaryText, fontSize: 11.5)),
                   )),
           ] else if (_inspectorSubTab == 2) ...[
             if (incidents.isEmpty)
               Padding(
                 padding: const EdgeInsets.symmetric(vertical: 20),
-                child: Center(child: Text('Clean session — 0 violations detected.', style: TextStyle(color: palette.greenText, fontSize: 12.5, fontWeight: FontWeight.w600))),
+                child: Center(
+                    child: Text('Clean session — 0 violations detected.',
+                        style: TextStyle(
+                            color: palette.greenText,
+                            fontSize: 12.5,
+                            fontWeight: FontWeight.w600))),
               )
             else
               ...incidents.take(10).map((inc) => ListTile(
                     dense: true,
                     contentPadding: EdgeInsets.zero,
-                    leading: Icon(Icons.warning_amber_rounded, size: 18, color: palette.redText),
-                    title: Text((inc['title'] ?? 'Violation').toString(), style: TextStyle(color: palette.primaryText, fontSize: 12.5, fontWeight: FontWeight.w600)),
-                    subtitle: Text('${inc['severity'] ?? 'medium'} • ${inc['status'] ?? 'open'} • ${_formatRelativeTime(inc['occurred_at'])}', style: TextStyle(color: palette.secondaryText, fontSize: 11.5)),
+                    leading: Icon(Icons.warning_amber_rounded,
+                        size: 18, color: palette.redText),
+                    title: Text((inc['title'] ?? 'Violation').toString(),
+                        style: TextStyle(
+                            color: palette.primaryText,
+                            fontSize: 12.5,
+                            fontWeight: FontWeight.w600)),
+                    subtitle: Text(
+                        '${inc['severity'] ?? 'medium'} • ${inc['status'] ?? 'open'} • ${_formatRelativeTime(inc['occurred_at'])}',
+                        style: TextStyle(
+                            color: palette.secondaryText, fontSize: 11.5)),
                   )),
           ] else ...[
-            _telemetryRow(Icons.computer_rounded, 'Browser / Device', (cand['browser_info'] ?? 'Web Browser').toString(), palette.primaryText, palette),
-            _telemetryRow(Icons.restart_alt_rounded, 'Re-entries Used', '${cand['reentry_count'] ?? 0} / ${cand['max_reentry_attempts'] ?? 2}', palette.primaryText, palette),
-            _telemetryRow(Icons.message_outlined, 'Last Notice', (cand['teacher_message'] ?? 'None').toString(), palette.secondaryText, palette),
+            _telemetryRow(
+                Icons.computer_rounded,
+                'Browser / Device',
+                (cand['browser_info'] ?? 'Web Browser').toString(),
+                palette.primaryText,
+                palette),
+            _telemetryRow(
+                Icons.restart_alt_rounded,
+                'Re-entries Used',
+                '${cand['reentry_count'] ?? 0} / ${cand['max_reentry_attempts'] ?? 2}',
+                palette.primaryText,
+                palette),
+            _telemetryRow(
+                Icons.message_outlined,
+                'Last Notice',
+                (cand['teacher_message'] ?? 'None').toString(),
+                palette.secondaryText,
+                palette),
           ],
         ],
       ),
@@ -3197,7 +3926,9 @@ class _LiveMonitoringScreenState extends ConsumerState<LiveMonitoringScreen> {
           padding: const EdgeInsets.symmetric(horizontal: 2, vertical: 8),
           decoration: BoxDecoration(
             border: Border(
-              bottom: BorderSide(color: active ? palette.accentBlue : Colors.transparent, width: 2),
+              bottom: BorderSide(
+                  color: active ? palette.accentBlue : Colors.transparent,
+                  width: 2),
             ),
           ),
           alignment: Alignment.center,
@@ -3231,14 +3962,16 @@ class _LiveMonitoringScreenState extends ConsumerState<LiveMonitoringScreen> {
         children: [
           Icon(icon, size: 15, color: palette.secondaryText),
           const SizedBox(width: 8),
-          Text(label, style: TextStyle(fontSize: 12, color: palette.secondaryText)),
+          Text(label,
+              style: TextStyle(fontSize: 12, color: palette.secondaryText)),
           const Spacer(),
           if (trailing != null) trailing,
           Flexible(
             child: Text(
               value,
               textAlign: TextAlign.right,
-              style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: valColor),
+              style: TextStyle(
+                  fontSize: 12, fontWeight: FontWeight.w700, color: valColor),
               overflow: TextOverflow.ellipsis,
             ),
           ),
@@ -3273,7 +4006,8 @@ class _LiveMonitoringScreenState extends ConsumerState<LiveMonitoringScreen> {
             Flexible(
               child: Text(
                 label,
-                style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: color),
+                style: TextStyle(
+                    fontSize: 11, fontWeight: FontWeight.w700, color: color),
                 overflow: TextOverflow.ellipsis,
               ),
             ),
@@ -3339,8 +4073,16 @@ class _LiveMonitoringScreenState extends ConsumerState<LiveMonitoringScreen> {
               Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text('Violation Reports (${_incidentsSummary['total'] ?? _incidents.length})', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: palette.primaryText)),
-                  Text('Review, acknowledge, resolve, or escalate automated and invigilator-flagged incidents.', style: TextStyle(fontSize: 12, color: palette.secondaryText)),
+                  Text(
+                      'Violation Reports (${_incidentsSummary['total'] ?? _incidents.length})',
+                      style: TextStyle(
+                          fontSize: 16,
+                          fontWeight: FontWeight.w800,
+                          color: palette.primaryText)),
+                  Text(
+                      'Review, acknowledge, resolve, or escalate automated and invigilator-flagged incidents.',
+                      style: TextStyle(
+                          fontSize: 12, color: palette.secondaryText)),
                 ],
               ),
               Wrap(
@@ -3384,7 +4126,10 @@ class _LiveMonitoringScreenState extends ConsumerState<LiveMonitoringScreen> {
           if (_incidents.isEmpty)
             Padding(
               padding: const EdgeInsets.symmetric(vertical: 32),
-              child: Center(child: Text('No proctoring incidents match the selected filters.', style: TextStyle(color: palette.secondaryText))),
+              child: Center(
+                  child: Text(
+                      'No proctoring incidents match the selected filters.',
+                      style: TextStyle(color: palette.secondaryText))),
             )
           else
             ListView.separated(
@@ -3394,29 +4139,39 @@ class _LiveMonitoringScreenState extends ConsumerState<LiveMonitoringScreen> {
               separatorBuilder: (_, __) => Divider(color: palette.borderColor),
               itemBuilder: (_, idx) {
                 final inc = _incidents[idx];
-                final sev = (inc['severity'] ?? 'medium').toString().toLowerCase();
+                final sev =
+                    (inc['severity'] ?? 'medium').toString().toLowerCase();
                 final status = (inc['status'] ?? 'open').toString();
-                final sevColor = sev == 'critical' || sev == 'high' ? palette.redText : palette.amberText;
+                final sevColor = sev == 'critical' || sev == 'high'
+                    ? palette.redText
+                    : palette.amberText;
 
                 return ListTile(
                   contentPadding: EdgeInsets.zero,
                   leading: CircleAvatar(
                     backgroundColor: sevColor.withValues(alpha: 0.14),
-                    child: Icon(Icons.warning_amber_rounded, color: sevColor, size: 20),
+                    child: Icon(Icons.warning_amber_rounded,
+                        color: sevColor, size: 20),
                   ),
                   title: Text(
                     '${inc['candidate_name'] ?? 'Candidate'} • ${inc['title'] ?? inc['violation_type']}',
-                    style: TextStyle(color: palette.primaryText, fontWeight: FontWeight.w700, fontSize: 13.5),
+                    style: TextStyle(
+                        color: palette.primaryText,
+                        fontWeight: FontWeight.w700,
+                        fontSize: 13.5),
                   ),
                   subtitle: Text(
                     '${inc['description'] ?? ''} (${sev.toUpperCase()} • Source: ${inc['detection_source'] ?? 'browser'} • ${_formatRelativeTime(inc['occurred_at'])})',
-                    style: TextStyle(color: palette.secondaryText, fontSize: 12),
+                    style:
+                        TextStyle(color: palette.secondaryText, fontSize: 12),
                   ),
                   trailing: Wrap(
                     spacing: 6,
                     children: [
                       Chip(
-                        label: Text(status.toUpperCase(), style: const TextStyle(fontSize: 10.5, fontWeight: FontWeight.w700)),
+                        label: Text(status.toUpperCase(),
+                            style: const TextStyle(
+                                fontSize: 10.5, fontWeight: FontWeight.w700)),
                         visualDensity: VisualDensity.compact,
                       ),
                       if (status != 'resolved' && !_isTestMode)
@@ -3426,7 +4181,8 @@ class _LiveMonitoringScreenState extends ConsumerState<LiveMonitoringScreen> {
                               widget.examId,
                               inc['id'].toString(),
                               status: 'resolved',
-                              resolutionNote: 'Reviewed & resolved by invigilator',
+                              resolutionNote:
+                                  'Reviewed & resolved by invigilator',
                             );
                             _loadIncidents();
                             _refreshMonitoringData(silent: true);
@@ -3462,8 +4218,15 @@ class _LiveMonitoringScreenState extends ConsumerState<LiveMonitoringScreen> {
               Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text('Invigilation Audit Logs (${_auditLogs.length})', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: palette.primaryText)),
-                  Text('Immutable chronological record of every proctoring decision, intervention & control.', style: TextStyle(fontSize: 12, color: palette.secondaryText)),
+                  Text('Invigilation Audit Logs (${_auditLogs.length})',
+                      style: TextStyle(
+                          fontSize: 16,
+                          fontWeight: FontWeight.w800,
+                          color: palette.primaryText)),
+                  Text(
+                      'Immutable chronological record of every proctoring decision, intervention & control.',
+                      style: TextStyle(
+                          fontSize: 12, color: palette.secondaryText)),
                 ],
               ),
               OutlinedButton.icon(
@@ -3477,7 +4240,9 @@ class _LiveMonitoringScreenState extends ConsumerState<LiveMonitoringScreen> {
           if (_auditLogs.isEmpty)
             Padding(
               padding: const EdgeInsets.symmetric(vertical: 32),
-              child: Center(child: Text('No interventions logged yet.', style: TextStyle(color: palette.secondaryText))),
+              child: Center(
+                  child: Text('No interventions logged yet.',
+                      style: TextStyle(color: palette.secondaryText))),
             )
           else
             ListView.separated(
@@ -3489,14 +4254,19 @@ class _LiveMonitoringScreenState extends ConsumerState<LiveMonitoringScreen> {
                 final log = _auditLogs[idx];
                 return ListTile(
                   contentPadding: EdgeInsets.zero,
-                  leading: Icon(Icons.security_rounded, color: palette.accentBlue),
+                  leading:
+                      Icon(Icons.security_rounded, color: palette.accentBlue),
                   title: Text(
                     '${(log['action_type'] ?? '').toString().toUpperCase()} — ${log['candidate_name'] ?? 'Exam-Wide'}',
-                    style: TextStyle(color: palette.primaryText, fontWeight: FontWeight.w700, fontSize: 13.5),
+                    style: TextStyle(
+                        color: palette.primaryText,
+                        fontWeight: FontWeight.w700,
+                        fontSize: 13.5),
                   ),
                   subtitle: Text(
                     'By ${log['actor_name'] ?? 'Invigilator'} (${log['actor_role'] ?? 'staff'}) • ${log['reason'] ?? ''} • ${_formatRelativeTime(log['created_at'])}',
-                    style: TextStyle(color: palette.secondaryText, fontSize: 12),
+                    style:
+                        TextStyle(color: palette.secondaryText, fontSize: 12),
                   ),
                 );
               },
@@ -3506,7 +4276,8 @@ class _LiveMonitoringScreenState extends ConsumerState<LiveMonitoringScreen> {
     );
   }
 
-  Widget _buildExamControlsTab(_MonitorPalette palette, bool isDesktop, bool isMobile) {
+  Widget _buildExamControlsTab(
+      _MonitorPalette palette, bool isDesktop, bool isMobile) {
     final isPaused = (_monitoringSession['status'] ?? '') == 'PAUSED';
     final reentryOpen = _monitoringSession['reentry_window_open'] != false;
 
@@ -3520,7 +4291,11 @@ class _LiveMonitoringScreenState extends ConsumerState<LiveMonitoringScreen> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text('Exam-Wide Controls', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: palette.primaryText)),
+          Text('Exam-Wide Controls',
+              style: TextStyle(
+                  fontSize: 16,
+                  fontWeight: FontWeight.w800,
+                  color: palette.primaryText)),
           const SizedBox(height: 12),
           Wrap(
             spacing: 10,
@@ -3532,15 +4307,21 @@ class _LiveMonitoringScreenState extends ConsumerState<LiveMonitoringScreen> {
                     : () async {
                         await _apiService.executeExamMonitoringControl(
                           widget.examId,
-                          controlAction: isPaused ? 'resume_exam' : 'pause_exam',
-                          reason: isPaused ? 'Invigilator resumed exam' : 'Invigilator paused entire exam',
+                          controlAction:
+                              isPaused ? 'resume_exam' : 'pause_exam',
+                          reason: isPaused
+                              ? 'Invigilator resumed exam'
+                              : 'Invigilator paused entire exam',
                         );
                         _refreshMonitoringData(silent: true);
                       },
-                icon: Icon(isPaused ? Icons.play_arrow_rounded : Icons.pause_rounded),
-                label: Text(isPaused ? 'Resume Entire Exam' : 'Pause Entire Exam'),
+                icon: Icon(
+                    isPaused ? Icons.play_arrow_rounded : Icons.pause_rounded),
+                label:
+                    Text(isPaused ? 'Resume Entire Exam' : 'Pause Entire Exam'),
                 style: ElevatedButton.styleFrom(
-                  backgroundColor: isPaused ? palette.greenText : palette.amberText,
+                  backgroundColor:
+                      isPaused ? palette.greenText : palette.amberText,
                   foregroundColor: Colors.white,
                 ),
               ),
@@ -3565,13 +4346,20 @@ class _LiveMonitoringScreenState extends ConsumerState<LiveMonitoringScreen> {
                     : () async {
                         await _apiService.executeExamMonitoringControl(
                           widget.examId,
-                          controlAction: reentryOpen ? 'close_reentry' : 'open_reentry',
-                          reason: reentryOpen ? 'Closed re-entry window' : 'Reopened re-entry window',
+                          controlAction:
+                              reentryOpen ? 'close_reentry' : 'open_reentry',
+                          reason: reentryOpen
+                              ? 'Closed re-entry window'
+                              : 'Reopened re-entry window',
                         );
                         _refreshMonitoringData(silent: true);
                       },
-                icon: Icon(reentryOpen ? Icons.lock_outline_rounded : Icons.lock_open_rounded),
-                label: Text(reentryOpen ? 'Close Re-entry Window' : 'Open Re-entry Window'),
+                icon: Icon(reentryOpen
+                    ? Icons.lock_outline_rounded
+                    : Icons.lock_open_rounded),
+                label: Text(reentryOpen
+                    ? 'Close Re-entry Window'
+                    : 'Open Re-entry Window'),
               ),
             ],
           ),
@@ -3591,14 +4379,23 @@ class _LiveMonitoringScreenState extends ConsumerState<LiveMonitoringScreen> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text('Emergency Submit All Active Sessions', style: TextStyle(fontWeight: FontWeight.w800, color: palette.redText, fontSize: 13.5)),
-                      Text('Immediately finalizes and collects all ongoing candidate attempts.', style: TextStyle(fontSize: 12, color: palette.secondaryText)),
+                      Text('Emergency Submit All Active Sessions',
+                          style: TextStyle(
+                              fontWeight: FontWeight.w800,
+                              color: palette.redText,
+                              fontSize: 13.5)),
+                      Text(
+                          'Immediately finalizes and collects all ongoing candidate attempts.',
+                          style: TextStyle(
+                              fontSize: 12, color: palette.secondaryText)),
                     ],
                   ),
                 ),
                 ElevatedButton(
                   onPressed: _isTestMode ? null : _confirmEmergencySubmitAll,
-                  style: ElevatedButton.styleFrom(backgroundColor: palette.redText, foregroundColor: Colors.white),
+                  style: ElevatedButton.styleFrom(
+                      backgroundColor: palette.redText,
+                      foregroundColor: Colors.white),
                   child: const Text('Submit All'),
                 ),
               ],
@@ -3618,12 +4415,19 @@ class _LiveMonitoringScreenState extends ConsumerState<LiveMonitoringScreen> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text('Broadcast Live Announcement', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: palette.primaryText)),
+          Text('Broadcast Live Announcement',
+              style: TextStyle(
+                  fontSize: 16,
+                  fontWeight: FontWeight.w800,
+                  color: palette.primaryText)),
           const SizedBox(height: 10),
           TextField(
             controller: _annTitleCtrl,
             style: TextStyle(color: palette.primaryText, fontSize: 13),
-            decoration: const InputDecoration(labelText: 'Title', border: OutlineInputBorder(), isDense: true),
+            decoration: const InputDecoration(
+                labelText: 'Title',
+                border: OutlineInputBorder(),
+                isDense: true),
           ),
           const SizedBox(height: 10),
           TextField(
@@ -3644,7 +4448,11 @@ class _LiveMonitoringScreenState extends ConsumerState<LiveMonitoringScreen> {
             children: [
               _buildDropdownFilter(
                 value: _annPriority,
-                items: const {'normal': 'Normal Priority', 'important': 'Important', 'urgent': 'Urgent Alert'},
+                items: const {
+                  'normal': 'Normal Priority',
+                  'important': 'Important',
+                  'urgent': 'Urgent Alert'
+                },
                 palette: palette,
                 onChanged: (v) => setState(() => _annPriority = v),
               ),
@@ -3662,27 +4470,48 @@ class _LiveMonitoringScreenState extends ConsumerState<LiveMonitoringScreen> {
               Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  Checkbox(value: _annRequiresAck, onChanged: (v) => setState(() => _annRequiresAck = v == true)),
-                  Text('Require Ack', style: TextStyle(fontSize: 12.5, color: palette.primaryText)),
+                  Checkbox(
+                      value: _annRequiresAck,
+                      onChanged: (v) =>
+                          setState(() => _annRequiresAck = v == true)),
+                  Text('Require Ack',
+                      style: TextStyle(
+                          fontSize: 12.5, color: palette.primaryText)),
                 ],
               ),
               ElevatedButton.icon(
-                onPressed: _isSendingAnnouncement || _isTestMode ? null : _sendAnnouncement,
+                onPressed: _isSendingAnnouncement || _isTestMode
+                    ? null
+                    : _sendAnnouncement,
                 icon: const Icon(Icons.campaign_rounded, size: 16),
-                label: Text(_isSendingAnnouncement ? 'Sending...' : 'Broadcast Now'),
-                style: ElevatedButton.styleFrom(backgroundColor: palette.accentBlue, foregroundColor: Colors.white),
+                label: Text(
+                    _isSendingAnnouncement ? 'Sending...' : 'Broadcast Now'),
+                style: ElevatedButton.styleFrom(
+                    backgroundColor: palette.accentBlue,
+                    foregroundColor: Colors.white),
               ),
             ],
           ),
           if (_announcements.isNotEmpty) ...[
             const SizedBox(height: 14),
-            Text('Recent Announcements', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: palette.primaryText)),
+            Text('Recent Announcements',
+                style: TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w700,
+                    color: palette.primaryText)),
             const SizedBox(height: 6),
             ..._announcements.take(4).map((a) => ListTile(
                   dense: true,
                   contentPadding: EdgeInsets.zero,
-                  title: Text((a['title'] ?? '').toString(), style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, color: palette.primaryText)),
-                  subtitle: Text('${a['message'] ?? ''} • Ack: ${a['ack_count'] ?? 0}/${a['recipient_count'] ?? 0}', style: TextStyle(fontSize: 11.5, color: palette.secondaryText)),
+                  title: Text((a['title'] ?? '').toString(),
+                      style: TextStyle(
+                          fontSize: 12.5,
+                          fontWeight: FontWeight.w700,
+                          color: palette.primaryText)),
+                  subtitle: Text(
+                      '${a['message'] ?? ''} • Ack: ${a['ack_count'] ?? 0}/${a['recipient_count'] ?? 0}',
+                      style: TextStyle(
+                          fontSize: 11.5, color: palette.secondaryText)),
                 )),
           ],
         ],
@@ -3715,7 +4544,9 @@ class _LiveMonitoringScreenState extends ConsumerState<LiveMonitoringScreen> {
     try {
       await _apiService.sendMonitoringAnnouncement(
         widget.examId,
-        title: _annTitleCtrl.text.trim().isEmpty ? 'Examination Announcement' : _annTitleCtrl.text.trim(),
+        title: _annTitleCtrl.text.trim().isEmpty
+            ? 'Examination Announcement'
+            : _annTitleCtrl.text.trim(),
         message: msg,
         priority: _annPriority,
         targetScope: _annTargetScope,
@@ -3724,7 +4555,9 @@ class _LiveMonitoringScreenState extends ConsumerState<LiveMonitoringScreen> {
       _annMsgCtrl.clear();
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Announcement broadcast to targeted candidates.'), backgroundColor: Color(0xFF16A34A)),
+          const SnackBar(
+              content: Text('Announcement broadcast to targeted candidates.'),
+              backgroundColor: Color(0xFF16A34A)),
         );
       }
       _refreshMonitoringData(silent: true);
@@ -3749,16 +4582,20 @@ class _LiveMonitoringScreenState extends ConsumerState<LiveMonitoringScreen> {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Text('Type SUBMIT ALL to force-submit every active candidate attempt immediately.'),
+            const Text(
+                'Type SUBMIT ALL to force-submit every active candidate attempt immediately.'),
             const SizedBox(height: 10),
             TextField(
               controller: ctrl,
-              decoration: const InputDecoration(hintText: 'SUBMIT ALL', border: OutlineInputBorder()),
+              decoration: const InputDecoration(
+                  hintText: 'SUBMIT ALL', border: OutlineInputBorder()),
             ),
           ],
         ),
         actions: [
-          TextButton(onPressed: () => Navigator.of(ctx).pop(), child: const Text('Cancel')),
+          TextButton(
+              onPressed: () => Navigator.of(ctx).pop(),
+              child: const Text('Cancel')),
           ElevatedButton(
             onPressed: () async {
               if (ctrl.text.trim() != 'SUBMIT ALL') return;
@@ -3770,7 +4607,9 @@ class _LiveMonitoringScreenState extends ConsumerState<LiveMonitoringScreen> {
               );
               _refreshMonitoringData(silent: true);
             },
-            style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFFDC2626), foregroundColor: Colors.white),
+            style: ElevatedButton.styleFrom(
+                backgroundColor: const Color(0xFFDC2626),
+                foregroundColor: Colors.white),
             child: const Text('Execute Emergency Submit'),
           ),
         ],

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../../../providers/role_provider.dart';
 import '../providers/inventory_provider.dart';
 
 class InventoryHeaderBar extends ConsumerWidget {
@@ -10,6 +11,7 @@ class InventoryHeaderBar extends ConsumerWidget {
   final VoidCallback? onIssueStock;
   final VoidCallback? onAdjustStock;
   final VoidCallback? onTransferStock;
+  final VoidCallback? onBulkTransfer;
 
   const InventoryHeaderBar({
     super.key,
@@ -20,6 +22,7 @@ class InventoryHeaderBar extends ConsumerWidget {
     this.onIssueStock,
     this.onAdjustStock,
     this.onTransferStock,
+    this.onBulkTransfer,
   });
 
   @override
@@ -238,7 +241,23 @@ class InventoryHeaderBar extends ConsumerWidget {
                 ),
               ),
 
-              // Contextual Action Button matching screenshots
+              // Bulk Upload / Templates (Admin / Super Admin only)
+              if (onBulkTransfer != null && ref.watch(isBulkAdminProvider)) ...[
+                OutlinedButton.icon(
+                  onPressed: onBulkTransfer,
+                  icon: const Icon(Icons.cloud_upload_outlined, size: 17, color: Color(0xFF4F46E5)),
+                  label: const Text(
+                    'Bulk Upload / Templates',
+                    style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600, color: Color(0xFF4F46E5)),
+                  ),
+                  style: OutlinedButton.styleFrom(
+                    side: const BorderSide(color: Color(0xFF4F46E5)),
+                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                  ),
+                ),
+                const SizedBox(width: 10),
+              ],
               _buildActionButton(context, state.activeTab),
             ],
           ),

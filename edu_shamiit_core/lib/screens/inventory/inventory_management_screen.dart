@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'services/inventory_api_service.dart';
 import '../../utils/tab_url_sync.dart';
 import '../../utils/download_helper.dart';
+import '../../widgets/bulk_data_transfer_dialog.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'models/inventory_models.dart';
@@ -120,6 +121,7 @@ class _InventoryManagementScreenState extends ConsumerState<InventoryManagementS
                       onIssueStock: _openIssueStockDialog,
                       onAdjustStock: _openAdjustStockDialog,
                       onTransferStock: _openTransferStockDialog,
+                      onBulkTransfer: _openBulkTransferDialog,
                     ),
 
                     // Scrollable Area
@@ -329,6 +331,43 @@ class _InventoryManagementScreenState extends ConsumerState<InventoryManagementS
       _inspectMovement = null;
       _inspectPo = null;
     });
+  }
+
+  void _openBulkTransferDialog() {
+    showDialog(
+      context: context,
+      builder: (_) => BulkDataTransferDialog(
+        title: 'Inventory — Bulk Upload & Export',
+        subtitle: 'Download templates, import items/stores, or export inventory tagged to your institute.',
+        icon: Icons.inventory_2_rounded,
+        accentColor: const Color(0xFF2563EB),
+        entities: const [
+          BulkTransferEntityConfig(
+            key: 'items',
+            label: 'Inventory Items',
+            templateEndpoint: '/inventory/template',
+            uploadEndpoint: '/inventory/bulk-import/upload',
+            exportEndpoint: '/inventory/export/items',
+            templateBaseFileName: 'inventory_items_template',
+            exportBaseFileName: 'inventory_items_report',
+            extraFormFields: {'entity': 'items'},
+            sampleCsvText: 'SKU,Barcode,Item Name,Category,Unit,Purchase Price,Selling Price,Min Stock,Max Stock,Reorder Quantity,Initial Stock,Store Code,Description,Status\nSKU-STN-001,,A4 Copier Paper,Stationery,Ream,220,250,20,500,50,100,,75 GSM A4 Paper,Active',
+          ),
+          BulkTransferEntityConfig(
+            key: 'stores',
+            label: 'Inventory Stores',
+            templateEndpoint: '/inventory/template',
+            uploadEndpoint: '/inventory/bulk-import/upload',
+            exportEndpoint: '/inventory/export/stores',
+            templateBaseFileName: 'inventory_stores_template',
+            exportBaseFileName: 'inventory_stores_report',
+            extraFormFields: {'entity': 'stores'},
+            sampleCsvText: 'Store Code,Store Name,Location,Building,Floor,Department Name,Contact Phone,Capacity SqFt\nSTR-MAIN,Central Main Store,Ground Floor,Admin Block,Ground,Administration,9876543210,1200',
+          ),
+        ],
+        onImportSuccess: () => ref.read(inventoryProvider.notifier).loadAll(),
+      ),
+    );
   }
 
   void _openCreateEditItemDialog({InventoryItem? item}) {

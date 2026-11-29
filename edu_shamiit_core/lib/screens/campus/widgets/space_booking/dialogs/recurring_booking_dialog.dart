@@ -523,7 +523,7 @@ class _RecurringBookingDialogState extends ConsumerState<RecurringBookingDialog>
   InputDecoration _inputDeco(String hint, bool isDark, Color inputBg, Color inputBorder) {
     return InputDecoration(
       hintText: hint,
-      hintStyle: TextStyle(fontSize: 12, color: isDark ? const Color(0xFF64748B) : const Color(0xFF94A3B8)),
+      hintStyle: TextStyle(fontSize: 12, color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B)),
       filled: true,
       fillColor: inputBg,
       contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),

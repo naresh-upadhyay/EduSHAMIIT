@@ -54,8 +54,9 @@ class SpaceBookingApiService {
       }
 
       final res = await _api.get('/v1/space-bookings/timeline', query: query, useCache: false);
-      if (res['rooms'] is List) {
-        return (res['rooms'] as List)
+      final rawRooms = res['rooms'] ?? (res['data'] is Map ? res['data']['rooms'] : (res['data'] is List ? res['data'] : null));
+      if (rawRooms is List) {
+        return rawRooms
             .map((e) => SpaceTimelineRoom.fromJson(Map<String, dynamic>.from(e as Map)))
             .toList();
       }

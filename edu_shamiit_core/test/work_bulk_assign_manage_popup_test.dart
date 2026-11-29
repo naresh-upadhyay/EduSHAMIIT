@@ -87,10 +87,9 @@ void main() {
         find.text('Search teachers, students, staff by name, role, email...'),
         findsOneWidget);
 
-    // Verify role filter chips exist
-    expect(find.text('All Roles'), findsOneWidget);
-    expect(find.text('TEACHER'), findsOneWidget);
-    expect(find.text('SUPER_ADMIN'), findsOneWidget);
+    // Verify searchable role filter dropdown exists with all system roles
+    expect(find.text('Role: '), findsOneWidget);
+    expect(find.textContaining('Select visible'), findsOneWidget);
 
     // Verify user list items with roles and departments
     expect(find.text('Archana Shukla'), findsOneWidget);

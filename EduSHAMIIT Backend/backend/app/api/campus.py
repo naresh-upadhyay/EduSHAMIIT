@@ -32,7 +32,7 @@ from psycopg2.extras import RealDictCursor, register_uuid
 register_uuid()
 
 from app.config import settings
-from app.middleware.auth import get_current_user
+from app.middleware.auth import get_current_user, require_bulk_admin, resolve_school_id
 
 logger = logging.getLogger(__name__)
 router = APIRouter()
@@ -101,13 +101,8 @@ def _parse_time_str(time_str: Union[str, time]) -> time:
 
 
 def _get_school_id(current_user: Any) -> str:
-    """Resolve active multi-tenant school UUID from token or fallback."""
-    if not isinstance(current_user, dict):
-        return "11111111-1111-1111-1111-111111111111"
-    school_id = current_user.get("school_id")
-    if not school_id and current_user.get("role") in ("super_admin", "superadmin", "admin"):
-        return str(current_user.get("selected_school_id") or "11111111-1111-1111-1111-111111111111")
-    return str(school_id or "11111111-1111-1111-1111-111111111111")
+    """Resolve active multi-tenant school UUID from token or X-School-Id context."""
+    return resolve_school_id(current_user)
 
 
 def _get_user_id(current_user: Any) -> Optional[str]:
@@ -814,7 +809,7 @@ async def delete_room(
 @router.post("/rooms/bulk-create")
 async def bulk_create_rooms(
     payload: BulkCreateRoomsPayload,
-    user: dict = Depends(get_current_user),
+    user: dict = Depends(require_bulk_admin),
 ):
     """Atomically create multiple rooms in a single operation with default capacity and facilities."""
     school_id = _get_school_id(user)
@@ -836,7 +831,7 @@ async def bulk_create_rooms(
 @router.post("/rooms/bulk-import")
 async def bulk_import_rooms(
     request: Request,
-    user: dict = Depends(get_current_user),
+    user: dict = Depends(require_bulk_admin),
 ):
     """Bulk import rooms from structured JSON rows."""
     school_id = _get_school_id(user)
@@ -1073,25 +1068,28 @@ async def create_building_inspection(
 # ----------------------------------------------------------------------------
 @router.get("/export")
 async def export_campus_data(
-    export_type: str = Query("rooms", pattern="^(buildings|floors|rooms|equipment)$"),
+    export_type: str = Query("rooms", pattern="^(buildings|floors|rooms|facilities|equipment)$"),
     building_id: Optional[str] = None,
+    format: str = Query("csv", pattern="^(csv|xlsx)$"),
     user: dict = Depends(get_current_user),
 ):
-    """Export buildings, floors, rooms, or equipment as a streaming CSV file."""
+    """Export buildings, floors, rooms, facilities, or equipment as CSV or XLSX."""
+    from app.services.bulk_spreadsheet import build_csv_bytes, build_xlsx_bytes
+
     school_id = _get_school_id(user)
-    output = io.StringIO()
-    writer = csv.writer(output)
+    headers = []
+    export_rows = []
 
     try:
         if export_type == "buildings":
-            writer.writerow(["Building Code", "Building Name", "Type", "Floors", "Total Area", "Status", "Manager", "Department"])
+            headers = ["Building Code", "Building Name", "Type", "Floors", "Total Area", "Status", "Manager", "Department"]
             sql = "SELECT code, name, building_type, total_floors, total_area, status, manager_name, department FROM public.buildings WHERE school_id = %s::UUID AND deleted_at IS NULL ORDER BY code"
             rows = await exec_sql(sql, (school_id,))
             for r in rows:
-                writer.writerow([r["code"], r["name"], r["building_type"], r["total_floors"], r["total_area"], r["status"], r["manager_name"], r["department"]])
+                export_rows.append([r["code"], r["name"], r["building_type"], r["total_floors"], float(r["total_area"] or 0), r["status"], r["manager_name"], r["department"]])
 
         elif export_type == "floors":
-            writer.writerow(["Building Code", "Building Name", "Floor Code", "Floor Name", "Level", "Area", "Status"])
+            headers = ["Building Code", "Building Name", "Floor Code", "Floor Name", "Level", "Area", "Status"]
             sql = """
                 SELECT b.code AS bld_code, b.name AS bld_name, f.floor_code, f.name AS floor_name, f.floor_level, f.area, f.status
                 FROM public.building_floors f
@@ -1101,12 +1099,27 @@ async def export_campus_data(
             """
             rows = await exec_sql(sql, (school_id,))
             for r in rows:
-                writer.writerow([r["bld_code"], r["bld_name"], r["floor_code"], r["floor_name"], r["floor_level"], r["area"], r["status"]])
+                export_rows.append([r["bld_code"], r["bld_name"], r["floor_code"], r["floor_name"], r["floor_level"], float(r["area"] or 0), r["status"]])
+
+        elif export_type == "facilities":
+            headers = ["Facility Code", "Facility Name", "Category", "Building Code", "Floor Code", "Capacity", "Area", "Manager Name", "Manager Phone", "Status"]
+            sql = """
+                SELECT f.code, f.name, f.category, COALESCE(b.code, '') AS bld_code, COALESCE(fl.floor_code, '') AS floor_code,
+                       f.capacity, f.area, f.manager_name, f.manager_phone, f.status
+                FROM public.campus_facilities f
+                LEFT JOIN public.buildings b ON f.building_id = b.id
+                LEFT JOIN public.building_floors fl ON f.floor_id = fl.id
+                WHERE f.school_id = %s::UUID AND f.deleted_at IS NULL
+                ORDER BY f.code
+            """
+            rows = await exec_sql(sql, (school_id,))
+            for r in rows:
+                export_rows.append([r["code"], r["name"], r["category"], r["bld_code"], r["floor_code"], r["capacity"], float(r["area"] or 0), r["manager_name"], r["manager_phone"], r["status"]])
 
         elif export_type == "rooms":
-            writer.writerow(["Building Code", "Floor", "Room Number", "Room Name", "Room Type", "Max Capacity", "Occupancy", "Operational Status", "Assignment Status"])
+            headers = ["Building Code", "Floor Code", "Room Number", "Room Name", "Room Type", "Max Capacity", "Occupancy", "Operational Status", "Assignment Status"]
             sql = """
-                SELECT b.code AS bld_code, f.name AS floor_name, r.room_number, r.name AS room_name,
+                SELECT b.code AS bld_code, f.floor_code AS floor_code, r.room_number, r.name AS room_name,
                        r.room_type, r.max_capacity, r.current_occupancy, r.operational_status, r.assignment_status
                 FROM public.rooms r
                 JOIN public.buildings b ON r.building_id = b.id
@@ -1117,10 +1130,10 @@ async def export_campus_data(
             """
             rows = await exec_sql(sql, (school_id, building_id, building_id))
             for r in rows:
-                writer.writerow([r["bld_code"], r["floor_name"], r["room_number"], r["room_name"], r["room_type"], r["max_capacity"], r["current_occupancy"], r["operational_status"], r["assignment_status"]])
+                export_rows.append([r["bld_code"], r["floor_code"], r["room_number"], r["room_name"], r["room_type"], r["max_capacity"], r["current_occupancy"], r["operational_status"], r["assignment_status"]])
 
         elif export_type == "equipment":
-            writer.writerow(["Building", "Floor", "Room", "Equipment Name", "Category", "Quantity", "Condition", "Status", "Next Service Date"])
+            headers = ["Building", "Floor", "Room", "Equipment Name", "Category", "Quantity", "Condition", "Status", "Next Service Date"]
             sql = """
                 SELECT b.name AS bld_name, f.name AS floor_name, r.room_number,
                        e.equipment_name, e.equipment_category, e.quantity, e.condition, e.operational_status, e.next_service_date
@@ -1133,14 +1146,21 @@ async def export_campus_data(
             """
             rows = await exec_sql(sql, (school_id,))
             for r in rows:
-                writer.writerow([r["bld_name"], r["floor_name"], r["room_number"], r["equipment_name"], r["equipment_category"], r["quantity"], r["condition"], r["operational_status"], r["next_service_date"]])
+                export_rows.append([r["bld_name"], r["floor_name"], r["room_number"], r["equipment_name"], r["equipment_category"], r["quantity"], r["condition"], r["operational_status"], str(r["next_service_date"] or "")])
 
-        output.seek(0)
-        filename = f"campus_{export_type}_{datetime.now().strftime('%Y%m%d_%H%M%S')}.csv"
+        stamp = datetime.now().strftime('%Y%m%d_%H%M%S')
+        if format.lower() == "xlsx":
+            content = build_xlsx_bytes([{"name": export_type[:31], "headers": headers, "rows": export_rows}])
+            return StreamingResponse(
+                iter([content]),
+                media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                headers={"Content-Disposition": f"attachment; filename=campus_{export_type}_{stamp}.xlsx"}
+            )
+        content = build_csv_bytes(headers, export_rows)
         return StreamingResponse(
-            io.BytesIO(output.getvalue().encode("utf-8")),
-            media_type="text/csv",
-            headers={"Content-Disposition": f"attachment; filename={filename}"}
+            iter([content]),
+            media_type="text/csv; charset=utf-8",
+            headers={"Content-Disposition": f"attachment; filename=campus_{export_type}_{stamp}.csv"}
         )
     except Exception as e:
         logger.error(f"Error exporting campus data: {e}")

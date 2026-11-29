@@ -133,7 +133,8 @@ class ApiService {
   }
 
   /// GET request returning raw bytes (e.g. for PDF / CSV / binary downloads)
-  Future<List<int>> getBytes(String endpoint, {Map<String, dynamic>? query}) async {
+  Future<List<int>> getBytes(String endpoint,
+      {Map<String, dynamic>? query, Map<String, String>? extraHeaders}) async {
     try {
       var uri = Uri.parse('${AppConfig.apiBaseUrl}$endpoint');
       if (query != null && query.isNotEmpty) {
@@ -145,8 +146,12 @@ class ApiService {
         });
         uri = uri.replace(queryParameters: mergedParams);
       }
+      final headers = await _headers;
+      if (extraHeaders != null) {
+        headers.addAll(extraHeaders);
+      }
       final response = await _client
-          .get(uri, headers: await _headers)
+          .get(uri, headers: headers)
           .timeout(AppConfig.apiTimeout);
       if (response.statusCode >= 200 && response.statusCode < 300) {
         return response.bodyBytes;
@@ -168,13 +173,18 @@ class ApiService {
 
   /// POST request
   Future<Map<String, dynamic>> post(
-      String endpoint, Map<String, dynamic> data) async {
+      String endpoint, Map<String, dynamic> data,
+      {Map<String, String>? extraHeaders}) async {
     try {
       final uri = Uri.parse('${AppConfig.apiBaseUrl}$endpoint');
+      final headers = await _headers;
+      if (extraHeaders != null) {
+        headers.addAll(extraHeaders);
+      }
       final response = await _client
           .post(
             uri,
-            headers: await _headers,
+            headers: headers,
             body: jsonEncode(data),
           )
           .timeout(AppConfig.apiTimeout);
@@ -315,7 +325,7 @@ class ApiService {
   /// Multipart POST using bytes — safe for Web and cross-platform
   Future<Map<String, dynamic>> multipartPostBytes(
       String endpoint, List<int> bytes, String filename, String fieldName,
-      {Map<String, String>? fields, Duration? timeout}) async {
+      {Map<String, String>? fields, Map<String, String>? extraHeaders, Duration? timeout}) async {
     try {
       final uri = Uri.parse('${AppConfig.apiBaseUrl}$endpoint');
       final prefs = await SharedPreferences.getInstance();
@@ -324,6 +334,9 @@ class ApiService {
       final request = http.MultipartRequest('POST', uri);
       if (token != null) {
         request.headers['Authorization'] = 'Bearer $token';
+      }
+      if (extraHeaders != null) {
+        request.headers.addAll(extraHeaders);
       }
       if (fields != null) {
         request.fields.addAll(fields);

@@ -72,6 +72,17 @@ class _TestHttpOverrides extends HttpOverrides {
 
 class FakeBoardApiService extends WorkApiService {
   @override
+  Future<List<WorkBoardModel>> getBoards({bool forceRefresh = false}) async {
+    return const [
+      WorkBoardModel(
+        id: '31dacd93-15ee-4eed-8994-56973fd81245',
+        name: 'Institute Work Board',
+        code: 'IWB',
+      ),
+    ];
+  }
+
+  @override
   Future<List<WorkAssigneeModel>> getAssignableUsers({
     String? q,
     String? role,
@@ -188,7 +199,9 @@ void main() {
         ),
       ),
     );
-    await tester.pumpAndSettle();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+    await tester.pump(const Duration(milliseconds: 300));
 
     // Verify 4 DragTarget columns rendered
     final dragTargets = find.byType(DragTarget<WorkItemModel>);
@@ -214,7 +227,8 @@ void main() {
 
     // Drop
     await gesture.up();
-    await tester.pumpAndSettle();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
 
     // Verify transitionStatus was called with item-1 and RESOLVED
     expect(mockNotifier.transitionCalled, isTrue);

@@ -128,12 +128,16 @@ class WorkItemCard extends StatelessWidget {
                   ),
                 ),
                 const SizedBox(width: 8),
-                Text(
-                  item.itemNumber,
-                  style: TextStyle(
-                    fontSize: 11.5,
-                    fontWeight: FontWeight.w600,
-                    color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B),
+                Expanded(
+                  child: Text(
+                    item.itemNumber,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: 11.5,
+                      fontWeight: FontWeight.w600,
+                      color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B),
+                    ),
                   ),
                 ),
               ],
@@ -159,21 +163,28 @@ class WorkItemCard extends StatelessWidget {
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
                 // Category
-                Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Icon(_getCategoryIcon(item.category), size: 14, color: const Color(0xFF94A3B8)),
-                    const SizedBox(width: 5),
-                    Text(
-                      item.category,
-                      style: TextStyle(
-                        fontSize: 11.5,
-                        fontWeight: FontWeight.w500,
-                        color: isDark ? const Color(0xFFCBD5E1) : const Color(0xFF475569),
+                Expanded(
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(_getCategoryIcon(item.category), size: 14, color: const Color(0xFF94A3B8)),
+                      const SizedBox(width: 5),
+                      Flexible(
+                        child: Text(
+                          item.category,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            fontSize: 11.5,
+                            fontWeight: FontWeight.w500,
+                            color: isDark ? const Color(0xFFCBD5E1) : const Color(0xFF475569),
+                          ),
+                        ),
                       ),
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
+                const SizedBox(width: 8),
 
                 // Assignee Avatars
                 _buildAssigneeAvatars(),
@@ -190,37 +201,44 @@ class WorkItemCard extends StatelessWidget {
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
                 // Due date / Resolution date
-                Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Icon(
-                      item.status == 'COMPLETED'
-                          ? Icons.check_circle_outline
-                          : (item.status == 'RESOLVED' ? Icons.task_alt : Icons.calendar_today_outlined),
-                      size: 13,
-                      color: item.status == 'COMPLETED'
-                          ? const Color(0xFF8B5CF6)
-                          : (item.status == 'RESOLVED'
-                              ? const Color(0xFF10B981)
-                              : (item.isOverdue ? const Color(0xFFEF4444) : const Color(0xFF94A3B8))),
-                    ),
-                    const SizedBox(width: 5),
-                    Text(
-                      item.status == 'COMPLETED' && item.completedDateStr != null
-                          ? 'Completed: ${item.completedDateStr}'
-                          : (item.status == 'RESOLVED' && item.completedDateStr != null
-                              ? 'Resolved: ${item.completedDateStr}'
-                              : 'Due: ${item.dueDateFmt ?? WorkSprintDateHelper.defaultItemDueDateFmt}'),
-                      style: TextStyle(
-                        fontSize: 11,
-                        fontWeight: FontWeight.w500,
-                        color: item.isOverdue
-                            ? const Color(0xFFEF4444)
-                            : (isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B)),
+                Expanded(
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(
+                        item.status == 'COMPLETED'
+                            ? Icons.check_circle_outline
+                            : (item.status == 'RESOLVED' ? Icons.task_alt : Icons.calendar_today_outlined),
+                        size: 13,
+                        color: item.status == 'COMPLETED'
+                            ? const Color(0xFF8B5CF6)
+                            : (item.status == 'RESOLVED'
+                                ? const Color(0xFF10B981)
+                                : (item.isOverdue ? const Color(0xFFEF4444) : const Color(0xFF94A3B8))),
                       ),
-                    ),
-                  ],
+                      const SizedBox(width: 5),
+                      Flexible(
+                        child: Text(
+                          item.status == 'COMPLETED' && item.completedDateStr != null
+                              ? 'Completed: ${item.completedDateStr}'
+                              : (item.status == 'RESOLVED' && item.completedDateStr != null
+                                  ? 'Resolved: ${item.completedDateStr}'
+                                  : 'Due: ${item.dueDateFmt ?? WorkSprintDateHelper.defaultItemDueDateFmt}'),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            fontSize: 11,
+                            fontWeight: FontWeight.w500,
+                            color: item.isOverdue
+                                ? const Color(0xFFEF4444)
+                                : (isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B)),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
+                const SizedBox(width: 8),
 
                 // Priority Indicator
                 Row(

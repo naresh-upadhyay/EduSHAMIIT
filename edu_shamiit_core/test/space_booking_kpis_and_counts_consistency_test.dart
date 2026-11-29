@@ -746,7 +746,7 @@ void main() {
         buildingId: 'b-1',
         buildingName: 'Academic Block (A)',
         buildingCode: 'B1',
-        bookings: const [],
+        bookings: [],
       );
 
       final state = SpaceBookingState(
@@ -988,7 +988,7 @@ void main() {
             spaceBookingProvider
                 .overrideWith((ref) => _FakeSpaceBookingNotifier(state)),
           ],
-          child: MaterialApp(
+          child: const MaterialApp(
             home: Scaffold(
               body: BookingDetailsDrawer(item: conflictItem),
             ),

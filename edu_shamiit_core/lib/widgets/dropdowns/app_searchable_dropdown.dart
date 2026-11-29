@@ -106,7 +106,7 @@ class AppSearchableDropdown<T> extends StatefulWidget {
     bool pinAllOption = false,
     bool allowClear = false,
     bool isDense = false,
-    bool isExpanded = true,
+    bool isExpanded = false,
     Color? dropdownColor,
     TextStyle? style,
     bool? borderless,
@@ -132,7 +132,7 @@ class AppSearchableDropdown<T> extends StatefulWidget {
 
     if (items != null) {
       for (final item in items) {
-        if (item.value != null) {
+        if (item.value != null || null is T) {
           valuesList.add(item.value as T);
         }
         labelCache[item.value] = _extractTextFromWidget(item.child);
@@ -150,7 +150,7 @@ class AppSearchableDropdown<T> extends StatefulWidget {
       key: key,
       value: value,
       items: valuesList,
-      itemLabel: (it) => (it == null ? '' : (labelCache[it] ?? it.toString())),
+      itemLabel: (it) => labelCache[it] ?? '',
       onChanged: onChanged,
       label: label,
       hint: extractedHint,
@@ -188,35 +188,66 @@ class AppSearchableDropdown<T> extends StatefulWidget {
 
   static String _extractTextFromWidget(Widget widget) {
     if (widget is Text) {
-      return widget.data ?? '';
+      return widget.data ?? widget.textSpan?.toPlainText() ?? '';
+    }
+    if (widget is RichText) {
+      return widget.text.toPlainText();
     }
     if (widget is Row) {
-      final buffer = StringBuffer();
+      final parts = <String>[];
       for (final child in widget.children) {
-        if (child is Text) {
-          buffer.write(child.data ?? '');
-        } else if (child is Flexible && child.child is Text) {
-          buffer.write((child.child as Text).data ?? '');
-        } else if (child is Expanded && child.child is Text) {
-          buffer.write((child.child as Text).data ?? '');
-        }
+        final text = _extractTextFromWidget(child).trim();
+        if (text.isNotEmpty) parts.add(text);
       }
-      final res = buffer.toString().trim();
-      if (res.isNotEmpty) return res;
+      return parts.join(' ').trim();
+    }
+    if (widget is Column) {
+      final parts = <String>[];
+      for (final child in widget.children) {
+        final text = _extractTextFromWidget(child).trim();
+        if (text.isNotEmpty) parts.add(text);
+      }
+      return parts.join(' ').trim();
+    }
+    if (widget is Wrap) {
+      final parts = <String>[];
+      for (final child in widget.children) {
+        final text = _extractTextFromWidget(child).trim();
+        if (text.isNotEmpty) parts.add(text);
+      }
+      return parts.join(' ').trim();
+    }
+    if (widget is SingleChildRenderObjectWidget && widget.child != null) {
+      return _extractTextFromWidget(widget.child!);
+    }
+    if (widget is ProxyWidget) {
+      return _extractTextFromWidget(widget.child);
+    }
+    if (widget is DefaultTextStyle) {
+      return _extractTextFromWidget(widget.child);
+    }
+    if (widget is Container && widget.child != null) {
+      return _extractTextFromWidget(widget.child!);
+    }
+    if (widget is Tooltip && widget.child != null) {
+      return _extractTextFromWidget(widget.child!);
     }
     return '';
   }
 
   String getLabel(T? item) {
-    if (item == null) return '';
+    final isInItems = items.contains(item);
+    if (item == null && !isInItems) return '';
     if (itemLabel != null) {
       try {
         final label = itemLabel!(item as T);
-        if (label.isNotEmpty) return label;
-      } catch (_) {
-        return '';
-      }
+        if (label.isNotEmpty &&
+            (isInItems || (item != null && label != item.toString()))) {
+          return label;
+        }
+      } catch (_) {}
     }
+    if (item == null || !isInItems) return '';
     return item.toString();
   }
 
@@ -246,8 +277,10 @@ class _AppSearchableDropdownState<T> extends State<AppSearchableDropdown<T>> {
           )
         : widget.items;
 
-    final menuWidth = widget.dropdownWidth ??
+    final maxAllowedWidth = (screenSize.width - 24).clamp(180.0, 380.0);
+    final rawWidth = widget.dropdownWidth ??
         (widget.width != null ? widget.width!.clamp(240.0, 380.0) : 260.0);
+    final menuWidth = rawWidth.clamp(180.0, maxAllowedWidth);
 
     final estimatedNeededHeight =
         (96.0 + sortedItems.length * 38.0).clamp(120.0, widget.maxDropdownHeight);
@@ -325,21 +358,20 @@ class _AppSearchableDropdownState<T> extends State<AppSearchableDropdown<T>> {
     final isDark = Theme.of(context).brightness == Brightness.dark;
 
     Widget? customSelectedWidget;
-    if (widget.selectedItemBuilder != null && widget.items.isNotEmpty && widget.value != null) {
+    if (widget.selectedItemBuilder != null &&
+        widget.items.isNotEmpty &&
+        widget.items.contains(widget.value)) {
       try {
         final idx = widget.items.indexOf(widget.value as T);
         final builtWidgets = widget.selectedItemBuilder!(context);
         if (idx >= 0 && idx < builtWidgets.length) {
           customSelectedWidget = builtWidgets[idx];
-        } else if (builtWidgets.isNotEmpty) {
-          customSelectedWidget = builtWidgets.first;
         }
       } catch (_) {}
     }
 
-    final displayValue = widget.value != null
-        ? widget.getLabel(widget.value)
-        : (widget.hint ?? 'All');
+    final label = widget.getLabel(widget.value);
+    final displayValue = label.isNotEmpty ? label : (widget.hint ?? 'All');
 
     final strLower = displayValue.toLowerCase();
     final isNonDefault = strLower != 'all' && !strLower.startsWith('all ');
@@ -370,7 +402,7 @@ class _AppSearchableDropdownState<T> extends State<AppSearchableDropdown<T>> {
     return LayoutBuilder(
       builder: (context, constraints) {
         final hasBoundedWidth = constraints.hasBoundedWidth;
-        final shouldExpand = widget.isExpanded && hasBoundedWidth;
+        final shouldExpand = (widget.isExpanded || constraints.hasTightWidth) && hasBoundedWidth;
         final double? effectiveWidth = (widget.width != null && widget.width!.isFinite)
             ? widget.width
             : (shouldExpand ? (constraints.maxWidth.isFinite ? constraints.maxWidth : null) : null);
@@ -521,14 +553,18 @@ class _DropdownMenuPopoverState<T> extends State<_DropdownMenuPopover<T>> {
   }
 
   String _getLabel(T? item) {
-    if (item == null) return '';
+    final isInItems = widget.items.contains(item);
+    if (item == null && !isInItems) return '';
     if (widget.itemLabel != null) {
       try {
-        return widget.itemLabel!(item);
-      } catch (_) {
-        return '';
-      }
+        final label = widget.itemLabel!(item as T);
+        if (label.isNotEmpty &&
+            (isInItems || (item != null && label != item.toString()))) {
+          return label;
+        }
+      } catch (_) {}
     }
+    if (item == null || !isInItems) return '';
     return item.toString();
   }
 
@@ -771,7 +807,7 @@ class _DropdownMenuPopoverState<T> extends State<_DropdownMenuPopover<T>> {
                                               : FontWeight.normal,
                                           color: isSelected
                                               ? (isDark
-                                                  ? const Color(0xFF60A5FA)
+                                                  ? const Color(0xFF93C5FD)
                                                   : const Color(0xFF1D4ED8))
                                               : textColor,
                                         ),

@@ -1,6 +1,8 @@
 import 'package:edu_shamiit_core/widgets/dropdowns/dropdowns.dart';
+import 'package:edu_shamiit_core/widgets/bulk_data_transfer_dialog.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../../../../providers/role_provider.dart';
 import '../../providers/staff_salary_provider.dart';
 import 'dialogs/process_staff_payout_dialog.dart';
 import 'dialogs/bulk_staff_payroll_dialog.dart';
@@ -552,6 +554,17 @@ class StaffSalaryFilterBar extends ConsumerWidget {
             ],
           ),
         ),
+        if (ref.watch(isBulkAdminProvider))
+          const PopupMenuItem(
+            value: 'bulk_upload_export',
+            child: Row(
+              children: [
+                Icon(Icons.cloud_upload_outlined, size: 18, color: Color(0xFF6366F1)),
+                SizedBox(width: 8),
+                Text('Bulk Upload / Templates (.xlsx/.csv)', style: TextStyle(fontSize: 13)),
+              ],
+            ),
+          ),
         const PopupMenuItem(
           value: 'export_csv',
           child: Row(
@@ -578,6 +591,44 @@ class StaffSalaryFilterBar extends ConsumerWidget {
           showDialog(
             context: context,
             builder: (ctx) => const BulkStaffPayrollDialog(),
+          );
+        } else if (val == 'bulk_upload_export') {
+          final monthStr = ref.read(staffSalaryProvider).selectedMonthStr;
+          showDialog(
+            context: context,
+            builder: (_) => BulkDataTransferDialog(
+              title: 'Staff Salary — Bulk Upload & Export',
+              subtitle: 'Import or export Staff Salary Structures and Monthly Payouts tagged to your institute.',
+              icon: Icons.payments_rounded,
+              accentColor: const Color(0xFF16A34A),
+              entities: [
+                const BulkTransferEntityConfig(
+                  key: 'structures',
+                  label: 'Salary Structures',
+                  templateEndpoint: '/payment-management/staff-salary/template',
+                  uploadEndpoint: '/payment-management/staff-salary/bulk-import/upload',
+                  exportEndpoint: '/payment-management/staff-salary/export',
+                  templateBaseFileName: 'staff_salary_structures_template',
+                  exportBaseFileName: 'staff_salary_structures_export',
+                  extraFormFields: {'entity': 'structures'},
+                  extraExportQuery: {'entity': 'structures'},
+                  sampleCsvText: 'Staff Email,Employee ID,Basic Pay,HRA,DA,TA,Special Allowance,Medical Allowance,PF Deduction,TDS,Professional Tax,Insurance Deduction,Bank Name,Account Number,IFSC Code,PAN Number,Payment Mode\nramesh@shamiit.com,,45000,18000,4500,3000,5000,1500,3600,2500,200,500,HDFC Bank,50100456789123,HDFC0001234,ABCDE1234F,Direct Bank Transfer (NEFT/RTGS)',
+                ),
+                BulkTransferEntityConfig(
+                  key: 'payouts',
+                  label: 'Monthly Payouts',
+                  templateEndpoint: '/payment-management/staff-salary/template',
+                  uploadEndpoint: '/payment-management/staff-salary/bulk-import/upload',
+                  exportEndpoint: '/payment-management/staff-salary/export',
+                  templateBaseFileName: 'staff_salary_payouts_template',
+                  exportBaseFileName: 'staff_salary_roster_export',
+                  extraFormFields: const {'entity': 'payouts'},
+                  extraExportQuery: {'entity': 'roster', 'month_str': monthStr},
+                  sampleCsvText: 'Staff Email,Employee ID,Month,Bonus,Other Deductions,Payment Status,Payment Mode,Transaction Reference,Remarks\nramesh@shamiit.com,,2026-11,2500,0,Paid,Direct Bank Transfer (NEFT/RTGS),NEFT-001,Monthly salary',
+                ),
+              ],
+              onImportSuccess: () => ref.read(staffSalaryProvider.notifier).loadAllData(),
+            ),
           );
         } else if (val == 'export_csv') {
           ref.read(staffSalaryProvider.notifier).exportCsv();

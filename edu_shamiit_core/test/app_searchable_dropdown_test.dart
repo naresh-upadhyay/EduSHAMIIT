@@ -370,5 +370,63 @@ void main() {
       expect(find.text('Test Null: '), findsOneWidget);
       expect(find.text('All'), findsOneWidget);
     });
+
+    testWidgets('fromMenuItems stays compact inside Wrap on desktop without stretching full width', (tester) async {
+      await tester.binding.setSurfaceSize(const Size(1200, 700));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: SizedBox(
+              width: 1000,
+              child: Wrap(
+                spacing: 10,
+                runSpacing: 10,
+                children: [
+                  Container(
+                    key: const Key('cat_filter'),
+                    padding: const EdgeInsets.symmetric(horizontal: 10),
+                    child: DropdownButtonHideUnderline(
+                      child: AppSearchableDropdown<String>.fromMenuItems(
+                        value: 'All Categories',
+                        isDense: true,
+                        items: const [
+                          DropdownMenuItem(value: 'All Categories', child: Text('All Categories')),
+                          DropdownMenuItem(value: 'Labs', child: Text('Labs')),
+                        ],
+                        onChanged: (_) {},
+                      ),
+                    ),
+                  ),
+                  Container(
+                    key: const Key('status_filter'),
+                    padding: const EdgeInsets.symmetric(horizontal: 10),
+                    child: DropdownButtonHideUnderline(
+                      child: AppSearchableDropdown<String>.fromMenuItems(
+                        value: 'All Statuses',
+                        isDense: true,
+                        items: const [
+                          DropdownMenuItem(value: 'All Statuses', child: Text('All Statuses')),
+                          DropdownMenuItem(value: 'Operational', child: Text('Operational')),
+                        ],
+                        onChanged: (_) {},
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      );
+
+      final catRect = tester.getRect(find.byKey(const Key('cat_filter')));
+      final statusRect = tester.getRect(find.byKey(const Key('status_filter')));
+      expect(catRect.width, lessThan(300));
+      expect(statusRect.width, lessThan(300));
+      expect(catRect.top, equals(statusRect.top));
+      expect(tester.takeException(), isNull);
+    });
   });
 }

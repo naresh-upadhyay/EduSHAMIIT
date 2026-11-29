@@ -271,99 +271,115 @@ class _FacilitiesTabViewState extends ConsumerState<FacilitiesTabView> {
                 borderRadius: BorderRadius.circular(10),
                 border: Border.all(color: borderColor),
               ),
-              child: Wrap(
-                spacing: 10,
-                runSpacing: 10,
-                crossAxisAlignment: WrapCrossAlignment.center,
-                alignment: WrapAlignment.spaceBetween,
-                children: [
-                  // Search Input
-                  SizedBox(
-                    width: 220,
-                    child: TextField(
-                      controller: _searchController,
-                      onChanged: (v) => facNotifier.setSearchQuery(v),
-                      decoration: InputDecoration(
-                        hintText: 'Search facilities...',
-                        hintStyle: TextStyle(fontSize: 12, color: textSecondary),
-                        prefixIcon: const Icon(Icons.search, size: 16, color: Color(0xFF94A3B8)),
-                        filled: true,
-                        fillColor: isDark ? const Color(0xFF0F172A) : const Color(0xFFF8FAFC),
-                        isDense: true,
-                        contentPadding: const EdgeInsets.symmetric(vertical: 8),
-                        border: OutlineInputBorder(borderRadius: BorderRadius.circular(6), borderSide: BorderSide(color: borderColor)),
-                        enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(6), borderSide: BorderSide(color: borderColor)),
-                      ),
-                      style: TextStyle(fontSize: 12.5, color: textPrimary),
-                    ),
-                  ),
-
-                  // Category Filter Dropdown
-                  Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 10),
-                    decoration: BoxDecoration(
-                      color: isDark ? const Color(0xFF0F172A) : const Color(0xFFF8FAFC),
-                      borderRadius: BorderRadius.circular(6),
-                      border: Border.all(color: borderColor),
-                    ),
-                    child: DropdownButtonHideUnderline(
-                      child: AppSearchableDropdown<String>.fromMenuItems(
-                        value: facState.categories.contains(selectedCategory) ? selectedCategory : (facState.categories.isNotEmpty ? facState.categories.first : 'All Categories'),
-                        isDense: true,
-                        dropdownColor: bgCard,
-                        items: facState.categories.map((c) => DropdownMenuItem(value: c, child: Text(c, style: TextStyle(fontSize: 12, color: textPrimary)))).toList(),
-                        onChanged: (val) => facNotifier.setCategory(val ?? 'All Categories'),
-                      ),
-                    ),
-                  ),
-
-                  // Status Filter Dropdown
-                  Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 10),
-                    decoration: BoxDecoration(
-                      color: isDark ? const Color(0xFF0F172A) : const Color(0xFFF8FAFC),
-                      borderRadius: BorderRadius.circular(6),
-                      border: Border.all(color: borderColor),
-                    ),
-                    child: DropdownButtonHideUnderline(
-                      child: AppSearchableDropdown<String>.fromMenuItems(
-                        value: facState.statuses.contains(selectedStatus) ? selectedStatus : (facState.statuses.isNotEmpty ? facState.statuses.first : 'All Statuses'),
-                        isDense: true,
-                        dropdownColor: bgCard,
-                        items: facState.statuses.map((s) => DropdownMenuItem(value: s, child: Text(s, style: TextStyle(fontSize: 12, color: textPrimary)))).toList(),
-                        onChanged: (val) => facNotifier.setStatus(val ?? 'All Statuses'),
-                      ),
-                    ),
-                  ),
-
-                  // View Switcher & Add Button
-                  Row(
-                    mainAxisSize: MainAxisSize.min,
+              child: LayoutBuilder(
+                builder: (context, fltConstraints) {
+                  final maxW = fltConstraints.maxWidth;
+                  final isMobile = maxW < 600;
+                  final dropMaxW = isMobile ? ((maxW - 10) / 2).clamp(120.0, 240.0) : 200.0;
+                  return Wrap(
+                    spacing: 10,
+                    runSpacing: 10,
+                    crossAxisAlignment: WrapCrossAlignment.center,
                     children: [
-                      IconButton(
-                        icon: Icon(Icons.grid_view_rounded, size: 18, color: viewMode == 0 ? primaryColor : textSecondary),
-                        tooltip: 'Card Grid View',
-                        onPressed: () => facNotifier.setViewMode(0),
-                      ),
-                      IconButton(
-                        icon: Icon(Icons.table_rows_rounded, size: 18, color: viewMode == 1 ? primaryColor : textSecondary),
-                        tooltip: 'Table View',
-                        onPressed: () => facNotifier.setViewMode(1),
-                      ),
-                      const SizedBox(width: 6),
-                      ElevatedButton.icon(
-                        onPressed: () => _openAddFacilityModal(),
-                        icon: const Icon(Icons.add, size: 16, color: Colors.white),
-                        label: const Text('Add Facility', style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600, color: Colors.white)),
-                        style: ElevatedButton.styleFrom(
-                          backgroundColor: primaryColor,
-                          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
-                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(7)),
+                      // Search Input
+                      SizedBox(
+                        width: isMobile ? maxW : 240,
+                        height: 36,
+                        child: TextField(
+                          controller: _searchController,
+                          onChanged: (v) => facNotifier.setSearchQuery(v),
+                          decoration: InputDecoration(
+                            hintText: 'Search facilities...',
+                            hintStyle: TextStyle(fontSize: 12, color: textSecondary),
+                            prefixIcon: const Icon(Icons.search, size: 16, color: Color(0xFF94A3B8)),
+                            filled: true,
+                            fillColor: isDark ? const Color(0xFF0F172A) : const Color(0xFFF8FAFC),
+                            isDense: true,
+                            contentPadding: const EdgeInsets.symmetric(vertical: 8),
+                            border: OutlineInputBorder(borderRadius: BorderRadius.circular(6), borderSide: BorderSide(color: borderColor)),
+                            enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(6), borderSide: BorderSide(color: borderColor)),
+                          ),
+                          style: TextStyle(fontSize: 12.5, color: textPrimary),
                         ),
                       ),
+
+                      // Category Filter Dropdown
+                      Container(
+                        height: 36,
+                        constraints: BoxConstraints(maxWidth: dropMaxW),
+                        padding: const EdgeInsets.symmetric(horizontal: 10),
+                        decoration: BoxDecoration(
+                          color: isDark ? const Color(0xFF0F172A) : const Color(0xFFF8FAFC),
+                          borderRadius: BorderRadius.circular(6),
+                          border: Border.all(color: borderColor),
+                        ),
+                        child: DropdownButtonHideUnderline(
+                          child: AppSearchableDropdown<String>.fromMenuItems(
+                            value: facState.categories.contains(selectedCategory) ? selectedCategory : (facState.categories.isNotEmpty ? facState.categories.first : 'All Categories'),
+                            isExpanded: false,
+                            isDense: true,
+                            dropdownColor: bgCard,
+                            items: facState.categories.map((c) => DropdownMenuItem(value: c, child: Text(c, style: TextStyle(fontSize: 12, color: textPrimary)))).toList(),
+                            onChanged: (val) => facNotifier.setCategory(val ?? 'All Categories'),
+                          ),
+                        ),
+                      ),
+
+                      // Status Filter Dropdown
+                      Container(
+                        height: 36,
+                        constraints: BoxConstraints(maxWidth: dropMaxW),
+                        padding: const EdgeInsets.symmetric(horizontal: 10),
+                        decoration: BoxDecoration(
+                          color: isDark ? const Color(0xFF0F172A) : const Color(0xFFF8FAFC),
+                          borderRadius: BorderRadius.circular(6),
+                          border: Border.all(color: borderColor),
+                        ),
+                        child: DropdownButtonHideUnderline(
+                          child: AppSearchableDropdown<String>.fromMenuItems(
+                            value: facState.statuses.contains(selectedStatus) ? selectedStatus : (facState.statuses.isNotEmpty ? facState.statuses.first : 'All Statuses'),
+                            isExpanded: false,
+                            isDense: true,
+                            dropdownColor: bgCard,
+                            items: facState.statuses.map((s) => DropdownMenuItem(value: s, child: Text(s, style: TextStyle(fontSize: 12, color: textPrimary)))).toList(),
+                            onChanged: (val) => facNotifier.setStatus(val ?? 'All Statuses'),
+                          ),
+                        ),
+                      ),
+
+                      // View Switcher & Add Button
+                      Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          IconButton(
+                            icon: Icon(Icons.grid_view_rounded, size: 18, color: viewMode == 0 ? primaryColor : textSecondary),
+                            tooltip: 'Card Grid View',
+                            onPressed: () => facNotifier.setViewMode(0),
+                          ),
+                          IconButton(
+                            icon: Icon(Icons.table_rows_rounded, size: 18, color: viewMode == 1 ? primaryColor : textSecondary),
+                            tooltip: 'Table View',
+                            onPressed: () => facNotifier.setViewMode(1),
+                          ),
+                          const SizedBox(width: 6),
+                          SizedBox(
+                            height: 36,
+                            child: ElevatedButton.icon(
+                              onPressed: () => _openAddFacilityModal(),
+                              icon: const Icon(Icons.add, size: 16, color: Colors.white),
+                              label: const Text('Add Facility', style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600, color: Colors.white)),
+                              style: ElevatedButton.styleFrom(
+                                backgroundColor: primaryColor,
+                                padding: const EdgeInsets.symmetric(horizontal: 14),
+                                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(7)),
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
                     ],
-                  ),
-                ],
+                  );
+                },
               ),
             ),
             const SizedBox(height: 16),

@@ -78,6 +78,10 @@ class _ExamsManagementScreenState extends ConsumerState<ExamsManagementScreen> {
   List<QuestionBankLookupItem> _academicSessionLookups = [];
   List<QuestionBankLookupItem> _examCategoryLookups = [];
   List<QuestionBankLookupItem> _examModeLookups = [];
+  List<Map<String, dynamic>> _termLookups = [];
+  List<Map<String, dynamic>> _subjectOfferings = [];
+  List<Map<String, dynamic>> _allSubjects = [];
+  final Map<String, String> _categoryNameToTypeCode = {};
 
   // Calendar State
   DateTime _currentCalendarMonth = DateTime.now();
@@ -144,10 +148,55 @@ class _ExamsManagementScreenState extends ConsumerState<ExamsManagementScreen> {
 
       final res = results[0] as Map<String, dynamic>;
       final sessions = results[1] as List<QuestionBankLookupItem>;
-      final cats = results[2] as List<QuestionBankLookupItem>;
+      final helperCats = results[2] as List<QuestionBankLookupItem>;
       final modes = results[3] as List<QuestionBankLookupItem>;
       final statuses = results[4] as List<QuestionBankLookupItem>;
       final qbClasses = results[5] as List<String>;
+
+      // Unified Exam Categories from Results & Assessment config (excludes Work-Assignment-only categories)
+      final rawUnifiedCats = (res['exam_categories'] as List? ?? [])
+          .whereType<Map>()
+          .map((e) => Map<String, dynamic>.from(e))
+          .toList();
+      final List<QuestionBankLookupItem> cats = [];
+      final catCodeMap = <String, String>{};
+      if (rawUnifiedCats.isNotEmpty) {
+        for (final c in rawUnifiedCats) {
+          final name = (c['name'] ?? c['code'] ?? '').toString().trim();
+          final typeCode = (c['type_code'] ?? name).toString().trim();
+          if (name.isNotEmpty) {
+            cats.add(QuestionBankLookupItem(code: name, name: name));
+            catCodeMap[name] = typeCode;
+          }
+        }
+      } else {
+        cats.addAll(helperCats);
+      }
+
+      final rawSessions = (res['academic_sessions'] as List? ?? [])
+          .whereType<Map>()
+          .map((e) {
+            final label = (e['label'] ?? e['name'] ?? e['code'] ?? '').toString().trim();
+            final code = (e['code'] ?? label).toString().trim();
+            return QuestionBankLookupItem(code: code, name: label.isEmpty ? code : label);
+          })
+          .where((s) => s.code.isNotEmpty)
+          .toList();
+
+      final rawTerms = (res['terms'] as List? ?? [])
+          .whereType<Map>()
+          .map((e) => Map<String, dynamic>.from(e))
+          .toList();
+
+      final rawOfferings = (res['subject_offerings'] as List? ?? [])
+          .whereType<Map>()
+          .map((e) => Map<String, dynamic>.from(e))
+          .toList();
+
+      final rawSubjects = (res['subjects'] as List? ?? [])
+          .whereType<Map>()
+          .map((e) => Map<String, dynamic>.from(e))
+          .toList();
 
       final rawClasses =
           (res['classes'] as List? ?? []).map((e) => e.toString()).toList();
@@ -173,9 +222,15 @@ class _ExamsManagementScreenState extends ConsumerState<ExamsManagementScreen> {
       }
 
       setState(() {
-        _academicSessionLookups = sessions;
+        _academicSessionLookups = rawSessions.isNotEmpty ? rawSessions : sessions;
         _examCategoryLookups = cats;
+        _categoryNameToTypeCode
+          ..clear()
+          ..addAll(catCodeMap);
         _examModeLookups = modes;
+        _termLookups = rawTerms;
+        _subjectOfferings = rawOfferings;
+        _allSubjects = rawSubjects;
         _classesWithSections = rawClassesWithSections;
         _classList = ['All Classes', ...combinedClasses];
         if (cats.isNotEmpty) {
@@ -1577,10 +1632,29 @@ class _ExamsManagementScreenState extends ConsumerState<ExamsManagementScreen> {
                         return _cardBg;
                       }),
                       horizontalMargin: 16,
-                      columnSpacing: spacing.clamp(14.0, 48.0),
-                      sortColumnIndex: const [null, 'title', 'class', 'type', 'date', null, 'status', null]
-                          .indexOf(_sortBy) >= 0
-                          ? const [null, 'title', 'class', 'type', 'date', null, 'status', null].indexOf(_sortBy)
+                      columnSpacing: spacing.clamp(12.0, 36.0),
+                      sortColumnIndex: const [
+                        null,
+                        'title',
+                        'class',
+                        'subject',
+                        'type',
+                        'date',
+                        'time',
+                        'status',
+                        null
+                      ].contains(_sortBy)
+                          ? const [
+                              null,
+                              'title',
+                              'class',
+                              'subject',
+                              'type',
+                              'date',
+                              'time',
+                              'status',
+                              null
+                            ].indexOf(_sortBy)
                           : null,
                       sortAscending: _sortOrder == 'asc',
                       columns: [
@@ -1601,6 +1675,17 @@ class _ExamsManagementScreenState extends ConsumerState<ExamsManagementScreen> {
                           onSort: (_, asc) {
                             setState(() {
                               _sortBy = 'class';
+                              _sortOrder = asc ? 'asc' : 'desc';
+                              _currentPage = 1;
+                            });
+                            _loadExamsTable();
+                          },
+                        ),
+                        DataColumn(
+                          label: const Text('Subject'),
+                          onSort: (_, asc) {
+                            setState(() {
+                              _sortBy = 'subject';
                               _sortOrder = asc ? 'asc' : 'desc';
                               _currentPage = 1;
                             });
@@ -1629,7 +1714,17 @@ class _ExamsManagementScreenState extends ConsumerState<ExamsManagementScreen> {
                             _loadExamsTable();
                           },
                         ),
-                        const DataColumn(label: Text('Time')),
+                        DataColumn(
+                          label: const Text('Time'),
+                          onSort: (_, asc) {
+                            setState(() {
+                              _sortBy = 'time';
+                              _sortOrder = asc ? 'asc' : 'desc';
+                              _currentPage = 1;
+                            });
+                            _loadExamsTable();
+                          },
+                        ),
                         DataColumn(
                           label: const Text('Status'),
                           onSort: (_, asc) {
@@ -1649,6 +1744,14 @@ class _ExamsManagementScreenState extends ConsumerState<ExamsManagementScreen> {
                         final isSelected = _selectedExamIds.contains(id);
                         final serialNum =
                             (_currentPage - 1) * _pageSize + index + 1;
+                        final secText = (ex['section'] ?? '').toString().trim();
+                        final classDisplay = (secText.isNotEmpty && secText != 'All')
+                            ? '${ex['class'] ?? 'All Classes'} • Sec $secText'
+                            : (ex['class'] ?? 'All Classes').toString();
+                        final subjectDisplay = (ex['subject_name'] ?? ex['subject'] ?? 'General').toString();
+                        final isXpOnly = ex['counts_toward_result'] == false;
+                        final xpReward = int.tryParse('${ex['xp_reward'] ?? 0}') ?? 0;
+                        final termCode = (ex['term_code'] ?? '').toString().trim();
 
                         return DataRow(
                           selected: isSelected,
@@ -1666,18 +1769,62 @@ class _ExamsManagementScreenState extends ConsumerState<ExamsManagementScreen> {
                                 style: TextStyle(
                                     fontSize: 12.5, color: _textSecondary))),
                             DataCell(
-                              Text(
-                                ex['title'] ?? 'Institutional Exam',
-                                style: TextStyle(
-                                  fontSize: 13,
-                                  fontWeight: FontWeight.w600,
-                                  color: _textPrimary,
-                                ),
+                              Column(
+                                mainAxisAlignment: MainAxisAlignment.center,
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    ex['title'] ?? 'Institutional Exam',
+                                    style: TextStyle(
+                                      fontSize: 13,
+                                      fontWeight: FontWeight.w600,
+                                      color: _textPrimary,
+                                    ),
+                                  ),
+                                  if (isXpOnly || termCode.isNotEmpty)
+                                    Padding(
+                                      padding: const EdgeInsets.only(top: 2),
+                                      child: Row(
+                                        mainAxisSize: MainAxisSize.min,
+                                        children: [
+                                          if (isXpOnly)
+                                            Container(
+                                              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
+                                              decoration: BoxDecoration(
+                                                color: const Color(0xFF7C3AED).withValues(alpha: 0.16),
+                                                borderRadius: BorderRadius.circular(4),
+                                                border: Border.all(color: const Color(0xFF7C3AED).withValues(alpha: 0.4)),
+                                              ),
+                                              child: Text(
+                                                '+${xpReward > 0 ? xpReward : 50} XP • Practice Only',
+                                                style: TextStyle(
+                                                  fontSize: 10,
+                                                  fontWeight: FontWeight.w600,
+                                                  color: _isDark ? const Color(0xFFC4B5FD) : const Color(0xFF6D28D9),
+                                                ),
+                                              ),
+                                            ),
+                                          if (termCode.isNotEmpty) ...[
+                                            if (isXpOnly) const SizedBox(width: 6),
+                                            Text(
+                                              termCode,
+                                              style: TextStyle(fontSize: 10.5, color: _textSecondary),
+                                            ),
+                                          ],
+                                        ],
+                                      ),
+                                    ),
+                                ],
                               ),
                             ),
-                            DataCell(Text(ex['class'] ?? 'Class 10',
+                            DataCell(Text(classDisplay,
                                 style: TextStyle(
                                     fontSize: 12.5, color: _textSecondary))),
+                            DataCell(Text(subjectDisplay,
+                                style: TextStyle(
+                                    fontSize: 12.5,
+                                    fontWeight: FontWeight.w500,
+                                    color: _textPrimary))),
                             DataCell(Text(ex['type'] ?? 'Exam',
                                 style: TextStyle(
                                     fontSize: 12.5, color: _textSecondary))),
@@ -1707,33 +1854,37 @@ class _ExamsManagementScreenState extends ConsumerState<ExamsManagementScreen> {
   }
 
   Widget _buildStatusBadge(String status) {
-    Color bg = const Color(0xFFE0F2FE);
-    Color txt = const Color(0xFF0369A1);
-
     final s = status.toLowerCase().trim();
+    Color base;
+    Color lightTxt;
     if (s == 'scheduled') {
-      bg = const Color(0xFFDCFCE7);
-      txt = const Color(0xFF15803D);
+      base = const Color(0xFF10B981);
+      lightTxt = const Color(0xFF15803D);
     } else if (s == 'ongoing') {
-      bg = const Color(0xFFFEF3C7);
-      txt = const Color(0xFFB45309);
+      base = const Color(0xFFF59E0B);
+      lightTxt = const Color(0xFFB45309);
     } else if (s == 'completed') {
-      bg = const Color(0xFFE0F2FE);
-      txt = const Color(0xFF0369A1);
-    } else if (s == 'draft') {
-      bg = const Color(0xFFF1F5F9);
-      txt = const Color(0xFF475569);
+      base = const Color(0xFF0EA5E9);
+      lightTxt = const Color(0xFF0369A1);
     } else if (s == 'cancelled') {
-      bg = const Color(0xFFFEE2E2);
-      txt = const Color(0xFFDC2626);
+      base = const Color(0xFFEF4444);
+      lightTxt = const Color(0xFFDC2626);
+    } else {
+      base = const Color(0xFF64748B);
+      lightTxt = const Color(0xFF475569);
     }
 
+    final bg = _isDark ? base.withValues(alpha: 0.18) : base.withValues(alpha: 0.12);
+    final txt = _isDark ? Color.lerp(base, Colors.white, 0.35)! : lightTxt;
+    final brd = _isDark ? base.withValues(alpha: 0.42) : base.withValues(alpha: 0.28);
+
     return Container(
-      constraints: const BoxConstraints(minWidth: 78),
+      constraints: const BoxConstraints(minWidth: 82),
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
       decoration: BoxDecoration(
         color: bg,
         borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: brd),
       ),
       child: Center(
         child: Text(
@@ -1743,7 +1894,7 @@ class _ExamsManagementScreenState extends ConsumerState<ExamsManagementScreen> {
           overflow: TextOverflow.visible,
           style: TextStyle(
             fontSize: 11,
-            fontWeight: FontWeight.w600,
+            fontWeight: FontWeight.w700,
             color: txt,
             letterSpacing: 0.2,
           ),
@@ -1756,14 +1907,6 @@ class _ExamsManagementScreenState extends ConsumerState<ExamsManagementScreen> {
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
-        // View Details / Date Sheet
-        IconButton(
-          icon: const Icon(Icons.visibility_outlined,
-              size: 18, color: Color(0xFF64748B)),
-          tooltip: 'View Date Sheet & Details',
-          splashRadius: 18,
-          onPressed: () => _openScheduleDialog(exam),
-        ),
         // Edit Exam
         IconButton(
           icon: const Icon(Icons.edit_outlined,
@@ -1795,6 +1938,21 @@ class _ExamsManagementScreenState extends ConsumerState<ExamsManagementScreen> {
                             fontSize: 13,
                             fontWeight: FontWeight.w600,
                             color: Color(0xFF2563EB))),
+                  ],
+                ),
+              ),
+              const PopupMenuItem(
+                value: 'review',
+                child: Row(
+                  children: [
+                    Icon(Icons.fact_check_rounded,
+                        size: 16, color: Color(0xFF7C3AED)),
+                    SizedBox(width: 8),
+                    Text('Review',
+                        style: TextStyle(
+                            fontSize: 13,
+                            fontWeight: FontWeight.w600,
+                            color: Color(0xFF7C3AED))),
                   ],
                 ),
               ),
@@ -1879,20 +2037,55 @@ class _ExamsManagementScreenState extends ConsumerState<ExamsManagementScreen> {
     );
   }
 
+  void _openExamInResultsAndAssessment(Map<String, dynamic> exam, {int tab = 3}) {
+    final base = getExamsBaseRoute(context);
+    final raRoute = base.startsWith('/teacher') ? '/teacher/results-assessment' : '/admin/results-assessment';
+    final targetClasses = (exam['target_classes'] as List? ?? []).map((e) => e.toString().trim()).where((e) => e.isNotEmpty).toList();
+    final secList = (exam['applicable_sections'] as List? ?? []).map((e) => e.toString().trim()).where((e) => e.isNotEmpty).toList();
+    final subjName = (exam['subject_name'] ?? exam['subject'] ?? '').toString().trim();
+    final typeName = (exam['type'] ?? '').toString().trim();
+    final typeCode = (exam['assessment_type_code'] ?? _categoryNameToTypeCode[typeName] ?? '').toString().trim();
+    final term = (exam['term_code'] ?? '').toString().trim();
+    final ay = (exam['academic_session'] ?? '').toString().trim();
+
+    final qp = <String, String>{
+      'tab': '$tab',
+      if ((exam['id'] ?? '').toString().isNotEmpty) 'examId': exam['id'].toString(),
+      if (ay.isNotEmpty) 'ay': ay,
+      'term': term.isNotEmpty ? term : 'ALL',
+      if (targetClasses.length == 1) 'cls': targetClasses.first,
+      if (secList.length == 1) 'sec': secList.first,
+      if (subjName.isNotEmpty && subjName != 'General') 'subj': subjName,
+      if (typeCode.isNotEmpty) 'type': typeCode,
+    };
+    final uri = Uri(path: raRoute, queryParameters: qp);
+    context.go(uri.toString());
+  }
+
   void _handleExamAction(String action, Map<String, dynamic> exam) async {
     final examId = exam['id']?.toString() ?? '';
     final base = getExamsBaseRoute(context);
 
     if (action == 'take_exam') {
       context.go('$base/instructions?examId=$examId');
+    } else if (action == 'review') {
+      context.go('$base/review/$examId');
     } else if (action == 'live_monitoring') {
       context.go('$base/monitor/$examId');
     } else if (action == 'build_paper') {
       context.go('$base/paper-builder?examId=$examId');
     } else if (action == 'marks_entry') {
-      _openMarksEntryDialog(exam);
+      if (exam['counts_toward_result'] == false) {
+        _openXpImprovementSummaryDialog(exam);
+      } else {
+        _openExamInResultsAndAssessment(exam, tab: 0);
+      }
     } else if (action == 'view_results') {
-      _openResultsDialog(exam);
+      if (exam['counts_toward_result'] == false) {
+        _openXpImprovementSummaryDialog(exam);
+      } else {
+        _openExamInResultsAndAssessment(exam, tab: 3);
+      }
     } else if (action == 'download_pdf') {
       _downloadExamPdf(examId);
     } else if (action == 'delete') {
@@ -2235,7 +2428,14 @@ class _ExamsManagementScreenState extends ConsumerState<ExamsManagementScreen> {
               ),
               InkWell(
                 onTap: () {
-                  if (_exams.isNotEmpty) _openResultsDialog(_exams.first);
+                  if (_exams.isNotEmpty) {
+                    _openExamInResultsAndAssessment(_exams.first, tab: 3);
+                  } else {
+                    final base = getExamsBaseRoute(context);
+                    context.go(base.startsWith('/teacher')
+                        ? '/teacher/results-assessment?tab=3'
+                        : '/admin/results-assessment?tab=3');
+                  }
                 },
                 child: const Text('View All →',
                     style: TextStyle(
@@ -2551,7 +2751,10 @@ class _ExamsManagementScreenState extends ConsumerState<ExamsManagementScreen> {
             iconColor: const Color(0xFFEA580C),
             label: 'Publish Result',
             onTap: () {
-              if (_exams.isNotEmpty) _openResultsDialog(_exams.first);
+              final base = getExamsBaseRoute(context);
+              context.go(base.startsWith('/teacher')
+                  ? '/teacher/results-assessment?tab=4'
+                  : '/admin/results-assessment?tab=4');
             },
           ),
           _buildQuickActionItem(
@@ -2559,7 +2762,14 @@ class _ExamsManagementScreenState extends ConsumerState<ExamsManagementScreen> {
             iconColor: const Color(0xFF9333EA),
             label: 'View Results',
             onTap: () {
-              if (_exams.isNotEmpty) _openResultsDialog(_exams.first);
+              if (_exams.isNotEmpty) {
+                _openExamInResultsAndAssessment(_exams.first, tab: 3);
+              } else {
+                final base = getExamsBaseRoute(context);
+                context.go(base.startsWith('/teacher')
+                    ? '/teacher/results-assessment?tab=3'
+                    : '/admin/results-assessment?tab=3');
+              }
             },
           ),
         ],
@@ -2738,25 +2948,43 @@ class _ExamsManagementScreenState extends ConsumerState<ExamsManagementScreen> {
         TextEditingController(text: '${exam?['total_marks'] ?? 100}');
     final passingController =
         TextEditingController(text: '${exam?['passing_marks'] ?? 33}');
+    final xpRewardController = TextEditingController(
+        text: '${exam?['xp_reward'] ?? (exam?['counts_toward_result'] == false ? 50 : 0)}');
     final instructionsController = TextEditingController(
         text: exam?['instructions'] ??
             '1. All questions are compulsory.\n2. Write clearly and legibly.\n3. Verify question count before beginning.');
-    final userSearchController = TextEditingController();
 
-    // 1. Dynamic Academic Sessions from Lookup Key-Value table
+    bool countsTowardResult = exam?['counts_toward_result'] != false;
+
+    // 1. Dynamic Academic Sessions (Financial Years)
     final sessionOptions = _academicSessionLookups.isNotEmpty
         ? _academicSessionLookups
             .map((s) => s.name.trim())
             .where((n) => n.isNotEmpty)
             .toSet()
             .toList()
-        : ['2025-26', '2024-25', '2026-27'];
-    String selectedSession = exam?['academic_session'] ?? '2025-26';
-    if (!sessionOptions.contains(selectedSession)) {
+        : ['2026-27', '2025-26', '2024-25'];
+    String selectedSession = (exam?['academic_session'] ?? '').toString().trim();
+    if (selectedSession.isEmpty) {
+      selectedSession = sessionOptions.first;
+    } else if (!sessionOptions.contains(selectedSession)) {
       sessionOptions.insert(0, selectedSession);
     }
 
-    // 2. Dynamic Exam Categories from Lookup Key-Value table
+    // 1b. Optional Term (synced with ASSESSMENT_TERM)
+    final termOptions = <Map<String, String>>[
+      {'code': 'NONE', 'name': 'None (Optional / Standalone)'},
+      ..._termLookups.map((t) => {
+            'code': (t['code'] ?? t['name'] ?? '').toString(),
+            'name': (t['label'] ?? t['name'] ?? t['code'] ?? '').toString(),
+          }),
+    ];
+    String selectedTerm = (exam?['term_code'] ?? '').toString().trim();
+    if (selectedTerm.isEmpty || !termOptions.any((t) => t['code'] == selectedTerm)) {
+      selectedTerm = 'NONE';
+    }
+
+    // 2. Dynamic Exam Categories (unified with Results & Assessment Settings; excludes Assignment/Classwork)
     final categoryOptions = _examCategoryLookups.isNotEmpty
         ? _examCategoryLookups
             .map((c) => c.name.trim())
@@ -2764,15 +2992,15 @@ class _ExamsManagementScreenState extends ConsumerState<ExamsManagementScreen> {
             .toSet()
             .toList()
         : [
-            'Final Exam',
-            'Mid Term',
             'Unit Test',
+            'Mid Term',
+            'Term Exam',
+            'Practical',
             'Pre Board',
-            'Quarterly',
-            'Annual Examination'
+            'Mock Test',
           ];
     String selectedCategory =
-        exam?['type'] ?? exam?['exam_category'] ?? 'Final Exam';
+        (exam?['type'] ?? exam?['exam_category'] ?? categoryOptions.first).toString().trim();
     if (!categoryOptions.contains(selectedCategory)) {
       categoryOptions.insert(0, selectedCategory);
     }
@@ -2864,24 +3092,17 @@ class _ExamsManagementScreenState extends ConsumerState<ExamsManagementScreen> {
       }
     }
 
-    // 8. Targeted Users (students, staff, teachers, new joiners)
-    List<Map<String, dynamic>> selectedTargetUsers = [];
-    final List<String> initialTargetUserIds = [];
-    if (exam?['target_students'] is List) {
-      for (final u in exam!['target_students'] as List) {
-        if (u is String && u.trim().isNotEmpty) {
-          initialTargetUserIds.add(u.trim());
-        }
-        if (u is Map && (u['id'] != null || u['candidate_id'] != null)) {
-          initialTargetUserIds
-              .add((u['id'] ?? u['candidate_id']).toString().trim());
-        }
-      }
+    // Cascading primary Class -> Section -> Subject state
+    String selectedPrimaryClass = selectedClasses.isNotEmpty ? selectedClasses.first : 'ALL';
+    if (selectedPrimaryClass == 'All Classes' || selectedPrimaryClass == 'General') {
+      selectedPrimaryClass = 'ALL';
     }
+    String selectedPrimarySection = selectedSections.isNotEmpty ? selectedSections.first : 'ALL';
+    if (selectedPrimarySection == 'All') {
+      selectedPrimarySection = 'ALL';
+    }
+    String selectedSubject = (exam?['subject_name'] ?? exam?['subject'] ?? '').toString().trim();
 
-    List<Map<String, dynamic>> userSearchResults = [];
-    bool isSearchingUsers = false;
-    bool hasInitializedUsers = false;
     bool isSubmitting = false;
 
     showDialog(
@@ -2889,23 +3110,6 @@ class _ExamsManagementScreenState extends ConsumerState<ExamsManagementScreen> {
       barrierDismissible: false,
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setDialogState) {
-          // Asynchronously pre-load profile cards for existing target_students
-          if (!hasInitializedUsers) {
-            hasInitializedUsers = true;
-            if (initialTargetUserIds.isNotEmpty) {
-              _apiService
-                  .getExamTargetUsersBatch(initialTargetUserIds)
-                  .then((profiles) {
-                if (profiles.isNotEmpty) {
-                  setDialogState(() {
-                    selectedTargetUsers =
-                        List<Map<String, dynamic>>.from(profiles);
-                  });
-                }
-              }).catchError((_) {});
-            }
-          }
-
           // Build dynamic list of classes from Class Management SSOT
           final List<String> availableClassNames = [];
           if (_classesWithSections.isNotEmpty) {
@@ -3022,6 +3226,7 @@ class _ExamsManagementScreenState extends ConsumerState<ExamsManagementScreen> {
                     const SizedBox(height: 14),
 
                     // Session, Mode, Category
+                    // Academic Session & Optional Term Row
                     Row(
                       children: [
                         Expanded(
@@ -3044,7 +3249,8 @@ class _ExamsManagementScreenState extends ConsumerState<ExamsManagementScreen> {
                                   borderRadius: BorderRadius.circular(8),
                                 ),
                                 child: DropdownButtonHideUnderline(
-                                  child: AppSearchableDropdown<String>.fromMenuItems(
+                                  child: AppSearchableDropdown<
+                                      String>.fromMenuItems(
                                     isExpanded: true,
                                     dropdownColor: _cardBg,
                                     value:
@@ -3073,7 +3279,7 @@ class _ExamsManagementScreenState extends ConsumerState<ExamsManagementScreen> {
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              Text('Exam Category',
+                              Text('Academic Term (Optional)',
                                   style: TextStyle(
                                       fontSize: 12,
                                       fontWeight: FontWeight.w600,
@@ -3089,7 +3295,57 @@ class _ExamsManagementScreenState extends ConsumerState<ExamsManagementScreen> {
                                   borderRadius: BorderRadius.circular(8),
                                 ),
                                 child: DropdownButtonHideUnderline(
-                                  child: AppSearchableDropdown<String>.fromMenuItems(
+                                  child: AppSearchableDropdown<
+                                      String>.fromMenuItems(
+                                    isExpanded: true,
+                                    dropdownColor: _cardBg,
+                                    value: termOptions.any((t) => t['code'] == selectedTerm)
+                                        ? selectedTerm
+                                        : 'NONE',
+                                    items: termOptions
+                                        .map((t) => DropdownMenuItem(
+                                            value: t['code']!,
+                                            child: Text(t['name']!,
+                                                overflow: TextOverflow.ellipsis,
+                                                style: TextStyle(
+                                                    color: _textPrimary,
+                                                    fontSize: 13))))
+                                        .toList(),
+                                    onChanged: (v) => setDialogState(() =>
+                                        selectedTerm = v ?? 'NONE'),
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 14),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text('Exam Category (Synced with Results & Assessment)',
+                                  style: TextStyle(
+                                      fontSize: 12,
+                                      fontWeight: FontWeight.w600,
+                                      color: _textPrimary)),
+                              const SizedBox(height: 6),
+                              Container(
+                                height: 40,
+                                padding:
+                                    const EdgeInsets.symmetric(horizontal: 12),
+                                decoration: BoxDecoration(
+                                  color: _inputBg,
+                                  border: Border.all(color: _cardBorder),
+                                  borderRadius: BorderRadius.circular(8),
+                                ),
+                                child: DropdownButtonHideUnderline(
+                                  child: AppSearchableDropdown<
+                                      String>.fromMenuItems(
                                     isExpanded: true,
                                     dropdownColor: _cardBg,
                                     value: categoryOptions
@@ -3134,7 +3390,8 @@ class _ExamsManagementScreenState extends ConsumerState<ExamsManagementScreen> {
                                   borderRadius: BorderRadius.circular(8),
                                 ),
                                 child: DropdownButtonHideUnderline(
-                                  child: AppSearchableDropdown<String>.fromMenuItems(
+                                  child: AppSearchableDropdown<
+                                      String>.fromMenuItems(
                                     isExpanded: true,
                                     dropdownColor: _cardBg,
                                     value: modeOptions.any((m) =>
@@ -3164,9 +3421,320 @@ class _ExamsManagementScreenState extends ConsumerState<ExamsManagementScreen> {
                         ),
                       ],
                     ),
+                    const SizedBox(height: 14),
+
+                    // Evaluation Purpose vs Student Improvement (XP Only) Policy Card
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                      decoration: BoxDecoration(
+                        color: countsTowardResult
+                            ? const Color(0xFF2563EB).withValues(alpha: 0.08)
+                            : const Color(0xFF7C3AED).withValues(alpha: 0.10),
+                        borderRadius: BorderRadius.circular(10),
+                        border: Border.all(
+                          color: countsTowardResult
+                              ? const Color(0xFF2563EB).withValues(alpha: 0.30)
+                              : const Color(0xFF7C3AED).withValues(alpha: 0.40),
+                        ),
+                      ),
+                      child: Row(
+                        children: [
+                          Icon(
+                            countsTowardResult ? Icons.fact_check_outlined : Icons.bolt_rounded,
+                            size: 20,
+                            color: countsTowardResult ? const Color(0xFF2563EB) : const Color(0xFF7C3AED),
+                          ),
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  countsTowardResult
+                                      ? 'Academic Evaluation Exam (Counts in Results & Report Card)'
+                                      : 'Student Improvement / Skill Exam (XP Points Only)',
+                                  style: TextStyle(
+                                    fontSize: 12.5,
+                                    fontWeight: FontWeight.w700,
+                                    color: _textPrimary,
+                                  ),
+                                ),
+                                Text(
+                                  countsTowardResult
+                                      ? 'Automatically synced to Results & Assessment for grading and rank computation.'
+                                      : 'Excluded from academic result sheets; awards XP points to students upon completion.',
+                                  style: TextStyle(fontSize: 11, color: _textSecondary),
+                                ),
+                              ],
+                            ),
+                          ),
+                          const SizedBox(width: 10),
+                          SizedBox(
+                            width: 90,
+                            child: TextField(
+                              controller: xpRewardController,
+                              keyboardType: TextInputType.number,
+                              style: TextStyle(fontSize: 12.5, color: _textPrimary),
+                              decoration: InputDecoration(
+                                labelText: 'XP Reward',
+                                isDense: true,
+                                filled: true,
+                                fillColor: _inputBg,
+                                border: OutlineInputBorder(borderRadius: BorderRadius.circular(8)),
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                          Switch(
+                            value: countsTowardResult,
+                            onChanged: (v) {
+                              setDialogState(() {
+                                countsTowardResult = v;
+                                if (!v && (int.tryParse(xpRewardController.text) ?? 0) == 0) {
+                                  xpRewardController.text = '50';
+                                }
+                              });
+                            },
+                          ),
+                        ],
+                      ),
+                    ),
                     const SizedBox(height: 16),
 
-                    // 1. CLASS MANAGEMENT SSOT: MULTISELECT CLASSES (OPTIONAL)
+                    // 1. CASCADING CLASS -> SECTION -> SUBJECT TARGETING (Class Management SSOT)
+                    Builder(builder: (context) {
+                      final classDropdownItems = ['ALL', ...availableClassNames];
+                      if (!classDropdownItems.contains(selectedPrimaryClass)) {
+                        selectedPrimaryClass = 'ALL';
+                      }
+
+                      final sectionDropdownItems = <String>['ALL'];
+                      for (final cm in _classesWithSections) {
+                        final cname = cm['name']?.toString().trim() ?? '';
+                        if (selectedPrimaryClass == 'ALL' ||
+                            cname.toLowerCase() == selectedPrimaryClass.toLowerCase()) {
+                          final secs = cm['sections'] as List? ?? [];
+                          for (final s in secs) {
+                            if (s is Map) {
+                              final sname = s['name']?.toString().trim() ?? '';
+                              if (sname.isNotEmpty && !sectionDropdownItems.contains(sname)) {
+                                sectionDropdownItems.add(sname);
+                              }
+                            }
+                          }
+                        }
+                      }
+                      if (!sectionDropdownItems.contains(selectedPrimarySection)) {
+                        selectedPrimarySection = 'ALL';
+                      }
+
+                      final cascadingSubjects = <String>[];
+                      for (final off in _subjectOfferings) {
+                        final oCls = (off['class_name'] ?? '').toString().trim();
+                        final oSec = (off['section_name'] ?? 'ALL_SECTIONS').toString().trim();
+                        final oSub = (off['subject_name'] ?? '').toString().trim();
+                        if (oSub.isEmpty) continue;
+                        final clsMatch = selectedPrimaryClass == 'ALL' ||
+                            oCls.toLowerCase() == selectedPrimaryClass.toLowerCase();
+                        final secMatch = selectedPrimarySection == 'ALL' ||
+                            oSec == 'ALL_SECTIONS' ||
+                            oSec.toLowerCase() == selectedPrimarySection.toLowerCase();
+                        if (clsMatch && secMatch && !cascadingSubjects.contains(oSub)) {
+                          cascadingSubjects.add(oSub);
+                        }
+                      }
+                      if (cascadingSubjects.isEmpty) {
+                        for (final s in _allSubjects) {
+                          final sname = (s['name'] ?? '').toString().trim();
+                          if (sname.isNotEmpty && !cascadingSubjects.contains(sname)) {
+                            cascadingSubjects.add(sname);
+                          }
+                        }
+                      }
+                      if (cascadingSubjects.isEmpty) {
+                        cascadingSubjects.add('General');
+                      }
+                      if (selectedSubject.isEmpty || !cascadingSubjects.contains(selectedSubject)) {
+                        selectedSubject = cascadingSubjects.first;
+                      }
+
+                      return Container(
+                        padding: const EdgeInsets.all(12),
+                        decoration: BoxDecoration(
+                          color: _innerCardBg,
+                          border: Border.all(color: _cardBorder),
+                          borderRadius: BorderRadius.circular(10),
+                        ),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Row(
+                              children: [
+                                const Icon(Icons.account_tree_outlined,
+                                    size: 16, color: Color(0xFF2563EB)),
+                                const SizedBox(width: 6),
+                                Text(
+                                  'Cascading Target (Class → Section → Subject)',
+                                  style: TextStyle(
+                                      fontSize: 12.5,
+                                      fontWeight: FontWeight.w700,
+                                      color: _textPrimary),
+                                ),
+                              ],
+                            ),
+                            const SizedBox(height: 10),
+                            Row(
+                              children: [
+                                Expanded(
+                                  child: Column(
+                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                    children: [
+                                      Text('1. Class',
+                                          style: TextStyle(
+                                              fontSize: 11.5,
+                                              fontWeight: FontWeight.w600,
+                                              color: _textSecondary)),
+                                      const SizedBox(height: 4),
+                                      Container(
+                                        height: 40,
+                                        padding: const EdgeInsets.symmetric(horizontal: 10),
+                                        decoration: BoxDecoration(
+                                          color: _inputBg,
+                                          border: Border.all(color: _cardBorder),
+                                          borderRadius: BorderRadius.circular(8),
+                                        ),
+                                        child: DropdownButtonHideUnderline(
+                                          child: AppSearchableDropdown<String>.fromMenuItems(
+                                            isExpanded: true,
+                                            dropdownColor: _cardBg,
+                                            value: selectedPrimaryClass,
+                                            items: classDropdownItems
+                                                .map((c) => DropdownMenuItem(
+                                                      value: c,
+                                                      child: Text(
+                                                        c == 'ALL' ? 'All Classes' : c,
+                                                        style: TextStyle(color: _textPrimary, fontSize: 12.5),
+                                                      ),
+                                                    ))
+                                                .toList(),
+                                            onChanged: (v) {
+                                              setDialogState(() {
+                                                selectedPrimaryClass = v ?? 'ALL';
+                                                selectedClasses.clear();
+                                                if (selectedPrimaryClass != 'ALL') {
+                                                  selectedClasses.add(selectedPrimaryClass);
+                                                }
+                                                selectedPrimarySection = 'ALL';
+                                                selectedSections.clear();
+                                                selectedSubject = '';
+                                              });
+                                            },
+                                          ),
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                                const SizedBox(width: 10),
+                                Expanded(
+                                  child: Column(
+                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                    children: [
+                                      Text('2. Section (by Class)',
+                                          style: TextStyle(
+                                              fontSize: 11.5,
+                                              fontWeight: FontWeight.w600,
+                                              color: _textSecondary)),
+                                      const SizedBox(height: 4),
+                                      Container(
+                                        height: 40,
+                                        padding: const EdgeInsets.symmetric(horizontal: 10),
+                                        decoration: BoxDecoration(
+                                          color: _inputBg,
+                                          border: Border.all(color: _cardBorder),
+                                          borderRadius: BorderRadius.circular(8),
+                                        ),
+                                        child: DropdownButtonHideUnderline(
+                                          child: AppSearchableDropdown<String>.fromMenuItems(
+                                            isExpanded: true,
+                                            dropdownColor: _cardBg,
+                                            value: selectedPrimarySection,
+                                            items: sectionDropdownItems
+                                                .map((s) => DropdownMenuItem(
+                                                      value: s,
+                                                      child: Text(
+                                                        s == 'ALL' ? 'All Sections' : 'Section $s',
+                                                        style: TextStyle(color: _textPrimary, fontSize: 12.5),
+                                                      ),
+                                                    ))
+                                                .toList(),
+                                            onChanged: (v) {
+                                              setDialogState(() {
+                                                selectedPrimarySection = v ?? 'ALL';
+                                                selectedSections.clear();
+                                                if (selectedPrimarySection != 'ALL') {
+                                                  selectedSections.add(selectedPrimarySection);
+                                                }
+                                                selectedSubject = '';
+                                              });
+                                            },
+                                          ),
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                                const SizedBox(width: 10),
+                                Expanded(
+                                  child: Column(
+                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                    children: [
+                                      Text('3. Subject (by Section)',
+                                          style: TextStyle(
+                                              fontSize: 11.5,
+                                              fontWeight: FontWeight.w600,
+                                              color: _textSecondary)),
+                                      const SizedBox(height: 4),
+                                      Container(
+                                        height: 40,
+                                        padding: const EdgeInsets.symmetric(horizontal: 10),
+                                        decoration: BoxDecoration(
+                                          color: _inputBg,
+                                          border: Border.all(color: _cardBorder),
+                                          borderRadius: BorderRadius.circular(8),
+                                        ),
+                                        child: DropdownButtonHideUnderline(
+                                          child: AppSearchableDropdown<String>.fromMenuItems(
+                                            isExpanded: true,
+                                            dropdownColor: _cardBg,
+                                            value: selectedSubject,
+                                            items: cascadingSubjects
+                                                .map((s) => DropdownMenuItem(
+                                                      value: s,
+                                                      child: Text(
+                                                        s,
+                                                        overflow: TextOverflow.ellipsis,
+                                                        style: TextStyle(color: _textPrimary, fontSize: 12.5),
+                                                      ),
+                                                    ))
+                                                .toList(),
+                                            onChanged: (v) => setDialogState(() =>
+                                                selectedSubject = v ?? cascadingSubjects.first),
+                                          ),
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ],
+                        ),
+                      );
+                    }),
+                    const SizedBox(height: 12),
+
+                    // Optional multi-class & multi-section chips when targeting multiple classes together
                     Container(
                       padding: const EdgeInsets.all(12),
                       decoration: BoxDecoration(
@@ -3367,256 +3935,6 @@ class _ExamsManagementScreenState extends ConsumerState<ExamsManagementScreen> {
                       const SizedBox(height: 14),
                     ],
 
-                    // 3. TARGET SPECIFIC USERS SEARCH & MULTISELECT (STUDENTS / STAFF / TEACHERS)
-                    Container(
-                      padding: const EdgeInsets.all(12),
-                      decoration: BoxDecoration(
-                        color: _innerCardBg,
-                        border: Border.all(color: _cardBorder),
-                        borderRadius: BorderRadius.circular(10),
-                      ),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Row(
-                            children: [
-                              const Icon(Icons.person_search_rounded,
-                                  size: 16, color: Color(0xFF2563EB)),
-                              const SizedBox(width: 6),
-                              Text(
-                                'Target Specific Users (User Management)',
-                                style: TextStyle(
-                                    fontSize: 12.5,
-                                    fontWeight: FontWeight.w700,
-                                    color: _textPrimary),
-                              ),
-                              const SizedBox(width: 8),
-                              Container(
-                                padding: const EdgeInsets.symmetric(
-                                    horizontal: 6, vertical: 2),
-                                decoration: BoxDecoration(
-                                  color: _textSecondary.withValues(alpha: 0.12),
-                                  borderRadius: BorderRadius.circular(4),
-                                ),
-                                child: Text(
-                                    'Students • Staff • Teachers • New Joiners',
-                                    style: TextStyle(
-                                        fontSize: 10, color: _textSecondary)),
-                              ),
-                            ],
-                          ),
-                          const SizedBox(height: 8),
-                          Row(
-                            children: [
-                              Expanded(
-                                child: TextField(
-                                  controller: userSearchController,
-                                  style: TextStyle(
-                                      color: _textPrimary, fontSize: 13),
-                                  decoration: InputDecoration(
-                                    hintText:
-                                        'Search by user name, email or roll number...',
-                                    hintStyle: TextStyle(
-                                        color: _textSecondary, fontSize: 12.5),
-                                    filled: true,
-                                    fillColor: _inputBg,
-                                    prefixIcon: Icon(Icons.search,
-                                        size: 16, color: _textSecondary),
-                                    contentPadding: const EdgeInsets.symmetric(
-                                        horizontal: 12, vertical: 10),
-                                    border: OutlineInputBorder(
-                                        borderRadius: BorderRadius.circular(8),
-                                        borderSide:
-                                            BorderSide(color: _cardBorder)),
-                                    enabledBorder: OutlineInputBorder(
-                                        borderRadius: BorderRadius.circular(8),
-                                        borderSide:
-                                            BorderSide(color: _cardBorder)),
-                                  ),
-                                  onSubmitted: (val) async {
-                                    final q = val.trim();
-                                    if (q.isEmpty) return;
-                                    setDialogState(
-                                        () => isSearchingUsers = true);
-                                    try {
-                                      final res = await _apiService
-                                          .searchExamTargetUsers(q);
-                                      setDialogState(() {
-                                        userSearchResults = res;
-                                        isSearchingUsers = false;
-                                      });
-                                    } catch (_) {
-                                      setDialogState(
-                                          () => isSearchingUsers = false);
-                                    }
-                                  },
-                                ),
-                              ),
-                              const SizedBox(width: 8),
-                              ElevatedButton.icon(
-                                onPressed: isSearchingUsers
-                                    ? null
-                                    : () async {
-                                        final q =
-                                            userSearchController.text.trim();
-                                        if (q.isEmpty) return;
-                                        setDialogState(
-                                            () => isSearchingUsers = true);
-                                        try {
-                                          final res = await _apiService
-                                              .searchExamTargetUsers(q);
-                                          setDialogState(() {
-                                            userSearchResults = res;
-                                            isSearchingUsers = false;
-                                          });
-                                        } catch (_) {
-                                          setDialogState(
-                                              () => isSearchingUsers = false);
-                                        }
-                                      },
-                                icon: isSearchingUsers
-                                    ? const SizedBox(
-                                        width: 14,
-                                        height: 14,
-                                        child: CircularProgressIndicator(
-                                            strokeWidth: 2,
-                                            color: Colors.white))
-                                    : const Icon(Icons.search, size: 16),
-                                label: const Text('Search'),
-                                style: ElevatedButton.styleFrom(
-                                  backgroundColor: const Color(0xFF2563EB),
-                                  foregroundColor: Colors.white,
-                                  padding: const EdgeInsets.symmetric(
-                                      horizontal: 14, vertical: 12),
-                                  shape: RoundedRectangleBorder(
-                                      borderRadius: BorderRadius.circular(8)),
-                                ),
-                              ),
-                            ],
-                          ),
-                          if (userSearchResults.isNotEmpty) ...[
-                            const SizedBox(height: 8),
-                            Container(
-                              constraints: const BoxConstraints(maxHeight: 140),
-                              decoration: BoxDecoration(
-                                color: _inputBg,
-                                border: Border.all(color: _cardBorder),
-                                borderRadius: BorderRadius.circular(8),
-                              ),
-                              child: ListView.separated(
-                                shrinkWrap: true,
-                                itemCount: userSearchResults.length,
-                                separatorBuilder: (_, __) =>
-                                    Divider(height: 1, color: _cardBorder),
-                                itemBuilder: (context, idx) {
-                                  final u = userSearchResults[idx];
-                                  final uid = (u['id'] ?? u['user_id'] ?? '')
-                                      .toString();
-                                  final isAlreadyAdded =
-                                      selectedTargetUsers.any((x) =>
-                                          (x['id'] ?? x['user_id'] ?? '')
-                                              .toString() ==
-                                          uid);
-                                  return ListTile(
-                                    dense: true,
-                                    visualDensity: VisualDensity.compact,
-                                    leading: CircleAvatar(
-                                      radius: 12,
-                                      backgroundColor: const Color(0xFF2563EB),
-                                      child: Text(
-                                        (u['full_name'] ?? 'U')
-                                            .toString()
-                                            .substring(0, 1)
-                                            .toUpperCase(),
-                                        style: const TextStyle(
-                                            fontSize: 11,
-                                            color: Colors.white,
-                                            fontWeight: FontWeight.bold),
-                                      ),
-                                    ),
-                                    title: Text(
-                                        '${u['full_name'] ?? 'User'} (${u['role'] ?? 'user'})',
-                                        style: TextStyle(
-                                            fontSize: 12.5,
-                                            fontWeight: FontWeight.w600,
-                                            color: _textPrimary)),
-                                    subtitle: Text(
-                                        u['email'] ?? u['roll_number'] ?? '',
-                                        style: TextStyle(
-                                            fontSize: 11,
-                                            color: _textSecondary)),
-                                    trailing: isAlreadyAdded
-                                        ? const Icon(Icons.check_circle_rounded,
-                                            size: 18, color: Color(0xFF16A34A))
-                                        : IconButton(
-                                            icon: const Icon(
-                                                Icons
-                                                    .add_circle_outline_rounded,
-                                                size: 18,
-                                                color: Color(0xFF2563EB)),
-                                            onPressed: () {
-                                              setDialogState(() {
-                                                selectedTargetUsers.add(u);
-                                                userSearchResults.removeAt(idx);
-                                              });
-                                            },
-                                          ),
-                                  );
-                                },
-                              ),
-                            ),
-                          ],
-                          if (selectedTargetUsers.isNotEmpty) ...[
-                            const SizedBox(height: 10),
-                            Wrap(
-                              spacing: 8,
-                              runSpacing: 6,
-                              children: selectedTargetUsers.map((u) {
-                                final uid =
-                                    (u['id'] ?? u['user_id'] ?? '').toString();
-                                return Chip(
-                                  backgroundColor: const Color(0xFF6366F1)
-                                      .withValues(alpha: 0.15),
-                                  side: const BorderSide(
-                                      color: Color(0xFF6366F1)),
-                                  avatar: CircleAvatar(
-                                    radius: 10,
-                                    backgroundColor: const Color(0xFF6366F1),
-                                    child: Text(
-                                      (u['full_name'] ?? 'U')
-                                          .toString()
-                                          .substring(0, 1)
-                                          .toUpperCase(),
-                                      style: const TextStyle(
-                                          fontSize: 9,
-                                          color: Colors.white,
-                                          fontWeight: FontWeight.bold),
-                                    ),
-                                  ),
-                                  label: Text(
-                                      '${u['full_name'] ?? 'User'} (${u['role'] ?? 'user'})',
-                                      style: TextStyle(
-                                          fontSize: 11.5,
-                                          color: _textPrimary,
-                                          fontWeight: FontWeight.w600)),
-                                  deleteIcon: const Icon(Icons.close, size: 14),
-                                  onDeleted: () {
-                                    setDialogState(() {
-                                      selectedTargetUsers.removeWhere((x) =>
-                                          (x['id'] ?? x['user_id'] ?? '')
-                                              .toString() ==
-                                          uid);
-                                    });
-                                  },
-                                );
-                              }).toList(),
-                            ),
-                          ],
-                        ],
-                      ),
-                    ),
-                    const SizedBox(height: 14),
-
                     // Date, Start Time & Status
                     Row(
                       children: [
@@ -3738,7 +4056,8 @@ class _ExamsManagementScreenState extends ConsumerState<ExamsManagementScreen> {
                                   borderRadius: BorderRadius.circular(8),
                                 ),
                                 child: DropdownButtonHideUnderline(
-                                  child: AppSearchableDropdown<String>.fromMenuItems(
+                                  child: AppSearchableDropdown<
+                                      String>.fromMenuItems(
                                     isExpanded: true,
                                     dropdownColor: _cardBg,
                                     value:
@@ -3830,30 +4149,32 @@ class _ExamsManagementScreenState extends ConsumerState<ExamsManagementScreen> {
                                     selectedTime.minute,
                                   ).toIso8601String();
 
-                                  final targetUserIds = selectedTargetUsers
-                                      .map((u) => (u['id'] ??
-                                              u['user_id'] ??
-                                              u['candidate_id'])
-                                          ?.toString())
-                                      .where(
-                                          (id) => id != null && id.isNotEmpty)
-                                      .cast<String>()
-                                      .toList();
+                                  final effectiveClasses = selectedClasses.isNotEmpty
+                                      ? selectedClasses.toList()
+                                      : (selectedPrimaryClass != 'ALL' ? [selectedPrimaryClass] : <String>[]);
+                                  final effectiveSections = selectedSections.isNotEmpty
+                                      ? selectedSections.toList()
+                                      : (selectedPrimarySection != 'ALL' ? [selectedPrimarySection] : <String>[]);
+                                  final effectiveTerm = selectedTerm == 'NONE' ? null : selectedTerm;
+                                  final resolvedXp = int.tryParse(xpRewardController.text.trim()) ?? (countsTowardResult ? 0 : 50);
 
                                   final payload = {
                                     'title': titleController.text.trim(),
                                     'exam_code': codeController.text.trim(),
                                     'academic_session': selectedSession,
+                                    'term_code': effectiveTerm,
+                                    'counts_toward_result': countsTowardResult,
+                                    'xp_reward': resolvedXp,
                                     'exam_mode': selectedMode,
                                     'type': selectedCategory,
                                     'exam_category': selectedCategory,
-                                    'target_classes': selectedClasses.toList(),
-                                    'class': selectedClasses.isNotEmpty
-                                        ? selectedClasses.first
+                                    'subject': selectedSubject.isNotEmpty ? selectedSubject : 'General',
+                                    'subject_name': selectedSubject.isNotEmpty ? selectedSubject : 'General',
+                                    'target_classes': effectiveClasses,
+                                    'class': effectiveClasses.isNotEmpty
+                                        ? effectiveClasses.first
                                         : 'General',
-                                    'applicable_sections':
-                                        selectedSections.toList(),
-                                    'target_students': targetUserIds,
+                                    'applicable_sections': effectiveSections,
                                     'exam_date': selectedDate
                                         .toIso8601String()
                                         .split('T')[0],
@@ -3879,11 +4200,16 @@ class _ExamsManagementScreenState extends ConsumerState<ExamsManagementScreen> {
                                     } else {
                                       await _apiService.createExam(
                                         title: payload['title'] as String,
-                                        subject: 'Mathematics',
-                                        targetClasses: selectedClasses.toList(),
-                                        applicableSections:
-                                            selectedSections.toList(),
-                                        targetStudents: targetUserIds,
+                                        subject: payload['subject'] as String,
+                                        subjectName: payload['subject_name'] as String,
+                                        academicSession: selectedSession,
+                                        termCode: effectiveTerm,
+                                        countsTowardResult: countsTowardResult,
+                                        xpReward: resolvedXp,
+                                        examCode: payload['exam_code'] as String,
+                                        passingMarks: payload['passing_marks'] as int,
+                                        targetClasses: effectiveClasses,
+                                        applicableSections: effectiveSections,
                                         startTime: DateTime(
                                           selectedDate.year,
                                           selectedDate.month,
@@ -3995,654 +4321,12 @@ class _ExamsManagementScreenState extends ConsumerState<ExamsManagementScreen> {
     );
   }
 
+  // Marks Entry redirects directly to Results & Assessment Evaluation (tab=0).
   // ============================================================================
-  // 9. SCHEDULE (DATE SHEET) DIALOG WITH CONFLICT DETECTION
-  // ============================================================================
-
-  void _openScheduleDialog(Map<String, dynamic> exam) async {
-    final examId = exam['id']?.toString() ?? '';
-    List<Map<String, dynamic>> schedules = [];
-    bool loading = true;
-
-    showDialog(
-      context: context,
-      builder: (ctx) => StatefulBuilder(
-        builder: (ctx, setDialogState) {
-          if (loading) {
-            _apiService.getExamSchedules(examId).then((res) {
-              setDialogState(() {
-                schedules = res;
-                loading = false;
-              });
-            });
-          }
-
-          return Dialog(
-            backgroundColor: _cardBg,
-            surfaceTintColor: Colors.transparent,
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(16),
-              side: BorderSide(color: _cardBorder),
-            ),
-            child: Container(
-              width: 750,
-              constraints: const BoxConstraints(maxHeight: 650),
-              padding: const EdgeInsets.all(24),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text('Examination Date Sheet: ${exam['title']}',
-                              style: TextStyle(
-                                  fontSize: 18,
-                                  fontWeight: FontWeight.w700,
-                                  color: _textPrimary)),
-                          const SizedBox(height: 2),
-                          Text(
-                              '${exam['class']} • ${exam['type']} • Academic Year 2025-26',
-                              style: TextStyle(
-                                  fontSize: 12.5, color: _textSecondary)),
-                        ],
-                      ),
-                      IconButton(
-                          icon: Icon(Icons.close_rounded,
-                              size: 20, color: _textSecondary),
-                          onPressed: () => Navigator.of(ctx).pop()),
-                    ],
-                  ),
-                  Divider(height: 24, color: _cardBorder),
-                  // Action button to add subject slot
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      Text('Subject Timetable & Venues',
-                          style: TextStyle(
-                              fontSize: 14,
-                              fontWeight: FontWeight.w600,
-                              color: _textPrimary)),
-                      ElevatedButton.icon(
-                        onPressed: () =>
-                            _openAddScheduleSlotDialog(ctx, examId, (newSlot) {
-                          setDialogState(() {
-                            schedules.add(newSlot);
-                          });
-                        }),
-                        icon: const Icon(Icons.add, size: 16),
-                        label: const Text('Add Subject Slot'),
-                        style: ElevatedButton.styleFrom(
-                          backgroundColor: const Color(0xFF2563EB),
-                          foregroundColor: Colors.white,
-                          shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(8)),
-                          padding: const EdgeInsets.symmetric(
-                              horizontal: 12, vertical: 8),
-                        ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 12),
-                  // Schedule Table
-                  Expanded(
-                    child: loading
-                        ? const Center(child: CircularProgressIndicator())
-                        : schedules.isEmpty
-                            ? Center(
-                                child: Column(
-                                  mainAxisSize: MainAxisSize.min,
-                                  children: [
-                                    Icon(Icons.calendar_today_outlined,
-                                        size: 40, color: _textSecondary),
-                                    const SizedBox(height: 8),
-                                    Text('No date sheet slots configured yet.',
-                                        style: TextStyle(
-                                            fontSize: 14,
-                                            color: _textSecondary)),
-                                  ],
-                                ),
-                              )
-                            : ListView.builder(
-                                itemCount: schedules.length,
-                                itemBuilder: (context, idx) {
-                                  final sc = schedules[idx];
-                                  return Container(
-                                    margin: const EdgeInsets.only(bottom: 8),
-                                    padding: const EdgeInsets.all(12),
-                                    decoration: BoxDecoration(
-                                      color: _innerCardBg,
-                                      borderRadius: BorderRadius.circular(8),
-                                      border: Border.all(color: _cardBorder),
-                                    ),
-                                    child: Row(
-                                      children: [
-                                        Container(
-                                          width: 36,
-                                          height: 36,
-                                          decoration: BoxDecoration(
-                                            color: const Color(0xFF2563EB)
-                                                .withValues(alpha: 0.15),
-                                            borderRadius:
-                                                BorderRadius.circular(8),
-                                          ),
-                                          child: const Icon(
-                                              Icons.menu_book_rounded,
-                                              color: Color(0xFF2563EB),
-                                              size: 18),
-                                        ),
-                                        const SizedBox(width: 12),
-                                        Expanded(
-                                          flex: 3,
-                                          child: Column(
-                                            crossAxisAlignment:
-                                                CrossAxisAlignment.start,
-                                            children: [
-                                              Text(
-                                                  sc['subject_name'] ??
-                                                      'Subject',
-                                                  style: TextStyle(
-                                                      fontSize: 13.5,
-                                                      fontWeight:
-                                                          FontWeight.w600,
-                                                      color: _textPrimary)),
-                                              Text(
-                                                  'Max Marks: ${sc['max_marks'] ?? 100} • Pass: ${sc['passing_marks'] ?? 33}',
-                                                  style: TextStyle(
-                                                      fontSize: 11,
-                                                      color: _textSecondary)),
-                                            ],
-                                          ),
-                                        ),
-                                        Expanded(
-                                          flex: 3,
-                                          child: Column(
-                                            crossAxisAlignment:
-                                                CrossAxisAlignment.start,
-                                            children: [
-                                              Text(
-                                                  '${sc['exam_date']} • ${sc['start_time']}',
-                                                  style: TextStyle(
-                                                      fontSize: 12.5,
-                                                      fontWeight:
-                                                          FontWeight.w500,
-                                                      color: _textPrimary)),
-                                              Text(
-                                                  'Duration: ${sc['duration_minutes'] ?? 120} mins',
-                                                  style: TextStyle(
-                                                      fontSize: 11,
-                                                      color: _textSecondary)),
-                                            ],
-                                          ),
-                                        ),
-                                        Expanded(
-                                          flex: 3,
-                                          child: Column(
-                                            crossAxisAlignment:
-                                                CrossAxisAlignment.start,
-                                            children: [
-                                              Text(
-                                                  sc['room_number'] ??
-                                                      'Hall 101',
-                                                  style: TextStyle(
-                                                      fontSize: 12.5,
-                                                      fontWeight:
-                                                          FontWeight.w500,
-                                                      color: _textPrimary)),
-                                              Text(
-                                                  'Invigilator: ${sc['invigilator_name'] ?? 'Faculty'}',
-                                                  style: TextStyle(
-                                                      fontSize: 11,
-                                                      color: _textSecondary)),
-                                            ],
-                                          ),
-                                        ),
-                                        IconButton(
-                                          icon: const Icon(
-                                              Icons.delete_outline_rounded,
-                                              color: Colors.red,
-                                              size: 18),
-                                          onPressed: () async {
-                                            final sid =
-                                                sc['id']?.toString() ?? '';
-                                            if (sid.isNotEmpty) {
-                                              await _apiService
-                                                  .deleteExamSchedule(sid);
-                                              setDialogState(() =>
-                                                  schedules.removeAt(idx));
-                                            }
-                                          },
-                                        ),
-                                      ],
-                                    ),
-                                  );
-                                },
-                              ),
-                  ),
-                ],
-              ),
-            ),
-          );
-        },
-      ),
-    );
-  }
-
-  void _openAddScheduleSlotDialog(BuildContext parentContext, String examId,
-      ValueChanged<Map<String, dynamic>> onAdded) {
-    final subjController = TextEditingController(text: 'Science');
-    final roomController = TextEditingController(text: 'Exam Hall 102');
-    final invigilatorController = TextEditingController(text: 'Prof. Verma');
-    DateTime date = DateTime.now().add(const Duration(days: 10));
-
-    showDialog(
-      context: parentContext,
-      builder: (ctx) => AlertDialog(
-        backgroundColor: _cardBg,
-        surfaceTintColor: Colors.transparent,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(16),
-          side: BorderSide(color: _cardBorder),
-        ),
-        title: Text('Add Date Sheet Slot',
-            style: TextStyle(
-                fontSize: 16,
-                fontWeight: FontWeight.w700,
-                color: _textPrimary)),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            _buildFormField(
-                'Subject Name', subjController, 'e.g. Science / Mathematics'),
-            const SizedBox(height: 10),
-            _buildFormField(
-                'Room / Hall Number', roomController, 'e.g. Hall 102'),
-            const SizedBox(height: 10),
-            _buildFormField(
-                'Invigilator Name', invigilatorController, 'e.g. Prof. Verma'),
-          ],
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(ctx).pop(),
-            child: Text('Cancel', style: TextStyle(color: _textSecondary)),
-          ),
-          ElevatedButton(
-            onPressed: () async {
-              final payload = {
-                'subject_name': subjController.text.trim(),
-                'room_number': roomController.text.trim(),
-                'invigilator_name': invigilatorController.text.trim(),
-                'exam_date': date.toIso8601String().split('T')[0],
-                'start_time': '09:00:00',
-                'end_time': '11:00:00',
-                'duration_minutes': 120,
-                'max_marks': 100,
-                'passing_marks': 33,
-              };
-              final res = await _apiService.createExamSchedule(examId, payload);
-              if (res['has_conflict'] == true) {
-                ScaffoldMessenger.of(parentContext).showSnackBar(SnackBar(
-                  content: Text(res['message'] ?? 'Schedule conflict detected'),
-                  backgroundColor: Colors.amber[900],
-                ));
-              } else {
-                onAdded(res['data'] ?? payload);
-                Navigator.of(ctx).pop();
-                ScaffoldMessenger.of(parentContext).showSnackBar(const SnackBar(
-                    content: Text('Subject slot scheduled successfully'),
-                    backgroundColor: Colors.green));
-              }
-            },
-            style: ElevatedButton.styleFrom(
-              backgroundColor: const Color(0xFF2563EB),
-              foregroundColor: Colors.white,
-              shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(8)),
-            ),
-            child: const Text('Save Slot'),
-          ),
-        ],
-      ),
-    );
-  }
-
-  // ============================================================================
-  // 10. MARKS ENTRY MODAL (INTERACTIVE EVALUATION GRID)
+  // 10. XP IMPROVEMENT SUMMARY MODAL (NON-ACADEMIC / PRACTICE EXAMS)
   // ============================================================================
 
-  void _openMarksEntryDialog(Map<String, dynamic> exam) async {
-    final examId = exam['id']?.toString() ?? '';
-    List<Map<String, dynamic>> roster = [];
-    bool loading = true;
-
-    showDialog(
-      context: context,
-      builder: (ctx) => StatefulBuilder(
-        builder: (ctx, setDialogState) {
-          if (loading) {
-            _apiService.getExamMarks(examId).then((res) {
-              setDialogState(() {
-                roster = res;
-                loading = false;
-              });
-            });
-          }
-
-          return Dialog(
-            backgroundColor: _cardBg,
-            surfaceTintColor: Colors.transparent,
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(16),
-              side: BorderSide(color: _cardBorder),
-            ),
-            child: Container(
-              width: 850,
-              constraints: const BoxConstraints(maxHeight: 700),
-              padding: const EdgeInsets.all(24),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text('Marks Entry: ${exam['title']}',
-                              style: TextStyle(
-                                  fontSize: 18,
-                                  fontWeight: FontWeight.w700,
-                                  color: _textPrimary)),
-                          const SizedBox(height: 2),
-                          Text(
-                              '${exam['class']} • Total Marks: ${exam['total_marks'] ?? 100}',
-                              style: TextStyle(
-                                  fontSize: 12.5, color: _textSecondary)),
-                        ],
-                      ),
-                      IconButton(
-                          icon: Icon(Icons.close_rounded,
-                              size: 20, color: _textSecondary),
-                          onPressed: () => Navigator.of(ctx).pop()),
-                    ],
-                  ),
-                  Divider(height: 20, color: _cardBorder),
-                  // Roster Grid
-                  Expanded(
-                    child: loading
-                        ? const Center(child: CircularProgressIndicator())
-                        : SingleChildScrollView(
-                            child: SingleChildScrollView(
-                              scrollDirection: Axis.horizontal,
-                              child: DataTable(
-                              headingRowColor:
-                                  WidgetStateProperty.all(_innerCardBg),
-                              dividerThickness: 1,
-                              columns: [
-                                DataColumn(
-                                    label: Text('Roll No',
-                                        style: TextStyle(
-                                            color: _textPrimary,
-                                            fontWeight: FontWeight.w600))),
-                                DataColumn(
-                                    label: Text('Student Name',
-                                        style: TextStyle(
-                                            color: _textPrimary,
-                                            fontWeight: FontWeight.w600))),
-                                DataColumn(
-                                    label: Text('Attendance',
-                                        style: TextStyle(
-                                            color: _textPrimary,
-                                            fontWeight: FontWeight.w600))),
-                                DataColumn(
-                                    label: Text('Theory',
-                                        style: TextStyle(
-                                            color: _textPrimary,
-                                            fontWeight: FontWeight.w600))),
-                                DataColumn(
-                                    label: Text('Practical',
-                                        style: TextStyle(
-                                            color: _textPrimary,
-                                            fontWeight: FontWeight.w600))),
-                                DataColumn(
-                                    label: Text('Total',
-                                        style: TextStyle(
-                                            color: _textPrimary,
-                                            fontWeight: FontWeight.w600))),
-                                DataColumn(
-                                    label: Text('Grade',
-                                        style: TextStyle(
-                                            color: _textPrimary,
-                                            fontWeight: FontWeight.w600))),
-                              ],
-                              rows: roster.map((st) {
-                                return DataRow(cells: [
-                                  DataCell(Text(
-                                      st['roll_number']?.toString() ?? '-',
-                                      style: TextStyle(color: _textSecondary))),
-                                  DataCell(Text(st['student_name'] ?? 'Student',
-                                      style: TextStyle(
-                                          fontWeight: FontWeight.w600,
-                                          color: _textPrimary))),
-                                  DataCell(
-                                    AppSearchableDropdown<String>.fromMenuItems(
-                                      value:
-                                          st['attendance_status'] ?? 'present',
-                                      dropdownColor: _cardBg,
-                                      style: TextStyle(
-                                          color: _textPrimary, fontSize: 13),
-                                      items: [
-                                        DropdownMenuItem(
-                                            value: 'present',
-                                            child: Text('Present',
-                                                style: TextStyle(
-                                                    color: _textPrimary))),
-                                        DropdownMenuItem(
-                                            value: 'absent',
-                                            child: Text('Absent',
-                                                style: TextStyle(
-                                                    color: _textPrimary))),
-                                        DropdownMenuItem(
-                                            value: 'medical',
-                                            child: Text('Medical',
-                                                style: TextStyle(
-                                                    color: _textPrimary))),
-                                      ],
-                                      onChanged: (v) {
-                                        setDialogState(
-                                            () => st['attendance_status'] = v);
-                                      },
-                                    ),
-                                  ),
-                                  DataCell(
-                                    SizedBox(
-                                      width: 60,
-                                      child: TextFormField(
-                                        initialValue:
-                                            '${st['theory_marks'] ?? ''}',
-                                        keyboardType: TextInputType.number,
-                                        style: TextStyle(
-                                            color: _textPrimary, fontSize: 13),
-                                        decoration: InputDecoration(
-                                          isDense: true,
-                                          filled: true,
-                                          fillColor: _inputBg,
-                                          contentPadding:
-                                              const EdgeInsets.symmetric(
-                                                  horizontal: 8, vertical: 8),
-                                          border: OutlineInputBorder(
-                                              borderRadius:
-                                                  BorderRadius.circular(6),
-                                              borderSide: BorderSide(
-                                                  color: _cardBorder)),
-                                          enabledBorder: OutlineInputBorder(
-                                              borderRadius:
-                                                  BorderRadius.circular(6),
-                                              borderSide: BorderSide(
-                                                  color: _cardBorder)),
-                                        ),
-                                        onChanged: (v) {
-                                          final numVal =
-                                              double.tryParse(v) ?? 0;
-                                          final pVal = double.tryParse(
-                                                  '${st['practical_marks'] ?? 0}') ??
-                                              0;
-                                          st['theory_marks'] = numVal;
-                                          st['total_marks_obtained'] =
-                                              numVal + pVal;
-                                          final pct = ((numVal + pVal) /
-                                                  (st['max_marks'] ?? 100)) *
-                                              100;
-                                          st['percentage'] = pct;
-                                          st['grade'] = _calcGrade(pct);
-                                          setDialogState(() {});
-                                        },
-                                      ),
-                                    ),
-                                  ),
-                                  DataCell(
-                                    SizedBox(
-                                      width: 60,
-                                      child: TextFormField(
-                                        initialValue:
-                                            '${st['practical_marks'] ?? ''}',
-                                        keyboardType: TextInputType.number,
-                                        style: TextStyle(
-                                            color: _textPrimary, fontSize: 13),
-                                        decoration: InputDecoration(
-                                          isDense: true,
-                                          filled: true,
-                                          fillColor: _inputBg,
-                                          contentPadding:
-                                              const EdgeInsets.symmetric(
-                                                  horizontal: 8, vertical: 8),
-                                          border: OutlineInputBorder(
-                                              borderRadius:
-                                                  BorderRadius.circular(6),
-                                              borderSide: BorderSide(
-                                                  color: _cardBorder)),
-                                          enabledBorder: OutlineInputBorder(
-                                              borderRadius:
-                                                  BorderRadius.circular(6),
-                                              borderSide: BorderSide(
-                                                  color: _cardBorder)),
-                                        ),
-                                        onChanged: (v) {
-                                          final pVal = double.tryParse(v) ?? 0;
-                                          final tVal = double.tryParse(
-                                                  '${st['theory_marks'] ?? 0}') ??
-                                              0;
-                                          st['practical_marks'] = pVal;
-                                          st['total_marks_obtained'] =
-                                              tVal + pVal;
-                                          final pct = ((tVal + pVal) /
-                                                  (st['max_marks'] ?? 100)) *
-                                              100;
-                                          st['percentage'] = pct;
-                                          st['grade'] = _calcGrade(pct);
-                                          setDialogState(() {});
-                                        },
-                                      ),
-                                    ),
-                                  ),
-                                  DataCell(Text(
-                                      '${st['total_marks_obtained'] ?? '-'}',
-                                      style: TextStyle(
-                                          fontWeight: FontWeight.w700,
-                                          color: _textPrimary))),
-                                  DataCell(_buildGradePill(
-                                      st['grade']?.toString() ?? '-')),
-                                ]);
-                              }).toList(),
-                            ),
-                          ),
-                        ),
-                  ),
-                  Divider(height: 20, color: _cardBorder),
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.end,
-                    children: [
-                      OutlinedButton(
-                        onPressed: () => Navigator.of(ctx).pop(),
-                        style: OutlinedButton.styleFrom(
-                          foregroundColor: _textSecondary,
-                          side: BorderSide(color: _cardBorder),
-                          shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(8)),
-                        ),
-                        child: const Text('Close'),
-                      ),
-                      const SizedBox(width: 10),
-                      ElevatedButton(
-                        onPressed: () async {
-                          await _apiService.saveExamMarks(examId, roster);
-                          await _apiService.calculateExamResults(examId);
-                          _loadDashboardOverview();
-                          _loadExamsTable();
-                          Navigator.of(ctx).pop();
-                          ScaffoldMessenger.of(context)
-                              .showSnackBar(const SnackBar(
-                            content: Text(
-                                'Marks saved and results calculated successfully!'),
-                            backgroundColor: Color(0xFF16A34A),
-                          ));
-                        },
-                        style: ElevatedButton.styleFrom(
-                          backgroundColor: const Color(0xFF2563EB),
-                          foregroundColor: Colors.white,
-                          shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(8)),
-                        ),
-                        child: const Text('Save & Calculate Results'),
-                      ),
-                    ],
-                  ),
-                ],
-              ),
-            ),
-          );
-        },
-      ),
-    );
-  }
-
-  String _calcGrade(double pct) {
-    if (pct >= 91) return 'A1';
-    if (pct >= 81) return 'A2';
-    if (pct >= 71) return 'B1';
-    if (pct >= 61) return 'B2';
-    if (pct >= 51) return 'C1';
-    if (pct >= 41) return 'C2';
-    if (pct >= 33) return 'D';
-    return 'E';
-  }
-
-  Widget _buildGradePill(String grade) {
-    Color color = const Color(0xFF16A34A);
-    if (grade == 'B1' || grade == 'B2') color = const Color(0xFF2563EB);
-    if (grade == 'C1' || grade == 'C2') color = const Color(0xFFEA580C);
-    if (grade == 'D') color = const Color(0xFFD97706);
-    if (grade == 'E' || grade == 'F') color = Colors.red;
-
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-      decoration: BoxDecoration(
-          color: color.withValues(alpha: 0.12),
-          borderRadius: BorderRadius.circular(6)),
-      child: Text(grade,
-          style: TextStyle(
-              fontSize: 11, fontWeight: FontWeight.w700, color: color)),
-    );
-  }
-
-  // ============================================================================
-  // 11. RESULTS & RANKING MODAL
-  // ============================================================================
-
-  void _openResultsDialog(Map<String, dynamic> exam) async {
+  void _openXpImprovementSummaryDialog(Map<String, dynamic> exam) async {
     final examId = exam['id']?.toString() ?? '';
     Map<String, dynamic> resultsData = {};
     bool loading = true;
@@ -4653,18 +4337,22 @@ class _ExamsManagementScreenState extends ConsumerState<ExamsManagementScreen> {
         builder: (ctx, setDialogState) {
           if (loading) {
             _apiService.getExamResults(examId).then((res) {
+              if (!ctx.mounted) return;
               setDialogState(() {
                 resultsData = res['data'] is Map
                     ? Map<String, dynamic>.from(res['data'])
                     : {};
                 loading = false;
               });
+            }).catchError((_) {
+              if (ctx.mounted) setDialogState(() => loading = false);
             });
           }
 
           final studentList = (resultsData['results'] as List? ?? [])
               .map((e) => Map<String, dynamic>.from(e as Map))
               .toList();
+          final xpPerCompletion = int.tryParse('${exam['xp_reward'] ?? 50}') ?? 50;
 
           return Dialog(
             backgroundColor: _cardBg,
@@ -4674,8 +4362,8 @@ class _ExamsManagementScreenState extends ConsumerState<ExamsManagementScreen> {
               side: BorderSide(color: _cardBorder),
             ),
             child: Container(
-              width: 750,
-              constraints: const BoxConstraints(maxHeight: 650),
+              width: 680,
+              constraints: const BoxConstraints(maxHeight: 580),
               padding: const EdgeInsets.all(24),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -4683,20 +4371,22 @@ class _ExamsManagementScreenState extends ConsumerState<ExamsManagementScreen> {
                   Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
-                      Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text('Examination Results: ${exam['title']}',
-                              style: TextStyle(
-                                  fontSize: 18,
-                                  fontWeight: FontWeight.w700,
-                                  color: _textPrimary)),
-                          const SizedBox(height: 2),
-                          Text(
-                              'Pass Rate: ${resultsData['pass_percentage'] ?? 96.2}% • Average: ${resultsData['average_score'] ?? 78.5}%',
-                              style: TextStyle(
-                                  fontSize: 12.5, color: _textSecondary)),
-                        ],
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text('Skill Improvement & XP Progress: ${exam['title']}',
+                                style: TextStyle(
+                                    fontSize: 17,
+                                    fontWeight: FontWeight.w700,
+                                    color: _textPrimary)),
+                            const SizedBox(height: 4),
+                            Text(
+                                'Practice / Skill-Building Exam (+$xpPerCompletion XP per completion • Not counted in academic results)',
+                                style: TextStyle(
+                                    fontSize: 12, color: _textSecondary)),
+                          ],
+                        ),
                       ),
                       IconButton(
                           icon: Icon(Icons.close_rounded,
@@ -4711,13 +4401,13 @@ class _ExamsManagementScreenState extends ConsumerState<ExamsManagementScreen> {
                         : studentList.isEmpty
                             ? Center(
                                 child: Text(
-                                    'No results computed yet. Please enter marks first.',
+                                    'No student completions recorded yet. Enter completion / marks or let students submit online to earn +$xpPerCompletion XP.',
+                                    textAlign: TextAlign.center,
                                     style: TextStyle(color: _textSecondary)))
                             : ListView.builder(
                                 itemCount: studentList.length,
                                 itemBuilder: (context, idx) {
                                   final st = studentList[idx];
-                                  final rank = st['rank'] ?? (idx + 1);
                                   return Container(
                                     margin: const EdgeInsets.only(bottom: 8),
                                     padding: const EdgeInsets.all(12),
@@ -4728,55 +4418,35 @@ class _ExamsManagementScreenState extends ConsumerState<ExamsManagementScreen> {
                                     ),
                                     child: Row(
                                       children: [
-                                        Container(
-                                          width: 28,
-                                          height: 28,
-                                          decoration: BoxDecoration(
-                                            color: rank <= 3
-                                                ? const Color(0xFFFEF3C7)
-                                                : _cardBorder,
-                                            shape: BoxShape.circle,
-                                          ),
-                                          alignment: Alignment.center,
-                                          child: Text('$rank',
-                                              style: TextStyle(
-                                                  fontSize: 12,
-                                                  fontWeight: FontWeight.w700,
-                                                  color: rank <= 3
-                                                      ? const Color(0xFFB45309)
-                                                      : _textSecondary)),
-                                        ),
-                                        const SizedBox(width: 14),
+                                        const Icon(Icons.bolt_rounded, color: Color(0xFF7C3AED), size: 22),
+                                        const SizedBox(width: 10),
                                         Expanded(
                                           child: Column(
-                                            crossAxisAlignment:
-                                                CrossAxisAlignment.start,
+                                            crossAxisAlignment: CrossAxisAlignment.start,
                                             children: [
-                                              Text(
-                                                  st['student_name'] ??
-                                                      'Student',
-                                                  style: TextStyle(
-                                                      fontSize: 13.5,
-                                                      fontWeight:
-                                                          FontWeight.w600,
-                                                      color: _textPrimary)),
-                                              Text(
-                                                  'Roll No: ${st['roll_number'] ?? '-'} • ${st['class_name'] ?? 'Class 10'}',
-                                                  style: TextStyle(
-                                                      fontSize: 11,
-                                                      color: _textSecondary)),
+                                              Text(st['student_name'] ?? 'Student',
+                                                  style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w600, color: _textPrimary)),
+                                              Text('Roll No: ${st['roll_number'] ?? '-'} • ${st['class_name'] ?? 'Class'}',
+                                                  style: TextStyle(fontSize: 11, color: _textSecondary)),
                                             ],
                                           ),
                                         ),
-                                        Text(
-                                            '${st['total_marks_obtained'] ?? '-'} / ${st['max_marks'] ?? 100}',
-                                            style: TextStyle(
-                                                fontSize: 13,
+                                        Text('${st['total_marks_obtained'] ?? '-'} / ${st['max_marks'] ?? 100}',
+                                            style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: _textPrimary)),
+                                        const SizedBox(width: 12),
+                                        Container(
+                                          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                                          decoration: BoxDecoration(
+                                            color: const Color(0xFF7C3AED).withValues(alpha: 0.16),
+                                            borderRadius: BorderRadius.circular(12),
+                                          ),
+                                          child: Text('+$xpPerCompletion XP Earned',
+                                              style: TextStyle(
+                                                fontSize: 11,
                                                 fontWeight: FontWeight.w700,
-                                                color: _textPrimary)),
-                                        const SizedBox(width: 16),
-                                        _buildGradePill(
-                                            st['grade']?.toString() ?? 'A1'),
+                                                color: _isDark ? const Color(0xFFC4B5FD) : const Color(0xFF6D28D9),
+                                              )),
+                                        ),
                                       ],
                                     ),
                                   );
@@ -4788,49 +4458,17 @@ class _ExamsManagementScreenState extends ConsumerState<ExamsManagementScreen> {
                     mainAxisAlignment: MainAxisAlignment.end,
                     children: [
                       OutlinedButton(
-                        onPressed: () => Navigator.of(ctx).pop(),
-                        style: OutlinedButton.styleFrom(
-                          foregroundColor: _textSecondary,
-                          side: BorderSide(color: _cardBorder),
-                          shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(8)),
-                        ),
-                        child: const Text('Close'),
+                        onPressed: () {
+                          Navigator.of(ctx).pop();
+                          final base = getExamsBaseRoute(context);
+                          context.go(base.startsWith('/teacher') ? '/teacher/leaderboard-xp?tab=1' : '/admin/leaderboard-xp?tab=1');
+                        },
+                        child: const Text('Open Leaderboard & XP'),
                       ),
                       const SizedBox(width: 10),
-                      ElevatedButton.icon(
-                        onPressed: () async {
-                          try {
-                            await _apiService.publishExamResults(examId);
-                            _loadDashboardOverview();
-                            _loadExamsTable();
-                            if (mounted) {
-                              Navigator.of(ctx).pop();
-                              ScaffoldMessenger.of(context)
-                                  .showSnackBar(const SnackBar(
-                                content: Text(
-                                    'Results published to students and parents portal!'),
-                                backgroundColor: Color(0xFF16A34A),
-                              ));
-                            }
-                          } catch (e) {
-                            if (mounted) {
-                              ScaffoldMessenger.of(context)
-                                  .showSnackBar(SnackBar(
-                                content: Text('Failed to publish results: $e'),
-                                backgroundColor: const Color(0xFFDC2626),
-                              ));
-                            }
-                          }
-                        },
-                        icon: const Icon(Icons.publish_rounded, size: 16),
-                        label: const Text('Publish Results to Portal'),
-                        style: ElevatedButton.styleFrom(
-                          backgroundColor: const Color(0xFF16A34A),
-                          foregroundColor: Colors.white,
-                          shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(8)),
-                        ),
+                      ElevatedButton(
+                        onPressed: () => Navigator.of(ctx).pop(),
+                        child: const Text('Close'),
                       ),
                     ],
                   ),

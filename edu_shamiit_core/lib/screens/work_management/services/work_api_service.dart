@@ -30,19 +30,49 @@ class WorkApiService {
     }
   }
 
-  // 2. Boards
+  // 2. Boards (Sourced dynamically from Lookup Key-Value Table API Endpoint 'WORK_BOARD')
   Future<List<WorkBoardModel>> getBoards({bool forceRefresh = false}) async {
     try {
       if (forceRefresh) invalidateCache();
-      final res = await _api.get('/v1/work/boards', useCache: !forceRefresh);
-      if (res['boards'] is List) {
-        return (res['boards'] as List)
-            .map((b) => WorkBoardModel.fromJson(b))
-            .toList();
+      // Primary SSOT: Universal Lookup Key-Value endpoint (/v1/lookups/code/WORK_BOARD)
+      final lookupRes = await _api.get(
+        '/v1/lookups/code/WORK_BOARD',
+        query: {'include_inactive': false},
+        useCache: !forceRefresh,
+      );
+      if (lookupRes['success'] == true && lookupRes['values'] is List) {
+        final boards = (lookupRes['values'] as List)
+            .whereType<Map>()
+            .map((b) => WorkBoardModel.fromJson(Map<String, dynamic>.from(b)))
+            .where((b) => b.name.isNotEmpty && b.isActive)
+            .toList()
+          ..sort((a, b) {
+            final cmp = a.sortOrder.compareTo(b.sortOrder);
+            return cmp != 0 ? cmp : a.name.toLowerCase().compareTo(b.name.toLowerCase());
+          });
+        if (boards.isNotEmpty) {
+          return boards;
+        }
       }
     } catch (_) {}
+
+    try {
+      final res = await _api.get('/v1/work/boards', useCache: !forceRefresh);
+      if (res['boards'] is List) {
+        final boards = (res['boards'] as List)
+            .whereType<Map>()
+            .map((b) => WorkBoardModel.fromJson(Map<String, dynamic>.from(b)))
+            .where((b) => b.name.isNotEmpty && b.isActive)
+            .toList()
+          ..sort((a, b) => a.name.toLowerCase().compareTo(b.name.toLowerCase()));
+        if (boards.isNotEmpty) {
+          return boards;
+        }
+      }
+    } catch (_) {}
+
     return [
-      const WorkBoardModel(id: 'default', name: 'Institute Work Board', code: 'IWB'),
+      const WorkBoardModel(id: '31dacd93-15ee-4eed-8994-56973fd81245', name: 'Institute Work Board', code: 'IWB'),
     ];
   }
 

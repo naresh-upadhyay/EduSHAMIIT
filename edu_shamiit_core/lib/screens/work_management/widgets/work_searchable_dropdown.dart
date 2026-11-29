@@ -98,7 +98,9 @@ class _WorkSearchableDropdownState extends State<WorkSearchableDropdown> {
     final screenSize = mediaQuery.size;
 
     final sortedItems = WorkSearchableDropdown.sortOptions(widget.items);
-    final menuWidth = widget.dropdownWidth ?? (widget.width != null ? widget.width!.clamp(240.0, 360.0) : 260.0);
+    final maxAllowedWidth = (screenSize.width - 24).clamp(180.0, 360.0);
+    final rawWidth = widget.dropdownWidth ?? (widget.width != null ? widget.width!.clamp(240.0, 360.0) : 260.0);
+    final menuWidth = rawWidth.clamp(180.0, maxAllowedWidth);
 
     final estimatedNeededHeight =
         (96.0 + sortedItems.length * 38.0).clamp(120.0, widget.maxDropdownHeight);

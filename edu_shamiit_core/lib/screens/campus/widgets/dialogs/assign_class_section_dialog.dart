@@ -431,8 +431,9 @@ class _AssignClassSectionDialogState extends State<AssignClassSectionDialog> {
                                     _selectedRoomId = val;
                                     final match =
                                         widget.rooms.where((r) => r.id == val);
-                                    if (match.isNotEmpty)
+                                    if (match.isNotEmpty) {
                                       _currentRoom = match.first;
+                                    }
                                   });
                                 }
                               },

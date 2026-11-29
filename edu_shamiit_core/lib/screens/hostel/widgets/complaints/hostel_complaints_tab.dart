@@ -26,75 +26,75 @@ class _HostelComplaintsTabState extends ConsumerState<HostelComplaintsTab> {
   Widget build(BuildContext context) {
     final state = ref.watch(hostelProvider);
     final notifier = ref.read(hostelProvider.notifier);
-    final isDark = Theme.of(context).brightness == Brightness.dark;
 
     return LayoutBuilder(
       builder: (context, constraints) {
         final screenWidth = constraints.maxWidth;
-        final isDrawerOpen = state.isComplaintDrawerOpen && state.selectedComplaintDetail != null;
+        final isDesktop = screenWidth >= 960;
+        final isDrawerOpen = state.isComplaintDrawerOpen &&
+            (state.selectedComplaintDetail != null ||
+                state.isComplaintDetailLoading ||
+                state.selectedComplaintId != null);
+        final drawerWidth = (screenWidth * 0.35).clamp(360.0, 440.0);
+        final drawerHeight = constraints.maxHeight.isFinite
+            ? (constraints.maxHeight - 80).clamp(540.0, 760.0)
+            : 720.0;
 
-        return Stack(
-          children: [
-            // Main Content Area with Pull-to-refresh
-            RefreshIndicator(
-              onRefresh: () => notifier.refreshComplaints(),
-              child: const SingleChildScrollView(
-                padding: EdgeInsets.fromLTRB(24, 18, 24, 28),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    // 1. KPI Metric Summary Cards (Matching Screenshot)
-                    HostelComplaintsKPICards(),
-                    SizedBox(height: 18),
-
-                    // 2. Filter & Subtab Bar (All Complaints, My Complaints, etc. + Search & Dropdowns)
-                    HostelComplaintsFilterBar(),
-                    SizedBox(height: 18),
-
-                    // 3. Main Data Table
-                    HostelComplaintsTable(),
-                  ],
-                ),
-              ),
+        return RefreshIndicator(
+          onRefresh: () => notifier.refreshComplaints(),
+          child: SingleChildScrollView(
+            padding: EdgeInsets.fromLTRB(
+              screenWidth < 600 ? 12 : 20,
+              16,
+              screenWidth < 600 ? 12 : 20,
+              24,
             ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                // 1. KPI Metric Summary Cards
+                const HostelComplaintsKPICards(),
+                const SizedBox(height: 16),
 
-            // Modal Slide-Over Detail Drawer for all screen sizes
-            if (isDrawerOpen) ...[
-              // Backdrop scrim for smaller screens (< 900px)
-              if (screenWidth < 900)
-                Positioned.fill(
-                  child: GestureDetector(
-                    onTap: () => notifier.closeComplaintDrawer(),
-                    child: Container(
-                      color: Colors.black.withValues(alpha: 0.35),
-                    ),
-                  ),
-                ),
-              Positioned(
-                top: 0,
-                bottom: 0,
-                right: 0,
-                child: Material(
-                  elevation: 16,
-                  color: Colors.transparent,
-                  child: Container(
-                    width: screenWidth > 540 ? 460 : screenWidth * 0.95,
-                    decoration: BoxDecoration(
-                      color: isDark ? const Color(0xFF1E293B) : Colors.white,
-                      boxShadow: [
-                        BoxShadow(
-                          color: Colors.black.withValues(alpha: 0.35),
-                          blurRadius: 20,
-                          offset: const Offset(-4, 0),
+                // 2. Filter & Subtab Bar
+                const HostelComplaintsFilterBar(),
+                const SizedBox(height: 16),
+
+                // 3. Data Grid + Docked Side-by-Side Detail Panel (Desktop) or Stacked (Tablet/Mobile)
+                if (isDesktop)
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const Expanded(
+                        child: HostelComplaintsTable(),
+                      ),
+                      if (isDrawerOpen) ...[
+                        const SizedBox(width: 16),
+                        SizedBox(
+                          width: drawerWidth,
+                          height: drawerHeight,
+                          child: HostelComplaintDetailDrawer(
+                            key: ValueKey(state.selectedComplaintId),
+                          ),
                         ),
                       ],
+                    ],
+                  )
+                else ...[
+                  const HostelComplaintsTable(),
+                  if (isDrawerOpen) ...[
+                    const SizedBox(height: 16),
+                    SizedBox(
+                      height: 680,
+                      child: HostelComplaintDetailDrawer(
+                        key: ValueKey(state.selectedComplaintId),
+                      ),
                     ),
-                    child: const HostelComplaintDetailDrawer(),
-                  ),
-                ),
-              ),
-            ],
-          ],
+                  ],
+                ],
+              ],
+            ),
+          ),
         );
       },
     );

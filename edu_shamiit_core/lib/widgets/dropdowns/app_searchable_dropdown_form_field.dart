@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 /// Subclasses Flutter's [FormField] to guarantee 100% full compatibility with
 /// [FormState.validate], form resets, validators, onSaved, and InputDecoration.
 class AppSearchableDropdownFormField<T> extends FormField<T> {
+  final T? value;
   final List<T> items;
   final ValueChanged<T?>? onChanged;
   final String Function(T item)? itemLabel;
@@ -30,7 +31,7 @@ class AppSearchableDropdownFormField<T> extends FormField<T> {
     super.onSaved,
     super.validator,
     T? initialValue,
-    T? value,
+    this.value,
     super.autovalidateMode,
     super.enabled = true,
     required this.items,
@@ -116,7 +117,7 @@ class AppSearchableDropdownFormField<T> extends FormField<T> {
     final List<T> valuesList = [];
 
     for (final item in items) {
-      if (item.value != null) {
+      if (item.value != null || null is T) {
         valuesList.add(item.value as T);
       }
       labelCache[item.value] = _extractTextFromWidget(item.child);
@@ -127,10 +128,11 @@ class AppSearchableDropdownFormField<T> extends FormField<T> {
       onSaved: onSaved,
       validator: validator,
       initialValue: initialValue ?? value,
+      value: value,
       autovalidateMode: autovalidateMode,
       enabled: enabled,
       items: valuesList,
-      itemLabel: (it) => (it == null ? '' : (labelCache[it] ?? it.toString())),
+      itemLabel: (it) => labelCache[it] ?? '',
       onChanged: onChanged,
       decoration: decoration,
       labelText: labelText,
@@ -155,21 +157,49 @@ class AppSearchableDropdownFormField<T> extends FormField<T> {
 
   static String _extractTextFromWidget(Widget widget) {
     if (widget is Text) {
-      return widget.data ?? '';
+      return widget.data ?? widget.textSpan?.toPlainText() ?? '';
+    }
+    if (widget is RichText) {
+      return widget.text.toPlainText();
     }
     if (widget is Row) {
-      final buffer = StringBuffer();
+      final parts = <String>[];
       for (final child in widget.children) {
-        if (child is Text) {
-          buffer.write(child.data ?? '');
-        } else if (child is Flexible && child.child is Text) {
-          buffer.write((child.child as Text).data ?? '');
-        } else if (child is Expanded && child.child is Text) {
-          buffer.write((child.child as Text).data ?? '');
-        }
+        final text = _extractTextFromWidget(child).trim();
+        if (text.isNotEmpty) parts.add(text);
       }
-      final res = buffer.toString().trim();
-      if (res.isNotEmpty) return res;
+      return parts.join(' ').trim();
+    }
+    if (widget is Column) {
+      final parts = <String>[];
+      for (final child in widget.children) {
+        final text = _extractTextFromWidget(child).trim();
+        if (text.isNotEmpty) parts.add(text);
+      }
+      return parts.join(' ').trim();
+    }
+    if (widget is Wrap) {
+      final parts = <String>[];
+      for (final child in widget.children) {
+        final text = _extractTextFromWidget(child).trim();
+        if (text.isNotEmpty) parts.add(text);
+      }
+      return parts.join(' ').trim();
+    }
+    if (widget is SingleChildRenderObjectWidget && widget.child != null) {
+      return _extractTextFromWidget(widget.child!);
+    }
+    if (widget is ProxyWidget) {
+      return _extractTextFromWidget(widget.child);
+    }
+    if (widget is DefaultTextStyle) {
+      return _extractTextFromWidget(widget.child);
+    }
+    if (widget is Container && widget.child != null) {
+      return _extractTextFromWidget(widget.child!);
+    }
+    if (widget is Tooltip && widget.child != null) {
+      return _extractTextFromWidget(widget.child!);
     }
     return '';
   }
@@ -185,16 +215,37 @@ class _AppSearchableDropdownFormFieldState<T> extends FormFieldState<T> {
 
   final LayerLink _layerLink = LayerLink();
 
-  String _getLabel(T? item) {
-    if (item == null) return '';
-    if (widget.itemLabel != null) {
-      try {
-        final label = widget.itemLabel!(item);
-        if (label.isNotEmpty) return label;
-      } catch (_) {
-        return '';
+  @override
+  void didUpdateWidget(AppSearchableDropdownFormField<T> oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.value != oldWidget.value) {
+      setValue(widget.value);
+    } else if (value != null && widget.items.isNotEmpty && !widget.items.contains(value)) {
+      // Cascading reset: If current selection is absent in the new items list,
+      // reset to widget.value (if that value is in items) or null.
+      if (widget.value != null && widget.items.contains(widget.value)) {
+        setValue(widget.value);
+      } else {
+        setValue(null);
       }
     }
+  }
+
+  String _getLabel(T? item) {
+    final isInItems = widget.items.contains(item);
+    if (item == null && !isInItems) return '';
+    if (widget.itemLabel != null) {
+      try {
+        final label = widget.itemLabel!(item as T);
+        if (label.isNotEmpty &&
+            (isInItems || (item != null && label != item.toString()))) {
+          return label;
+        }
+      } catch (_) {}
+    }
+    // Only return item.toString() if the item actually belongs to the available items!
+    // Never display raw technical keys/UUIDs of stale cascading values.
+    if (item == null || !isInItems) return '';
     return item.toString();
   }
 
@@ -209,8 +260,10 @@ class _AppSearchableDropdownFormFieldState<T> extends FormFieldState<T> {
     final mediaQuery = MediaQuery.of(context);
     final screenSize = mediaQuery.size;
 
-    final menuWidth = widget.dropdownWidth ??
+    final maxAllowedWidth = (screenSize.width - 24).clamp(180.0, 420.0);
+    final rawWidth = widget.dropdownWidth ??
         (targetSize.width > 240 ? targetSize.width : 280.0);
+    final menuWidth = rawWidth.clamp(180.0, maxAllowedWidth);
 
     final estimatedNeededHeight = (96.0 + widget.items.length * 38.0)
         .clamp(140.0, widget.maxDropdownHeight);
@@ -290,21 +343,29 @@ class _AppSearchableDropdownFormFieldState<T> extends FormFieldState<T> {
     Widget? customSelectedWidget;
     if (widget.selectedItemBuilder != null &&
         widget.items.isNotEmpty &&
-        value != null) {
+        value != null &&
+        widget.items.contains(value)) {
       try {
         final idx = widget.items.indexOf(value as T);
         final builtWidgets = widget.selectedItemBuilder!(context);
         if (idx >= 0 && idx < builtWidgets.length) {
           customSelectedWidget = builtWidgets[idx];
-        } else if (builtWidgets.isNotEmpty) {
-          customSelectedWidget = builtWidgets.first;
         }
       } catch (_) {}
     }
 
+    final placeholderText = widget.decoration.hintText ??
+        (widget.decoration.labelText != null && widget.decoration.labelText!.isNotEmpty
+            ? widget.decoration.labelText!
+            : 'Select...');
+
+    // Suppress InputDecorator's internal hintText and handle the text rendering
+    // explicitly in the child Row. This avoids Flutter's InputDecorator painting
+    // duplicate text directly over the child Text widget (which causes blurry ghosting).
     final effectiveDecoration = widget.decoration.copyWith(
       errorText: errorText,
       enabled: widget.enabled,
+      hintText: '',
     );
 
     return CompositedTransformTarget(
@@ -314,27 +375,27 @@ class _AppSearchableDropdownFormFieldState<T> extends FormFieldState<T> {
         borderRadius: BorderRadius.circular(8),
         child: InputDecorator(
           decoration: effectiveDecoration,
-          isEmpty: !hasVal,
+          isEmpty: false, // Child handles display of value or placeholder
           child: Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
               Expanded(
                 child: customSelectedWidget ??
                     Text(
-                      hasVal
-                          ? displayLabel
-                          : (widget.decoration.hintText ?? 'Select...'),
+                      hasVal ? displayLabel : placeholderText,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        fontSize: 13,
-                        fontWeight:
-                            hasVal ? FontWeight.w500 : FontWeight.normal,
+                      style: (widget.style ?? const TextStyle()).copyWith(
+                        fontSize: widget.style?.fontSize ?? 13,
+                        fontWeight: hasVal
+                            ? (widget.style?.fontWeight ?? FontWeight.w500)
+                            : FontWeight.normal,
                         color: hasVal
-                            ? (isDark ? Colors.white : const Color(0xFF0F172A))
+                            ? (widget.style?.color ??
+                                (isDark ? Colors.white : const Color(0xFF0F172A)))
                             : (isDark
-                                ? const Color(0xFF64748B)
-                                : const Color(0xFF94A3B8)),
+                                ? const Color(0xFF94A3B8)
+                                : const Color(0xFF64748B)),
                       ),
                     ),
               ),
@@ -354,13 +415,20 @@ class _AppSearchableDropdownFormFieldState<T> extends FormFieldState<T> {
                   ),
                 )
               else
-                Icon(
-                  Icons.keyboard_arrow_down_rounded,
-                  size: 20,
-                  color: isDark
-                      ? const Color(0xFF94A3B8)
-                      : const Color(0xFF64748B),
-                ),
+                widget.icon ??
+                    Icon(
+                      Icons.keyboard_arrow_down_rounded,
+                      size: widget.iconSize ?? 20,
+                      color: widget.enabled
+                          ? (widget.iconEnabledColor ??
+                              (isDark
+                                  ? const Color(0xFF94A3B8)
+                                  : const Color(0xFF64748B)))
+                          : (widget.iconDisabledColor ??
+                              (isDark
+                                  ? const Color(0xFF475569)
+                                  : const Color(0xFFCBD5E1))),
+                    ),
             ],
           ),
         ),
@@ -424,14 +492,13 @@ class _FormFieldPopoverContentState<T>
   }
 
   String _getLabel(T? item) {
-    if (item == null) return '';
     if (widget.itemLabel != null) {
       try {
-        return widget.itemLabel!(item);
-      } catch (_) {
-        return '';
-      }
+        final label = widget.itemLabel!(item as T);
+        if (label.isNotEmpty) return label;
+      } catch (_) {}
     }
+    if (item == null) return '';
     return item.toString();
   }
 
@@ -661,7 +728,7 @@ class _FormFieldPopoverContentState<T>
                                               : FontWeight.normal,
                                           color: isSelected
                                               ? (isDark
-                                                  ? const Color(0xFF60A5FA)
+                                                  ? const Color(0xFF93C5FD)
                                                   : const Color(0xFF1D4ED8))
                                               : textColor,
                                         ),

@@ -78,6 +78,88 @@ def get_public_supabase_url(supabase_url: str) -> str:
     return url
 
 
+import uuid as _uuid
+
+
+def _is_valid_uuid(val: Optional[str]) -> bool:
+    if not val:
+        return False
+    try:
+        _uuid.UUID(str(val).strip())
+        return True
+    except Exception:
+        return False
+
+
+def _apply_school_header_to_user(request: Request, user: dict) -> dict:
+    """Attach home/selected/effective school_id onto user dict while blocking cross-tenant IDOR."""
+    home_school = user.get("school_id")
+    user["home_school_id"] = home_school
+    header_school = (request.headers.get("x-school-id") or request.headers.get("X-School-Id") or "").strip()
+    if header_school:
+        if not _is_valid_uuid(header_school):
+            raise HTTPException(status_code=400, detail="Invalid X-School-Id header format")
+        role_lower = str(user.get("role") or "").lower()
+        if role_lower == "super_admin":
+            user["selected_school_id"] = header_school
+            user["effective_school_id"] = header_school
+        elif home_school and header_school.lower() != str(home_school).lower():
+            raise HTTPException(
+                status_code=403,
+                detail="Access denied: You cannot tag or access another institute's data",
+            )
+        else:
+            user["effective_school_id"] = str(home_school or header_school)
+    else:
+        user["effective_school_id"] = str(home_school) if home_school else None
+    return user
+
+
+def resolve_school_id(
+    current_user: Any,
+    explicit_school_id: Optional[str] = None,
+    fallback_default: Optional[str] = "11111111-1111-1111-1111-111111111111",
+) -> str:
+    """
+    Resolve the effective institute UUID for the logged-in user.
+    - Non-super_admin users are strictly locked to their own logged-in institute (403 on cross-institute override).
+    - Super Admins default to their own logged-in institute (or X-School-Id / explicit_school_id when onboarding).
+    """
+    if not isinstance(current_user, dict):
+        if fallback_default:
+            return fallback_default
+        raise HTTPException(status_code=403, detail="Institute context required")
+
+    role_lower = str(current_user.get("role") or "").lower()
+    home_school = current_user.get("home_school_id") or current_user.get("school_id")
+    effective_school = current_user.get("effective_school_id") or current_user.get("selected_school_id") or home_school
+
+    if explicit_school_id is not None and str(explicit_school_id).strip() != "":
+        exp = str(explicit_school_id).strip()
+        if not _is_valid_uuid(exp):
+            raise HTTPException(status_code=400, detail="Invalid school_id UUID format")
+        if role_lower != "super_admin":
+            if not home_school:
+                raise HTTPException(status_code=403, detail="No institute associated with your account")
+            if exp.lower() != str(home_school).lower():
+                raise HTTPException(
+                    status_code=403,
+                    detail="Access denied: All uploaded/managed data must belong to your own institute",
+                )
+        return exp
+
+    if role_lower != "super_admin":
+        if not effective_school:
+            raise HTTPException(status_code=403, detail="No institute associated with your account")
+        return str(effective_school)
+
+    if effective_school:
+        return str(effective_school)
+    if fallback_default:
+        return fallback_default
+    raise HTTPException(status_code=400, detail="Institute (school_id) is required")
+
+
 async def get_current_user(request: Request) -> dict:
     """Extract user context from JWT token with Redis caching."""
     global _SUPABASE_SESSION_DISABLED_UNTIL
@@ -117,6 +199,7 @@ async def get_current_user(request: Request) -> dict:
                     }).aexecute()
             except Exception:
                 _SUPABASE_SESSION_DISABLED_UNTIL = time.time() + 300.0
+            user = _apply_school_header_to_user(request, user)
             set_current_user_context(user)
             return user
 
@@ -162,11 +245,15 @@ async def get_current_user(request: Request) -> dict:
         if exp:
             await set_cached_payload(token, payload, exp)
 
+        user = _apply_school_header_to_user(request, user)
+
         # Set context for tools
         set_current_user_context(user)
 
         return user
 
+    except HTTPException:
+        raise
     except JWTError as e:
         raise HTTPException(status_code=401, detail=f"Invalid token: {str(e)}")
     except Exception as e:
@@ -175,13 +262,8 @@ async def get_current_user(request: Request) -> dict:
 
 async def require_school_id(request: Request, user: dict = Depends(get_current_user)) -> str:
     """Dependency to extract and validate school_id from headers or JWT."""
-    header_school = request.headers.get("x-school-id") or request.headers.get("X-School-Id")
-    if header_school:
-        return header_school
-    school_id = user.get("school_id")
-    if not school_id:
-        return "11111111-1111-1111-1111-111111111111"
-    return str(school_id)
+    header_school = (request.headers.get("x-school-id") or request.headers.get("X-School-Id") or "").strip() or None
+    return resolve_school_id(user, explicit_school_id=header_school)
 
 
 async def get_current_user_optional(request: Request) -> Optional[dict]:
@@ -270,6 +352,9 @@ require_admin = require_any_role(
     "transport", "library", "security", "sports", "support", "driver", 
     "hostel", "exam_ctrl"
 )
+
+# Strict bulk upload/import permission: ONLY institute admin or super_admin
+require_bulk_admin = require_any_role("admin", "super_admin")
 
 # Admin sub-roles
 # student_admin: manages student-side data; admin can also access everything.

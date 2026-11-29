@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../../../../providers/auth_provider.dart';
 import '../../models/work_models.dart';
 import '../../providers/work_management_provider.dart';
 import '../../utils/work_sprint_date_helper.dart';
@@ -41,7 +42,6 @@ class WorkBoardTabView extends ConsumerStatefulWidget {
 
 class WorkBoardTabViewState extends ConsumerState<WorkBoardTabView> {
   String _selectedBoard = 'All Boards';
-  String _selectedView = 'Task & Story';
 
   void _handleCreateItem({
     String? type,
@@ -67,8 +67,8 @@ class WorkBoardTabViewState extends ConsumerState<WorkBoardTabView> {
   String _selectedSprint = WorkSprintDateHelper.currentSprintBoardDropdownLabel;
   String _selectedGroupBy = 'Status';
 
-  // SHAMIIT Filter Bar State
-  bool _isFilterBarOpen = true;
+  // SHAMIIT Filter Bar State (Collapsed by default under "More Filters"; Search Bar always visible)
+  bool _isFilterBarOpen = false;
   String _keywordFilter = '';
   String _typeFilter = 'All';
   String _assigneeFilter = 'All';
@@ -184,7 +184,7 @@ class WorkBoardTabViewState extends ConsumerState<WorkBoardTabView> {
     ref.read(workBoardProvider.notifier).loadBoard(
           boardId: resolvedBoard,
           sprintId: targetSprintId,
-          view: _selectedView,
+          view: 'All',
           groupBy: _selectedGroupBy,
           forceRefresh: true,
         );
@@ -211,9 +211,8 @@ class WorkBoardTabViewState extends ConsumerState<WorkBoardTabView> {
     } catch (_) {}
   }
 
-  int get _activeFiltersCount {
+  int get _extraFiltersCount {
     int count = 0;
-    if (_keywordFilter.trim().isNotEmpty) count++;
     if (_typeFilter != 'All') count++;
     if (_assigneeFilter != 'All') count++;
     if (_roleFilter != 'All') count++;
@@ -225,6 +224,8 @@ class WorkBoardTabViewState extends ConsumerState<WorkBoardTabView> {
     if (_categoryFilter != 'All') count++;
     return count;
   }
+
+  int get _activeFiltersCount => _extraFiltersCount + (_keywordFilter.trim().isNotEmpty ? 1 : 0);
 
   void _clearAllFilters() {
     setState(() {
@@ -248,6 +249,7 @@ class WorkBoardTabViewState extends ConsumerState<WorkBoardTabView> {
     final boardData = ref.watch(workBoardProvider);
     final overviewData = ref.watch(workOverviewProvider);
     final allSprintsState = ref.watch(allSprintsProvider);
+    ref.watch(workBoardsProvider);
     final notifier = ref.read(workBoardProvider.notifier);
 
     return SingleChildScrollView(
@@ -255,13 +257,17 @@ class WorkBoardTabViewState extends ConsumerState<WorkBoardTabView> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          // 1. Board Sub-filters Bar & SHAMIIT Filter Header
+          // 1. Primary Filter Bar (Always-visible Search Bar, Board, Sprint, Group by, More Filters)
           _buildFilterBar(context, isDark, allSprintsState),
 
-          // 2. Inline Collapsible SHAMIIT Filter Bar
+          // 2. Inline Collapsible Extra Filters Panel ("More Filters")
           if (_isFilterBarOpen) ...[
             _buildShamiitFilterBar(isDark),
             const SizedBox(height: 16),
+          ] else if (_activeFiltersCount > 0) ...[
+            const SizedBox(height: 10),
+            _buildActiveChipsBar(isDark),
+            const SizedBox(height: 12),
           ] else ...[
             const SizedBox(height: 16),
           ],
@@ -287,7 +293,7 @@ class WorkBoardTabViewState extends ConsumerState<WorkBoardTabView> {
                       onSelectFilter: (filter) {
                         setState(() {
                           if (filter.contains('Assigned')) {
-                            _assigneeFilter = _assigneesList.isNotEmpty ? _assigneesList.first.fullName : 'All';
+                            _assigneeFilter = 'Assigned to Me';
                           } else if (filter.contains('Created')) {
                             _keywordFilter = 'System';
                           } else if (filter.contains('Overdue')) {
@@ -312,7 +318,7 @@ class WorkBoardTabViewState extends ConsumerState<WorkBoardTabView> {
                       onSelectFilter: (filter) {
                         setState(() {
                           if (filter.contains('Assigned')) {
-                            _assigneeFilter = _assigneesList.isNotEmpty ? _assigneesList.first.fullName : 'All';
+                            _assigneeFilter = 'Assigned to Me';
                           } else if (filter.contains('Created')) {
                             _keywordFilter = 'System';
                           } else if (filter.contains('Overdue')) {
@@ -391,10 +397,55 @@ class WorkBoardTabViewState extends ConsumerState<WorkBoardTabView> {
     );
   }
 
+  Widget _buildSearchField(bool isDark) {
+    final borderColor = isDark ? const Color(0xFF1F293D) : const Color(0xFFE2E8F0);
+    return SizedBox(
+      width: 240,
+      height: 36,
+      child: TextField(
+        controller: _searchController,
+        onChanged: _onKeywordSearchChanged,
+        style: TextStyle(fontSize: 12.5, color: isDark ? Colors.white : Colors.black),
+        decoration: InputDecoration(
+          hintText: 'Search work items, #ID, label...',
+          hintStyle: TextStyle(
+            fontSize: 12,
+            color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B),
+          ),
+          prefixIcon: const Icon(Icons.search_rounded, size: 17, color: Color(0xFF3B82F6)),
+          suffixIcon: _keywordFilter.isNotEmpty
+              ? InkWell(
+                  onTap: () {
+                    _searchController.clear();
+                    setState(() => _keywordFilter = '');
+                  },
+                  child: const Icon(Icons.close_rounded, size: 15),
+                )
+              : null,
+          contentPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+          filled: true,
+          fillColor: isDark ? const Color(0xFF0B0F19) : const Color(0xFFF8FAFC),
+          border: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(8),
+            borderSide: BorderSide(color: borderColor),
+          ),
+          enabledBorder: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(8),
+            borderSide: BorderSide(color: borderColor),
+          ),
+          focusedBorder: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(8),
+            borderSide: const BorderSide(color: Color(0xFF2563EB), width: 1.5),
+          ),
+        ),
+      ),
+    );
+  }
+
   Widget _buildFilterBar(BuildContext context, bool isDark, WorkAllSprintsState allSprintsState) {
     return LayoutBuilder(
       builder: (context, constraints) {
-        final isCompact = constraints.maxWidth < 950;
+        final isCompact = constraints.maxWidth < 980;
         final sprintOptions = [
           'All Sprints',
           'Backlog Only',
@@ -419,22 +470,13 @@ class WorkBoardTabViewState extends ConsumerState<WorkBoardTabView> {
           runSpacing: 8,
           crossAxisAlignment: WrapCrossAlignment.center,
           children: [
+            _buildSearchField(isDark),
             _buildSelector(
               label: 'Board',
               value: _selectedBoard,
               items: WorkFilterHelper.boardOptions,
               onChanged: (v) {
                 setState(() => _selectedBoard = v!);
-                _reloadBoard();
-              },
-              isDark: isDark,
-            ),
-            _buildSelector(
-              label: 'View',
-              value: _selectedView,
-              items: const ['Task & Story', 'All Work Items', 'My Tasks Only', 'Bugs & Issues'],
-              onChanged: (v) {
-                setState(() => _selectedView = v!);
                 _reloadBoard();
               },
               isDark: isDark,
@@ -467,7 +509,7 @@ class WorkBoardTabViewState extends ConsumerState<WorkBoardTabView> {
             _buildSelector(
               label: 'Group by',
               value: _selectedGroupBy,
-              items: const ['Status', 'Priority', 'Work Type'],
+              items: const ['Priority', 'Status', 'Work Type'],
               onChanged: (v) {
                 setState(() => _selectedGroupBy = v!);
                 _reloadBoard();
@@ -475,7 +517,7 @@ class WorkBoardTabViewState extends ConsumerState<WorkBoardTabView> {
               isDark: isDark,
             ),
 
-            // SHAMIIT Filters Toggle Button with Active Badge
+            // More Filters Toggle Button with Active Extra Filters Badge
             InkWell(
               onTap: () {
                 setState(() => _isFilterBarOpen = !_isFilterBarOpen);
@@ -485,12 +527,12 @@ class WorkBoardTabViewState extends ConsumerState<WorkBoardTabView> {
                 duration: const Duration(milliseconds: 180),
                 padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
                 decoration: BoxDecoration(
-                  color: _isFilterBarOpen || _activeFiltersCount > 0
+                  color: _isFilterBarOpen || _extraFiltersCount > 0
                       ? const Color(0xFF2563EB)
                       : (isDark ? const Color(0xFF13182C) : Colors.white),
                   borderRadius: BorderRadius.circular(8),
                   border: Border.all(
-                    color: _isFilterBarOpen || _activeFiltersCount > 0
+                    color: _isFilterBarOpen || _extraFiltersCount > 0
                         ? const Color(0xFF2563EB)
                         : (isDark ? const Color(0xFF1F293D) : const Color(0xFFE2E8F0)),
                   ),
@@ -502,24 +544,24 @@ class WorkBoardTabViewState extends ConsumerState<WorkBoardTabView> {
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     Icon(
-                      Icons.filter_list_rounded,
+                      Icons.tune_rounded,
                       size: 16,
-                      color: _isFilterBarOpen || _activeFiltersCount > 0
+                      color: _isFilterBarOpen || _extraFiltersCount > 0
                           ? Colors.white
                           : (isDark ? Colors.white70 : const Color(0xFF475569)),
                     ),
                     const SizedBox(width: 6),
                     Text(
-                      'Filters',
+                      'More Filters',
                       style: TextStyle(
                         fontSize: 12.5,
                         fontWeight: FontWeight.w600,
-                        color: _isFilterBarOpen || _activeFiltersCount > 0
+                        color: _isFilterBarOpen || _extraFiltersCount > 0
                             ? Colors.white
                             : (isDark ? Colors.white : const Color(0xFF334155)),
                       ),
                     ),
-                    if (_activeFiltersCount > 0) ...[
+                    if (_extraFiltersCount > 0) ...[
                       const SizedBox(width: 6),
                       Container(
                         padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
@@ -528,7 +570,7 @@ class WorkBoardTabViewState extends ConsumerState<WorkBoardTabView> {
                           borderRadius: BorderRadius.circular(10),
                         ),
                         child: Text(
-                          '$_activeFiltersCount',
+                          '$_extraFiltersCount',
                           style: const TextStyle(
                             fontSize: 10.5,
                             fontWeight: FontWeight.w800,
@@ -537,8 +579,34 @@ class WorkBoardTabViewState extends ConsumerState<WorkBoardTabView> {
                         ),
                       ),
                     ],
+                    const SizedBox(width: 4),
+                    Icon(
+                      _isFilterBarOpen ? Icons.keyboard_arrow_up_rounded : Icons.keyboard_arrow_down_rounded,
+                      size: 16,
+                      color: _isFilterBarOpen || _extraFiltersCount > 0
+                          ? Colors.white
+                          : (isDark ? Colors.white60 : const Color(0xFF64748B)),
+                    ),
                   ],
                 ),
+              ),
+            ),
+
+            IconButton(
+              onPressed: () {
+                ref.read(workApiServiceProvider).invalidateCache();
+                ref.read(workBoardsProvider.notifier).loadBoards(forceRefresh: true);
+                _loadAssignees();
+                _reloadBoard();
+              },
+              tooltip: 'Refresh Board',
+              icon: const Icon(Icons.refresh_rounded, size: 19),
+              color: isDark ? Colors.white70 : const Color(0xFF64748B),
+              style: IconButton.styleFrom(
+                side: BorderSide(
+                  color: isDark ? const Color(0xFF1F293D) : const Color(0xFFE2E8F0),
+                ),
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
               ),
             ),
           ],
@@ -590,68 +658,25 @@ class WorkBoardTabViewState extends ConsumerState<WorkBoardTabView> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          // Filter Inputs Row
+          // Extra Filters Row (Unique Secondary Filters Only)
           Wrap(
             spacing: 12,
             runSpacing: 10,
             crossAxisAlignment: WrapCrossAlignment.center,
             children: [
-              // 1. Keyword search input
-              SizedBox(
-                width: 240,
-                height: 36,
-                child: TextField(
-                  controller: _searchController,
-                  onChanged: _onKeywordSearchChanged,
-                  style: TextStyle(fontSize: 12, color: isDark ? Colors.white : Colors.black),
-                  decoration: InputDecoration(
-                    hintText: 'Filter by keyword...',
-                    hintStyle: TextStyle(
-                      fontSize: 12,
-                      color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B),
-                    ),
-                    prefixIcon: const Icon(Icons.search_rounded, size: 16, color: Color(0xFF3B82F6)),
-                    suffixIcon: _keywordFilter.isNotEmpty
-                        ? InkWell(
-                            onTap: () {
-                              _searchController.clear();
-                              setState(() => _keywordFilter = '');
-                            },
-                            child: const Icon(Icons.close_rounded, size: 14),
-                          )
-                        : null,
-                    contentPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-                    filled: true,
-                    fillColor: isDark ? const Color(0xFF0B0F19) : const Color(0xFFF8FAFC),
-                    border: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(8),
-                      borderSide: BorderSide(color: borderColor),
-                    ),
-                    enabledBorder: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(8),
-                      borderSide: BorderSide(color: borderColor),
-                    ),
-                    focusedBorder: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(8),
-                      borderSide: const BorderSide(color: Color(0xFF2563EB), width: 1.5),
-                    ),
-                  ),
-                ),
-              ),
-
-              // 2. Work Item Types Filter
+              // 1. Work Item Types Filter (Merged from View & Types, backed by Lookup)
               _buildDevOpsFilterDropdown(
                 label: 'Types',
                 value: _typeFilter,
-                items: const ['All', 'TASK', 'STORY', 'BUG', 'EPIC', 'HOMEWORK', 'ASSIGNMENT'],
+                items: WorkFilterHelper.workTypeOptions,
                 onChanged: (v) => setState(() => _typeFilter = v!),
                 isDark: isDark,
               ),
 
-              // 3. Assigned to Filter
+              // 2. Assigned to Filter (Merged 'Assigned to Me' + 'Unassigned' + Users)
               _buildAssigneeFilterDropdown(isDark),
 
-              // 4. Role Filter
+              // 3. Role Filter
               WorkFilterHelper.buildFilterDropdown(
                 label: 'Role',
                 value: _roleFilter,
@@ -669,7 +694,7 @@ class WorkBoardTabViewState extends ConsumerState<WorkBoardTabView> {
                 prefixIcon: Icons.badge_outlined,
               ),
 
-              // 5. Department Filter
+              // 4. Department Filter
               WorkFilterHelper.buildFilterDropdown(
                 label: 'Department',
                 value: _departmentFilter,
@@ -679,7 +704,7 @@ class WorkBoardTabViewState extends ConsumerState<WorkBoardTabView> {
                 prefixIcon: Icons.apartment_rounded,
               ),
 
-              // 6. Team Filter
+              // 5. Team Filter
               WorkFilterHelper.buildFilterDropdown(
                 label: 'Team',
                 value: _teamFilter,
@@ -690,7 +715,7 @@ class WorkBoardTabViewState extends ConsumerState<WorkBoardTabView> {
                 accentColor: const Color(0xFF6366F1),
               ),
 
-              // 7. Cascaded Class Filter (Visible when Role is Student)
+              // 6. Cascaded Class Filter (Visible when Role is Student)
               if (_roleFilter.toLowerCase() == 'student') ...[
                 WorkFilterHelper.buildFilterDropdown(
                   label: 'Class',
@@ -707,7 +732,7 @@ class WorkBoardTabViewState extends ConsumerState<WorkBoardTabView> {
                   accentColor: const Color(0xFF2563EB),
                 ),
 
-                // 7. Cascaded Section Filter (Visible when Class is chosen)
+                // Cascaded Section Filter (Visible when Class is chosen)
                 if (_classFilter != 'All')
                   WorkFilterHelper.buildFilterDropdown(
                     label: 'Section',
@@ -720,28 +745,19 @@ class WorkBoardTabViewState extends ConsumerState<WorkBoardTabView> {
                   ),
               ],
 
-              // 8. Priority Filter
+              // 7. Priority Filter
               _buildPriorityFilterDropdown(isDark),
 
-              // 9. Category / Area Filter
+              // 8. Category / Area Filter
               _buildDevOpsFilterDropdown(
                 label: 'Area',
                 value: _categoryFilter,
-                items: const [
-                  'All',
-                  'Academic',
-                  'IT Services',
-                  'Administration',
-                  'Department',
-                  'Student Activity',
-                  'Facilities',
-                  'Examination'
-                ],
+                items: WorkFilterHelper.areaOptions,
                 onChanged: (v) => setState(() => _categoryFilter = v!),
                 isDark: isDark,
               ),
 
-              // 10. Clear All action
+              // 9. Clear All action
               if (_activeFiltersCount > 0)
                 InkWell(
                   onTap: _clearAllFilters,
@@ -772,58 +788,72 @@ class WorkBoardTabViewState extends ConsumerState<WorkBoardTabView> {
           // Active Filter Chips Tray
           if (_activeFiltersCount > 0) ...[
             const SizedBox(height: 10),
-            Wrap(
-              spacing: 6,
-              runSpacing: 4,
-              crossAxisAlignment: WrapCrossAlignment.center,
-              children: [
-                Text(
-                  'Active filters:',
-                  style: TextStyle(
-                    fontSize: 11,
-                    fontWeight: FontWeight.w600,
-                    color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B),
-                  ),
-                ),
-                if (_keywordFilter.isNotEmpty)
-                  _buildActiveFilterChip('Keyword: "$_keywordFilter"', () {
-                    _searchController.clear();
-                    setState(() => _keywordFilter = '');
-                  }, isDark),
-                if (_typeFilter != 'All')
-                  _buildActiveFilterChip('Type: $_typeFilter', () => setState(() => _typeFilter = 'All'), isDark),
-                if (_assigneeFilter != 'All')
-                  _buildActiveFilterChip('Assigned: $_assigneeFilter', () => setState(() => _assigneeFilter = 'All'), isDark),
-                if (_roleFilter != 'All')
-                  _buildActiveFilterChip('Role: $_roleFilter', () {
-                    setState(() {
-                      _roleFilter = 'All';
-                      _classFilter = 'All';
-                      _sectionFilter = 'All';
-                    });
-                  }, isDark),
-                if (_departmentFilter != 'All')
-                  _buildActiveFilterChip('Dept: $_departmentFilter', () => setState(() => _departmentFilter = 'All'), isDark),
-                if (_teamFilter != 'All')
-                  _buildActiveFilterChip('Team: $_teamFilter', () => setState(() => _teamFilter = 'All'), isDark),
-                if (_classFilter != 'All')
-                  _buildActiveFilterChip('Class: $_classFilter', () {
-                    setState(() {
-                      _classFilter = 'All';
-                      _sectionFilter = 'All';
-                    });
-                  }, isDark),
-                if (_sectionFilter != 'All')
-                  _buildActiveFilterChip('Section: $_sectionFilter', () => setState(() => _sectionFilter = 'All'), isDark),
-                if (_priorityFilter != 'All')
-                  _buildActiveFilterChip('Priority: $_priorityFilter', () => setState(() => _priorityFilter = 'All'), isDark),
-                if (_categoryFilter != 'All')
-                  _buildActiveFilterChip('Area: $_categoryFilter', () => setState(() => _categoryFilter = 'All'), isDark),
-              ],
-            ),
+            _buildActiveChipsBar(isDark),
           ],
         ],
       ),
+    );
+  }
+
+  Widget _buildActiveChipsBar(bool isDark) {
+    return Wrap(
+      spacing: 6,
+      runSpacing: 4,
+      crossAxisAlignment: WrapCrossAlignment.center,
+      children: [
+        Text(
+          'Active filters:',
+          style: TextStyle(
+            fontSize: 11,
+            fontWeight: FontWeight.w600,
+            color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B),
+          ),
+        ),
+        if (_keywordFilter.isNotEmpty)
+          _buildActiveFilterChip('Keyword: "$_keywordFilter"', () {
+            _searchController.clear();
+            setState(() => _keywordFilter = '');
+          }, isDark),
+        if (_typeFilter != 'All')
+          _buildActiveFilterChip('Type: $_typeFilter', () => setState(() => _typeFilter = 'All'), isDark),
+        if (_assigneeFilter != 'All')
+          _buildActiveFilterChip('Assigned: $_assigneeFilter', () => setState(() => _assigneeFilter = 'All'), isDark),
+        if (_roleFilter != 'All')
+          _buildActiveFilterChip('Role: $_roleFilter', () {
+            setState(() {
+              _roleFilter = 'All';
+              _classFilter = 'All';
+              _sectionFilter = 'All';
+            });
+          }, isDark),
+        if (_departmentFilter != 'All')
+          _buildActiveFilterChip('Dept: $_departmentFilter', () => setState(() => _departmentFilter = 'All'), isDark),
+        if (_teamFilter != 'All')
+          _buildActiveFilterChip('Team: $_teamFilter', () => setState(() => _teamFilter = 'All'), isDark),
+        if (_classFilter != 'All')
+          _buildActiveFilterChip('Class: $_classFilter', () {
+            setState(() {
+              _classFilter = 'All';
+              _sectionFilter = 'All';
+            });
+          }, isDark),
+        if (_sectionFilter != 'All')
+          _buildActiveFilterChip('Section: $_sectionFilter', () => setState(() => _sectionFilter = 'All'), isDark),
+        if (_priorityFilter != 'All')
+          _buildActiveFilterChip('Priority: $_priorityFilter', () => setState(() => _priorityFilter = 'All'), isDark),
+        if (_categoryFilter != 'All')
+          _buildActiveFilterChip('Area: $_categoryFilter', () => setState(() => _categoryFilter = 'All'), isDark),
+        if (!_isFilterBarOpen && _activeFiltersCount > 0)
+          TextButton(
+            onPressed: _clearAllFilters,
+            style: TextButton.styleFrom(
+              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+              minimumSize: Size.zero,
+              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+            ),
+            child: const Text('Clear all', style: TextStyle(fontSize: 11, color: Color(0xFFEF4444), fontWeight: FontWeight.w700)),
+          ),
+      ],
     );
   }
 
@@ -846,6 +876,7 @@ class WorkBoardTabViewState extends ConsumerState<WorkBoardTabView> {
   Widget _buildAssigneeFilterDropdown(bool isDark) {
     final allAssigneeNames = [
       'All',
+      'Assigned to Me',
       'Unassigned',
       ..._assigneesList.map((a) => a.fullName).toSet(),
     ];
@@ -1049,6 +1080,10 @@ class WorkBoardTabViewState extends ConsumerState<WorkBoardTabView> {
     bool isDark,
   ) {
 
+    final authUserData = ref.watch(authProvider).userData;
+    final currentUserId = authUserData?['id']?.toString();
+    final currentUserName = authUserData?['full_name']?.toString();
+
     final cols = boardData.columns;
     final activeColumns = cols.isNotEmpty
         ? cols
@@ -1103,16 +1138,18 @@ class WorkBoardTabViewState extends ConsumerState<WorkBoardTabView> {
               return false;
             }
 
-            // 3. View filter ('Task & Story', 'My Tasks Only', 'Bugs & Issues')
-            if (_selectedView == 'Bugs & Issues') {
-              final wt = item.workType.toUpperCase();
-              if (wt != 'BUG' && wt != 'ISSUE') return false;
-            }
-
-            // 4. Assignee filter
+            // 3. Assignee filter (All, Assigned to Me, Unassigned, or specific member)
             if (_assigneeFilter != 'All') {
               if (_assigneeFilter == 'Unassigned') {
                 if (item.assignees.isNotEmpty) return false;
+              } else if (_assigneeFilter == 'Assigned to Me') {
+                if (!WorkFilterHelper.matchesCurrentUser(
+                  item,
+                  currentUserId: currentUserId,
+                  currentUserName: currentUserName,
+                )) {
+                  return false;
+                }
               } else {
                 final hasMatch = item.assignees.any((a) =>
                     a.fullName.toLowerCase() == _assigneeFilter.toLowerCase() ||

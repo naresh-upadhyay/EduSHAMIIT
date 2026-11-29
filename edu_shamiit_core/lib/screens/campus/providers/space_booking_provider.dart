@@ -42,7 +42,7 @@ class SpaceBookingState {
     this.analyticsReport = const SpaceAnalyticsReport(),
     this.bookableRooms = const [],
     required this.selectedDate,
-    this.timelineViewMode = 'Day',
+    this.timelineViewMode = 'Week',
     this.displayMode = 'Timeline',
     this.selectedNav = 'Booking Spaces',
     this.statusFilter = 'All',

@@ -259,7 +259,7 @@ async def student_results(category: str = "All", user=Depends(require_student), 
     # ── Primary source: published exam_submissions ──────────────────────────
     subs_res = await sb.table("exam_submissions").select(
         "id, exam_id, score, grade_letter, class_rank, is_pass, graded_at, "
-        "exams(id, title, total_marks, passing_marks, exam_type, school_id, results_published_at, subjects(name, icon))"
+        "exams(id, title, total_marks, passing_marks, exam_type, school_id, results_published_at, subject_name)"
     ).eq("student_id", user["id"]).aexecute()
 
     submissions = subs_res.data or []
@@ -286,7 +286,7 @@ async def student_results(category: str = "All", user=Depends(require_student), 
         formatted_results.append({
             "id": sub.get("id", ""),
             "exam_title": exam.get("title", "Unknown Exam"),
-            "subject": subj.get("name", "Unknown"),
+            "subject": exam.get("subject_name") or subj.get("name", "Unknown"),
             "subject_icon": subj.get("icon", "📚"),
             "exam_date": exam.get("results_published_at") or sub.get("graded_at") or "",
             "marks_obtained": score,
@@ -369,7 +369,7 @@ async def student_download_results_pdf(
     # 2. Fetch exam_submissions
     subs_res = await sb.table("exam_submissions").select(
         "id, exam_id, score, grade_letter, class_rank, is_pass, graded_at, "
-        "exams(id, title, total_marks, passing_marks, exam_type, school_id, results_published_at, subjects(name, icon))"
+        "exams(id, title, total_marks, passing_marks, exam_type, school_id, results_published_at, subject_name)"
     ).eq("student_id", user["id"]).aexecute()
     submissions = subs_res.data or []
 
@@ -390,7 +390,7 @@ async def student_download_results_pdf(
         formatted_results.append({
             "id": sub.get("id", ""),
             "exam_title": exam.get("title", "Unknown Exam"),
-            "subject": subj.get("name", "Unknown"),
+            "subject": exam.get("subject_name") or subj.get("name", "Unknown"),
             "exam_date": exam.get("results_published_at")[:10] if exam.get("results_published_at") else "",
             "marks_obtained": score,
             "max_marks": total_marks,
@@ -1424,7 +1424,12 @@ async def register_event(event_id: str, user=Depends(get_current_user), school_i
         # Award XP for event registration/participation
         try:
             from app.services.supabase_client import award_xp
-            await award_xp(sb, school_id, user["id"], 20, "event_participation", event_id, "Registered for event")
+            await award_xp(
+                sb, school_id, user["id"], None, "event_participation", event_id,
+                "Registered for event",
+                idempotency_key=f"evt:{event_id}:{user['id']}",
+                rule_code="STU_EVENT_PARTICIPATION",
+            )
         except Exception as e:
             print(f"Error awarding event XP: {str(e)}", flush=True)
             
@@ -1825,7 +1830,7 @@ async def student_courses(user=Depends(get_current_user), school_id=Depends(requ
         subjects_task = dummy_subjects()
         
     subs_task = sb.table("exam_submissions").select(
-        "score, exams(total_marks, results_published_at, subjects(id, name))"
+        "score, exams(total_marks, results_published_at, subject_id, subject_name)"
     ).eq("student_id", user["id"]).aexecute()
     
     legacy_task = sb.table("results").select(
@@ -1873,7 +1878,7 @@ async def student_courses(user=Depends(get_current_user), school_id=Depends(requ
         if not exam.get("results_published_at"):
             continue
         subj = exam.get("subjects") or {}
-        subj_name = subj.get("name", "").strip().lower()
+        subj_name = (exam.get("subject_name") or subj.get("name", "")).strip().lower()
         if subj_name:
             score_val = float(sub.get("score") or 0)
             total_marks = float(exam.get("total_marks") or 100)
@@ -3137,7 +3142,7 @@ async def student_get_online_exam(exam_id: str, user=Depends(require_student), s
     sb = get_supabase()
     await _auto_publish_scheduled_exams(sb, school_id)
     # Fetch exam details
-    exam_res = await sb.table("exams").select("*, subjects(name, icon), profiles!teacher_id(full_name)").eq("id", exam_id).eq("school_id", school_id).maybe_single().aexecute()
+    exam_res = await sb.table("exams").select("*, profiles!teacher_id(full_name)").eq("id", exam_id).eq("school_id", school_id).maybe_single().aexecute()
     exam = exam_res.data
     if not exam:
         raise HTTPException(status_code=404, detail="Exam not found")

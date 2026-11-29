@@ -205,7 +205,11 @@ class _SpaceBookingCenterPanelState extends ConsumerState<SpaceBookingCenterPane
       // 1. Domain filter (room vs facility)
       if (state.selectedDomain != 'all' && state.selectedDomain.isNotEmpty) {
         final d = (room.spaceDomain ?? 'room').toLowerCase();
-        if (d != state.selectedDomain.toLowerCase()) return false;
+        final sel = state.selectedDomain.toLowerCase();
+        final isMatch = d == sel ||
+            (sel.startsWith('room') && d.startsWith('room')) ||
+            (sel.startsWith('facil') && d.startsWith('facil'));
+        if (!isMatch) return false;
       }
 
       // 2. Building filter
@@ -786,14 +790,11 @@ class _SpaceBookingCenterPanelState extends ConsumerState<SpaceBookingCenterPane
               onSlotTap: (day, time) {
                 if (widget.onCreateBooking != null) {
                   final parts = time.split(':');
-                  final h = int.tryParse(parts[0]) ?? 10;
-                  final startStr = h < 12
-                      ? '${h.toString().padLeft(2, '0')}:00 AM'
-                      : (h == 12 ? '12:00 PM' : '${(h - 12).toString().padLeft(2, '0')}:00 PM');
-                  final endH = h + 1;
-                  final endStr = endH < 12
-                      ? '${endH.toString().padLeft(2, '0')}:00 AM'
-                      : (endH == 12 ? '12:00 PM' : '${(endH - 12).toString().padLeft(2, '0')}:00 PM');
+                  final h = (int.tryParse(parts[0]) ?? 10).clamp(0, 23);
+                  final startStr = DateFormat('hh:mm a').format(DateTime(2026, 1, 1, h));
+                  final endStr = h == 23
+                      ? '11:59 PM'
+                      : DateFormat('hh:mm a').format(DateTime(2026, 1, 1, h + 1));
                   widget.onCreateBooking!(
                     date: day,
                     startTime: startStr,
@@ -1021,10 +1022,12 @@ class _SpaceBookingCenterPanelState extends ConsumerState<SpaceBookingCenterPane
     required bool isDark,
     required List<DropdownMenuItem<String>> items,
     required ValueChanged<String?> onChanged,
+    double maxWidth = 210,
   }) {
     return Container(
-      height: 32,
-      padding: const EdgeInsets.symmetric(horizontal: 8),
+      height: 34,
+      constraints: BoxConstraints(maxWidth: maxWidth),
+      padding: const EdgeInsets.symmetric(horizontal: 10),
       decoration: BoxDecoration(
         color: isDark ? const Color(0xFF0F172A) : Colors.white,
         borderRadius: BorderRadius.circular(8),
@@ -1033,6 +1036,8 @@ class _SpaceBookingCenterPanelState extends ConsumerState<SpaceBookingCenterPane
       child: DropdownButtonHideUnderline(
         child: AppSearchableDropdown<String>.fromMenuItems(
           value: items.any((i) => i.value == value) ? value : (items.isNotEmpty ? items.first.value : null),
+          isExpanded: false,
+          isDense: true,
           dropdownColor: isDark ? const Color(0xFF1E293B) : Colors.white,
           icon: Icon(Icons.keyboard_arrow_down, size: 16, color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B)),
           style: TextStyle(fontSize: 12, color: isDark ? Colors.white : const Color(0xFF1E293B), fontWeight: FontWeight.w500),
@@ -1964,7 +1969,9 @@ class _SpaceBookingCenterPanelState extends ConsumerState<SpaceBookingCenterPane
               children: [
                 LayoutBuilder(
                   builder: (context, fltConstraints) {
-                    final isCompact = fltConstraints.maxWidth < 900;
+                    final maxW = fltConstraints.maxWidth;
+                    final isMobile = maxW < 600;
+                    final dropMaxW = isMobile ? ((maxW - 10) / 2).clamp(120.0, 260.0) : 210.0;
                     return Wrap(
                       spacing: 10,
                       runSpacing: 10,
@@ -1972,7 +1979,7 @@ class _SpaceBookingCenterPanelState extends ConsumerState<SpaceBookingCenterPane
                       children: [
                         // Search Input
                         SizedBox(
-                          width: isCompact ? fltConstraints.maxWidth : 300,
+                          width: isMobile ? maxW : 260,
                           height: 34,
                           child: TextField(
                             controller: _requestSearchCtrl,
@@ -2015,6 +2022,7 @@ class _SpaceBookingCenterPanelState extends ConsumerState<SpaceBookingCenterPane
                           label: 'Building: All',
                           value: state.selectedBuildingId,
                           isDark: isDark,
+                          maxWidth: dropMaxW,
                           items: [
                             const DropdownMenuItem(value: 'all', child: Text('Building: All')),
                             ...ref.watch(campusProvider).buildings.map(
@@ -2036,6 +2044,7 @@ class _SpaceBookingCenterPanelState extends ConsumerState<SpaceBookingCenterPane
                           label: 'Space Type: All',
                           value: state.selectedSpaceType,
                           isDark: isDark,
+                          maxWidth: dropMaxW,
                           items: const [
                             DropdownMenuItem(value: 'All', child: Text('Space Type: All')),
                             DropdownMenuItem(value: 'Classroom', child: Text('Classroom')),
@@ -2058,6 +2067,7 @@ class _SpaceBookingCenterPanelState extends ConsumerState<SpaceBookingCenterPane
                           label: 'Purpose: All',
                           value: state.selectedPurpose,
                           isDark: isDark,
+                          maxWidth: dropMaxW,
                           items: const [
                             DropdownMenuItem(value: 'All', child: Text('Purpose: All')),
                             DropdownMenuItem(value: 'Academic', child: Text('Academic')),

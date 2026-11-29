@@ -105,112 +105,126 @@ class _SafetyComplianceCenterPanelState extends ConsumerState<SafetyComplianceCe
                 // Top Search & Filter Bar
                 Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-                  child: Wrap(
-                    alignment: WrapAlignment.spaceBetween,
-                    crossAxisAlignment: WrapCrossAlignment.center,
-                    spacing: 10,
-                    runSpacing: 10,
-                    children: [
-                      // Search box
-                      SizedBox(
-                        width: 260,
-                        child: TextField(
-                          controller: _searchController,
-                          onSubmitted: (v) => notifier.setSearchQuery(v),
-                          decoration: InputDecoration(
-                            hintText: 'Search by title, code, location...',
-                            hintStyle: TextStyle(fontSize: 12, color: textMuted),
-                            prefixIcon: Icon(Icons.search, size: 17, color: textMuted),
-                            suffixIcon: _searchController.text.isNotEmpty
-                                ? IconButton(
-                                    icon: const Icon(Icons.clear, size: 16),
-                                    onPressed: () {
-                                      _searchController.clear();
-                                      notifier.setSearchQuery('');
-                                    },
-                                  )
-                                : null,
-                            isDense: true,
-                            contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                            filled: true,
-                            fillColor: isDark ? const Color(0xFF0F172A) : const Color(0xFFF8FAFC),
-                            border: OutlineInputBorder(
-                              borderRadius: BorderRadius.circular(8),
-                              borderSide: BorderSide(color: borderColor),
-                            ),
-                            enabledBorder: OutlineInputBorder(
-                              borderRadius: BorderRadius.circular(8),
-                              borderSide: BorderSide(color: borderColor),
-                            ),
-                          ),
-                          style: TextStyle(fontSize: 12.5, color: textPrimary),
-                        ),
-                      ),
-
-                      // Status Filter Dropdown
-                      Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                        decoration: BoxDecoration(
-                          color: isDark ? const Color(0xFF0F172A) : const Color(0xFFF8FAFC),
-                          borderRadius: BorderRadius.circular(8),
-                          border: Border.all(color: borderColor),
-                        ),
-                        child: DropdownButtonHideUnderline(
-                          child: Builder(
-                            builder: (context) {
-                              final options = _getStatusDropdownOptions(state.activeSubTab);
-                              final currentVal = options.contains(state.selectedStatus) ? state.selectedStatus : options.first;
-                              return AppSearchableDropdown<String>.fromMenuItems(
-                                value: currentVal,
-                                isDense: true,
-                                dropdownColor: cardBg,
-                                icon: Icon(Icons.keyboard_arrow_down, size: 16, color: textMuted),
-                                items: options
-                                    .map((s) => DropdownMenuItem(
-                                          value: s,
-                                          child: Text(s, style: TextStyle(fontSize: 12, color: textPrimary)),
-                                        ))
-                                    .toList(),
-                                onChanged: (v) {
-                                  if (v != null) notifier.setStatus(v);
-                                },
-                              );
-                            },
-                          ),
-                        ),
-                      ),
-
-                      // Action Buttons: + Add & Export
-                      Row(
-                        mainAxisSize: MainAxisSize.min,
+                  child: LayoutBuilder(
+                    builder: (context, fltConstraints) {
+                      final maxW = fltConstraints.maxWidth;
+                      final isMobile = maxW < 600;
+                      return Wrap(
+                        crossAxisAlignment: WrapCrossAlignment.center,
+                        spacing: 10,
+                        runSpacing: 10,
                         children: [
-                          IconButton(
-                            icon: const Icon(Icons.file_download_outlined, size: 18),
-                            tooltip: 'Export CSV',
-                            color: const Color(0xFF2563EB),
-                            onPressed: () {
-                              final types = ['inspections', 'incidents', 'certificates', 'drills'];
-                              notifier.exportData(types[state.activeSubTab]);
-                            },
+                          // Search box
+                          SizedBox(
+                            width: isMobile ? maxW : 240,
+                            height: 36,
+                            child: TextField(
+                              controller: _searchController,
+                              onSubmitted: (v) => notifier.setSearchQuery(v),
+                              decoration: InputDecoration(
+                                hintText: 'Search by title, code, location...',
+                                hintStyle: TextStyle(fontSize: 12, color: textMuted),
+                                prefixIcon: Icon(Icons.search, size: 17, color: textMuted),
+                                suffixIcon: _searchController.text.isNotEmpty
+                                    ? IconButton(
+                                        icon: const Icon(Icons.clear, size: 16),
+                                        onPressed: () {
+                                          _searchController.clear();
+                                          notifier.setSearchQuery('');
+                                        },
+                                      )
+                                    : null,
+                                isDense: true,
+                                contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                                filled: true,
+                                fillColor: isDark ? const Color(0xFF0F172A) : const Color(0xFFF8FAFC),
+                                border: OutlineInputBorder(
+                                  borderRadius: BorderRadius.circular(8),
+                                  borderSide: BorderSide(color: borderColor),
+                                ),
+                                enabledBorder: OutlineInputBorder(
+                                  borderRadius: BorderRadius.circular(8),
+                                  borderSide: BorderSide(color: borderColor),
+                                ),
+                              ),
+                              style: TextStyle(fontSize: 12.5, color: textPrimary),
+                            ),
                           ),
-                          const SizedBox(width: 4),
-                          ElevatedButton.icon(
-                            onPressed: () => _triggerAddModal(state.activeSubTab),
-                            icon: const Icon(Icons.add, size: 15, color: Colors.white),
-                            label: Text(
-                              _getAddButtonLabel(state.activeSubTab),
-                              style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: Colors.white),
+
+                          // Status Filter Dropdown
+                          Container(
+                            height: 36,
+                            constraints: BoxConstraints(
+                              maxWidth: isMobile ? (maxW - 140).clamp(120.0, 220.0) : 200,
                             ),
-                            style: ElevatedButton.styleFrom(
-                              backgroundColor: state.activeSubTab == 1 ? const Color(0xFFDC2626) : const Color(0xFF2563EB),
-                              elevation: 0,
-                              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(6)),
+                            padding: const EdgeInsets.symmetric(horizontal: 10),
+                            decoration: BoxDecoration(
+                              color: isDark ? const Color(0xFF0F172A) : const Color(0xFFF8FAFC),
+                              borderRadius: BorderRadius.circular(8),
+                              border: Border.all(color: borderColor),
                             ),
+                            child: DropdownButtonHideUnderline(
+                              child: Builder(
+                                builder: (context) {
+                                  final options = _getStatusDropdownOptions(state.activeSubTab);
+                                  final currentVal = options.contains(state.selectedStatus) ? state.selectedStatus : options.first;
+                                  return AppSearchableDropdown<String>.fromMenuItems(
+                                    value: currentVal,
+                                    isExpanded: false,
+                                    isDense: true,
+                                    dropdownColor: cardBg,
+                                    icon: Icon(Icons.keyboard_arrow_down, size: 16, color: textMuted),
+                                    items: options
+                                        .map((s) => DropdownMenuItem(
+                                              value: s,
+                                              child: Text(s, style: TextStyle(fontSize: 12, color: textPrimary)),
+                                            ))
+                                        .toList(),
+                                    onChanged: (v) {
+                                      if (v != null) notifier.setStatus(v);
+                                    },
+                                  );
+                                },
+                              ),
+                            ),
+                          ),
+
+                          // Action Buttons: + Add & Export
+                          Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              IconButton(
+                                icon: const Icon(Icons.file_download_outlined, size: 18),
+                                tooltip: 'Export CSV',
+                                color: const Color(0xFF2563EB),
+                                onPressed: () {
+                                  final types = ['inspections', 'incidents', 'certificates', 'drills'];
+                                  notifier.exportData(types[state.activeSubTab]);
+                                },
+                              ),
+                              const SizedBox(width: 4),
+                              SizedBox(
+                                height: 36,
+                                child: ElevatedButton.icon(
+                                  onPressed: () => _triggerAddModal(state.activeSubTab),
+                                  icon: const Icon(Icons.add, size: 15, color: Colors.white),
+                                  label: Text(
+                                    _getAddButtonLabel(state.activeSubTab),
+                                    style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: Colors.white),
+                                  ),
+                                  style: ElevatedButton.styleFrom(
+                                    backgroundColor: state.activeSubTab == 1 ? const Color(0xFFDC2626) : const Color(0xFF2563EB),
+                                    elevation: 0,
+                                    padding: const EdgeInsets.symmetric(horizontal: 12),
+                                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(6)),
+                                  ),
+                                ),
+                              ),
+                            ],
                           ),
                         ],
-                      ),
-                    ],
+                      );
+                    },
                   ),
                 ),
                 const Divider(height: 1, thickness: 1),

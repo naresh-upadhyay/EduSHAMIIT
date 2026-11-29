@@ -17,6 +17,7 @@ from psycopg2.extras import RealDictCursor
 
 from app.config import settings
 from app.middleware.auth import get_current_user, require_school_id, require_any_role
+from app.api.live_classes import sync_schedule_to_live_class
 
 logger = logging.getLogger(__name__)
 router = APIRouter()
@@ -2001,6 +2002,14 @@ async def create_schedule(req: ScheduleCreateRequest, user=Depends(get_current_u
         raise HTTPException(status_code=400, detail="Tenant school_id is required")
 
     req_dict = req.dict()
+    if not req_dict.get("calendar_id"):
+        cal_rows = await exec_sql(
+            "SELECT id FROM public.calendars WHERE school_id = %s::uuid AND deleted_at IS NULL ORDER BY is_default DESC NULLS LAST, created_at ASC LIMIT 1",
+            (school_id,),
+            fetch=True,
+        )
+        if cal_rows and cal_rows[0].get("id"):
+            req_dict["calendar_id"] = str(cal_rows[0]["id"])
     if req_dict.get("schedule_type"):
         req_dict["schedule_type"] = str(req_dict["schedule_type"]).strip().title()
     if req_dict.get("category"):
@@ -2072,6 +2081,9 @@ async def create_schedule(req: ScheduleCreateRequest, user=Depends(get_current_u
                 is_recurring=req.is_recurring or False,
                 recurrence_obj=req.recurrence
             )
+
+        if s_id:
+            await sync_schedule_to_live_class(s_id, school_id, user_id)
 
         return res
 
@@ -2220,6 +2232,10 @@ async def update_schedule(
                 is_recurring=new_rec.get("is_recurring") or False,
                 recurrence_obj=req.recurrence
             )
+
+        sync_target_id = new_s_id or schedule_id
+        if sync_target_id:
+            await sync_schedule_to_live_class(sync_target_id, school_id, user_id)
 
         return res
 
@@ -2435,6 +2451,8 @@ async def delete_schedule(
         )
     )
 
+    await sync_schedule_to_live_class(target_series_id, school_id, user_id)
+
     return {"success": True, "message": "Schedule deleted successfully."}
 
 
@@ -2488,6 +2506,7 @@ async def cancel_schedule(
             err_msg = res.get("error", "Failed to cancel schedule")
             status_code = 403 if "Permission" in err_msg else 400
             raise HTTPException(status_code=status_code, detail=err_msg)
+        await sync_schedule_to_live_class(schedule_id, school_id, user_id)
         return res
 
     raise HTTPException(status_code=500, detail="Failed to cancel schedule")
@@ -2525,6 +2544,8 @@ async def restore_schedule(schedule_id: str, user=Depends(get_current_user)):
         )
     )
 
+    await sync_schedule_to_live_class(schedule_id, school_id, user_id)
+
     return {"success": True, "data": _serialize_datetime(rows[0]), "message": "Schedule restored successfully."}
 
 
@@ -2548,6 +2569,9 @@ async def duplicate_schedule(schedule_id: str, user=Depends(get_current_user)):
         res = rows[0]["res"]
         if res.get("success") is False:
             raise HTTPException(status_code=404, detail=res.get("error"))
+        dup_id = (res.get("data") or {}).get("id") if isinstance(res.get("data"), dict) else None
+        if dup_id:
+            await sync_schedule_to_live_class(dup_id, school_id, user_id)
         return res
 
     raise HTTPException(status_code=500, detail="Failed to duplicate schedule")

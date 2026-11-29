@@ -35,13 +35,13 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text('Capacity Scope Filters'), findsOneWidget);
-      expect(find.text('Sprint:'), findsOneWidget);
-      expect(find.text('Team:'), findsOneWidget);
+      expect(find.textContaining('Sprint:'), findsOneWidget);
+      expect(find.textContaining('Team:'), findsOneWidget);
       expect(find.byIcon(Icons.refresh_rounded), findsOneWidget);
     });
 
     testWidgets(
-        '2. Grid filters toolbar renders Search, Role dropdown, and Status dropdown',
+        '2. Grid filters toolbar renders Search, Status, and More Filters containing Role',
         (tester) async {
       await tester.binding.setSurfaceSize(const Size(1400, 1000));
       await tester.pumpWidget(buildTestableWidget());
@@ -49,8 +49,13 @@ void main() {
 
       expect(find.byType(TextField), findsWidgets);
       expect(find.text('Search member by name, role...'), findsOneWidget);
-      expect(find.text('Role:'), findsOneWidget);
-      expect(find.text('Status:'), findsOneWidget);
+      expect(find.textContaining('Status:'), findsOneWidget);
+      expect(find.text('Role:'), findsNothing);
+      expect(find.text('More Filters'), findsOneWidget);
+
+      await tester.tap(find.text('More Filters'));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('Role:'), findsOneWidget);
     });
 
     testWidgets('3. Grid search filters member list in real-time',
@@ -98,7 +103,7 @@ void main() {
       expect(find.text('Capacity (h)'), findsWidgets);
       expect(find.text('Planned (h)'), findsWidgets);
       expect(find.text('Actual (h)'), findsWidgets);
-      expect(find.text('Remaining (h)'), findsOneWidget);
+      expect(find.text('Remaining (h)'), findsWidgets);
       expect(find.text('Utilization'), findsWidgets);
       expect(find.text('Work Items'), findsOneWidget);
 

@@ -32,7 +32,7 @@ class TeacherShellScaffold extends ConsumerWidget {
         route: '/teacher/my-classes'),
     _NavItem(
         icon: Icons.emoji_events_rounded,
-        label: 'Achievements',
+        label: 'Leaderboard & XP',
         route: '/teacher/achievements'),
     _NavItem(
         icon: Icons.calendar_month_rounded,
@@ -50,6 +50,10 @@ class TeacherShellScaffold extends ConsumerWidget {
         icon: Icons.grading_rounded,
         label: 'Gradebook',
         route: '/teacher/gradebook'),
+    _NavItem(
+        icon: Icons.fact_check_outlined,
+        label: 'Results & Assessment',
+        route: '/teacher/results-assessment'),
     _NavItem(icon: Icons.quiz_rounded, label: 'Exams', route: '/teacher/exams'),
     _NavItem(
         icon: Icons.upload_file_rounded,

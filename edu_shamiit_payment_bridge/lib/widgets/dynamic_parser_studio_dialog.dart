@@ -259,16 +259,21 @@ class _DynamicParserStudioDialogState extends State<DynamicParserStudioDialog>
     // Load from local Android SharedPreferences
     final ruleMap = await PlatformBridge.getCustomRule(cleanPkg);
     if (ruleMap.isNotEmpty && ruleMap['amount_regex'] != null) {
-      if (ruleMap['amount_regex'] != null)
+      if (ruleMap['amount_regex'] != null) {
         _amountRegexCtrl.text = ruleMap['amount_regex'].toString();
-      if (ruleMap['sender_regex'] != null)
+      }
+      if (ruleMap['sender_regex'] != null) {
         _senderRegexCtrl.text = ruleMap['sender_regex'].toString();
-      if (ruleMap['reference_regex'] != null)
+      }
+      if (ruleMap['reference_regex'] != null) {
         _refRegexCtrl.text = ruleMap['reference_regex'].toString();
-      if (ruleMap['bank_regex'] != null)
+      }
+      if (ruleMap['bank_regex'] != null) {
         _bankRegexCtrl.text = ruleMap['bank_regex'].toString();
-      if (ruleMap['case_sensitive'] != null)
+      }
+      if (ruleMap['case_sensitive'] != null) {
         _caseSensitive = ruleMap['case_sensitive'] == true;
+      }
 
       if (ruleMap['rules_json'] != null &&
           ruleMap['rules_json'].toString().isNotEmpty) {

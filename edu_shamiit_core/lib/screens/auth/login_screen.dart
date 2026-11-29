@@ -116,6 +116,21 @@ class _SharedLoginScreenState extends ConsumerState<SharedLoginScreen> {
   }
 
   void _navigateAfterLogin() {
+    String? redirectParam;
+    try {
+      redirectParam = GoRouterState.of(context).uri.queryParameters['redirect'];
+    } catch (_) {}
+    if (redirectParam == null || redirectParam.isEmpty) {
+      redirectParam = Uri.base.queryParameters['redirect'];
+    }
+    if (redirectParam != null &&
+        redirectParam.startsWith('/') &&
+        !redirectParam.startsWith('//') &&
+        !redirectParam.startsWith('/login')) {
+      context.go(redirectParam);
+      return;
+    }
+
     if (widget.onLoginSuccess != null) {
       widget.onLoginSuccess!();
       return;

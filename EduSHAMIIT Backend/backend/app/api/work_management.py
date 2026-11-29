@@ -95,52 +95,30 @@ async def exec_sql(sql: str, params: tuple = (), fetch: bool = True) -> List[Dic
 
 async def resolve_board_id(board_id: Optional[str], school_id: str) -> Optional[str]:
     """
-    Resolves a UUID string, shorthand identifier ('default', 'academic', 'infra', 'it', 'all')
-    or board name ('Institute Work Board', 'Academic Board', 'IT & Infra Board') to board UUID.
+    Resolves a UUID string (work_boards.id or lookup_values.id), lookup code ('IWB', 'ACB', 'ITB', etc.),
+    shorthand identifier ('default', 'academic', 'infra', 'it'), or board name to work_boards UUID.
     Returns None for 'all', 'none', etc.
     """
     if not board_id or str(board_id).strip().lower() in ("all", "none", "null", "undefined", "*", "all boards", ""):
         return None
+    try:
+        rows = await exec_sql(
+            "SELECT public.fn_resolve_work_board_id(%s::UUID, %s::VARCHAR) AS board_id;",
+            (safe_uuid(school_id), str(board_id).strip()),
+        )
+        if rows and rows[0].get("board_id"):
+            return str(rows[0]["board_id"])
+    except Exception:
+        pass
     clean = safe_uuid(board_id)
     if clean:
-        return clean
-    b_str = str(board_id).strip().lower()
-    if b_str in ("default", "institute", "iwb", "institute work board"):
-        rows = await exec_sql(
-            "SELECT id FROM public.work_boards WHERE (school_id = %s::UUID OR %s::UUID IS NULL) AND (code = 'IWB' OR name ILIKE %s) LIMIT 1;",
-            (school_id, school_id, '%Institute%')
-        )
-        if not rows:
-            rows = await exec_sql("SELECT id FROM public.work_boards WHERE (code = 'IWB' OR name ILIKE %s) LIMIT 1;", ('%Institute%',))
-        if rows:
-            return str(rows[0]["id"])
-    elif b_str in ("academic", "acb", "academic board"):
-        rows = await exec_sql(
-            "SELECT id FROM public.work_boards WHERE (school_id = %s::UUID OR %s::UUID IS NULL) AND (code = 'ACB' OR name ILIKE %s) LIMIT 1;",
-            (school_id, school_id, '%Academic%')
-        )
-        if not rows:
-            rows = await exec_sql("SELECT id FROM public.work_boards WHERE (code = 'ACB' OR name ILIKE %s) LIMIT 1;", ('%Academic%',))
-        if rows:
-            return str(rows[0]["id"])
-    elif b_str in ("it", "infra", "it & infra", "it & infra board", "itb"):
-        rows = await exec_sql(
-            "SELECT id FROM public.work_boards WHERE (school_id = %s::UUID OR %s::UUID IS NULL) AND (code = 'ITB' OR name ILIKE %s OR name ILIKE %s) LIMIT 1;",
-            (school_id, school_id, '%Infra%', '%IT & Infra%')
-        )
-        if not rows:
-            rows = await exec_sql("SELECT id FROM public.work_boards WHERE (code = 'ITB' OR name ILIKE %s OR name ILIKE %s) LIMIT 1;", ('%Infra%', '%IT & Infra%'))
-        if rows:
-            return str(rows[0]["id"])
+        wb = await exec_sql("SELECT id FROM public.work_boards WHERE id = %s::UUID LIMIT 1;", (clean,))
+        if wb:
+            return str(wb[0]["id"])
     rows = await exec_sql(
         "SELECT id FROM public.work_boards WHERE (school_id = %s::UUID OR %s::UUID IS NULL) AND (name ILIKE %s OR code ILIKE %s) LIMIT 1;",
-        (school_id, school_id, f"%{str(board_id).strip()}%", str(board_id).strip())
+        (safe_uuid(school_id), safe_uuid(school_id), f"%{str(board_id).strip()}%", str(board_id).strip()),
     )
-    if not rows:
-        rows = await exec_sql(
-            "SELECT id FROM public.work_boards WHERE (name ILIKE %s OR code ILIKE %s) LIMIT 1;",
-            (f"%{str(board_id).strip()}%", str(board_id).strip())
-        )
     return str(rows[0]["id"]) if rows else None
 
 
@@ -211,8 +189,6 @@ class CreateWorkItemRequest(BaseModel):
     story_points: Optional[float] = 0.0
     assignee_ids: Optional[List[str]] = None
     labels: Optional[List[str]] = None
-    team_id: Optional[str] = None
-    team_name: Optional[str] = None
 
     # Bulk Assignment & Targeting
     assignment_mode: Optional[str] = "INDIVIDUAL"  # INDIVIDUAL, ROLE, CLASS_SECTION
@@ -227,6 +203,10 @@ class CreateWorkItemRequest(BaseModel):
     is_class_wide: Optional[bool] = False
     max_marks: Optional[float] = 0.0
     submission_deadline: Optional[str] = None
+    academic_session: Optional[str] = "2026-27"
+    term_code: Optional[str] = None
+    counts_toward_result: Optional[bool] = True
+    xp_reward: Optional[int] = 0
 
     # Bug specific
     affected_module: Optional[str] = None
@@ -271,6 +251,20 @@ class UpdateWorkItemRequest(BaseModel):
     reason: Optional[str] = None
     assignee_ids: Optional[List[str]] = None
     labels: Optional[List[str]] = None
+    assignment_mode: Optional[str] = None
+    target_role: Optional[str] = None
+    class_id: Optional[str] = None
+    class_name: Optional[str] = None
+    section_id: Optional[str] = None
+    section_name: Optional[str] = None
+    subject_id: Optional[str] = None
+    subject_name: Optional[str] = None
+    is_class_wide: Optional[bool] = None
+    max_marks: Optional[float] = None
+    academic_session: Optional[str] = None
+    term_code: Optional[str] = None
+    counts_toward_result: Optional[bool] = None
+    xp_reward: Optional[int] = None
     team_id: Optional[str] = None
     team_name: Optional[str] = None
 
@@ -592,19 +586,49 @@ async def list_work_boards(
     school_id: Optional[str] = Query(None),
     current_user: Optional[Dict[str, Any]] = Depends(get_current_user)
 ):
-    """List all active Work Boards for the institution."""
+    """List all active Work Boards backed by Lookup Key-Value SSOT ('WORK_BOARD')."""
     sid = safe_uuid(school_id) or (safe_uuid(current_user.get("school_id")) if current_user else None) or "11111111-1111-1111-1111-111111111111"
     try:
         rows = await exec_sql(
             """
-            SELECT id, name, code, description, board_type, is_active, created_at
-            FROM public.work_boards
-            WHERE school_id = %s::UUID AND is_active = TRUE
-            ORDER BY created_at ASC;
+            SELECT
+                COALESCE(wb.id, lv.id) AS id,
+                wb.id AS board_id,
+                lv.id AS lookup_value_id,
+                lv.value_name AS name,
+                lv.value_code AS code,
+                COALESCE(NULLIF(lv.description, ''), wb.description, '') AS description,
+                COALESCE(wb.board_type, 'KANBAN') AS board_type,
+                (lv.status = 'ACTIVE' AND COALESCE(wb.is_active, TRUE)) AS is_active,
+                lv.sort_order,
+                lv.created_at
+            FROM public.lookup_values lv
+            JOIN public.lookup_keys lk ON lk.id = lv.lookup_key_id
+            LEFT JOIN public.work_boards wb
+              ON wb.school_id = lv.school_id
+             AND (UPPER(TRIM(wb.code)) = UPPER(TRIM(lv.value_code))
+                  OR LOWER(TRIM(wb.name)) = LOWER(TRIM(lv.value_name)))
+            WHERE lv.school_id = %s::UUID
+              AND UPPER(lk.key_code) = 'WORK_BOARD'
+              AND lk.deleted_at IS NULL
+              AND lk.status = 'ACTIVE'
+              AND lv.deleted_at IS NULL
+              AND lv.status = 'ACTIVE'
+            ORDER BY lv.sort_order ASC, lv.value_name ASC;
             """,
             (sid,)
         )
-        return {"success": True, "boards": rows}
+        if not rows:
+            rows = await exec_sql(
+                """
+                SELECT id, id AS board_id, NULL::UUID AS lookup_value_id, name, code, description, board_type, is_active, 0 AS sort_order, created_at
+                FROM public.work_boards
+                WHERE school_id = %s::UUID AND is_active = TRUE
+                ORDER BY created_at ASC, name ASC;
+                """,
+                (sid,)
+            )
+        return {"success": True, "source": "lookup_values:WORK_BOARD", "boards": rows}
     except Exception as e:
         logger.error(f"[List Boards Error]: {e}")
         raise HTTPException(status_code=500, detail=str(e))
@@ -788,17 +812,19 @@ async def create_work_item(
     clean_sprint_id = await resolve_sprint_id(payload.sprint_id, sid)
 
     try:
+        is_academic_eval = (payload.work_type or "").strip().upper() in ("HOMEWORK", "ASSIGNMENT")
         assignee_uuids = [uuid.UUID(a) for a in payload.assignee_ids] if payload.assignee_ids else None
         cid = uuid.UUID(payload.class_id) if payload.class_id else None
         secid = uuid.UUID(payload.section_id) if payload.section_id else None
-        subid = uuid.UUID(payload.subject_id) if payload.subject_id else None
-        if not subid and payload.subject_name:
+        subid = uuid.UUID(payload.subject_id) if (is_academic_eval and payload.subject_id) else None
+        if is_academic_eval and not subid and payload.subject_name:
             s_rows = await exec_sql(
                 "SELECT id FROM public.academic_subjects WHERE school_id = %s::UUID AND (LOWER(name) = LOWER(%s) OR UPPER(code) = UPPER(%s)) AND deleted_at IS NULL LIMIT 1;",
                 (sid, payload.subject_name.strip(), payload.subject_name.strip())
             )
             if s_rows:
                 subid = uuid.UUID(str(s_rows[0]["id"]))
+        effective_max_marks = (payload.max_marks or 0.0) if is_academic_eval else 0.0
 
         rows = await exec_sql(
             """
@@ -817,7 +843,7 @@ async def create_work_item(
                 payload.target_role,
                 cid, secid, subid,
                 payload.is_class_wide or (payload.assignment_mode == "CLASS_SECTION"),
-                payload.max_marks
+                effective_max_marks
             )
         )
         res = rows[0]["result"] if rows else {"success": True}
@@ -874,6 +900,53 @@ async def create_work_item(
                 )
                 res["team_id"] = str(t_id) if t_id else None
                 res["team_name"] = t_name
+
+            clean_ay = (payload.academic_session or "").strip() or None
+            clean_counts = (
+                (True if payload.counts_toward_result is None else bool(payload.counts_toward_result))
+                if is_academic_eval
+                else False
+            )
+            clean_xp = max(0, int(payload.xp_reward or 0)) if is_academic_eval else 0
+            if is_academic_eval:
+                upd_fy_rows = await exec_sql(
+                    """
+                    UPDATE public.work_items
+                    SET academic_session = public.fn_ra_resolve_fy_from_dates(start_date, due_date, %s),
+                        term_code = NULL,
+                        counts_toward_result = %s,
+                        xp_reward = %s,
+                        updated_at = NOW()
+                    WHERE id = %s::UUID
+                    RETURNING academic_session;
+                    """,
+                    (clean_ay, clean_counts, clean_xp, safe_uuid(new_id)),
+                    fetch=True,
+                )
+            else:
+                upd_fy_rows = await exec_sql(
+                    """
+                    UPDATE public.work_items
+                    SET academic_session = public.fn_ra_resolve_fy_from_dates(start_date, due_date, %s),
+                        term_code = NULL,
+                        subject_id = NULL,
+                        max_marks = 0.0,
+                        counts_toward_result = FALSE,
+                        xp_reward = 0,
+                        updated_at = NOW()
+                    WHERE id = %s::UUID
+                    RETURNING academic_session;
+                    """,
+                    (clean_ay, safe_uuid(new_id)),
+                    fetch=True,
+                )
+                res["subject_id"] = None
+                res["subject_name"] = None
+                res["max_marks"] = 0.0
+            res["academic_session"] = upd_fy_rows[0]["academic_session"] if upd_fy_rows else (clean_ay or "2026-27")
+            res["term_code"] = None
+            res["counts_toward_result"] = clean_counts
+            res["xp_reward"] = clean_xp
         return res
     except Exception as e:
         logger.error(f"[Create Work Item Error]: {e}", exc_info=True)
@@ -902,6 +975,21 @@ async def update_work_item(
             clean_item_id = str(it_rows[0]["id"])
     try:
         payload_dict = payload.model_dump(exclude_unset=True)
+        effective_work_type = (payload_dict.get("work_type") or "").strip().upper()
+        if not effective_work_type and clean_item_id:
+            wt_rows = await exec_sql(
+                "SELECT work_type FROM public.work_items WHERE id = %s::UUID LIMIT 1;",
+                (clean_item_id,)
+            )
+            if wt_rows and wt_rows[0].get("work_type"):
+                effective_work_type = str(wt_rows[0]["work_type"]).strip().upper()
+        is_academic_eval = effective_work_type in ("HOMEWORK", "ASSIGNMENT")
+        if not is_academic_eval:
+            payload_dict["subject_id"] = None
+            payload_dict["subject_name"] = None
+            payload_dict["max_marks"] = 0.0
+            payload_dict["counts_toward_result"] = False
+            payload_dict["xp_reward"] = 0
         if "board_id" in payload_dict and payload_dict["board_id"]:
             resolved_bid = await resolve_board_id(payload_dict["board_id"], sid)
             if resolved_bid:
@@ -915,8 +1003,28 @@ async def update_work_item(
             "SELECT public.sp_update_work_item_azure(%s::UUID, %s::UUID, %s::UUID, %s::JSONB) AS result;",
             (sid, clean_item_id, uid, payload_json)
         )
+        if not is_academic_eval and clean_item_id:
+            await exec_sql(
+                """
+                UPDATE public.work_items
+                SET subject_id = NULL,
+                    max_marks = 0.0,
+                    counts_toward_result = FALSE,
+                    xp_reward = 0,
+                    updated_at = NOW()
+                WHERE id = %s::UUID;
+                """,
+                (clean_item_id,),
+                fetch=False,
+            )
         if rows and rows[0].get("result"):
             detail = rows[0]["result"]
+            if not is_academic_eval and isinstance(detail, dict):
+                detail["subject_id"] = None
+                detail["subject_name"] = None
+                detail["max_marks"] = 0.0
+                detail["counts_toward_result"] = False
+                detail["xp_reward"] = 0
             if payload.team_id is not None or payload.team_name is not None:
                 t_id = safe_uuid(payload.team_id)
                 t_name = payload.team_name
@@ -1257,6 +1365,49 @@ async def transition_work_item(
             "SELECT public.sp_transition_work_item_status(%s::UUID, %s, %s::UUID, %s) AS result;",
             (item_id, payload.new_status, uid, payload.notes)
         )
+        if (payload.new_status or "").upper() in ("DONE", "COMPLETED", "RESOLVED"):
+            try:
+                from app.services.xp_engine import award_xp_event
+                item_rows = await exec_sql(
+                    """
+                    SELECT school_id, title, assignee_id, work_type, academic_session,
+                           term_code, counts_toward_result, COALESCE(xp_reward, 0) AS xp_reward
+                    FROM public.work_items WHERE id = %s::UUID;
+                    """,
+                    (item_id,),
+                )
+                if item_rows:
+                    wrow = item_rows[0]
+                    xp_amt = int(wrow.get("xp_reward") or 0)
+                    assignee_rows = await exec_sql(
+                        "SELECT user_id FROM public.work_item_assignees WHERE work_item_id = %s::UUID;",
+                        (item_id,),
+                    )
+                    recipients = {str(r["user_id"]) for r in (assignee_rows or []) if r.get("user_id")}
+                    if wrow.get("assignee_id"):
+                        recipients.add(str(wrow["assignee_id"]))
+                    rule_code = (
+                        None if xp_amt > 0
+                        else ("STD_HOMEWORK_ON_TIME" if str(wrow.get("work_type") or "").upper() in ("HOMEWORK", "ASSIGNMENT", "CLASSWORK") else "STF_TASK_RESOLVED")
+                    )
+                    for rid in recipients:
+                        if xp_amt <= 0 and wrow.get("counts_toward_result") is False:
+                            continue
+                        await award_xp_event(
+                            school_id=str(wrow["school_id"]),
+                            recipient_id=rid,
+                            amount=(xp_amt if xp_amt > 0 else None),
+                            source_type="work_item",
+                            source_id=item_id,
+                            description=f"Completed {wrow.get('work_type', 'Work Item')}: {wrow.get('title', 'Work Item')}",
+                            rule_code=rule_code,
+                            academic_year=wrow.get("academic_session") or "2026-27",
+                            term_code=wrow.get("term_code") or "ALL",
+                            idempotency_key=f"work_done:{item_id}:{rid}",
+                            awarded_by=uid,
+                        )
+            except Exception:
+                pass
         return rows[0]["result"] if rows else {"success": True}
     except Exception as e:
         logger.error(f"[Transition Status Error]: {e}")
@@ -3763,6 +3914,39 @@ async def toggle_checklist(
 # ----------------------------------------------------------------------------
 # 8. INTEGRATIONS: USERS & LOOKUPS & ACADEMICS
 # ----------------------------------------------------------------------------
+async def resolve_role_filter_value(role_val: Optional[str], school_id: str) -> Optional[str]:
+    if not role_val or str(role_val).strip().lower() in ("", "all", "all roles", "none", "null"):
+        return None
+    r_low = str(role_val).strip().lower()
+    aliases = {
+        "staff member": "staff",
+        "institution admin": "admin",
+        "super admin": "super_admin",
+        "campus security": "security",
+        "hostel warden": "hostel",
+        "student (parent)": "student",
+        "academic admin": "admin",
+    }
+    if r_low in aliases:
+        return aliases[r_low]
+    try:
+        rows = await exec_sql(
+            """
+            SELECT LOWER(COALESCE(NULLIF(code, ''), name)) AS role_code
+            FROM public.app_roles
+            WHERE (school_id = %s::UUID OR school_id IS NULL)
+              AND (LOWER(TRIM(name)) = %s OR LOWER(TRIM(code)) = %s)
+            LIMIT 1;
+            """,
+            (safe_uuid(school_id), r_low, r_low),
+        )
+        if rows and rows[0].get("role_code"):
+            return rows[0]["role_code"]
+    except Exception:
+        pass
+    return r_low.replace(" ", "_") if " " in r_low else str(role_val).strip()
+
+
 @router.get("/users")
 async def list_assignable_users(
     q: Optional[str] = Query(None),
@@ -3785,7 +3969,7 @@ async def list_assignable_users(
             )
             LIMIT %s;
         """
-        clean_role = role if role and role != "All" else None
+        clean_role = await resolve_role_filter_value(role, sid)
         clean_dept = department if department and department != "All" else None
         clean_q = q.strip() if q and q.strip() else None
         rows = await exec_sql(sql, (sid, clean_role, clean_dept, clean_q, limit or 100))
@@ -3808,7 +3992,7 @@ async def preview_target_assignees(
     try:
         cid = safe_uuid(payload.class_id)
         secid = safe_uuid(payload.section_id)
-        clean_role = payload.target_role if payload.target_role and payload.target_role != "All" else None
+        clean_role = await resolve_role_filter_value(payload.target_role, sid)
         clean_dept = payload.department if payload.department and payload.department != "All" else None
         clean_q = payload.q.strip() if payload.q and payload.q.strip() else None
 
@@ -3909,16 +4093,47 @@ async def get_academic_options(
         if not target_subjects:
             target_subjects = all_subjects
 
+        fy_rows = await exec_sql(
+            """
+            SELECT DISTINCT ON (lv.value_name)
+                   lv.value_name AS code,
+                   lv.value_name AS label,
+                   lv.sort_order
+            FROM public.lookup_keys lk
+            JOIN public.lookup_values lv ON lv.lookup_key_id = lk.id
+            WHERE lk.school_id = %s::UUID AND lk.key_code = 'FINANCIAL_YEAR'
+              AND lk.deleted_at IS NULL AND lv.deleted_at IS NULL AND lv.status = 'ACTIVE'
+            ORDER BY lv.value_name DESC, lv.sort_order ASC;
+            """,
+            (sid,),
+        )
+        term_rows = await exec_sql(
+            """
+            SELECT DISTINCT ON (lv.value_code)
+                   lv.value_code AS code,
+                   lv.value_name AS label,
+                   lv.sort_order
+            FROM public.lookup_keys lk
+            JOIN public.lookup_values lv ON lv.lookup_key_id = lk.id
+            WHERE lk.school_id = %s::UUID AND lk.key_code = 'ASSESSMENT_TERM'
+              AND lk.deleted_at IS NULL AND lv.deleted_at IS NULL AND lv.status = 'ACTIVE'
+            ORDER BY lv.value_code ASC, lv.sort_order ASC;
+            """,
+            (sid,),
+        )
+
         return {
             "success": True,
             "classes": classes,
             "subjects": target_subjects,
             "all_subjects": all_subjects,
-            "class_subjects": class_subjects_map
+            "class_subjects": class_subjects_map,
+            "academic_sessions": fy_rows or [{"code": "2026-27", "label": "2026-27"}, {"code": "2025-26", "label": "2025-26"}],
+            "terms": term_rows or [],
         }
     except Exception as e:
         logger.warning(f"[Academic Options Warning]: {e}")
-        return {"success": True, "classes": [], "subjects": [], "all_subjects": [], "class_subjects": {}}
+        return {"success": True, "classes": [], "subjects": [], "all_subjects": [], "class_subjects": {}, "academic_sessions": [], "terms": []}
 
 
 @router.get("/lookups")
@@ -3926,27 +4141,47 @@ async def get_work_lookups(
     school_id: Optional[str] = Query(None),
     current_user: Optional[Dict[str, Any]] = Depends(get_current_user)
 ):
-    """Retrieve dynamic lookup values for Work Types, Priorities, Statuses, and Categories."""
+    """Retrieve dynamic lookup values for Work Boards, Types, Priorities, Statuses, and Categories."""
     sid = school_id or (current_user.get("school_id") if current_user else None) or "11111111-1111-1111-1111-111111111111"
     try:
         rows = await exec_sql(
             """
-            SELECT k.key_code, lv.value_code, lv.value_name, lv.sort_order
+            SELECT k.key_code, lv.id, lv.value_code, lv.value_name, lv.description, lv.sort_order
             FROM public.lookup_values lv
             JOIN public.lookup_keys k ON k.id = lv.lookup_key_id
             WHERE lv.school_id = %s::UUID
-              AND k.key_code IN ('WORK_ITEM_TYPE', 'WORK_ITEM_PRIORITY', 'WORK_ITEM_STATUS', 'WORK_ITEM_CATEGORY')
+              AND k.key_code IN ('WORK_BOARD', 'WORK_ITEM_TYPE', 'WORK_ITEM_PRIORITY', 'WORK_ITEM_STATUS', 'WORK_ITEM_CATEGORY')
+              AND k.deleted_at IS NULL
+              AND lv.deleted_at IS NULL
               AND lv.status = 'ACTIVE'
-            ORDER BY k.key_code, lv.sort_order ASC;
+            ORDER BY k.key_code, lv.sort_order ASC, lv.value_name ASC;
             """,
             (sid,)
         )
+        wb_rows = await exec_sql(
+            "SELECT id, UPPER(TRIM(code)) AS code, LOWER(TRIM(name)) AS name FROM public.work_boards WHERE school_id = %s::UUID AND is_active = TRUE;",
+            (sid,)
+        )
+        wb_by_code = {r["code"]: str(r["id"]) for r in wb_rows}
+        wb_by_name = {r["name"]: str(r["id"]) for r in wb_rows}
+
         grouped = {}
         for r in rows:
             kc = r["key_code"]
             if kc not in grouped:
                 grouped[kc] = []
-            grouped[kc].append({"code": r["value_code"], "name": r["value_name"]})
+            item = {
+                "id": str(r["id"]),
+                "code": r["value_code"],
+                "name": r["value_name"],
+                "description": r.get("description") or "",
+                "sort_order": r.get("sort_order") or 0,
+            }
+            if kc == "WORK_BOARD":
+                c_up = str(r["value_code"] or "").strip().upper()
+                n_lo = str(r["value_name"] or "").strip().lower()
+                item["board_id"] = wb_by_code.get(c_up) or wb_by_name.get(n_lo) or str(r["id"])
+            grouped[kc].append(item)
 
         return {"success": True, "lookups": grouped}
     except Exception as e:

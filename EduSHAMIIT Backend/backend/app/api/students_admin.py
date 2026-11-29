@@ -518,7 +518,7 @@ async def list_exams(
     school_id=Depends(require_school_id),
 ):
     sb = get_supabase()
-    query = sb.table("exams").select("*, subjects(name, class, icon)").eq("school_id", school_id)
+    query = sb.table("exams").select("*").eq("school_id", school_id)
     if exam_type:
         query = query.eq("exam_type", exam_type)
     exams = (await query.order("start_time", ascending=False).aexecute()).data

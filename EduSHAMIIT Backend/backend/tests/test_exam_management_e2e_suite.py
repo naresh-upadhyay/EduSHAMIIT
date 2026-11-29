@@ -9,7 +9,10 @@ Validates all features and edge cases implemented:
 6. Dual UUID Resolution in Proctoring / Invigilator Actions (rpc_execute_invigilator_action)
 7. Question Bank Export Template (CSV format and headers)
 """
-import pytest
+try:
+    import pytest
+except ImportError:
+    pytest = None
 import uuid
 import json
 import csv
@@ -420,6 +423,170 @@ def test_question_bank_export_template():
     expected_cols = ["subject", "question_text", "question_type", "options", "correct_answer", "difficulty", "marks", "chapter"]
     for col in expected_cols:
         assert col in headers, f"Missing column {col} in CSV export"
+
+
+# ============================================================================
+# 8. DEEP RESULTS & ASSESSMENT INTEGRATION, CASCADING & XP-ONLY EXAM MODE
+# ============================================================================
+
+def test_unified_lookups_and_date_sheet_removed():
+    """Verify Exams Management categories match RA Settings (minus Assignment/Classwork) and Date Sheet endpoints are removed."""
+    lookup_resp = client.get("/api/exams/lookups/exam-management", headers=HEADERS_ADMIN)
+    assert lookup_resp.status_code == 200
+    data = lookup_resp.json()["data"]
+
+    cat_names = {str(c.get("name", "")).strip().lower() for c in data.get("exam_categories", [])}
+    assert "practical" in cat_names
+    assert "mid term" in cat_names
+    assert "assignment" not in cat_names, "Work-assignment-only type must be excluded from Exam Categories"
+    assert "classwork" not in cat_names, "Work-assignment-only type must be excluded from Exam Categories"
+    assert len(data.get("terms", [])) >= 1
+    assert len(data.get("academic_sessions", [])) >= 1
+    assert len(data.get("subject_offerings", [])) >= 1
+
+    # Date Sheet endpoints should no longer exist
+    sched_get = client.get(f"/api/exams/{uuid.uuid4()}/schedules", headers=HEADERS_ADMIN)
+    assert sched_get.status_code in (404, 405)
+
+
+def test_exam_cascading_sync_to_ra_and_xp_only_mode():
+    """
+    Verify:
+    1. Practical Exam with optional NULL term & academic_session='2025-26' auto-syncs into Results & Assessment under PRACTICAL + 2025-26.
+    2. XP-Only Student Improvement Exam is excluded from RA evaluation/results and awards XP on completion.
+    """
+    conn = get_db_connection()
+    academic_exam_id = None
+    xp_exam_id = None
+    test_student_id = "00000000-0000-0000-0000-000000000001"
+    try:
+        # 1. Create Academic Practical Exam (Optional Term = None, Subject = Science)
+        create_acad = client.post(
+            "/api/exams/create",
+            json={
+                "title": f"E2E Practical Sync {uuid.uuid4().hex[:6]}",
+                "exam_category": "Practical",
+                "academic_session": "2025-26",
+                "term_code": None,
+                "exam_mode": "offline",
+                "subject": "Science",
+                "subject_name": "Science",
+                "target_classes": ["Class 10"],
+                "applicable_sections": ["A"],
+                "counts_toward_result": True,
+                "xp_reward": 0,
+                "total_marks": 50,
+                "passing_marks": 20,
+                "status": "scheduled",
+            },
+            headers=HEADERS_ADMIN,
+        )
+        assert create_acad.status_code == 200, create_acad.text
+        academic_exam_id = create_acad.json()["data"]["id"]
+
+        # Verify Grid returns subject, section, counts_toward_result & matches type=Practical
+        grid_resp = client.get("/api/exams?type=Practical", headers=HEADERS_ADMIN)
+        assert grid_resp.status_code == 200
+        matched_grid = [e for e in grid_resp.json()["data"]["exams"] if e["id"] == academic_exam_id]
+        assert len(matched_grid) == 1
+        assert matched_grid[0]["subject"] == "Science"
+        assert matched_grid[0]["section"] == "A"
+        assert matched_grid[0]["counts_toward_result"] is True
+
+        # Verify Postgres trigger immediately synced it into ra_assessments (under PRACTICAL + 2025-26)
+        ra_list = client.get(
+            f"/api/v1/results-assessment/assessments?exam_id={academic_exam_id}&academic_year=2025-26&term_code=ALL&assessment_type_code=PRACTICAL",
+            headers=HEADERS_ADMIN,
+        )
+        assert ra_list.status_code == 200, ra_list.text
+        ra_items = ra_list.json()["data"]["items"]
+        assert len(ra_items) == 1
+        assert ra_items[0]["subject_name"] == "Science"
+        assert ra_items[0]["class_name"] == "Class 10"
+        assert ra_items[0]["assessment_type_code"] == "PRACTICAL"
+
+        # Verify results endpoint accepts exam_id deep-link filter cleanly
+        ra_results = client.get(
+            f"/api/v1/results-assessment/results?exam_id={academic_exam_id}&academic_year=2025-26&term_code=ALL",
+            headers=HEADERS_ADMIN,
+        )
+        assert ra_results.status_code == 200
+
+        # 2. Create Student Improvement (XP-Only) Exam
+        create_xp = client.post(
+            "/api/exams/create",
+            json={
+                "title": f"E2E Skill XP Exam {uuid.uuid4().hex[:6]}",
+                "exam_category": "Mock Test",
+                "academic_session": "2026-27",
+                "counts_toward_result": False,
+                "xp_reward": 75,
+                "subject": "Mathematics",
+                "subject_name": "Mathematics",
+                "target_classes": ["Class 10"],
+                "applicable_sections": ["A"],
+                "total_marks": 50,
+                "passing_marks": 20,
+                "status": "scheduled",
+            },
+            headers=HEADERS_ADMIN,
+        )
+        assert create_xp.status_code == 200, create_xp.text
+        xp_exam_id = create_xp.json()["data"]["id"]
+
+        # Must NOT be synced to RA Evaluation / Results
+        ra_xp_chk = client.get(
+            f"/api/v1/results-assessment/assessments?exam_id={xp_exam_id}&academic_year=2026-27&term_code=ALL",
+            headers=HEADERS_ADMIN,
+        )
+        assert ra_xp_chk.status_code == 200
+        assert ra_xp_chk.json()["data"]["total_count"] == 0
+
+        # Completing marks entry for a student awards +75 XP cleanly
+        with conn.cursor() as cur:
+            cur.execute("SELECT xp_points FROM public.profiles WHERE id = %s::UUID;", (test_student_id,))
+            row_before = cur.fetchone()
+        if row_before is not None:
+            xp_before = int(row_before[0] or 0)
+            marks_res = client.post(
+                f"/api/exams/{xp_exam_id}/marks",
+                json={
+                    "entries": [
+                        {
+                            "student_id": test_student_id,
+                            "student_name": "Test Student",
+                            "marks_obtained": 40,
+                            "max_marks": 50,
+                            "attendance_status": "present",
+                        }
+                    ]
+                },
+                headers=HEADERS_ADMIN,
+            )
+            assert marks_res.status_code == 200, marks_res.text
+            with conn.cursor() as cur:
+                cur.execute(
+                    "SELECT amount, source_type FROM public.xp_transactions WHERE source_id = %s::UUID AND student_id = %s::UUID;",
+                    (xp_exam_id, test_student_id),
+                )
+                tx_rows = cur.fetchall()
+                assert len(tx_rows) >= 1, "Expected XP transaction for Student Improvement exam completion"
+                assert tx_rows[0][0] == 75
+                assert tx_rows[0][1] == "IMPROVEMENT_EXAM"
+                # Restore xp_points cleanly after verification
+                cur.execute("UPDATE public.profiles SET xp_points = %s WHERE id = %s::UUID;", (xp_before, test_student_id))
+    finally:
+        with conn.cursor() as cur:
+            if xp_exam_id:
+                cur.execute("DELETE FROM public.xp_transactions WHERE source_id = %s::UUID;", (xp_exam_id,))
+                cur.execute("DELETE FROM public.exam_marks_entries WHERE exam_id = %s::UUID;", (xp_exam_id,))
+                cur.execute("DELETE FROM public.exams WHERE id = %s::UUID;", (xp_exam_id,))
+            if academic_exam_id:
+                cur.execute("DELETE FROM public.ra_assessments WHERE exam_id = %s::UUID;", (academic_exam_id,))
+                cur.execute("DELETE FROM public.exam_activity_logs WHERE exam_id = %s::UUID;", (academic_exam_id,))
+                cur.execute("DELETE FROM public.exams WHERE id = %s::UUID;", (academic_exam_id,))
+        conn.commit()
+        conn.close()
 
 
 if __name__ == "__main__":

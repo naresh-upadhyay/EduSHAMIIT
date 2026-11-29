@@ -9,7 +9,7 @@ class LiveClassApiService {
 
   Future<JoinConductDashboardData> fetchJoinConductDashboard() async {
     try {
-      final res = await _apiService.get('/live-classes/dashboard/join-conduct');
+      final res = await _apiService.get('/live-classes/dashboard/join-conduct', useCache: false);
       if (res['data'] != null) {
         return JoinConductDashboardData.fromJson(res['data']);
       }
@@ -79,7 +79,7 @@ class LiveClassApiService {
       final endpoint = sessionId != null
           ? '/live-classes/dashboard/attendance?session_id=$sessionId'
           : '/live-classes/dashboard/attendance';
-      final res = await _apiService.get(endpoint);
+      final res = await _apiService.get(endpoint, useCache: false);
       if (res['data'] != null) {
         return AttendanceDashboardData.fromJson(res['data']);
       }
@@ -474,7 +474,10 @@ class LiveClassApiService {
 
   Future<MyClassesDashboardData> fetchMyClassesDashboard(String dateFilter) async {
     try {
-      final res = await _apiService.get('/live-classes/my-classes/dashboard?date_filter=${Uri.encodeComponent(dateFilter)}');
+      final res = await _apiService.get(
+        '/live-classes/my-classes/dashboard?date_filter=${Uri.encodeComponent(dateFilter)}',
+        useCache: false,
+      );
       if (res['data'] != null) {
         return MyClassesDashboardData.fromJson(res['data']);
       }
@@ -576,7 +579,10 @@ class LiveClassApiService {
         params.add('sort_order=${Uri.encodeComponent(sortOrder)}');
       }
 
-      final res = await _apiService.get('/live-classes/my-classes?${params.join('&')}');
+      final res = await _apiService.get(
+        '/live-classes/my-classes?${params.join('&')}',
+        useCache: false,
+      );
       final data = res['data'] ?? {};
       final items = (data['items'] as List?)
               ?.map((e) => MyClassItem.fromJson(e))
@@ -606,7 +612,7 @@ class LiveClassApiService {
 
   Future<MyClassDetails?> fetchSessionDetails(String sessionId) async {
     try {
-      final res = await _apiService.get('/live-classes/sessions/$sessionId/details');
+      final res = await _apiService.get('/live-classes/sessions/$sessionId/details', useCache: false);
       if (res['data'] != null) {
         return MyClassDetails.fromJson(res['data']);
       }
@@ -714,7 +720,7 @@ class LiveClassApiService {
 
   Future<List<RecentMeetingCodeItem>> fetchRecentMeetingCodes() async {
     try {
-      final res = await _apiService.get('/live-classes/recent-codes');
+      final res = await _apiService.get('/live-classes/recent-codes', useCache: false);
       final data = res['data'] ?? res;
       final rawList = (data['items'] as List?) ?? [];
       return rawList.map((x) => RecentMeetingCodeItem.fromJson(x)).toList();
@@ -872,7 +878,7 @@ class LiveClassApiService {
       final endpoint = (sessionId != null && sessionId.isNotEmpty)
           ? '/live-classes/conduct?session_id=${Uri.encodeComponent(sessionId)}'
           : '/live-classes/conduct';
-      final res = await _apiService.get(endpoint);
+      final res = await _apiService.get(endpoint, useCache: false);
       final data = res['data'] ?? res;
       if (data != null && data is Map<String, dynamic>) {
         return ConductClassSessionData.fromJson(data);

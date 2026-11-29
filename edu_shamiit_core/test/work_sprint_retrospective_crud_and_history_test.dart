@@ -1,11 +1,8 @@
-import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:edu_shamiit_core/screens/work_management/models/work_models.dart';
 import 'package:edu_shamiit_core/screens/work_management/providers/work_management_provider.dart';
 import 'package:edu_shamiit_core/screens/work_management/services/work_api_service.dart';
-import 'package:edu_shamiit_core/providers/auth_provider.dart';
-import 'package:edu_shamiit_core/providers/role_provider.dart';
 
 class MockWorkApiService extends WorkApiService {
   final List<Map<String, dynamic>> actionItemUpdates = [];

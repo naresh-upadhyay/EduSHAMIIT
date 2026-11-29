@@ -591,7 +591,7 @@ void main() {
         imageUrl: 'https://old.url/image.jpg',
       );
 
-      final notifier = CampusNotifierFake(CampusState(
+      final notifier = CampusNotifierFake(const CampusState(
         buildings: [initialBuilding],
         selectedBuilding: initialBuilding,
       ));

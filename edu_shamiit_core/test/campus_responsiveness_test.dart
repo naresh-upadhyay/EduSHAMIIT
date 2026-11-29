@@ -1,9 +1,14 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:edu_shamiit_core/widgets/dropdowns/app_searchable_dropdown.dart';
 import 'package:edu_shamiit_core/screens/campus/widgets/campus_header_bar.dart';
 import 'package:edu_shamiit_core/screens/campus/widgets/campus_kpi_cards.dart';
 import 'package:edu_shamiit_core/screens/campus/widgets/campus_tabs_bar.dart';
 import 'package:edu_shamiit_core/screens/campus/widgets/buildings/building_center_panel.dart';
+import 'package:edu_shamiit_core/screens/campus/widgets/facilities/facilities_tab_view.dart';
+import 'package:edu_shamiit_core/screens/campus/widgets/safety_compliance/safety_compliance_center_panel.dart';
+import 'package:edu_shamiit_core/screens/campus/widgets/reports/campus_reports_tab_view.dart';
 import 'package:edu_shamiit_core/screens/campus/widgets/dialogs/room_equipment_dialog.dart';
 import 'package:edu_shamiit_core/screens/campus/widgets/dialogs/add_edit_room_dialog.dart';
 import 'package:edu_shamiit_core/screens/campus/widgets/dialogs/add_edit_building_dialog.dart';
@@ -249,5 +254,95 @@ void main() {
         expect(tester.takeException(), isNull);
       }
     });
+
+    testWidgets(
+      'Filter dropdowns in Facilities, Safety & Compliance, and Reports remain compact across Mobile, Tablet, and Desktop',
+      (tester) async {
+        final viewports = <String, Size>{
+          'Mobile': const Size(360, 800),
+          'Tablet': const Size(768, 1024),
+          'Desktop': const Size(1280, 800),
+        };
+        addTearDown(() => tester.binding.setSurfaceSize(null));
+
+        for (final entry in viewports.entries) {
+          final isDesktop = entry.key == 'Desktop';
+          await tester.binding.setSurfaceSize(entry.value);
+
+          // 1. FacilitiesTabView
+          await tester.pumpWidget(
+            const ProviderScope(
+              child: MaterialApp(
+                home: Scaffold(body: FacilitiesTabView()),
+              ),
+            ),
+          );
+          await tester.pump();
+          expect(tester.takeException(), isNull, reason: '${entry.key} FacilitiesTabView overflow');
+          if (isDesktop) {
+            final dropdowns = find.byWidgetPredicate((w) => w is AppSearchableDropdown);
+            expect(dropdowns, findsAtLeastNWidgets(2));
+            for (var i = 0; i < dropdowns.evaluate().length; i++) {
+              expect(
+                tester.getSize(dropdowns.at(i)).width,
+                lessThan(260),
+                reason: 'Facilities dropdown $i must stay compact on desktop',
+              );
+            }
+          }
+
+          // 2. SafetyComplianceCenterPanel
+          await tester.pumpWidget(
+            ProviderScope(
+              child: MaterialApp(
+                home: Scaffold(
+                  body: SafetyComplianceCenterPanel(
+                    onOpenLogInspection: () {},
+                    onOpenReportIncident: () {},
+                    onOpenAddCertificate: () {},
+                    onOpenScheduleDrill: () {},
+                  ),
+                ),
+              ),
+            ),
+          );
+          await tester.pump();
+          expect(tester.takeException(), isNull, reason: '${entry.key} SafetyComplianceCenterPanel overflow');
+          if (isDesktop) {
+            final dropdowns = find.byWidgetPredicate((w) => w is AppSearchableDropdown);
+            expect(dropdowns, findsAtLeastNWidgets(1));
+            for (var i = 0; i < dropdowns.evaluate().length; i++) {
+              expect(
+                tester.getSize(dropdowns.at(i)).width,
+                lessThan(260),
+                reason: 'Safety dropdown $i must stay compact on desktop',
+              );
+            }
+          }
+
+          // 3. CampusReportsTabView
+          await tester.pumpWidget(
+            const ProviderScope(
+              child: MaterialApp(
+                home: Scaffold(body: CampusReportsTabView()),
+              ),
+            ),
+          );
+          await tester.pump();
+          expect(tester.takeException(), isNull, reason: '${entry.key} CampusReportsTabView overflow');
+          if (isDesktop) {
+            final dropdowns = find.byWidgetPredicate((w) => w is AppSearchableDropdown);
+            expect(dropdowns, findsAtLeastNWidgets(2));
+            for (var i = 0; i < dropdowns.evaluate().length; i++) {
+              expect(
+                tester.getSize(dropdowns.at(i)).width,
+                lessThan(260),
+                reason: 'Reports dropdown $i must stay compact on desktop',
+              );
+            }
+          }
+        }
+      },
+    );
   });
 }

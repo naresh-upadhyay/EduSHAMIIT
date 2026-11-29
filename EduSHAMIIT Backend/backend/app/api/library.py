@@ -26,7 +26,7 @@ from psycopg2.extras import RealDictCursor
 
 
 from app.config import settings
-from app.middleware.auth import get_current_user, require_school_id
+from app.middleware.auth import get_current_user, require_bulk_admin, require_school_id
 
 logger = logging.getLogger(__name__)
 router = APIRouter()
@@ -842,14 +842,14 @@ async def export_books(
     """
     rows = await exec_sql(sql, tuple(params))
 
-    output = io.StringIO()
-    writer = csv.writer(output)
-    writer.writerow([
+    from app.services.bulk_spreadsheet import build_csv_bytes, build_xlsx_bytes
+
+    headers = [
         "Title", "Subtitle", "Author", "Publisher", "Category", "ISBN-13", "ISBN-10",
         "Total Copies", "Available Copies", "Issued Copies", "Rack", "Shelf", "Year", "Price", "Status"
-    ])
-    for r in rows:
-        writer.writerow([
+    ]
+    export_rows = [
+        [
             r.get("title", ""),
             r.get("subtitle", ""),
             r.get("author", ""),
@@ -865,13 +865,24 @@ async def export_books(
             r.get("publication_year", ""),
             r.get("purchase_price", ""),
             r.get("status", "")
-        ])
+        ]
+        for r in rows
+    ]
 
-    csv_data = output.getvalue()
+    stamp = datetime.now().strftime('%Y%m%d_%H%M%S')
+    if format.lower() in ("excel", "xlsx"):
+        xlsx_bytes = build_xlsx_bytes([{"name": "Library_Books", "headers": headers, "rows": export_rows}])
+        return StreamingResponse(
+            iter([xlsx_bytes]),
+            media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+            headers={"Content-Disposition": f"attachment; filename=library_books_{stamp}.xlsx"}
+        )
+
+    csv_bytes = build_csv_bytes(headers, export_rows)
     return Response(
-        content=csv_data,
-        media_type="text/csv",
-        headers={"Content-Disposition": f"attachment; filename=library_books_{datetime.now().strftime('%Y%m%d_%H%M%S')}.csv"}
+        content=csv_bytes,
+        media_type="text/csv; charset=utf-8",
+        headers={"Content-Disposition": f"attachment; filename=library_books_{stamp}.csv"}
     )
 
 
@@ -1501,6 +1512,21 @@ async def record_digital_progress(
         payload.session_seconds or 0, payload.is_completed or False
     ))
     progress = res[0]["progress"] if (res and res[0].get("progress")) else {}
+    if payload.is_completed and user_id:
+        try:
+            from app.services.xp_engine import award_xp_event
+            await award_xp_event(
+                school_id=school_id,
+                recipient_id=str(user_id),
+                amount=None,
+                source_type="library_reading",
+                source_id=book_id,
+                description=f"Completed digital reading ({payload.media_type})",
+                rule_code="STU_LIBRARY_RETURN",
+                idempotency_key=f"lib_read:{book_id}:{user_id}",
+            )
+        except Exception:
+            pass
     return {
         "success": True,
         "data": _serialize_datetime(progress)
@@ -2478,7 +2504,7 @@ async def bulk_book_operations(
 async def import_books(
     payload: ImportBooksRequest,
     school_id: str = Depends(require_school_id),
-    current_user: dict = Depends(get_current_user)
+    current_user: dict = Depends(require_bulk_admin)
 ):
     """Import books from structured row payload with validation, duplicate detection, and preview/commit."""
     rows = payload.rows
@@ -2504,18 +2530,27 @@ async def import_books(
         if r.get("isbn"):
             existing_isbns.add(r["isbn"].strip())
 
+    from app.services.bulk_spreadsheet import safe_float, safe_int
+
     for idx, row in enumerate(rows, 1):
-        title = (row.get("title") or row.get("Title") or "").strip()
-        author = (row.get("author") or row.get("Author") or "").strip()
-        isbn13 = (row.get("isbn13") or row.get("ISBN") or row.get("isbn") or "").strip()
-        category = (row.get("category") or row.get("Category") or "General").strip()
-        copies_count = int(row.get("copies") or row.get("Copies") or 1)
+        title = str(row.get("title") or row.get("Title") or "").strip()
+        author = str(row.get("author") or row.get("Author") or "").strip()
+        isbn13 = str(row.get("isbn13") or row.get("ISBN13") or row.get("ISBN") or row.get("isbn") or "").strip()
+        category = str(row.get("category") or row.get("Category") or "General").strip()
+        copies_count = safe_int(row.get("copies") or row.get("Copies") or row.get("copies_count"), 1)
+        pub_year = safe_int(row.get("year") or row.get("Year") or row.get("publication_year"), 2026)
+        pages_val = safe_int(row.get("pages") or row.get("Pages"))
+        price_val = safe_float(row.get("price") or row.get("Price") or row.get("purchase_price"), 0.0)
 
         errors = []
         if not title:
             errors.append("Title is required")
         if not author:
             errors.append("Author is required")
+        if copies_count is None or copies_count < 1:
+            errors.append("Copies must be a positive integer >= 1")
+        if price_val is None or price_val < 0:
+            errors.append("Price cannot be negative")
 
         if errors:
             invalid_records.append({
@@ -2545,12 +2580,12 @@ async def import_books(
             "isbn13": isbn13,
             "isbn10": row.get("isbn10") or row.get("ISBN10"),
             "category_name": category,
-            "publication_year": int(row.get("year") or row.get("publication_year") or 2026),
-            "pages": int(row.get("pages") or 0) or None,
-            "rack_location": row.get("rack") or row.get("Rack") or "Rack 1",
-            "shelf_location": row.get("shelf") or row.get("Shelf") or "Shelf 1",
-            "purchase_price": float(row.get("price") or row.get("Price") or 0.00),
-            "supplier": row.get("supplier") or row.get("Supplier") or "Imported",
+            "publication_year": pub_year,
+            "pages": pages_val,
+            "rack_location": str(row.get("rack") or row.get("Rack") or "Rack 1").strip(),
+            "shelf_location": str(row.get("shelf") or row.get("Shelf") or "Shelf 1").strip(),
+            "purchase_price": price_val,
+            "supplier": str(row.get("supplier") or row.get("Supplier") or "Imported").strip(),
             "copies_count": copies_count
         })
 
@@ -3247,7 +3282,7 @@ async def export_members_csv(
 async def import_members_csv(
     payload: MemberImportRequest,
     school_id: str = Depends(require_school_id),
-    current_user: Dict[str, Any] = Depends(get_current_user),
+    current_user: Dict[str, Any] = Depends(require_bulk_admin),
 ):
     """Import and link existing profiles to library members safely with validation preview."""
     user_id = current_user.get("id")

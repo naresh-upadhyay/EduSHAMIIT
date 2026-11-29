@@ -50,25 +50,31 @@ class _HostelLeaveDetailDrawerState extends ConsumerState<HostelLeaveDetailDrawe
     final screenWidth = MediaQuery.of(context).size.width;
     final drawerWidth = screenWidth > 500 ? 460.0 : (screenWidth * 0.95).clamp(300.0, 460.0);
 
-    return Container(
-      width: drawerWidth,
-      decoration: BoxDecoration(
-        color: isDark ? const Color(0xFF1E293B) : Colors.white,
-        border: Border(
-          left: BorderSide(
-            color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0),
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final resolvedWidth = constraints.maxWidth.isFinite ? constraints.maxWidth : drawerWidth;
+        final resolvedRadius = BorderRadius.circular(12);
+
+        return Container(
+          width: resolvedWidth,
+          decoration: BoxDecoration(
+            color: isDark ? const Color(0xFF1E293B) : Colors.white,
+            borderRadius: resolvedRadius,
+            border: Border.all(
+              color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0),
+            ),
+            boxShadow: [
+              BoxShadow(
+                color: Colors.black.withValues(alpha: isDark ? 0.3 : 0.06),
+                blurRadius: 16,
+                offset: const Offset(-4, 0),
+              ),
+            ],
           ),
-        ),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.06),
-            blurRadius: 12,
-            offset: const Offset(-4, 0),
-          ),
-        ],
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
+          child: ClipRRect(
+            borderRadius: resolvedRadius,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           // 1. Header (Student avatar, name, request number, status, close button)
           Container(
@@ -239,7 +245,10 @@ class _HostelLeaveDetailDrawerState extends ConsumerState<HostelLeaveDetailDrawe
           // 4. Action Footer Bar
           _buildActionFooter(req, notifier, isDark),
         ],
-      ),
+            ),
+          ),
+        );
+      },
     );
   }
 

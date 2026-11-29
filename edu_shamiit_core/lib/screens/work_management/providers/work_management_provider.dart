@@ -1,4 +1,5 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../../../services/lookup_event_bus.dart';
 import '../models/work_models.dart';
 import '../services/work_api_service.dart';
 import '../utils/work_sprint_date_helper.dart';
@@ -6,6 +7,39 @@ import '../utils/work_filter_helper.dart';
 
 // API Service Provider
 final workApiServiceProvider = Provider<WorkApiService>((ref) => WorkApiService.instance);
+
+// Dynamic Lookup-Backed Boards Provider ('WORK_BOARD')
+class WorkBoardsNotifier extends StateNotifier<List<WorkBoardModel>> {
+  final WorkApiService _api;
+  late final void Function() _busListener;
+
+  WorkBoardsNotifier(this._api) : super(const []) {
+    _busListener = () {
+      loadBoards(forceRefresh: true);
+    };
+    LookupEventBus.instance.addListener(_busListener);
+    loadBoards();
+  }
+
+  Future<void> loadBoards({bool forceRefresh = false}) async {
+    try {
+      final boards = await WorkFilterHelper.fetchBoards(_api, forceRefresh: forceRefresh);
+      if (mounted && boards.isNotEmpty) {
+        state = boards;
+      }
+    } catch (_) {}
+  }
+
+  @override
+  void dispose() {
+    LookupEventBus.instance.removeListener(_busListener);
+    super.dispose();
+  }
+}
+
+final workBoardsProvider = StateNotifierProvider<WorkBoardsNotifier, List<WorkBoardModel>>((ref) {
+  return WorkBoardsNotifier(ref.read(workApiServiceProvider));
+});
 
 // ==========================================
 // 1. BOARD TAB STATE & NOTIFIER
@@ -40,7 +74,7 @@ class WorkBoardNotifier extends StateNotifier<WorkBoardState> {
 
   String _lastBoardId = 'all';
   String? _lastSprintId;
-  String _lastView = 'Task & Story';
+  String _lastView = 'All';
   String _lastGroupBy = 'Status';
   String? _lastSearch;
 
@@ -280,6 +314,7 @@ class WorkListState {
   final String status;
   final String? assigneeId;
   final String? boardId;
+  final String? sprintId;
   final String sortCol;
   final String sortDir;
 
@@ -295,6 +330,7 @@ class WorkListState {
     this.status = 'All',
     this.assigneeId,
     this.boardId,
+    this.sprintId,
     this.sortCol = 'created_at',
     this.sortDir = 'DESC',
   });
@@ -311,9 +347,11 @@ class WorkListState {
     String? status,
     String? assigneeId,
     String? boardId,
+    String? sprintId,
     String? sortCol,
     String? sortDir,
     bool clearBoard = false,
+    bool clearSprint = false,
     bool clearAssignee = false,
   }) {
     return WorkListState(
@@ -328,6 +366,7 @@ class WorkListState {
       status: status ?? this.status,
       assigneeId: clearAssignee ? null : (assigneeId ?? this.assigneeId),
       boardId: clearBoard ? null : (boardId ?? this.boardId),
+      sprintId: clearSprint ? null : (sprintId ?? this.sprintId),
       sortCol: sortCol ?? this.sortCol,
       sortDir: sortDir ?? this.sortDir,
     );
@@ -345,12 +384,14 @@ class WorkListNotifier extends StateNotifier<WorkListState> {
     loadPagedItems(forceRefresh: true);
   }
 
-  Future<void> loadPagedItems({String? boardId, bool forceRefresh = false}) async {
+  Future<void> loadPagedItems({String? boardId, String? sprintId, bool forceRefresh = false}) async {
     final effectiveBoardId = boardId ?? state.boardId;
-    state = state.copyWith(isLoading: true, boardId: effectiveBoardId);
+    final effectiveSprintId = sprintId ?? state.sprintId;
+    state = state.copyWith(isLoading: true, boardId: effectiveBoardId, sprintId: effectiveSprintId);
     try {
       final res = await _api.getItemsPaged(
         boardId: effectiveBoardId,
+        sprintId: effectiveSprintId,
         type: state.workType,
         status: state.status,
         assigneeId: state.assigneeId,
@@ -385,7 +426,9 @@ class WorkListNotifier extends StateNotifier<WorkListState> {
     String? status,
     String? assigneeId,
     String? boardId,
+    String? sprintId,
     bool clearBoard = false,
+    bool clearSprint = false,
     bool clearAssignee = false,
   }) {
     state = state.copyWith(
@@ -393,11 +436,17 @@ class WorkListNotifier extends StateNotifier<WorkListState> {
       status: status ?? (status == null && clearBoard ? 'All' : state.status),
       assigneeId: assigneeId,
       boardId: clearBoard ? null : (boardId ?? state.boardId),
+      sprintId: clearSprint ? null : (sprintId ?? state.sprintId),
       clearBoard: clearBoard,
+      clearSprint: clearSprint,
       clearAssignee: clearAssignee,
       page: 1,
     );
-    loadPagedItems(boardId: clearBoard ? null : (boardId ?? state.boardId), forceRefresh: true);
+    loadPagedItems(
+      boardId: clearBoard ? null : (boardId ?? state.boardId),
+      sprintId: clearSprint ? null : (sprintId ?? state.sprintId),
+      forceRefresh: true,
+    );
   }
 
   void setPage(int newPage, {int? pageSize}) {

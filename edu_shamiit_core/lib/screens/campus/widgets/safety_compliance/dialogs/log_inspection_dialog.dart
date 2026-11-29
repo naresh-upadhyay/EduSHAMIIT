@@ -691,8 +691,9 @@ class _LogInspectionDialogState extends ConsumerState<LogInspectionDialog> {
         'Fire Marshal',
         'External Auditor'
       ].contains(_inspectorRoleController.text);
-      if (existsInRoles || existsInDefaults)
+      if (existsInRoles || existsInDefaults) {
         return _inspectorRoleController.text;
+      }
     }
     return 'Safety Officer';
   }

@@ -151,7 +151,7 @@ void main() {
           id: 'dev-1', deviceName: 'D1', deviceCode: 'C1');
       const dev2 = LiveControlDeviceItem(
           id: 'dev-2', deviceName: 'D2', deviceCode: 'C2');
-      final initial = DeviceManagementState(
+      const initial = DeviceManagementState(
         liveControlDevices: [dev1, dev2],
         liveControlTotal: 2,
         liveControlTotalPages: 1,

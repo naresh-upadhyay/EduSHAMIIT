@@ -76,7 +76,7 @@ void main() {
             code: 'GF',
             name: 'Ground Floor',
             deviceCount: 3,
-            children: const [
+            children: [
               LocationTreeNode(
                 id: 'CR-1',
                 code: 'CR-1',

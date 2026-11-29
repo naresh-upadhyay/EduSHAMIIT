@@ -2115,6 +2115,7 @@ class _CreateEditBookingDialogState extends ConsumerState<CreateEditBookingDialo
                 label: '3. Select Room / Space (Capacity) *',
                 color: textSecondary,
                 child: AppSearchableDropdownFormField<String>.fromMenuItems(
+                  key: ValueKey('room_select_${_selectedBuildingId ?? "all"}_${_selectedFloorId ?? "all"}'),
                   value: filteredRooms.any((r) => r.id == _selectedRoomId) ? _selectedRoomId : null,
                   isExpanded: true,
                   dropdownColor: isDark ? const Color(0xFF1E293B) : Colors.white,
@@ -3434,7 +3435,7 @@ class _CreateEditBookingDialogState extends ConsumerState<CreateEditBookingDialo
   InputDecoration _inputDecoration(String hint, bool isDark, Color fill, Color border) {
     return InputDecoration(
       hintText: hint,
-      hintStyle: TextStyle(fontSize: 12, color: isDark ? const Color(0xFF64748B) : const Color(0xFF94A3B8)),
+      hintStyle: TextStyle(fontSize: 12, color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B)),
       filled: true,
       fillColor: fill,
       isDense: true,

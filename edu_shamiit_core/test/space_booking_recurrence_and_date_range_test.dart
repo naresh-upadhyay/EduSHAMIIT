@@ -233,7 +233,7 @@ void main() {
         floorId: 'fl-1',
         floorName: 'Floor 1',
         bookings: [
-          const SpaceTimelineBooking(
+          SpaceTimelineBooking(
             id: 'bk-1',
             bookingRef: 'BK-REC-261116-001',
             title: 'KING',
@@ -245,7 +245,7 @@ void main() {
             organizerRole: 'Faculty',
             status: 'Confirmed',
           ),
-          const SpaceTimelineBooking(
+          SpaceTimelineBooking(
             id: 'bk-2',
             bookingRef: 'BK-REC-261117-002',
             title: 'KING',
@@ -257,7 +257,7 @@ void main() {
             organizerRole: 'Faculty',
             status: 'Confirmed',
           ),
-          const SpaceTimelineBooking(
+          SpaceTimelineBooking(
             id: 'bk-3',
             bookingRef: 'BK-REC-261118-003',
             title: 'KING',
@@ -278,7 +278,7 @@ void main() {
             body: SingleChildScrollView(
               child: SpaceBookingWeekView(
                 selectedDate: nov16,
-                rooms: [room],
+                rooms: const [room],
               ),
             ),
           ),
@@ -310,7 +310,7 @@ void main() {
         floorId: 'fl-1',
         floorName: 'Floor 1',
         bookings: [
-          const SpaceTimelineBooking(
+          SpaceTimelineBooking(
             id: 'bk-1',
             bookingRef: 'BK-REC-261116-001',
             title: 'Series Session 1',
@@ -322,7 +322,7 @@ void main() {
             organizerRole: 'Faculty',
             status: 'Confirmed',
           ),
-          const SpaceTimelineBooking(
+          SpaceTimelineBooking(
             id: 'bk-2',
             bookingRef: 'BK-REC-261117-002',
             title: 'Series Session 2',
@@ -343,7 +343,7 @@ void main() {
             body: SingleChildScrollView(
               child: SpaceBookingMonthView(
                 selectedDate: nov16,
-                rooms: [room],
+                rooms: const [room],
               ),
             ),
           ),

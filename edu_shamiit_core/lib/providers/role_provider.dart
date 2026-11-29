@@ -163,6 +163,9 @@ class RoleState {
   /// Returns true if the user role is an administrative role or librarian with full CRUD permissions
   bool get isLibraryAdmin =>
       isSuperAdmin || isAdmin || isDirector || isPrincipal || isLibrary;
+
+  /// Strictly true ONLY for institute Admin or Super Admin (bulk upload/import/template privileges)
+  bool get isBulkAdmin => isSuperAdmin || isAdmin;
 }
 
 /// Role provider notifier
@@ -238,4 +241,26 @@ final isLibraryAdminProvider = Provider<bool>((ref) {
       roleStr == 'director' ||
       roleStr == 'library' ||
       roleStr == 'librarian';
+});
+
+/// Strict provider returning true ONLY for Institute Admin (`admin`) or Super Admin (`super_admin`)
+final isBulkAdminProvider = Provider<bool>((ref) {
+  final roleState = ref.watch(roleProvider);
+  if (roleState.isBulkAdmin) return true;
+
+  final authState = ref.watch(authProvider);
+  if (authState.role == UserRole.superAdmin || authState.role == UserRole.admin) {
+    return true;
+  }
+
+  final roleStr = authState.userData?['role']?.toString().toLowerCase().trim() ?? '';
+  return roleStr == 'super_admin' ||
+      roleStr == 'superadmin' ||
+      roleStr == 'super admin' ||
+      roleStr == 'super-admin' ||
+      roleStr == 'admin' ||
+      roleStr == 'administrator' ||
+      roleStr == 'institution_admin' ||
+      roleStr == 'institutionadmin' ||
+      roleStr == 'school_admin';
 });

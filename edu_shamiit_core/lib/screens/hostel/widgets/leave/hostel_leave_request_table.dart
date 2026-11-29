@@ -3,13 +3,28 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../providers/hostel_provider.dart';
 
-class HostelLeaveRequestTable extends ConsumerWidget {
+class HostelLeaveRequestTable extends ConsumerStatefulWidget {
   final bool onlyCurrentlyOut;
   final String? titleOverride;
   const HostelLeaveRequestTable({super.key, this.onlyCurrentlyOut = false, this.titleOverride});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<HostelLeaveRequestTable> createState() => _HostelLeaveRequestTableState();
+}
+
+class _HostelLeaveRequestTableState extends ConsumerState<HostelLeaveRequestTable> {
+  final ScrollController _horizontalScrollController = ScrollController();
+
+  @override
+  void dispose() {
+    _horizontalScrollController.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final onlyCurrentlyOut = widget.onlyCurrentlyOut;
+    final titleOverride = widget.titleOverride;
     final state = ref.watch(hostelProvider);
     final notifier = ref.read(hostelProvider.notifier);
     final isDark = Theme.of(context).brightness == Brightness.dark;
@@ -163,19 +178,24 @@ class HostelLeaveRequestTable extends ConsumerWidget {
               ),
             )
           else
-            SingleChildScrollView(
-              scrollDirection: Axis.horizontal,
-              child: DataTable(
-                sortColumnIndex: _getLeaveSortColumnIndex(state.leaveSortBy),
-                sortAscending: state.leaveSortOrder.toLowerCase() == 'asc',
-                headingRowHeight: 40,
-                dataRowMinHeight: 52,
-                dataRowMaxHeight: 56,
-                horizontalMargin: 16,
-                columnSpacing: 18,
-                headingRowColor: WidgetStateProperty.all(
-                  isDark ? const Color(0xFF0F172A) : const Color(0xFFF8FAFC),
-                ),
+            Scrollbar(
+              controller: _horizontalScrollController,
+              thumbVisibility: true,
+              child: SingleChildScrollView(
+                controller: _horizontalScrollController,
+                scrollDirection: Axis.horizontal,
+                child: DataTable(
+                  showCheckboxColumn: false,
+                  sortColumnIndex: _getLeaveSortColumnIndex(state.leaveSortBy),
+                  sortAscending: state.leaveSortOrder.toLowerCase() == 'asc',
+                  headingRowHeight: 40,
+                  dataRowMinHeight: 52,
+                  dataRowMaxHeight: 56,
+                  horizontalMargin: 16,
+                  columnSpacing: 18,
+                  headingRowColor: WidgetStateProperty.all(
+                    isDark ? const Color(0xFF0F172A) : const Color(0xFFF8FAFC),
+                  ),
                 columns: [
                   DataColumn(label: SizedBox(width: 24, child: Text('#', style: _getHeaderStyle(isDark)))),
                   DataColumn(label: Text('Student Name', style: _getHeaderStyle(isDark)), onSort: (_, __) => notifier.setLeaveSort('student_name')),
@@ -193,6 +213,14 @@ class HostelLeaveRequestTable extends ConsumerWidget {
                   final isSelected = state.selectedLeaveRequest?.id == req.id;
                   return DataRow(
                     selected: isSelected,
+                    color: WidgetStateProperty.resolveWith<Color?>((states) {
+                      if (isSelected) {
+                        return isDark
+                            ? const Color(0xFF1E3A8A).withValues(alpha: 0.3)
+                            : const Color(0xFFEFF6FF);
+                      }
+                      return null;
+                    }),
                     onSelectChanged: (_) => notifier.selectLeaveRequest(req),
                     cells: [
                       // 1. #
@@ -402,6 +430,7 @@ class HostelLeaveRequestTable extends ConsumerWidget {
                     ],
                   );
                 }).toList(),
+                ),
               ),
             ),
 

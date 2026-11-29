@@ -1,4 +1,5 @@
 
+import 'package:edu_shamiit_core/edu_shamiit_core.dart' show RaStudentParentPortalView;
 import 'package:edu_shamiit_core/utils/l10n.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -38,7 +39,7 @@ class _StudentResultsState extends ConsumerState<StudentResults> with SingleTick
   @override
   void initState() {
     super.initState();
-    _tabController = TabController(length: 3, vsync: this);
+    _tabController = TabController(length: 4, vsync: this);
     _loadResults();
   }
 
@@ -412,6 +413,7 @@ class _StudentResultsState extends ConsumerState<StudentResults> with SingleTick
                 Tab(text: 'Overview'),
                 Tab(text: 'Exams'),
                 Tab(text: 'Homeworks'),
+                Tab(text: 'Official Portal'),
               ],
             ),
           ).animate().fade(duration: 300.ms).slideY(begin: 0.1, end: 0),
@@ -424,6 +426,10 @@ class _StudentResultsState extends ConsumerState<StudentResults> with SingleTick
                 _buildOverviewTab(stats, isDark),
                 _buildExamsTab(isDark),
                 _buildHomeworksTab(isDark),
+                const SingleChildScrollView(
+                  padding: EdgeInsets.all(16),
+                  child: RaStudentParentPortalView(),
+                ),
               ],
             ),
           ),

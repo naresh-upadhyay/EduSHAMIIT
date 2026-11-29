@@ -76,9 +76,17 @@ final routerProvider = Provider<GoRouter>((ref) {
           path.startsWith('/careers');
 
       if (!loggedIn && !isPublic) {
+        final dest = state.uri.toString();
+        if (dest.startsWith('/meet/')) {
+          return '/login?redirect=${Uri.encodeComponent(dest)}';
+        }
         return '/login';
       }
       if (loggedIn && isPublic) {
+        final redir = state.uri.queryParameters['redirect'];
+        if (redir != null && redir.startsWith('/meet/')) {
+          return redir;
+        }
         if (path.startsWith('/careers')) {
           return null; // Allow authenticated users to preview / view careers portal
         }
@@ -106,6 +114,19 @@ final routerProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: '/login',
         builder: (context, state) => const AdminLoginScreen(),
+      ),
+      GoRoute(
+        path: '/meet/:meetingRef',
+        builder: (context, state) {
+          final meetingRef = state.pathParameters['meetingRef'] ?? '';
+          final token = state.uri.queryParameters['token'];
+          final start = state.uri.queryParameters['start'] == '1';
+          return MeetingRoomScreen(
+            meetingRef: meetingRef,
+            launchToken: token,
+            startIfHost: start,
+          );
+        },
       ),
       GoRoute(
         path: '/contact',
@@ -598,6 +619,22 @@ final routerProvider = Provider<GoRouter>((ref) {
             },
           ),
           GoRoute(
+            path: '/admin/exams/review/:id',
+            pageBuilder: (context, state) {
+              final id = state.pathParameters['id']!;
+              final tab = int.tryParse(state.uri.queryParameters['tab'] ?? '0') ?? 0;
+              return NoTransitionPage(child: ExamReviewEcosystemScreen(examId: id, initialTab: tab));
+            },
+          ),
+          GoRoute(
+            path: '/exams/review/:id',
+            pageBuilder: (context, state) {
+              final id = state.pathParameters['id']!;
+              final tab = int.tryParse(state.uri.queryParameters['tab'] ?? '0') ?? 0;
+              return NoTransitionPage(child: ExamReviewEcosystemScreen(examId: id, initialTab: tab));
+            },
+          ),
+          GoRoute(
             path: '/admin/hostel',
             pageBuilder: (_, state) {
               final tab = int.tryParse(state.uri.queryParameters['tab'] ?? '0') ?? 0;
@@ -698,6 +735,34 @@ final routerProvider = Provider<GoRouter>((ref) {
           GoRoute(
             path: '/admin/campus/buildings-rooms',
             pageBuilder: (_, __) => const NoTransitionPage(child: CampusManagementScreen(initialTab: 0)),
+          ),
+          GoRoute(
+            path: '/admin/campus/facilities',
+            pageBuilder: (_, __) => const NoTransitionPage(child: CampusManagementScreen(initialTab: 1)),
+          ),
+          GoRoute(
+            path: '/admin/campus/space-booking',
+            pageBuilder: (_, __) => const NoTransitionPage(child: CampusManagementScreen(initialTab: 2)),
+          ),
+          GoRoute(
+            path: '/admin/campus/maintenance',
+            pageBuilder: (_, __) => const NoTransitionPage(child: CampusManagementScreen(initialTab: 3)),
+          ),
+          GoRoute(
+            path: '/admin/campus/safety-compliance',
+            pageBuilder: (_, __) => const NoTransitionPage(child: CampusManagementScreen(initialTab: 4)),
+          ),
+          GoRoute(
+            path: '/admin/campus/device-management',
+            pageBuilder: (_, __) => const NoTransitionPage(child: CampusManagementScreen(initialTab: 5)),
+          ),
+          GoRoute(
+            path: '/admin/campus/utilities-services',
+            pageBuilder: (_, __) => const NoTransitionPage(child: CampusManagementScreen(initialTab: 6)),
+          ),
+          GoRoute(
+            path: '/admin/campus/reports',
+            pageBuilder: (_, __) => const NoTransitionPage(child: CampusManagementScreen(initialTab: 7)),
           ),
           GoRoute(
             path: '/admin/student-fees',
@@ -992,6 +1057,88 @@ final routerProvider = Provider<GoRouter>((ref) {
           GoRoute(
             path: '/admin/live-classes/attendance',
             redirect: (_, __) => '/admin/attendance',
+          ),
+          GoRoute(
+            path: '/admin/leaderboard-xp',
+            pageBuilder: (_, state) {
+              final tabIdx = parseXpTabIndex(state.uri.queryParameters['tab']);
+              return NoTransitionPage(
+                child: Consumer(
+                  builder: (_, ref, __) {
+                    final user = ref.watch(authProvider).userData;
+                    return LeaderboardXpScreen(
+                      initialTabIndex: tabIdx,
+                      currentUserId: user?['id']?.toString(),
+                      currentUserRole: user?['role']?.toString(),
+                      routeBasePath: '/admin/leaderboard-xp',
+                    );
+                  },
+                ),
+              );
+            },
+          ),
+          GoRoute(
+            path: '/leaderboard-xp',
+            pageBuilder: (_, state) {
+              final tabIdx = parseXpTabIndex(state.uri.queryParameters['tab']);
+              return NoTransitionPage(
+                child: Consumer(
+                  builder: (_, ref, __) {
+                    final user = ref.watch(authProvider).userData;
+                    return LeaderboardXpScreen(
+                      initialTabIndex: tabIdx,
+                      currentUserId: user?['id']?.toString(),
+                      currentUserRole: user?['role']?.toString(),
+                      routeBasePath: '/leaderboard-xp',
+                    );
+                  },
+                ),
+              );
+            },
+          ),
+          GoRoute(
+            path: '/admin/results-assessment',
+            pageBuilder: (_, state) {
+              final q = state.uri.queryParameters;
+              final tabIdx = int.tryParse(q['tab'] ?? '0') ?? 0;
+              final subIdx = int.tryParse(q['sub'] ?? '0') ?? 0;
+              return NoTransitionPage(
+                child: ResultsAssessmentScreen(
+                  initialTabIndex: tabIdx,
+                  initialSettingsSubTab: subIdx,
+                  initialExamId: q['examId'],
+                  initialAcademicYear: q['ay'],
+                  initialTermCode: q['term'],
+                  initialClassName: q['cls'],
+                  initialSectionName: q['sec'],
+                  initialSubjectName: q['subj'],
+                  initialAssessmentTypeCode: q['type'],
+                  initialSearchQuery: q['q'],
+                ),
+              );
+            },
+          ),
+          GoRoute(
+            path: '/results-assessment',
+            pageBuilder: (_, state) {
+              final q = state.uri.queryParameters;
+              final tabIdx = int.tryParse(q['tab'] ?? '0') ?? 0;
+              final subIdx = int.tryParse(q['sub'] ?? '0') ?? 0;
+              return NoTransitionPage(
+                child: ResultsAssessmentScreen(
+                  initialTabIndex: tabIdx,
+                  initialSettingsSubTab: subIdx,
+                  initialExamId: q['examId'],
+                  initialAcademicYear: q['ay'],
+                  initialTermCode: q['term'],
+                  initialClassName: q['cls'],
+                  initialSectionName: q['sec'],
+                  initialSubjectName: q['subj'],
+                  initialAssessmentTypeCode: q['type'],
+                  initialSearchQuery: q['q'],
+                ),
+              );
+            },
           ),
 
           GoRoute(

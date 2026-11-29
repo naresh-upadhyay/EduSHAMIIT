@@ -1,9 +1,11 @@
+import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:edu_shamiit_core/utils/download_helper.dart';
+import 'package:edu_shamiit_core/widgets/bulk_data_transfer_dialog.dart';
 import '../../../../providers/role_provider.dart';
 import '../providers/book_provider.dart';
 import 'dialogs/add_edit_book_dialog.dart';
-import 'dialogs/import_books_dialog.dart';
 import 'dialogs/scan_book_dialog.dart';
 import 'dialogs/bulk_operations_dialog.dart';
 import 'package:edu_shamiit_core/utils/responsive.dart';
@@ -16,6 +18,7 @@ class BookHeaderBar extends ConsumerWidget {
     final state = ref.watch(bookProvider);
     final notifier = ref.read(bookProvider.notifier);
     final isLibraryAdmin = ref.watch(isLibraryAdminProvider);
+    final isBulkAdmin = ref.watch(isBulkAdminProvider);
     final theme = Theme.of(context);
     final isDark = theme.brightness == Brightness.dark;
     final isDesktop = Responsive.isDesktop(context);
@@ -131,14 +134,14 @@ class BookHeaderBar extends ConsumerWidget {
                   },
                 ),
 
-                if (isDesktop) ...[
+                if (isDesktop && isBulkAdmin) ...[
                   const SizedBox(width: 10),
 
-                  // Import Button
+                  // Import Button (Admin / Super Admin only)
                   OutlinedButton.icon(
                     icon: const Icon(Icons.file_upload_outlined, size: 17),
                     label: const Text(
-                      'Import',
+                      'Import / Templates',
                       style:
                           TextStyle(fontWeight: FontWeight.w600, fontSize: 13),
                     ),
@@ -160,7 +163,47 @@ class BookHeaderBar extends ConsumerWidget {
                     onPressed: () {
                       showDialog(
                         context: context,
-                        builder: (_) => const ImportBooksDialog(),
+                        builder: (_) => BulkDataTransferDialog(
+                          title: 'Library — Bulk Upload & Export',
+                          subtitle: 'Download templates, bulk import Books or Library Members, and export your catalogue.',
+                          icon: Icons.menu_book_rounded,
+                          accentColor: const Color(0xFF6366F1),
+                          entities: [
+                            BulkTransferEntityConfig(
+                              key: 'books',
+                              label: 'Library Books',
+                              templateEndpoint: '/library/books/template',
+                              uploadEndpoint: '/library/books/import/upload',
+                              exportEndpoint: '/library/books/export',
+                              templateBaseFileName: 'library_books_template',
+                              exportBaseFileName: 'library_books_export',
+                              extraFormFields: const {'entity': 'books'},
+                              extraExportQuery: {
+                                if (state.searchQuery.isNotEmpty) 'search': state.searchQuery,
+                                if (state.selectedCategory != 'All Categories') 'category': state.selectedCategory,
+                                'status': state.selectedStatus,
+                              },
+                              sampleCsvText: 'Title,Subtitle,Author,Publisher,Category,ISBN13,ISBN10,Year,Pages,Copies,Rack,Shelf,Price,Supplier\nConcepts of Physics Vol 1,,H.C. Verma,Bharati Bhawan,Science,978-8177091878,,2021,462,4,Rack A,Shelf 1,480.00,Academic Distributors',
+                            ),
+                            const BulkTransferEntityConfig(
+                              key: 'members',
+                              label: 'Library Members',
+                              templateEndpoint: '/library/books/template',
+                              uploadEndpoint: '/library/books/import/upload',
+                              exportEndpoint: '/library/members/export/full',
+                              templateBaseFileName: 'library_members_template',
+                              exportBaseFileName: 'library_members_export',
+                              extraFormFields: {'entity': 'members'},
+                              extraExportQuery: {'entity': 'members'},
+                              sampleCsvText: 'Email,Phone,Admission Number,Membership Type,Borrowing Limit\naarav@shamiit.com,,,Student,3',
+                            ),
+                          ],
+                          onImportSuccess: () {
+                            notifier.loadStats();
+                            notifier.loadFilterOptions();
+                            notifier.loadBooks();
+                          },
+                        ),
                       );
                     },
                   ),
@@ -198,12 +241,15 @@ class BookHeaderBar extends ConsumerWidget {
                       category: state.selectedCategory,
                       status: state.selectedStatus,
                     );
+                    await getDownloadHelper().downloadBytes(
+                      utf8.encode(csv),
+                      'library_books_export.csv',
+                    );
                     if (context.mounted) {
                       ScaffoldMessenger.of(context).showSnackBar(
-                        SnackBar(
-                          content: Text(
-                              'Catalogue exported (${csv.length} bytes ready).'),
-                          backgroundColor: const Color(0xFF10B981),
+                        const SnackBar(
+                          content: Text('Library catalogue CSV downloaded.'),
+                          backgroundColor: Color(0xFF10B981),
                         ),
                       );
                     }
@@ -257,16 +303,17 @@ class BookHeaderBar extends ConsumerWidget {
                     ),
                   ),
                   if (!isDesktop) ...[
-                    const PopupMenuItem(
-                      value: 'import',
-                      child: Row(
-                        children: [
-                          Icon(Icons.file_upload_outlined, size: 18),
-                          SizedBox(width: 10),
-                          Text('Import Books', style: TextStyle(fontSize: 13)),
-                        ],
+                    if (isBulkAdmin)
+                      const PopupMenuItem(
+                        value: 'import',
+                        child: Row(
+                          children: [
+                            Icon(Icons.file_upload_outlined, size: 18),
+                            SizedBox(width: 10),
+                            Text('Import Books', style: TextStyle(fontSize: 13)),
+                          ],
+                        ),
                       ),
-                    ),
                     const PopupMenuItem(
                       value: 'export',
                       child: Row(
@@ -312,8 +359,36 @@ class BookHeaderBar extends ConsumerWidget {
                       break;
                     case 'import':
                       showDialog(
-                          context: context,
-                          builder: (_) => const ImportBooksDialog());
+                        context: context,
+                        builder: (_) => BulkDataTransferDialog(
+                          title: 'Library Books — Bulk Upload & Export',
+                          subtitle: 'Download templates, bulk import books/copies, or export your library catalogue.',
+                          icon: Icons.menu_book_rounded,
+                          accentColor: const Color(0xFF6366F1),
+                          entities: [
+                            BulkTransferEntityConfig(
+                              key: 'books',
+                              label: 'Library Books',
+                              templateEndpoint: '/library/books/template',
+                              uploadEndpoint: '/library/books/import/upload',
+                              exportEndpoint: '/library/books/export',
+                              templateBaseFileName: 'library_books_template',
+                              exportBaseFileName: 'library_books_export',
+                              extraExportQuery: {
+                                if (state.searchQuery.isNotEmpty) 'search': state.searchQuery,
+                                if (state.selectedCategory != 'All Categories') 'category': state.selectedCategory,
+                                'status': state.selectedStatus,
+                              },
+                              sampleCsvText: 'Title,Subtitle,Author,Publisher,Category,ISBN13,ISBN10,Year,Pages,Copies,Rack,Shelf,Price,Supplier\nConcepts of Physics Vol 1,,H.C. Verma,Bharati Bhawan,Science,978-8177091878,,2021,462,4,Rack A,Shelf 1,480.00,Academic Distributors',
+                            ),
+                          ],
+                          onImportSuccess: () {
+                            notifier.loadStats();
+                            notifier.loadFilterOptions();
+                            notifier.loadBooks();
+                          },
+                        ),
+                      );
                       break;
                     case 'bulk':
                       showDialog(

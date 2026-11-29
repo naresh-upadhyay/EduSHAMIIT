@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../models/work_models.dart';
 import '../../providers/work_management_provider.dart';
+import '../../utils/work_filter_helper.dart';
 import '../dialogs/create_sprint_dialog.dart';
 import '../dialogs/edit_sprint_dialog.dart';
 import '../dialogs/complete_sprint_dialog.dart';
@@ -26,14 +27,34 @@ class AllSprintsGridView extends ConsumerStatefulWidget {
 class _AllSprintsGridViewState extends ConsumerState<AllSprintsGridView> {
   String _searchQuery = '';
   String _statusFilter = 'All';
+  String _boardFilter = 'All Boards';
+  String _teamFilter = 'All';
+  bool _isMoreFiltersOpen = false;
   String _sortColumn = 'sprintNumber';
   bool _sortAsc = true;
+
+  int get _extraFiltersCount {
+    int count = 0;
+    if (_boardFilter != 'All Boards') count++;
+    if (_teamFilter != 'All') count++;
+    return count;
+  }
+
+  void _clearAllFilters() {
+    setState(() {
+      _searchQuery = '';
+      _statusFilter = 'All';
+      _boardFilter = 'All Boards';
+      _teamFilter = 'All';
+    });
+  }
 
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) {
       ref.read(allSprintsProvider.notifier).loadSprints();
+      WorkFilterHelper.loadMetadata(ref.read(workApiServiceProvider));
     });
   }
 
@@ -41,12 +62,28 @@ class _AllSprintsGridViewState extends ConsumerState<AllSprintsGridView> {
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final sprintsState = ref.watch(allSprintsProvider);
+    ref.watch(workBoardsProvider);
+    final teamsList = ref.watch(workTeamsListProvider);
     final sprints = sprintsState.sprints;
 
     // Filter sprints
     final filtered = sprints.where((s) {
       if (_statusFilter != 'All' && s.status.toUpperCase() != _statusFilter.toUpperCase()) {
         return false;
+      }
+      if (_boardFilter != 'All Boards') {
+        final resolvedBoardId = WorkFilterHelper.resolveBoardId(_boardFilter)?.toLowerCase();
+        final sBoardName = (s.boardName ?? '').trim().toLowerCase();
+        final sBoardId = (s.boardId ?? '').trim().toLowerCase();
+        final bf = _boardFilter.trim().toLowerCase();
+        if (sBoardId != resolvedBoardId && !sBoardName.contains(bf) && sBoardName != bf) {
+          return false;
+        }
+      }
+      if (_teamFilter != 'All') {
+        if (s.teamName.trim().toLowerCase() != _teamFilter.trim().toLowerCase()) {
+          return false;
+        }
       }
       if (_searchQuery.isNotEmpty) {
         final q = _searchQuery.toLowerCase();
@@ -109,7 +146,7 @@ class _AllSprintsGridViewState extends ConsumerState<AllSprintsGridView> {
           const SizedBox(height: 18),
 
           // 2. Toolbar & Search
-          _buildToolbar(context, isDark, filtered.length, totalCount),
+          _buildToolbar(context, isDark, filtered.length, totalCount, teamsList),
           const SizedBox(height: 14),
 
           // 3. Grid Table
@@ -267,13 +304,14 @@ class _AllSprintsGridViewState extends ConsumerState<AllSprintsGridView> {
     );
   }
 
-  Widget _buildToolbar(BuildContext context, bool isDark, int filteredCount, int totalCount) {
+  Widget _buildToolbar(BuildContext context, bool isDark, int filteredCount, int totalCount, List<String> teamsList) {
     final bgColor = isDark ? const Color(0xFF13182C) : Colors.white;
     final borderColor = isDark ? const Color(0xFF1F293D) : const Color(0xFFE2E8F0);
+    final hasAnyFilters = _searchQuery.isNotEmpty || _statusFilter != 'All' || _extraFiltersCount > 0;
 
     return LayoutBuilder(
       builder: (context, constraints) {
-        final isCompact = constraints.maxWidth < 680;
+        final isCompact = constraints.maxWidth < 760;
 
         final searchField = SizedBox(
           height: 38,
@@ -283,7 +321,7 @@ class _AllSprintsGridViewState extends ConsumerState<AllSprintsGridView> {
             decoration: InputDecoration(
               hintText: 'Search sprints by name, goal, team...',
               hintStyle: TextStyle(fontSize: 12, color: isDark ? const Color(0xFF64748B) : const Color(0xFF94A3B8)),
-              prefixIcon: const Icon(Icons.search_rounded, size: 17, color: Color(0xFF64748B)),
+              prefixIcon: const Icon(Icons.search_rounded, size: 17, color: Color(0xFF3B82F6)),
               contentPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 0),
               filled: true,
               fillColor: isDark ? const Color(0xFF0B0F19) : const Color(0xFFF8FAFC),
@@ -297,7 +335,7 @@ class _AllSprintsGridViewState extends ConsumerState<AllSprintsGridView> {
         final statusDropdown = WorkSearchableDropdown(
           label: 'Status',
           value: _statusFilter == 'All' ? 'All' : _statusFilter.substring(0, 1).toUpperCase() + _statusFilter.substring(1).toLowerCase(),
-          items: const ['All', 'Active', 'Planned', 'Completed'],
+          items: const ['All', 'Active', 'Completed', 'Planned'],
           icon: Icons.filter_list_rounded,
           compact: true,
           itemColors: const {
@@ -312,12 +350,69 @@ class _AllSprintsGridViewState extends ConsumerState<AllSprintsGridView> {
           },
         );
 
+        final moreFiltersBtn = InkWell(
+          onTap: () => setState(() => _isMoreFiltersOpen = !_isMoreFiltersOpen),
+          borderRadius: BorderRadius.circular(8),
+          child: AnimatedContainer(
+            duration: const Duration(milliseconds: 180),
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+            decoration: BoxDecoration(
+              color: _isMoreFiltersOpen || _extraFiltersCount > 0
+                  ? const Color(0xFF2563EB)
+                  : (isDark ? const Color(0xFF0F172A) : const Color(0xFFF8FAFC)),
+              borderRadius: BorderRadius.circular(8),
+              border: Border.all(
+                color: _isMoreFiltersOpen || _extraFiltersCount > 0 ? const Color(0xFF2563EB) : borderColor,
+              ),
+            ),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(
+                  Icons.tune_rounded,
+                  size: 16,
+                  color: _isMoreFiltersOpen || _extraFiltersCount > 0 ? Colors.white : (isDark ? Colors.white70 : const Color(0xFF475569)),
+                ),
+                const SizedBox(width: 6),
+                Text(
+                  'More Filters',
+                  style: TextStyle(
+                    fontSize: 12.5,
+                    fontWeight: FontWeight.w600,
+                    color: _isMoreFiltersOpen || _extraFiltersCount > 0 ? Colors.white : (isDark ? Colors.white : const Color(0xFF334155)),
+                  ),
+                ),
+                if (_extraFiltersCount > 0) ...[
+                  const SizedBox(width: 6),
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
+                    decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(10)),
+                    child: Text(
+                      '$_extraFiltersCount',
+                      style: const TextStyle(fontSize: 10.5, fontWeight: FontWeight.w800, color: Color(0xFF2563EB)),
+                    ),
+                  ),
+                ],
+                const SizedBox(width: 4),
+                Icon(
+                  _isMoreFiltersOpen ? Icons.keyboard_arrow_up_rounded : Icons.keyboard_arrow_down_rounded,
+                  size: 16,
+                  color: _isMoreFiltersOpen || _extraFiltersCount > 0 ? Colors.white : (isDark ? Colors.white60 : const Color(0xFF64748B)),
+                ),
+              ],
+            ),
+          ),
+        );
+
         final refreshBtn = IconButton(
           tooltip: 'Refresh Sprints from Database',
           icon: const Icon(Icons.refresh_rounded, size: 19),
           padding: const EdgeInsets.all(8),
           constraints: const BoxConstraints(minWidth: 36, minHeight: 36),
-          onPressed: () => ref.read(allSprintsProvider.notifier).loadSprints(),
+          onPressed: () {
+            ref.read(workBoardsProvider.notifier).loadBoards(forceRefresh: true);
+            ref.read(allSprintsProvider.notifier).loadSprints(forceRefresh: true);
+          },
           color: const Color(0xFF64748B),
         );
 
@@ -352,34 +447,77 @@ class _AllSprintsGridViewState extends ConsumerState<AllSprintsGridView> {
             borderRadius: BorderRadius.circular(10),
             border: Border.all(color: borderColor),
           ),
-          child: isCompact
-              ? Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    searchField,
-                    const SizedBox(height: 10),
-                    Row(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              isCompact
+                  ? Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
+                        searchField,
+                        const SizedBox(height: 10),
+                        Wrap(
+                          spacing: 8,
+                          runSpacing: 8,
+                          crossAxisAlignment: WrapCrossAlignment.center,
+                          children: [
+                            statusDropdown,
+                            moreFiltersBtn,
+                            refreshBtn,
+                            createSprintBtn,
+                          ],
+                        ),
+                      ],
+                    )
+                  : Row(
+                      children: [
+                        Expanded(child: searchField),
+                        const SizedBox(width: 12),
                         statusDropdown,
+                        const SizedBox(width: 10),
+                        moreFiltersBtn,
                         const SizedBox(width: 8),
                         refreshBtn,
-                        const Spacer(),
+                        const SizedBox(width: 4),
                         createSprintBtn,
                       ],
                     ),
-                  ],
-                )
-              : Row(
+              if (_isMoreFiltersOpen) ...[
+                const SizedBox(height: 10),
+                Divider(height: 1, color: borderColor),
+                const SizedBox(height: 10),
+                Wrap(
+                  spacing: 12,
+                  runSpacing: 8,
+                  crossAxisAlignment: WrapCrossAlignment.center,
                   children: [
-                    Expanded(child: searchField),
-                    const SizedBox(width: 12),
-                    statusDropdown,
-                    const SizedBox(width: 12),
-                    refreshBtn,
-                    const SizedBox(width: 4),
-                    createSprintBtn,
+                    WorkSearchableDropdown(
+                      label: 'Board',
+                      value: _boardFilter,
+                      items: WorkFilterHelper.boardOptions,
+                      icon: Icons.dashboard_outlined,
+                      compact: true,
+                      onChanged: (v) => setState(() => _boardFilter = v),
+                    ),
+                    WorkSearchableDropdown(
+                      label: 'Team',
+                      value: _teamFilter,
+                      items: <String>{'All', ...teamsList}.toList(),
+                      icon: Icons.groups_rounded,
+                      compact: true,
+                      onChanged: (v) => setState(() => _teamFilter = v),
+                    ),
+                    if (hasAnyFilters)
+                      TextButton.icon(
+                        onPressed: _clearAllFilters,
+                        icon: const Icon(Icons.filter_alt_off_rounded, size: 14, color: Color(0xFFEF4444)),
+                        label: const Text('Clear all', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700, color: Color(0xFFEF4444))),
+                      ),
                   ],
                 ),
+              ],
+            ],
+          ),
         );
       },
     );

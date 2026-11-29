@@ -1,6 +1,8 @@
 import 'package:edu_shamiit_core/widgets/dropdowns/dropdowns.dart';
+import 'package:edu_shamiit_core/widgets/bulk_data_transfer_dialog.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../../../../providers/role_provider.dart';
 import '../../providers/student_fee_provider.dart';
 import 'dialogs/generate_student_invoice_dialog.dart';
 import 'dialogs/bulk_and_scheduled_invoice_dialog.dart';
@@ -504,6 +506,17 @@ class StudentFeeFilterBar extends ConsumerWidget {
             ],
           ),
         ),
+        if (ref.watch(isBulkAdminProvider))
+          const PopupMenuItem(
+            value: 'bulk_upload_export',
+            child: Row(
+              children: [
+                Icon(Icons.cloud_upload_outlined, size: 18, color: Color(0xFF6366F1)),
+                SizedBox(width: 8),
+                Text('Bulk Upload / Templates (.xlsx/.csv)', style: TextStyle(fontSize: 13)),
+              ],
+            ),
+          ),
         const PopupMenuItem(
           value: 'export_csv',
           child: Row(
@@ -535,6 +548,44 @@ class StudentFeeFilterBar extends ConsumerWidget {
           showDialog(
             context: context,
             builder: (ctx) => const BulkAndScheduledInvoiceDialog(initialTab: 1),
+          );
+        } else if (val == 'bulk_upload_export') {
+          final acadYear = ref.read(studentFeeProvider).selectedAcademicYear;
+          showDialog(
+            context: context,
+            builder: (_) => BulkDataTransferDialog(
+              title: 'Student Fees — Bulk Upload & Export',
+              subtitle: 'Import or export Fee Structures and Student Invoices tagged to your institute.',
+              icon: Icons.school_rounded,
+              accentColor: const Color(0xFF2563EB),
+              entities: [
+                BulkTransferEntityConfig(
+                  key: 'structures',
+                  label: 'Fee Structures',
+                  templateEndpoint: '/payment-management/student-fees/template',
+                  uploadEndpoint: '/payment-management/student-fees/bulk-import/upload',
+                  exportEndpoint: '/payment-management/student-fees/export',
+                  templateBaseFileName: 'student_fee_structures_template',
+                  exportBaseFileName: 'student_fee_structures_export',
+                  extraFormFields: const {'entity': 'structures'},
+                  extraExportQuery: {'entity': 'structures', 'academic_year': acadYear},
+                  sampleCsvText: 'Fee Name,Fee Type,Class Grade,Section Name,Frequency Type,Billing Cycle,Amount,Due Day,Grace Period Days,Late Fine Amount,Late Fine Type,Academic Year,Mandatory,Refundable,Description\nTuition Fee Class 10,Tuition,10,All Sections,Monthly,Monthly,4500,10,5,100,FLAT,$acadYear,true,false,Monthly tuition fee',
+                ),
+                BulkTransferEntityConfig(
+                  key: 'invoices',
+                  label: 'Student Invoices',
+                  templateEndpoint: '/payment-management/student-fees/template',
+                  uploadEndpoint: '/payment-management/student-fees/bulk-import/upload',
+                  exportEndpoint: '/payment-management/student-fees/export',
+                  templateBaseFileName: 'student_fee_invoices_template',
+                  exportBaseFileName: 'student_fee_invoices_export',
+                  extraFormFields: const {'entity': 'invoices'},
+                  extraExportQuery: {'entity': 'invoices', 'academic_year': acadYear},
+                  sampleCsvText: 'Student Email,Admission Number,Roll Number,Title,Fee Type,Fee Plan,Academic Year,Amount,Due Date,Notes\naarav@shamiit.com,,,Term 1 Tuition,Tuition,Quarterly,$acadYear,12500,2026-07-10,Q1 Fee',
+                ),
+              ],
+              onImportSuccess: () => ref.read(studentFeeProvider.notifier).loadAllData(),
+            ),
           );
         } else if (val == 'export_csv') {
           ref.read(studentFeeProvider.notifier).exportCsv();

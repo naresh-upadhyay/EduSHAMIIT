@@ -100,7 +100,7 @@ void main() {
   const testState = DeviceManagementState(
     isLoading: false,
     isTypesLoading: false,
-    typesProfilesKpis: const DeviceTypesProfilesKpis(
+    typesProfilesKpis: DeviceTypesProfilesKpis(
       totalDeviceTypes: 28,
       activeProfiles: 82,
       defaultProfiles: 25,
@@ -108,13 +108,13 @@ void main() {
       mappedDevices: 223,
       complianceRate: 95.4,
     ),
-    deviceTypesList: const [sampleType],
+    deviceTypesList: [sampleType],
     totalDeviceTypes: 1,
     selectedDeviceTypeId: 'dt-001',
     selectedDeviceTypeDetail: sampleType,
-    deviceProfilesList: const [sampleProfile],
-    capabilitiesLibrary: const [sampleCapTemplate],
-    scenes: const [sampleScene],
+    deviceProfilesList: [sampleProfile],
+    capabilitiesLibrary: [sampleCapTemplate],
+    scenes: [sampleScene],
     typesActiveSubTab: 'Device Types (28)',
   );
 

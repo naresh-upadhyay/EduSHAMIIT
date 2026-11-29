@@ -36,15 +36,12 @@ class _HostelLeaveTabState extends ConsumerState<HostelLeaveTab> {
     return LayoutBuilder(
       builder: (context, constraints) {
         final screenWidth = constraints.maxWidth;
-        final isDesktop = screenWidth >= 1100;
+        final canDockSidebar = screenWidth >= 960;
 
-        return Stack(
-          children: [
-            // Main Content Area with Pull-to-refresh
-            RefreshIndicator(
-              onRefresh: () => notifier.refreshLeaveOuting(),
-              child: SingleChildScrollView(
-                padding: const EdgeInsets.fromLTRB(24, 18, 24, 28),
+        return RefreshIndicator(
+          onRefresh: () => notifier.refreshLeaveOuting(),
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.fromLTRB(24, 18, 24, 28),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
@@ -64,33 +61,73 @@ class _HostelLeaveTabState extends ConsumerState<HostelLeaveTab> {
                       // Subtab 2: Visual Movement Calendar
                       const HostelLeaveCalendarView()
                     else
-                      // Subtab 0: Requests Table + Right Sidebar
-                      _buildRequestsContent(isDesktop, state, isDark),
+                      // Subtab 0: Requests Table + Docked Right Detail Panel
+                      _buildRequestsContent(canDockSidebar, constraints, state, notifier, isDark),
                   ],
                 ),
               ),
-            ),
-
-            // Right Slide-Over Detail Drawer when request is selected
-            if (state.selectedLeaveRequest != null)
-              Positioned(
-                top: 0,
-                bottom: 0,
-                right: 0,
-                child: HostelLeaveDetailDrawer(
-                  key: ValueKey('${state.selectedLeaveRequest!.id}_${state.selectedLeaveRequest!.status}_${state.selectedLeaveRequest!.version}_${state.selectedLeaveRequest!.documents.length}_${state.selectedLeaveRequest!.internalNotes.length}'),
-                  request: state.selectedLeaveRequest!,
-                  onClose: () => notifier.clearSelectedLeaveRequest(),
-                ),
-              ),
-          ],
         );
       },
     );
   }
 
-  Widget _buildRequestsContent(bool isDesktop, HostelState state, bool isDark) {
-    return const HostelLeaveRequestTable();
+  Widget _buildRequestsContent(
+    bool canDockSidebar,
+    BoxConstraints constraints,
+    HostelState state,
+    HostelNotifier notifier,
+    bool isDark,
+  ) {
+    final selected = state.selectedLeaveRequest;
+    if (selected == null) {
+      return const HostelLeaveRequestTable();
+    }
+
+    final drawerKey = ValueKey(
+      '${selected.id}_${selected.status}_${selected.version}_${selected.documents.length}_${selected.internalNotes.length}',
+    );
+
+    if (canDockSidebar) {
+      final drawerWidth = constraints.maxWidth >= 1360 ? 460.0 : 400.0;
+      final drawerHeight = (constraints.hasBoundedHeight && constraints.maxHeight.isFinite)
+          ? (constraints.maxHeight - 120).clamp(560.0, 900.0)
+          : 720.0;
+
+      return Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Expanded(
+            child: HostelLeaveRequestTable(),
+          ),
+          const SizedBox(width: 16),
+          SizedBox(
+            width: drawerWidth,
+            height: drawerHeight,
+            child: HostelLeaveDetailDrawer(
+              key: drawerKey,
+              request: selected,
+              onClose: () => notifier.clearSelectedLeaveRequest(),
+            ),
+          ),
+        ],
+      );
+    }
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        const HostelLeaveRequestTable(),
+        const SizedBox(height: 16),
+        SizedBox(
+          height: 680,
+          child: HostelLeaveDetailDrawer(
+            key: drawerKey,
+            request: selected,
+            onClose: () => notifier.clearSelectedLeaveRequest(),
+          ),
+        ),
+      ],
+    );
   }
 
   Widget _buildGatePassHubView(HostelState state, HostelNotifier notifier, bool isDark) {

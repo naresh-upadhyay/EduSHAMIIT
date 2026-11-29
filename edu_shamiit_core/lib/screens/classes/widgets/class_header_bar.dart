@@ -1,4 +1,5 @@
 import 'package:edu_shamiit_core/widgets/dropdowns/dropdowns.dart';
+import 'package:edu_shamiit_core/widgets/bulk_data_transfer_dialog.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../providers/role_provider.dart';
@@ -8,7 +9,6 @@ import '../services/academic_lookup_helper.dart';
 import 'dialogs/create_edit_class_dialog.dart';
 import 'dialogs/create_edit_section_dialog.dart';
 import 'dialogs/create_edit_subject_dialog.dart';
-import 'dialogs/csv_import_export_dialog.dart';
 
 class ClassHeaderBar extends ConsumerStatefulWidget {
   const ClassHeaderBar({super.key});
@@ -187,20 +187,67 @@ class _ClassHeaderBarState extends ConsumerState<ClassHeaderBar> {
                 ),
               ),
 
-              if (!isTeacher) ...[
+              if (ref.watch(isBulkAdminProvider)) ...[
                 const SizedBox(width: 8),
 
-                // Import / Export Action Button
+                // Bulk Upload / Download / Templates (Admin / Super Admin only)
                 OutlinedButton.icon(
                   onPressed: () {
+                    final initialKey = state.activeTab == 1
+                        ? 'sections'
+                        : (state.activeTab == 2 ? 'subjects' : 'classes');
                     showDialog(
                       context: context,
-                      builder: (ctx) => CsvImportExportDialog(
-                          initialEntityIndex: state.activeTab),
+                      builder: (ctx) => BulkDataTransferDialog(
+                        title: 'Academics — Bulk Upload & Templates',
+                        subtitle: 'Import or export Classes, Sections & Subjects tagged to your institute.',
+                        icon: Icons.school_outlined,
+                        accentColor: const Color(0xFF4F46E5),
+                        initialEntityKey: initialKey,
+                        entities: [
+                          BulkTransferEntityConfig(
+                            key: 'classes',
+                            label: 'Classes & Grades',
+                            templateEndpoint: '/classes/bulk/template',
+                            uploadEndpoint: '/classes/bulk-import/upload',
+                            exportEndpoint: '/classes/bulk/export',
+                            templateBaseFileName: 'academic_classes_template',
+                            exportBaseFileName: 'academic_classes_export',
+                            extraFormFields: const {'entity': 'classes'},
+                            extraExportQuery: {'entity': 'classes', 'academic_year': state.academicYear},
+                            sampleCsvText: 'Class Name,Code,Stage,Academic Year,Display Order,Status\nClass 10,C10,Secondary,${state.academicYear},10,ACTIVE',
+                          ),
+                          BulkTransferEntityConfig(
+                            key: 'sections',
+                            label: 'Sections & Batches',
+                            templateEndpoint: '/classes/bulk/template',
+                            uploadEndpoint: '/classes/bulk-import/upload',
+                            exportEndpoint: '/classes/bulk/export',
+                            templateBaseFileName: 'academic_sections_template',
+                            exportBaseFileName: 'academic_sections_export',
+                            extraFormFields: const {'entity': 'sections'},
+                            extraExportQuery: {'entity': 'sections', 'academic_year': state.academicYear},
+                            sampleCsvText: 'Class,Section Name,Section Code,Capacity,Room Number,Academic Year,Status\nClass 10,Section A,10A,40,Room 101,${state.academicYear},ACTIVE',
+                          ),
+                          const BulkTransferEntityConfig(
+                            key: 'subjects',
+                            label: 'Subjects Catalog',
+                            templateEndpoint: '/classes/bulk/template',
+                            uploadEndpoint: '/classes/bulk-import/upload',
+                            exportEndpoint: '/classes/bulk/export',
+                            templateBaseFileName: 'academic_subjects_template',
+                            exportBaseFileName: 'academic_subjects_export',
+                            extraFormFields: {'entity': 'subjects'},
+                            extraExportQuery: {'entity': 'subjects'},
+                            sampleCsvText: 'Subject Name,Code,Type,Periods Per Week,Is Optional,Status\nMathematics,MATH10,Core,6,false,ACTIVE',
+                          ),
+                        ],
+                        onImportSuccess: () => notifier.init(),
+                      ),
                     );
                   },
-                  icon: const Icon(Icons.import_export_rounded, size: 16),
-                  label: const Text('CSV',
+                  icon: const Icon(Icons.cloud_upload_outlined, size: 16),
+                  label: const Text('Bulk Upload',
                       style:
                           TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
                   style: OutlinedButton.styleFrom(
@@ -210,7 +257,9 @@ class _ClassHeaderBarState extends ConsumerState<ClassHeaderBar> {
                         borderRadius: BorderRadius.circular(8)),
                   ),
                 ),
+              ],
 
+              if (!isTeacher) ...[
                 const SizedBox(width: 8),
 
                 // Dynamic Primary Action based on active tab

@@ -42,7 +42,7 @@ class MockWorkListNotifier extends WorkListNotifier {
   WorkListState get state => initialState;
 
   @override
-  Future<void> loadPagedItems({String? boardId, bool forceRefresh = false}) async {}
+  Future<void> loadPagedItems({String? boardId, String? sprintId, bool forceRefresh = false}) async {}
 }
 
 void main() {

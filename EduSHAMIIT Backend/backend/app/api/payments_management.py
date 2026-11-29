@@ -27,7 +27,7 @@ from psycopg2.extras import RealDictCursor, register_uuid
 register_uuid()
 
 from app.config import settings
-from app.middleware.auth import get_current_user
+from app.middleware.auth import get_current_user, resolve_school_id
 from app.api.payment_bridge import ws_manager
 from app.services.email_service import get_email_service
 
@@ -79,12 +79,7 @@ def _serialize_val(val: Any) -> Any:
 
 
 def _get_school_id(current_user: Any) -> str:
-    if not isinstance(current_user, dict):
-        return "11111111-1111-1111-1111-111111111111"
-    school_id = current_user.get("school_id")
-    if not school_id and current_user.get("role") in ("super_admin", "superadmin", "admin"):
-        return str(current_user.get("selected_school_id") or "11111111-1111-1111-1111-111111111111")
-    return str(school_id or "11111111-1111-1111-1111-111111111111")
+    return resolve_school_id(current_user)
 
 
 def _clean_str(val: Any, default: str = "") -> str:

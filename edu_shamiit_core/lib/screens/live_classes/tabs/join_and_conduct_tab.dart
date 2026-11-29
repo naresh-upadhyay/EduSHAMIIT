@@ -4,15 +4,15 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+import '../../../services/api_service.dart';
+import '../utils/meeting_link_helper.dart';
 import '../models/live_class_models.dart';
 import '../providers/live_class_management_provider.dart';
 import '../services/in_app_live_room_service.dart';
 import '../services/live_class_api_service.dart';
-import '../widgets/create_instant_class_dialog.dart';
 import '../widgets/device_audio_test_dialog.dart';
-import '../widgets/edit_live_class_dialog.dart';
-import '../../calendar/widgets/dialogs/create_edit_schedule_dialog.dart';
-import '../../calendar/providers/calendar_provider.dart';
+import '../widgets/start_new_class_dialog.dart';
 import '../widgets/live_class_chat_panel.dart';
 import '../widgets/live_class_stat_card.dart';
 import '../widgets/live_classroom_stage.dart';
@@ -142,113 +142,49 @@ class _JoinAndConductTabState extends ConsumerState<JoinAndConductTab> {
   }
 
   void _showStartNewClassWizard() {
-    final calendarState = ref.read(calendarProvider);
-    final calendarNotifier = ref.read(calendarProvider.notifier);
-    final liveClassNotifier = ref.read(liveClassManagementProvider.notifier);
-    final messenger = ScaffoldMessenger.of(context);
-
-    showDialog(
-      context: context,
-      barrierDismissible: true,
-      builder: (ctx) => CreateEditScheduleDialog(
-        defaultScheduleType: 'Class',
-        defaultDateTime: DateTime.now(),
-        calendars: calendarState.calendars,
-        resources: calendarState.resources,
-        isLiveClass: true,
-        onSave: (payload, {recurrenceScope = 'entire_series', targetInstanceDate}) async {
-          try {
-            // 1. Create calendar schedule & capture schedule_id
-            final schedRes = await calendarNotifier.createSchedule(payload);
-            final schedData = schedRes['data'];
-            final scheduleId = (schedData is Map) ? schedData['id']?.toString() : null;
-
-            // 2. Extract curriculum cohort details from payload target_class_sections
-            String? classId;
-            String? sectionId;
-            String? subjectId;
-            String? classSectionStr;
-            String? subjectStr;
-
-            if (payload['target_class_sections'] is List && (payload['target_class_sections'] as List).isNotEmpty) {
-              final firstTarget = (payload['target_class_sections'] as List).first as Map<String, dynamic>;
-              classId = firstTarget['class_id']?.toString();
-              sectionId = firstTarget['section_id']?.toString();
-              subjectId = firstTarget['subject_id']?.toString();
-              classSectionStr = firstTarget['display_name']?.toString() ??
-                  '${firstTarget['class_name']} - ${firstTarget['section_name']}';
-              subjectStr = firstTarget['subject_name']?.toString();
-            }
-
-            int durationMin = 45;
-            if (payload['end_time'] != null && payload['start_time'] != null) {
-              try {
-                final diff = DateTime.parse(payload['end_time']).difference(DateTime.parse(payload['start_time'])).inMinutes;
-                if (diff > 0) durationMin = diff;
-              } catch (_) {}
-            }
-
-            final liveClassPayload = {
-              'title': payload['title'],
-              'description': payload['description'],
-              'schedule_id': scheduleId,
-              'class_id': classId,
-              'section_id': sectionId,
-              'subject_id': subjectId,
-              'class_section': classSectionStr,
-              'subject': subjectStr,
-              'scheduled_at': payload['start_time'],
-              'duration_minutes': durationMin,
-              'meeting_duration': durationMin,
-              'virtual_meeting_url': payload['virtual_meeting_url'],
-              'meeting_link': payload['virtual_meeting_url'],
-              'platform': 'In-App',
-              'status': 'scheduled',
-              'recording_enabled': true,
-              'waiting_room_enabled': false,
-              'allow_student_share': false,
-              'allow_student_mic': true,
-              'allow_student_cam': true,
-              'allow_chat': true,
-              'allow_reactions': true,
-              'target_roles': payload['target_roles'],
-              'target_class_sections': payload['target_class_sections'],
-              'target_user_ids': payload['target_user_ids'],
-              'visibility': payload['visibility'],
-            };
-
-            await liveClassNotifier.createInstantClass(liveClassPayload);
-            await liveClassNotifier.refreshJoinConduct();
-
-            if (mounted) {
-              messenger.showSnackBar(
-                const SnackBar(
-                  backgroundColor: Color(0xFF10B981),
-                  content: Text('Live Class scheduled successfully and synchronized with Calendar!'),
-                ),
-              );
-            }
-          } catch (e) {
-            if (mounted) {
-              messenger.showSnackBar(
-                SnackBar(
-                  backgroundColor: Colors.redAccent,
-                  content: Text('Error scheduling live class: $e'),
-                ),
-              );
-            }
-          }
-        },
-      ),
-    );
+    StartNewClassDialog.show(context, ref);
   }
 
-  void _showCreateInstantDialog() {
-    showDialog(
-      context: context,
-      barrierDismissible: false,
-      builder: (ctx) => const CreateInstantClassDialog(),
-    );
+  void _showEditClassWizard(MyClassItem item) {
+    StartNewClassDialog.show(context, ref, item: item);
+  }
+
+  Future<void> _launchAuthorizedMeeting(
+    MyClassItem item, {
+    bool startIfHost = true,
+  }) async {
+    final messenger = ScaffoldMessenger.of(context);
+    final router = GoRouter.of(context);
+    try {
+      final res = await ApiService().post(
+        '/live-classes/meetings/${Uri.encodeComponent(item.id)}/authorize-join',
+        {'start_if_host': startIfHost},
+      );
+      final data = res['data'] as Map<String, dynamic>?;
+      final joinToken = data?['join_token']?.toString();
+      final meetingRef = data?['meeting_ref']?.toString().trim().isNotEmpty == true
+          ? data!['meeting_ref'].toString().trim()
+          : (item.roomCode.isNotEmpty ? item.roomCode : item.id);
+
+      await ref.read(liveClassManagementProvider.notifier).selectAndActivateLiveClass(item);
+      ref.read(liveClassManagementProvider.notifier).refreshMyClasses();
+      ref.read(liveClassManagementProvider.notifier).refreshJoinConduct();
+
+      router.push(
+        MeetingLinkHelper.buildMeetingRoutePath(
+          meetingRef,
+          token: joinToken,
+          startIfHost: startIfHost,
+        ),
+      );
+    } catch (e) {
+      messenger.showSnackBar(
+        SnackBar(
+          backgroundColor: Colors.redAccent,
+          content: Text('Unable to launch meeting: $e'),
+        ),
+      );
+    }
   }
 
   void _showDeviceTestDialog() {
@@ -1202,24 +1138,33 @@ class _JoinAndConductTabState extends ConsumerState<JoinAndConductTab> {
                       BoxShadow(color: const Color(0xFF10B981).withValues(alpha: 0.2), blurRadius: 10, spreadRadius: 1),
                     ],
                   ),
-                  child: Row(
+                  child: Wrap(
+                    alignment: WrapAlignment.spaceBetween,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    spacing: 10,
+                    runSpacing: 8,
                     children: [
-                      Container(
-                        width: 8,
-                        height: 8,
-                        decoration: const BoxDecoration(color: Color(0xFF10B981), shape: BoxShape.circle),
-                      ),
-                      const SizedBox(width: 10),
-                      const Text(
-                        'LIVE CLASS IN PROGRESS: ',
-                        style: TextStyle(color: Color(0xFF10B981), fontWeight: FontWeight.bold, fontSize: 12),
-                      ),
-                      Expanded(
-                        child: Text(
-                          activeS != null ? '${activeS.className} – ${activeS.subject}' : 'Class Session Active',
-                          style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w600, fontSize: 12),
-                          overflow: TextOverflow.ellipsis,
-                        ),
+                      Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Container(
+                            width: 8,
+                            height: 8,
+                            decoration: const BoxDecoration(color: Color(0xFF10B981), shape: BoxShape.circle),
+                          ),
+                          const SizedBox(width: 10),
+                          const Text(
+                            'LIVE CLASS IN PROGRESS: ',
+                            style: TextStyle(color: Color(0xFF10B981), fontWeight: FontWeight.bold, fontSize: 12),
+                          ),
+                          Flexible(
+                            child: Text(
+                              activeS != null ? '${activeS.className} – ${activeS.subject}' : 'Class Session Active',
+                              style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w600, fontSize: 12),
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ),
+                        ],
                       ),
                       ElevatedButton.icon(
                         onPressed: () => setState(() => _selectedSubnav = 'Conduct Class'),
@@ -1243,8 +1188,8 @@ class _JoinAndConductTabState extends ConsumerState<JoinAndConductTab> {
           // 2. MAIN WORKSPACE (Subnav + Center View + Right View)
           LayoutBuilder(
             builder: (context, constraints) {
-              final isMobile = constraints.maxWidth < 950;
-              final isNarrow = constraints.maxWidth < 1250;
+              final isMobile = constraints.maxWidth < 820;
+              final isMedium = constraints.maxWidth >= 820 && constraints.maxWidth < 1220;
               final activeSess = state.conductSessionData?.activeSession ??
                   state.joinDashboard?.activeSession ??
                   (state.selectedMyClass != null
@@ -1426,6 +1371,17 @@ class _JoinAndConductTabState extends ConsumerState<JoinAndConductTab> {
                     const Expanded(
                       child: StreamingAndBroadcastWorkspace(),
                     ),
+                  ] else if (isMedium) ...[
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          _buildMyClassesCenterWorkspace(state),
+                          const SizedBox(height: 14),
+                          _buildMyClassesRightPanel(state),
+                        ],
+                      ),
+                    ),
                   ] else ...[
                     // Primary "My Classes" Table Workspace
                     Expanded(
@@ -1442,15 +1398,6 @@ class _JoinAndConductTabState extends ConsumerState<JoinAndConductTab> {
                 ],
               );
 
-              if (isNarrow) {
-                return SingleChildScrollView(
-                  scrollDirection: Axis.horizontal,
-                  child: SizedBox(
-                    width: 1220,
-                    child: content,
-                  ),
-                );
-              }
               return content;
             },
           ),
@@ -1975,7 +1922,7 @@ class _JoinAndConductTabState extends ConsumerState<JoinAndConductTab> {
                   ElevatedButton.icon(
                     onPressed: _showStartNewClassWizard,
                     icon: const Icon(Icons.add_rounded, size: 16),
-                    label: const Text('Start Instant Class', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13)),
+                    label: const Text('Start New Class', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13)),
                     style: ElevatedButton.styleFrom(
                       backgroundColor: const Color(0xFF10B981),
                       foregroundColor: Colors.white,
@@ -3292,7 +3239,7 @@ class _JoinAndConductTabState extends ConsumerState<JoinAndConductTab> {
                   Expanded(flex: 3, child: Text('Class / Subject', style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: textSecondary))),
                   Expanded(flex: 2, child: Text('Teacher', style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: textSecondary))),
                   Expanded(flex: 2, child: Text('Last Joined', style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: textSecondary))),
-                  SizedBox(width: 80, child: Text('Action', style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: textSecondary), textAlign: TextAlign.center)),
+                  SizedBox(width: 112, child: Text('Action', style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: textSecondary), textAlign: TextAlign.center)),
                 ],
               ),
             ),
@@ -3351,7 +3298,7 @@ class _JoinAndConductTabState extends ConsumerState<JoinAndConductTab> {
                     ),
                     // Action Buttons (Join + More options)
                     SizedBox(
-                      width: 80,
+                      width: 112,
                       child: Row(
                         mainAxisAlignment: MainAxisAlignment.end,
                         children: [
@@ -3785,7 +3732,7 @@ class _JoinAndConductTabState extends ConsumerState<JoinAndConductTab> {
                   Expanded(flex: 4, child: Text('Topic', style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: textSecondary))),
                   Expanded(flex: 3, child: Text('Date & Time', style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: textSecondary))),
                   Expanded(flex: 2, child: Text('Host', style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: textSecondary))),
-                  SizedBox(width: 80, child: Text('Action', style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: textSecondary), textAlign: TextAlign.center)),
+                  SizedBox(width: 112, child: Text('Action', style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: textSecondary), textAlign: TextAlign.center)),
                 ],
               ),
             ),
@@ -4196,7 +4143,7 @@ class _JoinAndConductTabState extends ConsumerState<JoinAndConductTab> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          // 1. Header with Title, Date Pills, and + Create Instant Class
+          // 1. Header with Title and Date Pills
           Padding(
             padding: const EdgeInsets.all(16),
             child: Wrap(
@@ -4243,19 +4190,6 @@ class _JoinAndConductTabState extends ConsumerState<JoinAndConductTab> {
                       tooltip: 'Pick custom date',
                       padding: EdgeInsets.zero,
                       constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
-                    ),
-
-                    // + Create Instant Class Button
-                    ElevatedButton.icon(
-                      onPressed: _showCreateInstantDialog,
-                      icon: const Icon(Icons.add, size: 14),
-                      label: const Text('Create Instant Class', style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold)),
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: const Color(0xFF2563EB),
-                        foregroundColor: Colors.white,
-                        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-                      ),
                     ),
                   ],
                 ),
@@ -4530,7 +4464,7 @@ class _JoinAndConductTabState extends ConsumerState<JoinAndConductTab> {
           SingleChildScrollView(
             scrollDirection: Axis.horizontal,
             child: ConstrainedBox(
-              constraints: const BoxConstraints(minWidth: 1040),
+              constraints: const BoxConstraints(minWidth: 1180),
               child: DataTable(
                 showCheckboxColumn: false,
                 headingRowColor: WidgetStateProperty.all(headerRowBg),
@@ -4672,7 +4606,7 @@ class _JoinAndConductTabState extends ConsumerState<JoinAndConductTab> {
                               InkWell(
                                 onTap: () => ref.read(liveClassManagementProvider.notifier).selectMyClass(item),
                                 child: SizedBox(
-                                  width: 105,
+                                  width: 130,
                                   child: Text(
                                     item.classSection,
                                     style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: textPrimary),
@@ -4686,7 +4620,7 @@ class _JoinAndConductTabState extends ConsumerState<JoinAndConductTab> {
                               InkWell(
                                 onTap: () => ref.read(liveClassManagementProvider.notifier).selectMyClass(item),
                                 child: SizedBox(
-                                  width: 125,
+                                  width: 155,
                                   child: Row(
                                     mainAxisSize: MainAxisSize.min,
                                     children: [
@@ -4716,7 +4650,7 @@ class _JoinAndConductTabState extends ConsumerState<JoinAndConductTab> {
                               InkWell(
                                 onTap: () => ref.read(liveClassManagementProvider.notifier).selectMyClass(item),
                                 child: SizedBox(
-                                  width: 145,
+                                  width: 185,
                                   child: Text(
                                     item.topic,
                                     style: TextStyle(
@@ -4733,7 +4667,7 @@ class _JoinAndConductTabState extends ConsumerState<JoinAndConductTab> {
                               InkWell(
                                 onTap: () => ref.read(liveClassManagementProvider.notifier).selectMyClass(item),
                                 child: SizedBox(
-                                  width: 145,
+                                  width: 195,
                                   child: Column(
                                     mainAxisAlignment: MainAxisAlignment.center,
                                     crossAxisAlignment: CrossAxisAlignment.start,
@@ -4776,9 +4710,12 @@ class _JoinAndConductTabState extends ConsumerState<JoinAndConductTab> {
                             DataCell(
                               InkWell(
                                 onTap: () => ref.read(liveClassManagementProvider.notifier).selectMyClass(item),
-                                child: SizedBox(
-                                  width: 90,
-                                  child: _buildStatusBadge(item.status),
+                                child: ConstrainedBox(
+                                  constraints: const BoxConstraints(minWidth: 112),
+                                  child: Align(
+                                    alignment: Alignment.centerLeft,
+                                    child: _buildStatusBadge(item.status),
+                                  ),
                                 ),
                               ),
                             ),
@@ -4787,7 +4724,7 @@ class _JoinAndConductTabState extends ConsumerState<JoinAndConductTab> {
                               InkWell(
                                 onTap: () => ref.read(liveClassManagementProvider.notifier).selectMyClass(item),
                                 child: SizedBox(
-                                  width: 80,
+                                  width: 90,
                                   child: Row(
                                     mainAxisSize: MainAxisSize.min,
                                     children: [
@@ -4812,7 +4749,7 @@ class _JoinAndConductTabState extends ConsumerState<JoinAndConductTab> {
                             // Actions
                             DataCell(
                               SizedBox(
-                                width: 140,
+                                width: 150,
                                 child: Row(
                                   mainAxisSize: MainAxisSize.min,
                                   children: [
@@ -4848,8 +4785,11 @@ class _JoinAndConductTabState extends ConsumerState<JoinAndConductTab> {
 
             return Padding(
               padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              child: Wrap(
+                alignment: WrapAlignment.spaceBetween,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                spacing: 12,
+                runSpacing: 8,
                 children: [
                   Text(
                     totalCount == 0
@@ -4857,8 +4797,10 @@ class _JoinAndConductTabState extends ConsumerState<JoinAndConductTab> {
                         : 'Showing $startCount - $endCount of $totalCount classes',
                     style: TextStyle(fontSize: 12, color: textSecondary),
                   ),
-                  Row(
-                    mainAxisSize: MainAxisSize.min,
+                  Wrap(
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    spacing: 2,
+                    runSpacing: 6,
                     children: [
                       // First page
                       IconButton(
@@ -5135,7 +5077,13 @@ class _JoinAndConductTabState extends ConsumerState<JoinAndConductTab> {
         children: [
           Icon(icon, size: 10, color: fg),
           const SizedBox(width: 4),
-          Text(status, style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: fg)),
+          Flexible(
+            child: Text(
+              status,
+              style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: fg),
+              overflow: TextOverflow.ellipsis,
+            ),
+          ),
         ],
       ),
     );
@@ -5146,26 +5094,7 @@ class _JoinAndConductTabState extends ConsumerState<JoinAndConductTab> {
 
     if (status == 'live') {
       return ElevatedButton.icon(
-        onPressed: () async {
-          await ref.read(liveClassManagementProvider.notifier).selectAndActivateLiveClass(item);
-          try {
-            final roomService = ref.read(liveRoomServiceProvider);
-            final auth = _getActiveAuthUserInfo();
-            roomService.initRoomConfig(
-              liveClassId: item.id,
-              currentUserId: auth['id']!,
-              currentUserName: auth['name']!,
-              currentUserRole: auth['role']!,
-            );
-            roomService.initializeRoom().timeout(const Duration(seconds: 4)).catchError((e) {
-              debugPrint('Async room connect notice: $e');
-            });
-          } catch (_) {}
-          setState(() {
-            _classroomStageMode = StageMode.teacherPresentation;
-            _selectedSubnav = 'Conduct Class';
-          });
-        },
+        onPressed: () => _launchAuthorizedMeeting(item, startIfHost: false),
         icon: const Icon(Icons.play_arrow_rounded, size: 14),
         label: const Text('Join', style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold)),
         style: ElevatedButton.styleFrom(
@@ -5179,30 +5108,7 @@ class _JoinAndConductTabState extends ConsumerState<JoinAndConductTab> {
       );
     } else if (status == 'upcoming') {
       return OutlinedButton.icon(
-        onPressed: () async {
-          try {
-            await ref.read(liveClassManagementProvider.notifier).startClass(item.id);
-          } catch (_) {}
-          await ref.read(liveClassManagementProvider.notifier).selectAndActivateLiveClass(item);
-          try {
-            final roomService = ref.read(liveRoomServiceProvider);
-            final auth = _getActiveAuthUserInfo();
-            roomService.initRoomConfig(
-              liveClassId: item.id,
-              currentUserId: auth['id']!,
-              currentUserName: auth['name']!,
-              currentUserRole: auth['role']!,
-            );
-            roomService.initializeRoom().timeout(const Duration(seconds: 4)).catchError((e) {
-              debugPrint('Async room connect notice: $e');
-            });
-          } catch (_) {}
-          if (!mounted) return;
-          setState(() {
-            _classroomStageMode = StageMode.teacherPresentation;
-            _selectedSubnav = 'Conduct Class';
-          });
-        },
+        onPressed: () => _launchAuthorizedMeeting(item, startIfHost: true),
         icon: const Icon(Icons.play_arrow_rounded, size: 14, color: Color(0xFF2563EB)),
         label: const Text('Start', style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Color(0xFF2563EB))),
         style: OutlinedButton.styleFrom(
@@ -5273,10 +5179,7 @@ class _JoinAndConductTabState extends ConsumerState<JoinAndConductTab> {
             const SnackBar(content: Text('Class code copied to clipboard')),
           );
         } else if (action == 'edit') {
-          showDialog(
-            context: context,
-            builder: (ctx) => EditLiveClassDialog(item: item),
-          );
+          _showEditClassWizard(item);
         } else if (action == 'cancel') {
           _showCancelSessionDialog(item.id, '${item.classSection} : ${item.subjectName}');
         } else if (action == 'delete') {
@@ -5410,7 +5313,11 @@ class _JoinAndConductTabState extends ConsumerState<JoinAndConductTab> {
     final timeStr = details?.timeStr ?? item?.scheduledTimeStr ?? '';
     final studentsStr = details?.studentsCountStr ?? item?.studentCountStr ?? '0 / 0';
     final meetingCode = details?.meetingCode ?? item?.roomCode ?? '';
-    final meetingLink = details?.meetingLink ?? item?.meetingLink ?? '';
+    final rawMeetingLink = details?.meetingLink ?? item?.meetingLink ?? '';
+    final meetingLink = MeetingLinkHelper.normalizeDisplayUrl(
+      rawMeetingLink,
+      fallbackCode: meetingCode.isNotEmpty ? meetingCode : item?.id,
+    );
     final authUser = ref.read(authProvider).userData;
     final currentUserName = (authUser?['full_name'] as String?)?.trim().isNotEmpty == true
         ? (authUser!['full_name'] as String).trim()
@@ -5613,25 +5520,8 @@ class _JoinAndConductTabState extends ConsumerState<JoinAndConductTab> {
             onPressed: () {
               final sel = state.selectedMyClass ?? item;
               if (sel != null) {
-                ref.read(liveClassManagementProvider.notifier).selectAndActivateLiveClass(sel, details);
-                try {
-                  final roomService = ref.read(liveRoomServiceProvider);
-                  final auth = _getActiveAuthUserInfo();
-                  roomService.initRoomConfig(
-                    liveClassId: sel.id,
-                    currentUserId: auth['id']!,
-                    currentUserName: auth['name']!,
-                    currentUserRole: auth['role']!,
-                  );
-                  roomService.initializeRoom().timeout(const Duration(seconds: 4)).catchError((e) {
-                    debugPrint('Async room connect notice: $e');
-                  });
-                } catch (_) {}
+                _launchAuthorizedMeeting(sel, startIfHost: true);
               }
-              setState(() {
-                _classroomStageMode = StageMode.teacherPresentation;
-                _selectedSubnav = 'Conduct Class';
-              });
             },
             icon: const Icon(Icons.videocam_rounded, size: 16),
             label: const Text('Join Class', style: TextStyle(fontSize: 13, fontWeight: FontWeight.bold)),
@@ -6077,9 +5967,9 @@ class _JoinAndConductTabState extends ConsumerState<JoinAndConductTab> {
               mainAxisAlignment: MainAxisAlignment.spaceAround,
               crossAxisAlignment: CrossAxisAlignment.end,
               children: days.map((d) {
-                const maxCount = 5.0;
-                final barHeight = (d.count / maxCount) * 70.0;
-                final isPeak = d.count == 5;
+                final maxDayCount = days.fold<int>(5, (m, e) => e.count > m ? e.count : m).toDouble();
+                final barHeight = ((d.count / maxDayCount) * 58.0).clamp(4.0, 58.0);
+                final isPeak = d.count >= maxDayCount && d.count > 0;
 
                 return Column(
                   mainAxisAlignment: MainAxisAlignment.end,

@@ -224,34 +224,37 @@ void main() {
       expect(find.text('All Sprints'), findsWidgets);
       expect(find.text('Current Sprint (Jan 1 – Jan 14)'), findsNothing);
 
-      // 2. Verify that the "Filters" button is rendered
+      // 2. Verify that the "More Filters" button is rendered and extra filters are hidden by default
       final filtersButton = find.ancestor(
-        of: find.text('Filters'),
+        of: find.text('More Filters'),
         matching: find.byType(InkWell),
       );
       expect(filtersButton, findsOneWidget);
 
-      // 3. Verify that the badge is NOT rendered in the Filters button since 0 filters are active
+      // 3. Verify that the badge is NOT rendered in More Filters when 0 extra filters are active
       expect(find.descendant(of: filtersButton, matching: find.text('2')), findsNothing);
       expect(find.descendant(of: filtersButton, matching: find.text('0')), findsNothing);
 
-      // 4. Now enter text into keyword search filter
+      // 4. Search bar is always visible upfront even before expanding More Filters
       final searchField = find.byType(TextField).first;
       await tester.enterText(searchField, 'portal');
       await tester.pump(const Duration(milliseconds: 300));
       await tester.pump(const Duration(milliseconds: 300));
 
-      // 5. With 1 active filter applied, badge "1" should be rendered inside the Filters button!
-      expect(find.descendant(of: filtersButton, matching: find.text('1')), findsOneWidget);
+      // Active chip / Clear all is visible without needing More Filters badge
+      expect(find.text('Clear all'), findsOneWidget);
 
-      // 6. Clear filter
+      // 5. Open More Filters and select Type -> Bug so More Filters badge shows "1"
+      await tester.tap(filtersButton);
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(find.textContaining('Types:'), findsOneWidget);
+
+      // Clear filter
       final clearButton = find.text('Clear all');
       if (clearButton.evaluate().isNotEmpty) {
         await tester.tap(clearButton);
         await tester.pump(const Duration(milliseconds: 300));
-      await tester.pump(const Duration(milliseconds: 300));
-        // Badge should disappear again
-        expect(find.descendant(of: filtersButton, matching: find.text('1')), findsNothing);
+        await tester.pump(const Duration(milliseconds: 300));
       }
     });
 

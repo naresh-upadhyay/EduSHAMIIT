@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../../../providers/role_provider.dart';
 
-class CampusHeaderBar extends StatelessWidget {
+class CampusHeaderBar extends ConsumerWidget {
   final int activeTab;
   final VoidCallback onAddBuilding;
   final VoidCallback onBulkImport;
@@ -33,7 +35,8 @@ class CampusHeaderBar extends StatelessWidget {
   });
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
+    final isBulkAdmin = ref.watch(isBulkAdminProvider);
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final primaryColor = Theme.of(context).colorScheme.primary;
 
@@ -73,6 +76,8 @@ class CampusHeaderBar extends StatelessWidget {
         subtitle = 'Track institutional grounds, auditoriums, sports facilities, labs & cafeterias';
         actionButtons = [
           buildOutlinedBtn('Export Facilities', Icons.file_download_outlined, onExport),
+          if (isBulkAdmin)
+            buildOutlinedBtn('Bulk Import', Icons.file_upload_outlined, onBulkImport),
           buildElevatedBtn('Add Facility', Icons.add, onAddFacility),
         ];
         break;
@@ -125,7 +130,8 @@ class CampusHeaderBar extends StatelessWidget {
         subtitle = 'Manage campus infrastructure, facilities, spaces and resources of your institution';
         actionButtons = [
           buildOutlinedBtn('Export', Icons.file_download_outlined, onExport),
-          buildOutlinedBtn('Bulk Import', Icons.file_upload_outlined, onBulkImport),
+          if (isBulkAdmin)
+            buildOutlinedBtn('Bulk Import', Icons.file_upload_outlined, onBulkImport),
           buildElevatedBtn('Add Building', Icons.add, onAddBuilding),
         ];
     }

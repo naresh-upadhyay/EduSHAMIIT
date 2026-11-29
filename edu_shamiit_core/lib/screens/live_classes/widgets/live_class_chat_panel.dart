@@ -73,17 +73,38 @@ class LiveClassChatPanelState extends ConsumerState<LiveClassChatPanel>
 
     _autoRefreshTimer = Timer.periodic(const Duration(seconds: 4), (_) {
       if (!mounted) return;
-      final sessId = ref.read(liveClassManagementProvider).currentConductSessionId ??
-          ref.read(liveClassManagementProvider).conductSessionData?.activeSession.id ??
-          ref.read(liveClassManagementProvider).joinDashboard?.activeSession?.id;
-      if (sessId != null) {
+      final roomSessId = ref.read(liveRoomServiceProvider).liveClassId;
+      final sessId = roomSessId.isNotEmpty
+          ? roomSessId
+          : (ref.read(liveClassManagementProvider).currentConductSessionId ??
+              ref.read(liveClassManagementProvider).conductSessionData?.activeSession.id ??
+              ref.read(liveClassManagementProvider).joinDashboard?.activeSession?.id);
+      if (sessId != null && sessId.isNotEmpty) {
         ref.read(liveClassManagementProvider.notifier).loadConductSession(sessId);
+        ref.read(liveRoomServiceProvider).refreshChatHistory();
       }
     });
 
     _pollSub = ref.read(liveRoomServiceProvider).pollStream.listen((event) {
       if (!mounted) return;
       final type = event['type'] as String?;
+      final roomSessId = ref.read(liveRoomServiceProvider).liveClassId;
+      final activeSessId = roomSessId.isNotEmpty
+          ? roomSessId
+          : (ref.read(liveClassManagementProvider).currentConductSessionId ??
+              ref.read(liveClassManagementProvider).conductSessionData?.activeSession.id ??
+              ref.read(liveClassManagementProvider).joinDashboard?.activeSession?.id);
+      if (type == 'question.created' ||
+          type == 'question.answered' ||
+          type == 'participant_joined' ||
+          type == 'participant_left' ||
+          type == 'media_state_changed' ||
+          type == 'role_assigned') {
+        if (activeSessId != null && activeSessId.isNotEmpty) {
+          ref.read(liveClassManagementProvider.notifier).loadConductSession(activeSessId);
+        }
+        return;
+      }
       if (type == 'poll_launched' || type == 'poll.launched') {
         final pollData = event['poll'] as Map<String, dynamic>?;
         final qText = event['question'] ?? pollData?['question'] ?? 'Concept Poll';
@@ -160,33 +181,12 @@ class LiveClassChatPanelState extends ConsumerState<LiveClassChatPanel>
       return;
     }
 
-    final text = customText ?? _chatMsgController.text.trim();
+    final text = (customText ?? _chatMsgController.text).trim();
     if (text.isEmpty) return;
     if (customText == null) {
       _chatMsgController.clear();
     }
-    final authState = ref.read(authProvider);
-    final user = authState.userData;
-    final userName = (user?['full_name'] as String?)?.trim().isNotEmpty == true
-        ? (user!['full_name'] as String).trim()
-        : ((user?['name'] as String?)?.trim().isNotEmpty == true
-            ? (user!['name'] as String).trim()
-            : (authState.role == UserRole.superAdmin ? 'Aarav Sharma' : 'You'));
-    final isHost = authState.role == UserRole.superAdmin || authState.role == UserRole.teacher;
-
-    final now = DateTime.now();
-    final hour = now.hour % 12 == 0 ? 12 : now.hour % 12;
-    final ampm = now.hour >= 12 ? 'PM' : 'AM';
-    final timeStr = '${hour.toString().padLeft(2, '0')}:${now.minute.toString().padLeft(2, '0')} $ampm';
-
-    setState(() {
-      _mockChat.add({
-        'sender': '$userName ${isHost ? "(Host)" : ""}',
-        'message': text,
-        'time': timeStr,
-        'isTeacher': isHost,
-      });
-    });
+    roomService.sendChatMessage(text);
   }
 
   Future<void> _submitCurrentQuestion() async {
@@ -435,37 +435,52 @@ class LiveClassChatPanelState extends ConsumerState<LiveClassChatPanel>
     required ConductClassSessionData? conductData,
   }) {
     final user = authState.userData;
-    final hostId = (user?['id'] as String?)?.trim().isNotEmpty == true
+    final localId = (user?['id'] as String?)?.trim().isNotEmpty == true
         ? (user!['id'] as String).trim()
-        : (roomService.currentUserId.isNotEmpty ? roomService.currentUserId : 'host');
-    final hostName = (user?['full_name'] as String?)?.trim().isNotEmpty == true
+        : (roomService.currentUserId.isNotEmpty ? roomService.currentUserId : 'local');
+    final localName = (user?['full_name'] as String?)?.trim().isNotEmpty == true
         ? (user!['full_name'] as String).trim()
         : ((user?['name'] as String?)?.trim().isNotEmpty == true
             ? (user!['name'] as String).trim()
             : (roomService.currentUserName.isNotEmpty && roomService.currentUserName != 'User'
                 ? roomService.currentUserName
-                : (authState.role == UserRole.superAdmin ? 'Aarav Sharma' : 'Teacher')));
-    final hostRole = authState.role == UserRole.superAdmin ? 'Host (Super Admin)' : 'Host';
+                : 'Participant'));
+    final trueHostId = conductData?.activeSession.teacherId?.trim() ?? '';
+    final rawLocalRole = (user?['role'] as String?)?.trim().isNotEmpty == true
+        ? (user!['role'] as String).trim()
+        : (roomService.currentUserRole.isNotEmpty ? roomService.currentUserRole : 'student');
+    final localRoleForSession = (trueHostId.isNotEmpty && localId == trueHostId) ? 'host' : rawLocalRole;
 
     final unified = resolveUnifiedParticipants(
       roomService: roomService,
-      localUserId: hostId,
-      localUserName: hostName,
-      localUserRole: hostRole,
+      localUserId: localId,
+      localUserName: localName,
+      localUserRole: localRoleForSession,
       dbParticipants: widget.participants ?? conductData?.participants,
     );
 
     return unified.map((t) {
       final assignedRole = roomService.customRoles[t.userId];
-      final isHost = assignedRole != null
-          ? (assignedRole.toLowerCase().contains('host') || assignedRole.toLowerCase().contains('teacher') || assignedRole.toLowerCase().contains('admin'))
-          : (t.role.toLowerCase().contains('teacher') || t.role.toLowerCase().contains('host') || t.role.toLowerCase().contains('admin') || t.isLocal);
+      final roleLower = (assignedRole ?? t.role).toLowerCase();
+      final isSessionHost = (trueHostId.isNotEmpty && t.userId == trueHostId) || roleLower == 'host';
+      final isHostBadge = isSessionHost || roleLower.contains('co_host') || roleLower.contains('co-host');
       final initials = t.name.trim().isNotEmpty
           ? t.name.trim().split(' ').map((s) => s.isNotEmpty ? s[0] : '').take(2).join().toUpperCase()
           : 'U';
-      final roleLabel = assignedRole ?? (t.isLocal
-          ? (authState.role == UserRole.superAdmin ? 'Host (Super Admin)' : 'Host')
-          : (isHost ? 'Host' : 'Student'));
+      String roleLabel;
+      if (assignedRole != null) {
+        roleLabel = assignedRole;
+      } else if (isSessionHost) {
+        roleLabel = 'Host';
+      } else if (roleLower.contains('super_admin')) {
+        roleLabel = 'Super Admin';
+      } else if (roleLower.contains('admin')) {
+        roleLabel = 'Admin';
+      } else if (roleLower.contains('teacher')) {
+        roleLabel = 'Teacher';
+      } else {
+        roleLabel = 'Student';
+      }
 
       return LiveParticipant(
         id: t.userId,
@@ -475,7 +490,7 @@ class LiveClassChatPanelState extends ConsumerState<LiveClassChatPanel>
         micMuted: t.isMicMuted,
         camOff: t.isCamOff,
         isSpeaking: !t.isMicMuted && t.isSpeaking,
-        color: isHost ? '#4F46E5' : '#0284C7',
+        color: isHostBadge ? '#4F46E5' : '#0284C7',
       );
     }).toList();
   }
@@ -1125,10 +1140,29 @@ class LiveClassChatPanelState extends ConsumerState<LiveClassChatPanel>
     final textPrimary = isDark ? const Color(0xFFF1F5F9) : const Color(0xFF0F172A);
 
     final roomService = ref.watch(liveRoomServiceProvider);
+    final trueHostId = ref.watch(liveClassManagementProvider).conductSessionData?.activeSession.teacherId?.trim() ?? '';
     final role = roomService.currentUserRole.toLowerCase();
     final isStudentUser = role != 'teacher' && role != 'host' && role != 'co-host' && role != 'super_admin' && role != 'admin';
     final isChatDisabled = isStudentUser && !roomService.allowChat;
     final isReactionsDisabled = isStudentUser && !roomService.allowReactions;
+
+    final displayMessages = <Map<String, dynamic>>[
+      ..._mockChat,
+      ...roomService.chatMessages.map((msg) {
+        final isSenderHost = (trueHostId.isNotEmpty && msg.senderId == trueHostId) ||
+            msg.senderRole.toLowerCase() == 'host';
+        final dt = msg.time.toLocal();
+        final hour = dt.hour % 12 == 0 ? 12 : dt.hour % 12;
+        final ampm = dt.hour >= 12 ? 'PM' : 'AM';
+        final timeStr = '${hour.toString().padLeft(2, '0')}:${dt.minute.toString().padLeft(2, '0')} $ampm';
+        return {
+          'sender': isSenderHost ? '${msg.senderName} (Host)' : msg.senderName,
+          'message': msg.text,
+          'time': timeStr,
+          'isTeacher': isSenderHost || msg.senderRole.toLowerCase() == 'teacher',
+        };
+      }),
+    ];
 
     return Column(
       children: [
@@ -1136,9 +1170,9 @@ class LiveClassChatPanelState extends ConsumerState<LiveClassChatPanel>
         Expanded(
           child: ListView.builder(
             padding: const EdgeInsets.all(8),
-            itemCount: _mockChat.length,
+            itemCount: displayMessages.length,
             itemBuilder: (context, index) {
-              final m = _mockChat[index];
+              final m = displayMessages[index];
               final isTeacher = m['isTeacher'] == true;
 
               return Padding(

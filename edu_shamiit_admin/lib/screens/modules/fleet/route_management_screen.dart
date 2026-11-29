@@ -1973,6 +1973,64 @@ class _RouteManagementScreenState extends ConsumerState<RouteManagementScreen> w
             ],
           ),
         ),
+        if (ref.watch(isBulkAdminProvider)) ...[
+          OutlinedButton.icon(
+            onPressed: () {
+              final initialKey = _tabController.index == 4 ? 'stops' : 'routes';
+              showDialog(
+                context: context,
+                builder: (_) => BulkDataTransferDialog(
+                  title: 'Routes & Stops — Bulk Upload & Export',
+                  subtitle: 'Download templates, import bus routes or stops, and export transport schedules tagged to your institute.',
+                  icon: Icons.alt_route_rounded,
+                  accentColor: _accent,
+                  initialEntityKey: initialKey,
+                  entities: const [
+                    BulkTransferEntityConfig(
+                      key: 'routes',
+                      label: 'Bus Routes',
+                      templateEndpoint: '/transport/bulk/template',
+                      uploadEndpoint: '/transport/bulk-import/upload',
+                      exportEndpoint: '/transport/bulk/export',
+                      templateBaseFileName: 'transport_routes_template',
+                      exportBaseFileName: 'transport_routes_export',
+                      extraFormFields: {'entity': 'routes'},
+                      extraExportQuery: {'entity': 'routes'},
+                      sampleCsvText: 'Route Code,Route Name,Area Zone,Distance KM,Start Time,End Time,Vehicle No,Status\nRT-NORTH-01,North Campus Express,North Zone,18.5,07:15,08:25,KA01-EDU-1001,Active',
+                    ),
+                    BulkTransferEntityConfig(
+                      key: 'stops',
+                      label: 'Route Stops',
+                      templateEndpoint: '/transport/bulk/template',
+                      uploadEndpoint: '/transport/bulk-import/upload',
+                      exportEndpoint: '/transport/bulk/export',
+                      templateBaseFileName: 'transport_stops_template',
+                      exportBaseFileName: 'transport_stops_export',
+                      extraFormFields: {'entity': 'stops'},
+                      extraExportQuery: {'entity': 'stops'},
+                      sampleCsvText: 'Route Code,Stop Code,Stop Name,Stop Order,Stop Type,Landmark,Latitude,Longitude,Estimated Arrival,Radius Meters,Status\nRT-NORTH-01,STP-01,City Center Gate,1,Pickup,Near Metro Exit 2,12.9716,77.5946,07:25,200,Active',
+                    ),
+                  ],
+                  onImportSuccess: () {
+                    _loadTabIfNeeded(1, forceReload: true);
+                    _loadStops();
+                  },
+                ),
+              );
+            },
+            icon: const Icon(Icons.cloud_upload_outlined, size: 15, color: _accent),
+            label: Text(
+              'Bulk Upload / Templates',
+              style: GoogleFonts.inter(fontSize: 12, fontWeight: FontWeight.w600, color: _accent),
+            ),
+            style: OutlinedButton.styleFrom(
+              side: const BorderSide(color: _accent),
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+            ),
+          ),
+          const SizedBox(width: 10),
+        ],
         Container(
           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
           decoration: BoxDecoration(

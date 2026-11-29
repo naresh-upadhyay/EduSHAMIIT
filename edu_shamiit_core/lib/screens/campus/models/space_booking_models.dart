@@ -100,7 +100,7 @@ class SpaceTimelineBooking {
       isRecurring: json['is_recurring'] == true ||
           (json['recurrence_series_id'] != null && json['recurrence_series_id'].toString().isNotEmpty) ||
           (json['recurring_series_id'] != null && json['recurring_series_id'].toString().isNotEmpty),
-      durationMinutes: json['duration_minutes'] as int? ?? 60,
+      durationMinutes: (json['duration_minutes'] as num?)?.toInt() ?? 60,
       organizerName: json['organizer_name']?.toString() ?? '',
       organizerRole: json['organizer_role']?.toString() ?? '',
       status: json['status']?.toString() ?? 'Confirmed',
@@ -152,7 +152,7 @@ class SpaceTimelineRoom {
       roomNumber: json['room_number']?.toString() ?? '',
       roomCode: json['room_code']?.toString() ?? '',
       roomType: json['room_type']?.toString() ?? '',
-      capacity: json['capacity'] as int? ?? 40,
+      capacity: (json['capacity'] as num?)?.toInt() ?? 40,
       buildingId: json['building_id']?.toString() ?? '',
       buildingName: json['building_name']?.toString() ?? '',
       buildingCode: json['building_code']?.toString() ?? '',

@@ -58,6 +58,7 @@ export 'widgets/in_app_notification_overlay.dart';
 export 'widgets/image_preview_dialog.dart';
 export 'widgets/public_footer.dart';
 export 'widgets/public_drawer.dart';
+export 'widgets/bulk_data_transfer_dialog.dart';
 
 // Shared Auth Screens
 export 'screens/auth/login_screen.dart';
@@ -160,10 +161,13 @@ export 'screens/exams/screens/manual_evaluation_screen.dart';
 export 'screens/exams/screens/publish_result_screen.dart';
 export 'screens/exams/screens/take_exam_screen.dart';
 export 'screens/exams/screens/live_monitoring_screen.dart';
+export 'screens/exams/screens/exam_review_ecosystem_screen.dart';
 
 // Live Classes
 export 'screens/live_classes/live_class_management_screen.dart';
+export 'screens/live_classes/meeting_room_screen.dart';
 export 'screens/live_classes/utils/live_class_theme.dart';
+export 'screens/live_classes/utils/meeting_link_helper.dart';
 
 // Hostel Module
 export 'screens/hostel/hostel_management_screen.dart';
@@ -199,6 +203,20 @@ export 'widgets/call_notification_overlay.dart';
 
 // Universal Searchable Dropdowns
 export 'widgets/dropdowns/dropdowns.dart';
+
+// Leaderboard & XP Platform Module
+export 'screens/leaderboard_xp/models/leaderboard_xp_models.dart';
+export 'screens/leaderboard_xp/services/leaderboard_xp_api_service.dart';
+export 'screens/leaderboard_xp/providers/leaderboard_xp_provider.dart';
+export 'screens/leaderboard_xp/leaderboard_xp_screen.dart';
+
+// Results & Assessment Platform Module
+export 'screens/results_assessment/models/ra_models.dart';
+export 'screens/results_assessment/services/ra_api_service.dart';
+export 'screens/results_assessment/providers/ra_provider.dart';
+export 'screens/results_assessment/results_assessment_screen.dart';
+export 'screens/results_assessment/widgets/ra_portal_view.dart';
+
 
 
 

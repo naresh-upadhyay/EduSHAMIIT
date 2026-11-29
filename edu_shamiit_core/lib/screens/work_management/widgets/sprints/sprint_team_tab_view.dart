@@ -23,6 +23,7 @@ class SprintTeamTabView extends ConsumerStatefulWidget {
 
 class _SprintTeamTabViewState extends ConsumerState<SprintTeamTabView> {
   final TextEditingController _searchController = TextEditingController();
+  bool _isMoreFiltersOpen = false;
   List<WorkAssigneeModel> _assignableUsers = const [];
   List<String> _departments = [
     'Academic / Teaching',
@@ -481,209 +482,318 @@ class _SprintTeamTabViewState extends ConsumerState<SprintTeamTabView> {
           // Header Bar with Actions
           Padding(
             padding: const EdgeInsets.all(16),
-            child: Row(
-              children: [
-                Text(
-                  'Teams (${state.totalCount})',
-                  style: TextStyle(
-                    fontSize: 17,
-                    fontWeight: FontWeight.w700,
-                    color: isDark ? Colors.white : const Color(0xFF0F172A),
+            child: SizedBox(
+              width: double.infinity,
+              child: Wrap(
+                alignment: WrapAlignment.spaceBetween,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                spacing: 8,
+                runSpacing: 10,
+                children: [
+                  Text(
+                    'Teams (${state.totalCount})',
+                    style: TextStyle(
+                      fontSize: 17,
+                      fontWeight: FontWeight.w700,
+                      color: isDark ? Colors.white : const Color(0xFF0F172A),
+                    ),
                   ),
-                ),
-                const Spacer(),
-                // Create Team Button
-                ElevatedButton.icon(
-                  onPressed: () => _openCreateTeamDialog(isDark),
-                  icon: const Icon(Icons.add, size: 16, color: Colors.white),
-                  label: const Text(
-                    'Create Team',
-                    style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: Colors.white),
-                  ),
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: const Color(0xFF2563EB),
-                    elevation: 0,
-                    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-                  ),
-                ),
-                const SizedBox(width: 8),
-                // Import Button
-                OutlinedButton.icon(
-                  onPressed: () => _openImportDialog(isDark),
-                  icon: const Icon(Icons.file_download_outlined, size: 16),
-                  label: const Text('Import', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
-                  style: OutlinedButton.styleFrom(
-                    foregroundColor: isDark ? Colors.white : const Color(0xFF334155),
-                    side: BorderSide(color: borderColor),
-                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-                  ),
-                ),
-                const SizedBox(width: 8),
-                // Export Button
-                OutlinedButton.icon(
-                  onPressed: () async {
-                    final csv = await ref.read(workSprintTeamProvider.notifier).exportCsv();
-                    if (mounted) {
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        SnackBar(
-                          content: Text(csv != null ? 'Teams directory exported successfully' : 'Failed to export CSV'),
-                          backgroundColor: const Color(0xFF2563EB),
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 8,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    children: [
+                      // Create Team Button
+                      ElevatedButton.icon(
+                        onPressed: () => _openCreateTeamDialog(isDark),
+                        icon: const Icon(Icons.add, size: 16, color: Colors.white),
+                        label: const Text(
+                          'Create Team',
+                          style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: Colors.white),
                         ),
-                      );
-                    }
-                  },
-                  icon: const Icon(Icons.file_upload_outlined, size: 16),
-                  label: const Text('Export', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
-                  style: OutlinedButton.styleFrom(
-                    foregroundColor: isDark ? Colors.white : const Color(0xFF334155),
-                    side: BorderSide(color: borderColor),
-                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: const Color(0xFF2563EB),
+                          elevation: 0,
+                          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                        ),
+                      ),
+                      // Import Button
+                      OutlinedButton.icon(
+                        onPressed: () => _openImportDialog(isDark),
+                        icon: const Icon(Icons.file_download_outlined, size: 16),
+                        label: const Text('Import', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
+                        style: OutlinedButton.styleFrom(
+                          foregroundColor: isDark ? Colors.white : const Color(0xFF334155),
+                          side: BorderSide(color: borderColor),
+                          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                        ),
+                      ),
+                      // Export Button
+                      OutlinedButton.icon(
+                        onPressed: () async {
+                          final csv = await ref.read(workSprintTeamProvider.notifier).exportCsv();
+                          if (mounted) {
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              SnackBar(
+                                content: Text(csv != null ? 'Teams directory exported successfully' : 'Failed to export CSV'),
+                                backgroundColor: const Color(0xFF2563EB),
+                              ),
+                            );
+                          }
+                        },
+                        icon: const Icon(Icons.file_upload_outlined, size: 16),
+                        label: const Text('Export', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
+                        style: OutlinedButton.styleFrom(
+                          foregroundColor: isDark ? Colors.white : const Color(0xFF334155),
+                          side: BorderSide(color: borderColor),
+                          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                        ),
+                      ),
+                      // More options menu
+                      PopupMenuButton<String>(
+                        icon: Icon(Icons.more_vert, size: 20, color: isDark ? Colors.white70 : const Color(0xFF64748B)),
+                        onSelected: (val) {
+                          if (val == 'select_all') {
+                            ref.read(workSprintTeamProvider.notifier).toggleAllSelection(true);
+                          } else if (val == 'deselect_all') {
+                            ref.read(workSprintTeamProvider.notifier).toggleAllSelection(false);
+                          } else if (val == 'refresh') {
+                            ref.read(workSprintTeamProvider.notifier).loadTeams();
+                          }
+                        },
+                        itemBuilder: (ctx) => [
+                          const PopupMenuItem(value: 'select_all', child: Text('Select All')),
+                          const PopupMenuItem(value: 'deselect_all', child: Text('Deselect All')),
+                          const PopupMenuItem(value: 'refresh', child: Text('Refresh Directory')),
+                        ],
+                      ),
+                    ],
                   ),
-                ),
-                const SizedBox(width: 4),
-                // More options menu
-                PopupMenuButton<String>(
-                  icon: Icon(Icons.more_vert, size: 20, color: isDark ? Colors.white70 : const Color(0xFF64748B)),
-                  onSelected: (val) {
-                    if (val == 'select_all') {
-                      ref.read(workSprintTeamProvider.notifier).toggleAllSelection(true);
-                    } else if (val == 'deselect_all') {
-                      ref.read(workSprintTeamProvider.notifier).toggleAllSelection(false);
-                    } else if (val == 'refresh') {
-                      ref.read(workSprintTeamProvider.notifier).loadTeams();
-                    }
-                  },
-                  itemBuilder: (ctx) => [
-                    const PopupMenuItem(value: 'select_all', child: Text('Select All')),
-                    const PopupMenuItem(value: 'deselect_all', child: Text('Deselect All')),
-                    const PopupMenuItem(value: 'refresh', child: Text('Refresh Directory')),
-                  ],
-                ),
-              ],
+                ],
+              ),
             ),
           ),
           const Divider(height: 1),
 
-          // Search & Filters Bar
+          // Search & Filters Bar (Search Bar always visible; extra filters collapsed under More Filters)
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-            child: Wrap(
-              spacing: 12,
-              runSpacing: 10,
-              crossAxisAlignment: WrapCrossAlignment.center,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                // Search Input
-                SizedBox(
-                  width: 300,
-                  height: 38,
-                  child: TextField(
-                    controller: _searchController,
-                    onChanged: (q) => ref.read(workSprintTeamProvider.notifier).setSearchQuery(q),
-                    decoration: InputDecoration(
-                      hintText: 'Search teams by name, owner or department...',
-                      hintStyle: TextStyle(fontSize: 12, color: isDark ? const Color(0xFF64748B) : const Color(0xFF94A3B8)),
-                      prefixIcon: const Icon(Icons.search, size: 18, color: Color(0xFF94A3B8)),
-                      filled: true,
-                      fillColor: isDark ? const Color(0xFF1E293B) : const Color(0xFFF8FAFC),
-                      border: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(8),
-                        borderSide: BorderSide(color: borderColor),
+                Wrap(
+                  spacing: 12,
+                  runSpacing: 10,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  children: [
+                    // Search Input (Always visible before More Filters)
+                    SizedBox(
+                      width: 300,
+                      height: 38,
+                      child: TextField(
+                        controller: _searchController,
+                        onChanged: (q) => ref.read(workSprintTeamProvider.notifier).setSearchQuery(q),
+                        decoration: InputDecoration(
+                          hintText: 'Search teams by name, owner or department...',
+                          hintStyle: TextStyle(fontSize: 12, color: isDark ? const Color(0xFF64748B) : const Color(0xFF94A3B8)),
+                          prefixIcon: const Icon(Icons.search, size: 18, color: Color(0xFF3B82F6)),
+                          suffixIcon: _searchController.text.isNotEmpty
+                              ? IconButton(
+                                  icon: const Icon(Icons.close_rounded, size: 15),
+                                  onPressed: () {
+                                    _searchController.clear();
+                                    ref.read(workSprintTeamProvider.notifier).setSearchQuery('');
+                                  },
+                                )
+                              : null,
+                          filled: true,
+                          fillColor: isDark ? const Color(0xFF1E293B) : const Color(0xFFF8FAFC),
+                          border: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(8),
+                            borderSide: BorderSide(color: borderColor),
+                          ),
+                          enabledBorder: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(8),
+                            borderSide: BorderSide(color: borderColor),
+                          ),
+                          focusedBorder: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(8),
+                            borderSide: const BorderSide(color: Color(0xFF2563EB)),
+                          ),
+                          contentPadding: const EdgeInsets.symmetric(vertical: 8),
+                        ),
                       ),
-                      enabledBorder: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(8),
-                        borderSide: BorderSide(color: borderColor),
-                      ),
-                      focusedBorder: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(8),
-                        borderSide: const BorderSide(color: Color(0xFF2563EB)),
-                      ),
-                      contentPadding: const EdgeInsets.symmetric(vertical: 8),
                     ),
-                  ),
-                ),
 
-                // Status Filter Dropdown
-                _buildFilterDropdown(
-                  label: 'Status',
-                  value: state.statusFilter,
-                  items: const [
-                    DropdownMenuItem(value: 'ALL', child: Text('Status: All')),
-                    DropdownMenuItem(value: 'ACTIVE', child: Text('Status: Active')),
-                    DropdownMenuItem(value: 'INACTIVE', child: Text('Status: Inactive')),
+                    // Status Filter Dropdown
+                    _buildFilterDropdown(
+                      label: 'Status',
+                      value: state.statusFilter,
+                      items: const [
+                        DropdownMenuItem(value: 'ALL', child: Text('Status: All')),
+                        DropdownMenuItem(value: 'ACTIVE', child: Text('Status: Active')),
+                        DropdownMenuItem(value: 'INACTIVE', child: Text('Status: Inactive')),
+                      ],
+                      onChanged: (v) => ref.read(workSprintTeamProvider.notifier).setStatusFilter(v ?? 'ALL'),
+                      isDark: isDark,
+                      borderColor: borderColor,
+                    ),
+
+                    // More Filters Button
+                    Builder(
+                      builder: (context) {
+                        final extraCount = (state.departmentFilter != 'ALL' ? 1 : 0) + (state.sortBy != 'NAME_ASC' ? 1 : 0);
+                        final active = _isMoreFiltersOpen || extraCount > 0;
+                        return InkWell(
+                          onTap: () => setState(() => _isMoreFiltersOpen = !_isMoreFiltersOpen),
+                          borderRadius: BorderRadius.circular(8),
+                          child: AnimatedContainer(
+                            duration: const Duration(milliseconds: 180),
+                            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+                            decoration: BoxDecoration(
+                              color: active ? const Color(0xFF2563EB) : (isDark ? const Color(0xFF0F172A) : Colors.white),
+                              borderRadius: BorderRadius.circular(8),
+                              border: Border.all(color: active ? const Color(0xFF2563EB) : borderColor),
+                            ),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Icon(
+                                  Icons.tune_rounded,
+                                  size: 16,
+                                  color: active ? Colors.white : (isDark ? Colors.white70 : const Color(0xFF475569)),
+                                ),
+                                const SizedBox(width: 6),
+                                Text(
+                                  'More Filters',
+                                  style: TextStyle(
+                                    fontSize: 12.5,
+                                    fontWeight: FontWeight.w600,
+                                    color: active ? Colors.white : (isDark ? Colors.white : const Color(0xFF334155)),
+                                  ),
+                                ),
+                                if (extraCount > 0) ...[
+                                  const SizedBox(width: 6),
+                                  Container(
+                                    padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
+                                    decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(10)),
+                                    child: Text(
+                                      '$extraCount',
+                                      style: const TextStyle(fontSize: 10.5, fontWeight: FontWeight.w800, color: Color(0xFF2563EB)),
+                                    ),
+                                  ),
+                                ],
+                                const SizedBox(width: 4),
+                                Icon(
+                                  _isMoreFiltersOpen ? Icons.keyboard_arrow_up_rounded : Icons.keyboard_arrow_down_rounded,
+                                  size: 16,
+                                  color: active ? Colors.white : (isDark ? Colors.white60 : const Color(0xFF64748B)),
+                                ),
+                              ],
+                            ),
+                          ),
+                        );
+                      },
+                    ),
+
+                    // Table / Grid Toggle
+                    Container(
+                      decoration: BoxDecoration(
+                        color: isDark ? const Color(0xFF1E293B) : const Color(0xFFF1F5F9),
+                        borderRadius: BorderRadius.circular(8),
+                        border: Border.all(color: borderColor),
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          IconButton(
+                            icon: Icon(
+                              Icons.table_chart_outlined,
+                              size: 18,
+                              color: !state.isGridView ? const Color(0xFF2563EB) : (isDark ? Colors.white60 : const Color(0xFF64748B)),
+                            ),
+                            onPressed: () => ref.read(workSprintTeamProvider.notifier).toggleViewMode(false),
+                            constraints: const BoxConstraints(minWidth: 34, minHeight: 34),
+                            padding: EdgeInsets.zero,
+                          ),
+                          IconButton(
+                            icon: Icon(
+                              Icons.grid_view_rounded,
+                              size: 18,
+                              color: state.isGridView ? const Color(0xFF2563EB) : (isDark ? Colors.white60 : const Color(0xFF64748B)),
+                            ),
+                            onPressed: () => ref.read(workSprintTeamProvider.notifier).toggleViewMode(true),
+                            constraints: const BoxConstraints(minWidth: 34, minHeight: 34),
+                            padding: EdgeInsets.zero,
+                          ),
+                        ],
+                      ),
+                    ),
                   ],
-                  onChanged: (v) => ref.read(workSprintTeamProvider.notifier).setStatusFilter(v ?? 'ALL'),
-                  isDark: isDark,
-                  borderColor: borderColor,
                 ),
 
-                // Department Filter Dropdown
-                _buildFilterDropdown(
-                  label: 'Department',
-                  value: state.departmentFilter,
-                  items: [
-                    const DropdownMenuItem(value: 'ALL', child: Text('Department: All')),
-                    ..._departments.map((dept) => DropdownMenuItem(value: dept, child: Text(dept))),
-                  ],
-                  onChanged: (v) => ref.read(workSprintTeamProvider.notifier).setDepartmentFilter(v ?? 'ALL'),
-                  isDark: isDark,
-                  borderColor: borderColor,
-                ),
-
-                // Sort By Dropdown
-                _buildFilterDropdown(
-                  label: 'Sort By',
-                  value: state.sortBy,
-                  items: const [
-                    DropdownMenuItem(value: 'NAME_ASC', child: Text('Sort By: Name (A-Z)')),
-                    DropdownMenuItem(value: 'NAME_DESC', child: Text('Sort By: Name (Z-A)')),
-                    DropdownMenuItem(value: 'DEPT_ASC', child: Text('Sort By: Department (A-Z)')),
-                    DropdownMenuItem(value: 'DEPT_DESC', child: Text('Sort By: Department (Z-A)')),
-                    DropdownMenuItem(value: 'MEMBERS_DESC', child: Text('Sort By: Members (High-Low)')),
-                    DropdownMenuItem(value: 'MEMBERS_ASC', child: Text('Sort By: Members (Low-High)')),
-                    DropdownMenuItem(value: 'STATUS_ASC', child: Text('Sort By: Status (A-Z)')),
-                    DropdownMenuItem(value: 'STATUS_DESC', child: Text('Sort By: Status (Z-A)')),
-                  ],
-                  onChanged: (v) => ref.read(workSprintTeamProvider.notifier).setSortBy(v ?? 'NAME_ASC'),
-                  isDark: isDark,
-                  borderColor: borderColor,
-                ),
-
-                // Table / Grid View Toggle
-                Container(
-                  decoration: BoxDecoration(
-                    color: isDark ? const Color(0xFF1E293B) : const Color(0xFFF1F5F9),
-                    borderRadius: BorderRadius.circular(8),
-                    border: Border.all(color: borderColor),
-                  ),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
+                if (_isMoreFiltersOpen) ...[
+                  const SizedBox(height: 12),
+                  Divider(height: 1, color: borderColor),
+                  const SizedBox(height: 12),
+                  Wrap(
+                    spacing: 12,
+                    runSpacing: 10,
+                    crossAxisAlignment: WrapCrossAlignment.center,
                     children: [
-                      IconButton(
-                        icon: Icon(
-                          Icons.table_chart_outlined,
-                          size: 18,
-                          color: !state.isGridView ? const Color(0xFF2563EB) : (isDark ? Colors.white60 : const Color(0xFF64748B)),
-                        ),
-                        onPressed: () => ref.read(workSprintTeamProvider.notifier).toggleViewMode(false),
-                        constraints: const BoxConstraints(minWidth: 34, minHeight: 34),
-                        padding: EdgeInsets.zero,
+                      // Department Filter Dropdown (Searchable + Sorted)
+                      _buildFilterDropdown(
+                        label: 'Department',
+                        value: state.departmentFilter,
+                        items: [
+                          const DropdownMenuItem(value: 'ALL', child: Text('Department: All')),
+                          ..._departments.map((dept) => DropdownMenuItem(value: dept, child: Text(dept))),
+                        ],
+                        onChanged: (v) => ref.read(workSprintTeamProvider.notifier).setDepartmentFilter(v ?? 'ALL'),
+                        isDark: isDark,
+                        borderColor: borderColor,
                       ),
-                      IconButton(
-                        icon: Icon(
-                          Icons.grid_view_rounded,
-                          size: 18,
-                          color: state.isGridView ? const Color(0xFF2563EB) : (isDark ? Colors.white60 : const Color(0xFF64748B)),
-                        ),
-                        onPressed: () => ref.read(workSprintTeamProvider.notifier).toggleViewMode(true),
-                        constraints: const BoxConstraints(minWidth: 34, minHeight: 34),
-                        padding: EdgeInsets.zero,
+
+                      // Sort By Dropdown (Searchable)
+                      _buildFilterDropdown(
+                        label: 'Sort By',
+                        value: state.sortBy,
+                        items: const [
+                          DropdownMenuItem(value: 'NAME_ASC', child: Text('Sort By: Name (A-Z)')),
+                          DropdownMenuItem(value: 'NAME_DESC', child: Text('Sort By: Name (Z-A)')),
+                          DropdownMenuItem(value: 'DEPT_ASC', child: Text('Sort By: Department (A-Z)')),
+                          DropdownMenuItem(value: 'DEPT_DESC', child: Text('Sort By: Department (Z-A)')),
+                          DropdownMenuItem(value: 'MEMBERS_DESC', child: Text('Sort By: Members (High-Low)')),
+                          DropdownMenuItem(value: 'MEMBERS_ASC', child: Text('Sort By: Members (Low-High)')),
+                          DropdownMenuItem(value: 'STATUS_ASC', child: Text('Sort By: Status (A-Z)')),
+                          DropdownMenuItem(value: 'STATUS_DESC', child: Text('Sort By: Status (Z-A)')),
+                        ],
+                        onChanged: (v) => ref.read(workSprintTeamProvider.notifier).setSortBy(v ?? 'NAME_ASC'),
+                        isDark: isDark,
+                        borderColor: borderColor,
                       ),
+
+                      if (state.statusFilter != 'ALL' ||
+                          state.departmentFilter != 'ALL' ||
+                          state.sortBy != 'NAME_ASC' ||
+                          _searchController.text.isNotEmpty)
+                        TextButton.icon(
+                          onPressed: () {
+                            _searchController.clear();
+                            ref.read(workSprintTeamProvider.notifier).setSearchQuery('');
+                            ref.read(workSprintTeamProvider.notifier).setStatusFilter('ALL');
+                            ref.read(workSprintTeamProvider.notifier).setDepartmentFilter('ALL');
+                            ref.read(workSprintTeamProvider.notifier).setSortBy('NAME_ASC');
+                          },
+                          icon: const Icon(Icons.filter_alt_off_rounded, size: 14, color: Color(0xFFEF4444)),
+                          label: const Text('Clear all', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700, color: Color(0xFFEF4444))),
+                        ),
                     ],
                   ),
-                ),
+                ],
               ],
             ),
           ),
@@ -1243,66 +1353,79 @@ class _SprintTeamTabViewState extends ConsumerState<SprintTeamTabView> {
   Widget _buildPaginationFooter(WorkSprintTeamState state, bool isDark) {
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-      child: Row(
-        children: [
-          Text(
-            'Showing 1-${state.teams.length} of ${state.totalCount} teams',
-            style: TextStyle(fontSize: 12, color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B)),
-          ),
-          const Spacer(),
-          // Page Controls
-          IconButton(
-            icon: const Icon(Icons.chevron_left, size: 18),
-            onPressed: state.currentPage > 1
-                ? () => ref.read(workSprintTeamProvider.notifier).setPage(state.currentPage - 1)
-                : null,
-            constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
-            padding: EdgeInsets.zero,
-          ),
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-            decoration: BoxDecoration(
-              color: const Color(0xFF2563EB),
-              borderRadius: BorderRadius.circular(6),
+      child: SizedBox(
+        width: double.infinity,
+        child: Wrap(
+          alignment: WrapAlignment.spaceBetween,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          spacing: 12,
+          runSpacing: 8,
+          children: [
+            Text(
+              'Showing 1-${state.teams.length} of ${state.totalCount} teams',
+              style: TextStyle(fontSize: 12, color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B)),
             ),
-            child: Text(
-              '${state.currentPage}',
-              style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: Colors.white),
-            ),
-          ),
-          IconButton(
-            icon: const Icon(Icons.chevron_right, size: 18),
-            onPressed: (state.currentPage * state.rowsPerPage) < state.totalCount
-                ? () => ref.read(workSprintTeamProvider.notifier).setPage(state.currentPage + 1)
-                : null,
-            constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
-            padding: EdgeInsets.zero,
-          ),
-          const SizedBox(width: 16),
-          // Rows per page
-          Text(
-            'Rows per page: ',
-            style: TextStyle(fontSize: 12, color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B)),
-          ),
-          DropdownButtonHideUnderline(
-            child: AppSearchableDropdown<int>.fromMenuItems(
-              value: state.rowsPerPage,
-              items: const [
-                DropdownMenuItem(value: 5, child: Text('5')),
-                DropdownMenuItem(value: 10, child: Text('10')),
-                DropdownMenuItem(value: 20, child: Text('20')),
-                DropdownMenuItem(value: 50, child: Text('50')),
+            Wrap(
+              crossAxisAlignment: WrapCrossAlignment.center,
+              spacing: 4,
+              runSpacing: 6,
+              children: [
+                // Page Controls
+                IconButton(
+                  icon: const Icon(Icons.chevron_left, size: 18),
+                  onPressed: state.currentPage > 1
+                      ? () => ref.read(workSprintTeamProvider.notifier).setPage(state.currentPage - 1)
+                      : null,
+                  constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
+                  padding: EdgeInsets.zero,
+                ),
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFF2563EB),
+                    borderRadius: BorderRadius.circular(6),
+                  ),
+                  child: Text(
+                    '${state.currentPage}',
+                    style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: Colors.white),
+                  ),
+                ),
+                IconButton(
+                  icon: const Icon(Icons.chevron_right, size: 18),
+                  onPressed: (state.currentPage * state.rowsPerPage) < state.totalCount
+                      ? () => ref.read(workSprintTeamProvider.notifier).setPage(state.currentPage + 1)
+                      : null,
+                  constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
+                  padding: EdgeInsets.zero,
+                ),
+                const SizedBox(width: 12),
+                // Rows per page
+                Text(
+                  'Rows per page: ',
+                  style: TextStyle(fontSize: 12, color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B)),
+                ),
+                DropdownButtonHideUnderline(
+                  child: AppSearchableDropdown<int>.fromMenuItems(
+                    value: state.rowsPerPage,
+                    items: const [
+                      DropdownMenuItem(value: 5, child: Text('5')),
+                      DropdownMenuItem(value: 10, child: Text('10')),
+                      DropdownMenuItem(value: 20, child: Text('20')),
+                      DropdownMenuItem(value: 50, child: Text('50')),
+                    ],
+                    onChanged: (v) {
+                      if (v != null) {
+                        ref.read(workSprintTeamProvider.notifier).setRowsPerPage(v);
+                      }
+                    },
+                    dropdownColor: isDark ? const Color(0xFF1E293B) : Colors.white,
+                    style: TextStyle(fontSize: 12, color: isDark ? Colors.white : const Color(0xFF0F172A)),
+                  ),
+                ),
               ],
-              onChanged: (v) {
-                if (v != null) {
-                  ref.read(workSprintTeamProvider.notifier).setRowsPerPage(v);
-                }
-              },
-              dropdownColor: isDark ? const Color(0xFF1E293B) : Colors.white,
-              style: TextStyle(fontSize: 12, color: isDark ? Colors.white : const Color(0xFF0F172A)),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }

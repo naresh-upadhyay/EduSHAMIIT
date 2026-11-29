@@ -30,7 +30,7 @@ from psycopg2.extras import RealDictCursor, register_uuid
 register_uuid()
 
 from app.config import settings
-from app.middleware.auth import get_current_user
+from app.middleware.auth import get_current_user, resolve_school_id
 from app.services.inventory_invoice_pdf import (
     generate_purchase_order_invoice_pdf,
     generate_sales_order_invoice_pdf,
@@ -83,13 +83,8 @@ def _serialize_val(val: Any) -> Any:
 
 
 def _get_school_id(current_user: Any) -> str:
-    """Resolve active multi-tenant school UUID from token or fallback."""
-    if not isinstance(current_user, dict):
-        return "11111111-1111-1111-1111-111111111111"
-    school_id = current_user.get("school_id")
-    if not school_id and current_user.get("role") in ("super_admin", "superadmin", "admin"):
-        return str(current_user.get("selected_school_id") or "11111111-1111-1111-1111-111111111111")
-    return str(school_id or "11111111-1111-1111-1111-111111111111")
+    """Resolve active multi-tenant school UUID from token or X-School-Id context."""
+    return resolve_school_id(current_user)
 
 
 def _get_user_id(current_user: Any) -> Optional[str]:
@@ -1765,30 +1760,64 @@ async def download_sales_order_pdf(
 async def export_inventory_data(
     entity: str,
     ids: Optional[str] = Query(None, description="Optional comma-separated IDs to export only selected rows"),
+    format: str = Query("csv", pattern="^(csv|xlsx)$"),
     user=Depends(get_current_user),
 ):
-    """Export tabular datasets (items, transactions, purchase-orders, sales-orders) into CSV."""
+    """Export tabular datasets (items, stores, transactions, purchase-orders, sales-orders) into CSV or XLSX."""
+    from app.services.bulk_spreadsheet import build_csv_bytes, build_xlsx_bytes
+
     school_id = _get_school_id(user)
-    output = io.StringIO()
-    writer = csv.writer(output)
-    
     id_list = [x.strip() for x in ids.split(",") if x.strip()] if ids else None
+    headers = []
+    export_rows = []
 
     try:
         if entity == "items":
-            writer.writerow(["SKU", "Item Name", "Category", "Unit", "Current Stock", "Min Stock", "Purchase Price", "Selling Price", "Status"])
+            headers = ["SKU", "Barcode", "Item Name", "Category", "Unit", "Current Stock", "Min Stock", "Max Stock", "Purchase Price", "Selling Price", "Status"]
             if id_list:
-                sql = "SELECT sku, item_name, category, unit, min_stock, purchase_price, selling_price, status FROM public.inventory_items WHERE school_id = %s::UUID AND id = ANY(%s::UUID[]) ORDER BY item_name ASC;"
+                sql = """
+                    SELECT i.sku, i.barcode, i.item_name, i.category, i.unit,
+                           COALESCE(SUM(b.quantity_on_hand), 0) AS current_stock,
+                           i.min_stock, i.max_stock, i.purchase_price, i.selling_price, i.status
+                    FROM public.inventory_items i
+                    LEFT JOIN public.inventory_stock_balances b ON b.item_id = i.id AND b.school_id = i.school_id
+                    WHERE i.school_id = %s::UUID AND i.id = ANY(%s::UUID[])
+                    GROUP BY i.id
+                    ORDER BY i.item_name ASC;
+                """
                 rows = await exec_sql(sql, (school_id, id_list))
             else:
-                sql = "SELECT sku, item_name, category, unit, min_stock, purchase_price, selling_price, status FROM public.inventory_items WHERE school_id = %s::UUID ORDER BY item_name ASC;"
+                sql = """
+                    SELECT i.sku, i.barcode, i.item_name, i.category, i.unit,
+                           COALESCE(SUM(b.quantity_on_hand), 0) AS current_stock,
+                           i.min_stock, i.max_stock, i.purchase_price, i.selling_price, i.status
+                    FROM public.inventory_items i
+                    LEFT JOIN public.inventory_stock_balances b ON b.item_id = i.id AND b.school_id = i.school_id
+                    WHERE i.school_id = %s::UUID
+                    GROUP BY i.id
+                    ORDER BY i.item_name ASC;
+                """
                 rows = await exec_sql(sql, (school_id,))
             for r in rows:
-                writer.writerow([r['sku'], r['item_name'], r['category'], r['unit'], r.get('min_stock', 10), r['min_stock'], r['purchase_price'], r['selling_price'], r['status']])
-            filename = "inventory_items_report.csv"
+                export_rows.append([
+                    r['sku'], r.get('barcode') or '', r['item_name'], r['category'], r['unit'],
+                    float(r.get('current_stock') or 0), r['min_stock'], r.get('max_stock', 1000),
+                    float(r['purchase_price'] or 0), float(r['selling_price'] or 0), r['status']
+                ])
+            base_name = "inventory_items_report"
+
+        elif entity == "stores":
+            headers = ["Store Code", "Store Name", "Location", "Building", "Floor", "Department Name", "Contact Phone", "Capacity SqFt"]
+            rows = await exec_sql(
+                "SELECT store_code, store_name, location, building, floor, department_name, contact_phone, capacity_sqft FROM public.inventory_stores WHERE school_id = %s::UUID ORDER BY store_name ASC;",
+                (school_id,),
+            )
+            for r in rows:
+                export_rows.append([r['store_code'], r['store_name'], r.get('location') or '', r.get('building') or '', r.get('floor') or '', r.get('department_name') or '', r.get('contact_phone') or '', r.get('capacity_sqft') or 0])
+            base_name = "inventory_stores_report"
 
         elif entity == "transactions":
-            writer.writerow(["Transaction ID", "Date", "Type", "Item", "Quantity", "Rate", "Total", "Location", "Remarks"])
+            headers = ["Transaction ID", "Date", "Type", "Item", "Quantity", "Rate", "Total", "Location", "Remarks"]
             if id_list:
                 sql = """
                     SELECT m.movement_number, m.created_at, m.transaction_type, i.item_name, m.quantity, m.unit_rate, m.total_value, m.location_name, m.remarks
@@ -1806,11 +1835,11 @@ async def export_inventory_data(
                 """
                 rows = await exec_sql(sql, (school_id,))
             for r in rows:
-                writer.writerow([r['movement_number'], r['created_at'].strftime('%Y-%m-%d %H:%M'), r['transaction_type'], r['item_name'], r['quantity'], r['unit_rate'], r['total_value'], r['location_name'], r['remarks']])
-            filename = "inventory_transactions_report.csv"
+                export_rows.append([r['movement_number'], r['created_at'].strftime('%Y-%m-%d %H:%M'), r['transaction_type'], r['item_name'], float(r['quantity'] or 0), float(r['unit_rate'] or 0), float(r['total_value'] or 0), r['location_name'], r['remarks']])
+            base_name = "inventory_transactions_report"
 
         elif entity in ("purchase-orders", "purchases"):
-            writer.writerow(["PO Number", "Date", "Supplier", "Items Count", "Total Amount", "Status", "Delivery Date"])
+            headers = ["PO Number", "Date", "Supplier", "Items Count", "Total Amount", "Status", "Delivery Date"]
             if id_list:
                 sql = "SELECT po_number, order_date, supplier_name, total_items, total_amount, status, delivery_date FROM public.inventory_purchase_orders WHERE school_id = %s::UUID AND id = ANY(%s::UUID[]) ORDER BY order_date DESC;"
                 rows = await exec_sql(sql, (school_id, id_list))
@@ -1818,11 +1847,11 @@ async def export_inventory_data(
                 sql = "SELECT po_number, order_date, supplier_name, total_items, total_amount, status, delivery_date FROM public.inventory_purchase_orders WHERE school_id = %s::UUID ORDER BY order_date DESC;"
                 rows = await exec_sql(sql, (school_id,))
             for r in rows:
-                writer.writerow([r['po_number'], r['order_date'], r['supplier_name'], r['total_items'], r['total_amount'], r['status'], r['delivery_date']])
-            filename = "purchase_orders_report.csv"
+                export_rows.append([r['po_number'], str(r['order_date']), r['supplier_name'], r['total_items'], float(r['total_amount'] or 0), r['status'], str(r['delivery_date'] or '')])
+            base_name = "purchase_orders_report"
 
         elif entity in ("sales-orders", "sales"):
-            writer.writerow(["SO Number", "Date", "Customer", "Items Count", "Total Amount", "Status", "Delivery Date"])
+            headers = ["SO Number", "Date", "Customer", "Items Count", "Total Amount", "Status", "Delivery Date"]
             if id_list:
                 sql = "SELECT so_number, order_date, customer_name, total_items, total_amount, status, delivery_date FROM public.inventory_sales_orders WHERE school_id = %s::UUID AND id = ANY(%s::UUID[]) ORDER BY order_date DESC;"
                 rows = await exec_sql(sql, (school_id, id_list))
@@ -1830,16 +1859,23 @@ async def export_inventory_data(
                 sql = "SELECT so_number, order_date, customer_name, total_items, total_amount, status, delivery_date FROM public.inventory_sales_orders WHERE school_id = %s::UUID ORDER BY order_date DESC;"
                 rows = await exec_sql(sql, (school_id,))
             for r in rows:
-                writer.writerow([r['so_number'], r['order_date'], r['customer_name'], r['total_items'], r['total_amount'], r['status'], r['delivery_date']])
-            filename = "sales_orders_report.csv"
+                export_rows.append([r['so_number'], str(r['order_date']), r['customer_name'], r['total_items'], float(r['total_amount'] or 0), r['status'], str(r['delivery_date'] or '')])
+            base_name = "sales_orders_report"
         else:
             raise HTTPException(status_code=400, detail=f"Unsupported entity type: {entity}")
 
-        output.seek(0)
+        if format.lower() == "xlsx":
+            content = build_xlsx_bytes([{"name": entity[:31], "headers": headers, "rows": export_rows}])
+            return StreamingResponse(
+                iter([content]),
+                media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                headers={"Content-Disposition": f"attachment; filename={base_name}.xlsx"}
+            )
+        content = build_csv_bytes(headers, export_rows)
         return StreamingResponse(
-            io.BytesIO(output.getvalue().encode('utf-8-sig')),
-            media_type="text/csv",
-            headers={"Content-Disposition": f"attachment; filename={filename}"}
+            iter([content]),
+            media_type="text/csv; charset=utf-8",
+            headers={"Content-Disposition": f"attachment; filename={base_name}.csv"}
         )
     except HTTPException:
         raise

@@ -16,7 +16,7 @@ import psycopg2
 from psycopg2.extras import RealDictCursor
 
 from app.config import settings
-from app.middleware.auth import get_current_user, require_school_id
+from app.middleware.auth import get_current_user, require_bulk_admin, require_school_id
 
 logger = logging.getLogger(__name__)
 router = APIRouter()
@@ -394,7 +394,7 @@ async def download_notice_template():
 @router.post("/bulk-import")
 async def bulk_import_notices(
     req: NoticeBulkImportRequest,
-    user=Depends(get_current_user),
+    user=Depends(require_bulk_admin),
     school_id=Depends(require_school_id),
 ):
     """Bulk import multiple notices with validation and audience mapping."""

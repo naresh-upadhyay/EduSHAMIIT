@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:image_cropper/image_cropper.dart';
 import 'package:image_picker/image_picker.dart';
 import 'models/campus_models.dart';
@@ -23,7 +24,6 @@ import 'widgets/dialogs/assign_class_section_dialog.dart';
 import 'widgets/dialogs/add_edit_floor_dialog.dart';
 import 'widgets/dialogs/add_edit_room_dialog.dart';
 import 'widgets/dialogs/bulk_create_rooms_dialog.dart';
-import 'widgets/dialogs/bulk_import_rooms_dialog.dart';
 import 'widgets/dialogs/room_equipment_dialog.dart';
 import 'widgets/dialogs/room_details_drawer.dart';
 import 'widgets/space_booking/space_booking_tab_view.dart';
@@ -47,6 +47,7 @@ import 'widgets/device_management/dialogs/add_device_wizard_dialog.dart';
 import 'widgets/utilities/dialogs/log_utility_reading_dialog.dart';
 import 'providers/safety_compliance_provider.dart';
 import '../../utils/tab_url_sync.dart';
+import '../../widgets/bulk_data_transfer_dialog.dart';
 
 class CampusManagementScreen extends ConsumerStatefulWidget {
   final int initialTab;
@@ -62,6 +63,30 @@ class CampusManagementScreen extends ConsumerStatefulWidget {
 
 class _CampusManagementScreenState extends ConsumerState<CampusManagementScreen> {
   bool _showKpis = false;
+
+  static const List<String> _campusTabRoutes = [
+    '/admin/campus/buildings-rooms',
+    '/admin/campus/facilities',
+    '/admin/campus/space-booking',
+    '/admin/campus/maintenance',
+    '/admin/campus/safety-compliance',
+    '/admin/campus/device-management',
+    '/admin/campus/utilities-services',
+    '/admin/campus/reports',
+  ];
+
+  void _navigateToTab(int idx) {
+    ref.read(campusProvider.notifier).setActiveCampusTab(idx);
+    if (idx >= 0 && idx < _campusTabRoutes.length) {
+      final router = GoRouter.maybeOf(context);
+      if (router != null) {
+        router.go(_campusTabRoutes[idx]);
+      } else {
+        updateTabUrl('/admin/campus', idx);
+      }
+    }
+    dispatchTabChanged();
+  }
 
   @override
   void initState() {
@@ -79,7 +104,8 @@ class _CampusManagementScreenState extends ConsumerState<CampusManagementScreen>
   @override
   void didUpdateWidget(covariant CampusManagementScreen oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (oldWidget.initialTab != widget.initialTab) {
+    if (oldWidget.initialTab != widget.initialTab ||
+        ref.read(campusProvider).activeCampusTab != widget.initialTab) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted) {
           ref.read(campusProvider.notifier).setActiveCampusTab(widget.initialTab);
@@ -346,17 +372,73 @@ class _CampusManagementScreenState extends ConsumerState<CampusManagementScreen>
   }
 
   void _openBulkImportDialog(BuildingModel? building) {
+    final activeTab = ref.read(campusProvider).activeCampusTab;
     showDialog(
       context: context,
       barrierDismissible: false,
-      builder: (_) => BulkImportRoomsDialog(
-        onImportCompleted: () {
+      builder: (_) => BulkDataTransferDialog(
+        title: 'Campus Management — Bulk Upload & Export',
+        subtitle: 'Import or export Buildings, Floors, Rooms, and Facilities tagged to your institute.',
+        icon: Icons.domain_rounded,
+        accentColor: const Color(0xFF2563EB),
+        initialEntityKey: activeTab == 1 ? 'facilities' : 'rooms',
+        entities: const [
+          BulkTransferEntityConfig(
+            key: 'buildings',
+            label: 'Buildings',
+            templateEndpoint: '/campus/template',
+            uploadEndpoint: '/campus/bulk-import/upload',
+            exportEndpoint: '/campus/export',
+            templateBaseFileName: 'campus_buildings_template',
+            exportBaseFileName: 'campus_buildings_export',
+            extraFormFields: {'entity': 'buildings'},
+            extraExportQuery: {'export_type': 'buildings'},
+            sampleCsvText: 'Building Code,Building Name,Building Type,Total Floors,Total Area,Area Unit,Construction Year,Manager Name,Manager Contact,Department,Status,Address,Description\nB1,Academic Block A,Academic,3,25000,sq ft,2020,Mr. Rajeev,9876543210,Academics,Active,North Wing,Main block',
+          ),
+          BulkTransferEntityConfig(
+            key: 'floors',
+            label: 'Floors',
+            templateEndpoint: '/campus/template',
+            uploadEndpoint: '/campus/bulk-import/upload',
+            exportEndpoint: '/campus/export',
+            templateBaseFileName: 'campus_floors_template',
+            exportBaseFileName: 'campus_floors_export',
+            extraFormFields: {'entity': 'floors'},
+            extraExportQuery: {'export_type': 'floors'},
+            sampleCsvText: 'Building Code,Floor Code,Floor Name,Floor Level,Floor Type,Area,Status,Description\nB1,G,Ground Floor,0,Ground,8500,Active,Ground floor classrooms',
+          ),
+          BulkTransferEntityConfig(
+            key: 'rooms',
+            label: 'Rooms',
+            templateEndpoint: '/campus/template',
+            uploadEndpoint: '/campus/bulk-import/upload',
+            exportEndpoint: '/campus/export',
+            templateBaseFileName: 'campus_rooms_template',
+            exportBaseFileName: 'campus_rooms_export',
+            extraFormFields: {'entity': 'rooms'},
+            extraExportQuery: {'export_type': 'rooms'},
+            sampleCsvText: 'Building Code,Floor Code,Room Number,Room Name,Room Type,Capacity,Status\nB1,G,G001,Grade 1-A Classroom,Classroom,35,Available',
+          ),
+          BulkTransferEntityConfig(
+            key: 'facilities',
+            label: 'Facilities',
+            templateEndpoint: '/campus/template',
+            uploadEndpoint: '/campus/bulk-import/upload',
+            exportEndpoint: '/campus/export',
+            templateBaseFileName: 'campus_facilities_template',
+            exportBaseFileName: 'campus_facilities_export',
+            extraFormFields: {'entity': 'facilities'},
+            extraExportQuery: {'export_type': 'facilities'},
+            sampleCsvText: 'Facility Code,Facility Name,Category,Building Code,Floor Code,Capacity,Area,Manager Name,Manager Phone,Status,Description\nFAC-01,Main Auditorium,Auditorium,B1,G,500,6000,Mr. Anand,9811122233,Operational,Central Auditorium',
+          ),
+        ],
+        onImportSuccess: () {
           if (building != null) {
             ref.read(campusProvider.notifier).loadBuildingDetails(building.id);
-          } else {
-            ref.read(campusProvider.notifier).loadAll();
           }
-          _showSnackbar('Import processed successfully!');
+          ref.read(campusProvider.notifier).loadAll();
+          ref.read(facilitiesProvider.notifier).loadData();
+          _showSnackbar('Campus data imported successfully!');
         },
       ),
     );
@@ -876,10 +958,7 @@ class _CampusManagementScreenState extends ConsumerState<CampusManagementScreen>
                     activeIndex: state.activeCampusTab,
                     isKpisVisible: _showKpis,
                     onToggleKpis: () => setState(() => _showKpis = !_showKpis),
-                    onTabSelected: (idx) {
-                      notifier.setActiveCampusTab(idx);
-                      updateTabUrl('/admin/campus', idx);
-                    },
+                    onTabSelected: _navigateToTab,
                   ),
                   const SizedBox(height: 8),
 
@@ -913,10 +992,7 @@ class _CampusManagementScreenState extends ConsumerState<CampusManagementScreen>
                               ),
                             ),
                             TextButton(
-                              onPressed: () {
-                                notifier.setActiveCampusTab(4); // Jump to Safety & Compliance tab
-                                updateTabUrl('/admin/campus', 4);
-                              },
+                              onPressed: () => _navigateToTab(4),
                               child: const Text('View Safety Dashboard', style: TextStyle(color: Colors.white, decoration: TextDecoration.underline, fontWeight: FontWeight.w600)),
                             ),
                           ],

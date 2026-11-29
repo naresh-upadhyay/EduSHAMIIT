@@ -7,11 +7,24 @@ import 'dialogs/assign_complaint_dialog.dart';
 import 'dialogs/update_status_dialog.dart';
 import 'dialogs/complaint_feedback_dialog.dart';
 
-class HostelComplaintsTable extends ConsumerWidget {
+class HostelComplaintsTable extends ConsumerStatefulWidget {
   const HostelComplaintsTable({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<HostelComplaintsTable> createState() => _HostelComplaintsTableState();
+}
+
+class _HostelComplaintsTableState extends ConsumerState<HostelComplaintsTable> {
+  final ScrollController _horizontalScrollController = ScrollController();
+
+  @override
+  void dispose() {
+    _horizontalScrollController.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
     final state = ref.watch(hostelProvider);
     final notifier = ref.read(hostelProvider.notifier);
     final isDark = Theme.of(context).brightness == Brightness.dark;
@@ -147,10 +160,14 @@ class HostelComplaintsTable extends ConsumerWidget {
           else if (complaints.isEmpty)
             _buildEmptyState(isDark)
           else
-            SingleChildScrollView(
-              scrollDirection: Axis.horizontal,
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(minWidth: 980),
+            Scrollbar(
+              controller: _horizontalScrollController,
+              thumbVisibility: true,
+              child: SingleChildScrollView(
+                controller: _horizontalScrollController,
+                scrollDirection: Axis.horizontal,
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(minWidth: 980),
                 child: DataTable(
                   sortColumnIndex: _getComplaintsSortColumnIndex(state.complaintsSortBy),
                   sortAscending: state.complaintsSortOrder == 'ASC',
@@ -202,6 +219,7 @@ class HostelComplaintsTable extends ConsumerWidget {
                         ),
                         // # Display Index
                         DataCell(
+                          onTap: () => notifier.selectComplaint(c.id),
                           Text(
                             '${c.displayIndex}',
                             style: TextStyle(
@@ -212,48 +230,50 @@ class HostelComplaintsTable extends ConsumerWidget {
                         ),
                         // Title with Photo Thumbnail or Icon
                         DataCell(
-                          InkWell(
-                            onTap: () => notifier.selectComplaint(c.id),
-                            child: Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                _buildComplaintThumbnail(c, isDark),
-                                const SizedBox(width: 10),
-                                ConstrainedBox(
-                                  constraints: const BoxConstraints(maxWidth: 160),
-                                  child: Column(
-                                    crossAxisAlignment: CrossAxisAlignment.start,
-                                    mainAxisAlignment: MainAxisAlignment.center,
-                                    children: [
-                                      Text(
-                                        c.title,
-                                        style: TextStyle(
-                                          fontSize: 13,
-                                          fontWeight: FontWeight.w600,
-                                          color: isDark ? Colors.white : const Color(0xFF0F172A),
-                                        ),
-                                        maxLines: 1,
-                                        overflow: TextOverflow.ellipsis,
+                          onTap: () => notifier.selectComplaint(c.id),
+                          Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              _buildComplaintThumbnail(c, isDark),
+                              const SizedBox(width: 10),
+                              ConstrainedBox(
+                                constraints: const BoxConstraints(maxWidth: 160),
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  mainAxisAlignment: MainAxisAlignment.center,
+                                  children: [
+                                    Text(
+                                      c.title,
+                                      style: TextStyle(
+                                        fontSize: 13,
+                                        fontWeight: FontWeight.w600,
+                                        color: isDark ? Colors.white : const Color(0xFF0F172A),
                                       ),
-                                      const SizedBox(height: 2),
-                                      Text(
-                                        c.complaintNumber,
-                                        style: const TextStyle(
-                                          fontSize: 11,
-                                          color: Color(0xFF94A3B8),
-                                        ),
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                    ),
+                                    const SizedBox(height: 2),
+                                    Text(
+                                      c.complaintNumber,
+                                      style: const TextStyle(
+                                        fontSize: 11,
+                                        color: Color(0xFF94A3B8),
                                       ),
-                                    ],
-                                  ),
+                                    ),
+                                  ],
                                 ),
-                              ],
-                            ),
+                              ),
+                            ],
                           ),
                         ),
                         // Category Pill
-                        DataCell(_buildCategoryPill(c.category)),
+                        DataCell(
+                          onTap: () => notifier.selectComplaint(c.id),
+                          _buildCategoryPill(c.category),
+                        ),
                         // Hostel Name
                         DataCell(
+                          onTap: () => notifier.selectComplaint(c.id),
                           Text(
                             c.hostelName,
                             style: TextStyle(
@@ -264,6 +284,7 @@ class HostelComplaintsTable extends ConsumerWidget {
                         ),
                         // Room No.
                         DataCell(
+                          onTap: () => notifier.selectComplaint(c.id),
                           Text(
                             c.roomNumber ?? '-',
                             style: TextStyle(
@@ -275,6 +296,7 @@ class HostelComplaintsTable extends ConsumerWidget {
                         ),
                         // Reported By (Name + Class)
                         DataCell(
+                          onTap: () => notifier.selectComplaint(c.id),
                           Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             mainAxisAlignment: MainAxisAlignment.center,
@@ -301,11 +323,18 @@ class HostelComplaintsTable extends ConsumerWidget {
                           ),
                         ),
                         // Priority Badge
-                        DataCell(_buildPriorityBadge(c.priority)),
+                        DataCell(
+                          onTap: () => notifier.selectComplaint(c.id),
+                          _buildPriorityBadge(c.priority),
+                        ),
                         // Status Pill
-                        DataCell(_buildStatusPill(c.status)),
+                        DataCell(
+                          onTap: () => notifier.selectComplaint(c.id),
+                          _buildStatusPill(c.status),
+                        ),
                         // Raised On
                         DataCell(
+                          onTap: () => notifier.selectComplaint(c.id),
                           Text(
                             c.raisedOnFormatted,
                             style: TextStyle(
@@ -357,6 +386,7 @@ class HostelComplaintsTable extends ConsumerWidget {
                   }).toList(),
                 ),
               ),
+            ),
             ),
 
           const Divider(height: 1, thickness: 1, color: Color(0xFFE2E8F0)),

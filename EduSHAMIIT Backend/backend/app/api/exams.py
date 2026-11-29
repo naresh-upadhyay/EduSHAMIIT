@@ -19,6 +19,7 @@ from jose import jwt
 
 from app.middleware.auth import get_current_user, require_school_id, require_exam_access
 from app.services.supabase_client import get_supabase
+from app.services.results_assessment_service import ra_proc
 from app.services.exam_monitoring_ws import exam_monitoring_ws_manager
 from app.api.live_classes import resolve_browser_livekit_url
 from app.api.teacher import (
@@ -255,14 +256,14 @@ async def get_exam_management_lookups(
     user=Depends(require_exam_access),
     school_id=Depends(require_school_id),
 ):
-    """Dynamic lookup values for categories, status, modes, attendance, grading schemes, classes, and subjects."""
+    """Dynamic lookup values for categories (unified with RA Assessment Types), status, modes, terms, sessions, classes, and cascading subject offerings."""
     sb = get_supabase()
     keys_res = await sb.table("lookup_keys").select("id, key_code").eq("school_id", school_id).in_(
-        "key_code", ["EXAM_CATEGORY", "EXAM_STATUS", "EXAM_MODE", "ATTENDANCE_STATUS", "GRADING_SCHEME", "EXAM_PURPOSE"]
+        "key_code", ["EXAM_STATUS", "EXAM_MODE", "ATTENDANCE_STATUS", "GRADING_SCHEME", "EXAM_PURPOSE", "ASSESSMENT_TERM", "FINANCIAL_YEAR"]
     ).aexecute()
     keys_data = keys_res.data or []
     key_ids = [k["id"] for k in keys_data]
-    
+
     values_map = {k["key_code"]: [] for k in keys_data}
     if key_ids:
         val_res = await sb.table("lookup_values").select("lookup_key_id, value_code, value_name, sort_order").in_("lookup_key_id", key_ids).order("sort_order").aexecute()
@@ -276,27 +277,77 @@ async def get_exam_management_lookups(
                     "sort_order": v.get("sort_order", 0)
                 })
 
+    # Fetch unified filter options from Results & Assessment (Assessment Types + Financial Years + Terms + Class-Section-Subject Offerings)
+    try:
+        ra_filters = await ra_proc(
+            "fn_ra_get_filter_options",
+            ["%s::UUID", "%s::TEXT", "%s::UUID"],
+            (school_id, user.get("role") or "", user.get("id")),
+        )
+    except Exception:
+        ra_filters = {}
+
+    raw_types = ra_filters.get("assessment_types") or []
+    exam_categories = [
+        {
+            "code": t.get("type_name") or t.get("type_code"),
+            "type_code": t.get("type_code"),
+            "name": t.get("type_name") or t.get("type_code"),
+            "category": t.get("category") or "Summative",
+            "applies_to": t.get("applies_to") or "EXAM",
+        }
+        for t in raw_types
+        if str(t.get("applies_to") or "EXAM").upper() in ("EXAM", "BOTH")
+        and str(t.get("status") or "Active").lower() == "active"
+    ]
+    if not exam_categories:
+        exam_categories = [
+            {"code": "Unit Test", "type_code": "UNIT_TEST", "name": "Unit Test", "applies_to": "EXAM"},
+            {"code": "Mid Term", "type_code": "MID_TERM", "name": "Mid Term", "applies_to": "EXAM"},
+            {"code": "Term Exam", "type_code": "TERM_EXAM", "name": "Term Exam", "applies_to": "EXAM"},
+            {"code": "Practical", "type_code": "PRACTICAL", "name": "Practical", "applies_to": "EXAM"},
+            {"code": "Pre Board", "type_code": "PRE_BOARD", "name": "Pre Board", "applies_to": "EXAM"},
+            {"code": "Mock Test", "type_code": "MOCK_TEST", "name": "Mock Test", "applies_to": "EXAM"},
+        ]
+
     # Fetch classes and sections directly from academic_classes & academic_sections (Class Management SSOT)
     classes_sections_res = await sb.rpc("sp_get_exam_classes_and_sections", {"p_school_id": school_id}).aexecute()
     class_mgmt_data = classes_sections_res.data if classes_sections_res else {}
-    classes_with_sections = class_mgmt_data.get("classes") or []
-    unique_classes = [c["name"] for c in classes_with_sections if c.get("name")]
-    
-    subj_res = await sb.table("subjects").select("id, name, class").eq("school_id", school_id).order("name").aexecute()
-    subjects = subj_res.data or []
+    if isinstance(class_mgmt_data, list):
+        if class_mgmt_data and isinstance(class_mgmt_data[0], dict) and "classes" in class_mgmt_data[0]:
+            classes_with_sections = class_mgmt_data[0].get("classes") or []
+        else:
+            classes_with_sections = class_mgmt_data
+    elif isinstance(class_mgmt_data, dict):
+        classes_with_sections = class_mgmt_data.get("classes") or []
+    else:
+        classes_with_sections = []
+    unique_classes = [c["name"] for c in classes_with_sections if isinstance(c, dict) and c.get("name")]
+
+    subject_offerings = ra_filters.get("subject_offerings") or []
+    subjects_res = await sb.table("academic_subjects").select("id, name, code").eq("school_id", school_id).is_("deleted_at", "null").order("name").aexecute()
+    academic_subjects = subjects_res.data or []
+    if not academic_subjects:
+        subj_res = await sb.table("subjects").select("id, name, class").eq("school_id", school_id).order("name").aexecute()
+        academic_subjects = subj_res.data or []
+
+    terms = ra_filters.get("terms") or values_map.get("ASSESSMENT_TERM") or [
+        {"code": "TERM_1", "name": "Term 1"},
+        {"code": "TERM_2", "name": "Term 2"},
+        {"code": "FINAL", "name": "Annual / Final"},
+    ]
+    academic_sessions = ra_filters.get("financial_years") or values_map.get("FINANCIAL_YEAR") or [
+        {"code": "2026-27", "name": "2026-27"},
+        {"code": "2025-26", "name": "2025-26"},
+    ]
 
     return {
         "success": True,
         "school_id": school_id,
         "data": {
-            "exam_categories": values_map.get("EXAM_CATEGORY", [
-                {"code": "Final Exam", "name": "Final Exam"},
-                {"code": "Mid Term", "name": "Mid Term"},
-                {"code": "Pre Board", "name": "Pre Board"},
-                {"code": "Half Yearly", "name": "Half Yearly"},
-                {"code": "Unit Test", "name": "Unit Test"},
-                {"code": "Practical Exam", "name": "Practical Exam"},
-            ]),
+            "exam_categories": exam_categories,
+            "terms": terms,
+            "academic_sessions": academic_sessions,
             "exam_statuses": values_map.get("EXAM_STATUS", [
                 {"code": "scheduled", "name": "Scheduled"},
                 {"code": "ongoing", "name": "Ongoing"},
@@ -320,7 +371,8 @@ async def get_exam_management_lookups(
             ]),
             "classes": unique_classes if unique_classes else ["Class 5", "Class 6", "Class 7", "Class 8", "Class 9", "Class 10", "Class 11", "Class 12"],
             "classes_with_sections": classes_with_sections,
-            "subjects": subjects,
+            "subjects": academic_subjects,
+            "subject_offerings": subject_offerings,
         }
     }
 
@@ -349,7 +401,7 @@ async def get_all_exams(
 ):
     """Retrieve exams list for teacher or admin with full aggregation metrics and UI pagination."""
     sb = get_supabase()
-    query = sb.table("exams").select("*, subjects(name, class)").eq("school_id", school_id)
+    query = sb.table("exams").select("*").eq("school_id", school_id)
     if user.get("role") == "teacher":
         query = query.eq("teacher_id", user["id"])
     elif teacher_id:
@@ -369,27 +421,35 @@ async def get_all_exams(
     formatted_exams = []
     for e in exams_data:
         subj = e.get("subjects") or {}
-        subject_name = subj.get("name") or e.get("subject") or "Mathematics"
+        subject_name = e.get("subject_name") or subj.get("name") or e.get("subject") or "General"
 
         tc = e.get("target_classes")
-        c_str = "Class 10"
+        c_str = "All Classes"
         if tc:
             if isinstance(tc, str):
                 try:
-                    import json
                     tc = json.loads(tc)
                 except Exception:
                     pass
-            if isinstance(tc, list):
-                c_str = ", ".join(tc)
-            else:
+            if isinstance(tc, list) and len(tc) > 0:
+                c_str = ", ".join(str(x) for x in tc)
+            elif tc:
                 c_str = str(tc)
         elif subj.get("class"):
             c_str = subj.get("class")
 
+        secs = e.get("applicable_sections")
+        if isinstance(secs, str):
+            try:
+                secs = json.loads(secs)
+            except Exception:
+                secs = [secs] if secs else []
+        sec_list = [str(s) for s in secs] if isinstance(secs, list) else []
+        sec_str = ", ".join(sec_list) if sec_list else "All"
+
         status_raw = e.get("status") or "draft"
         sched_status = e.get("schedule_status") or status_raw
-        
+
         # Display status matching UI pill (Scheduled, Ongoing, Completed, Draft)
         if status_raw == "scheduled" or sched_status == "scheduled":
             status_display = "Scheduled"
@@ -405,15 +465,40 @@ async def get_all_exams(
             exam_type_val = "Unit Test"
         elif exam_type_val.lower() == "online":
             exam_type_val = "Term Exam"
+        elif exam_type_val.lower() == "practical exam":
+            exam_type_val = "Practical"
+        elif exam_type_val.lower() == "final exam":
+            exam_type_val = "Term Exam"
+
+        type_code_map = {
+            "practical": "PRACTICAL",
+            "term exam": "TERM_EXAM",
+            "unit test": "UNIT_TEST",
+            "mid term": "MID_TERM",
+            "quarterly": "QUARTERLY",
+            "half yearly": "HALF_YEARLY",
+            "pre board": "PRE_BOARD",
+            "mock test": "MOCK_TEST",
+            "quiz": "QUIZ",
+            "viva / oral": "VIVA",
+            "project": "PROJECT",
+        }
+        assessment_type_code = type_code_map.get(
+            exam_type_val.strip().lower(),
+            exam_type_val.strip().upper().replace(" ", "_"),
+        )
 
         formatted_exams.append({
             "id": str(e["id"]),
             "exam_code": e.get("exam_code") or f"EXAM-{str(e['id'])[:6].upper()}",
             "title": e.get("title") or "Institutional Assessment",
             "class": c_str,
-            "target_classes": tc if isinstance(tc, list) else [c_str],
+            "target_classes": tc if isinstance(tc, list) else ([c_str] if c_str != "All Classes" else []),
+            "section": sec_str,
+            "applicable_sections": sec_list,
             "type": exam_type_val,
             "exam_category": exam_type_val,
+            "assessment_type_code": assessment_type_code,
             "exam_type": e.get("exam_type", "offline"),
             "date": _format_display_date(e.get("exam_date")),
             "date_raw": str(e.get("exam_date") or ""),
@@ -426,13 +511,18 @@ async def get_all_exams(
             "total_marks": e.get("total_marks", 100),
             "passing_marks": e.get("passing_marks", 33),
             "subject": subject_name,
+            "subject_name": subject_name,
+            "subject_id": str(e["subject_id"]) if e.get("subject_id") else None,
+            "term_code": e.get("term_code"),
+            "counts_toward_result": bool(e.get("counts_toward_result", True)),
+            "xp_reward": int(e.get("xp_reward") or 0),
             "question_count": question_counts.get(e["id"], 0),
             "total_students_appeared": e.get("total_students_appeared", 0),
             "total_students_passed": e.get("total_students_passed", 0),
             "pass_percentage": float(e.get("pass_percentage") or 0.0),
             "average_score": float(e.get("average_score") or 0.0),
             "is_published": bool(e.get("is_published", False)),
-            "academic_session": e.get("academic_session", "2025-26"),
+            "academic_session": e.get("academic_session", "2026-27"),
             "exam_mode": e.get("exam_mode", "offline"),
         })
 
@@ -465,7 +555,13 @@ async def get_all_exams(
 
     # Filter by type / category
     if type and type.lower() not in ("all", "all types"):
-        filtered = [e for e in filtered if type.lower() in e["type"].lower()]
+        t_low = type.strip().lower()
+        filtered = [
+            e for e in filtered
+            if t_low in e["type"].lower()
+            or t_low == (e.get("assessment_type_code") or "").lower()
+            or (t_low.startswith("practical") and e.get("assessment_type_code") == "PRACTICAL")
+        ]
 
     # Filter by status
     if status and status.lower() not in ("all", "all status"):
@@ -490,8 +586,10 @@ async def get_all_exams(
         key_map = {
             "title": lambda x: str(x.get("title") or "").lower(),
             "class": lambda x: str(x.get("class") or "").lower(),
+            "subject": lambda x: str(x.get("subject") or "").lower(),
             "type": lambda x: str(x.get("type") or "").lower(),
             "date": lambda x: str(x.get("date_raw") or ""),
+            "time": lambda x: str(x.get("time") or x.get("start_time") or ""),
             "status": lambda x: str(x.get("status") or "").lower(),
         }
         if skey in key_map:
@@ -634,7 +732,7 @@ async def bulk_export_exam_schedules(
     """Export schedule and hall tickets metadata as CSV for selected examinations."""
     exam_ids = request.get("exam_ids") or []
     sb = get_supabase()
-    query = sb.table("exams").select("*, subjects(name)").eq("school_id", school_id)
+    query = sb.table("exams").select("*").eq("school_id", school_id)
     if exam_ids:
         query = query.in_("id", exam_ids)
     res = await query.order("exam_date", ascending=True).aexecute()
@@ -647,7 +745,7 @@ async def bulk_export_exam_schedules(
         "Start Time", "Duration (Mins)", "Total Marks", "Passing Marks", "Mode", "Status"
     ])
     for e in exams:
-        subj = (e.get("subjects") or {}).get("name") or "-"
+        subj = e.get("subject_name") or "-"
         tc = e.get("target_classes") or []
         target_str = ", ".join(tc) if isinstance(tc, list) else str(tc or "-")
         writer.writerow([
@@ -701,11 +799,22 @@ async def create_new_exam(
             scope = "All Students"
 
     subject_id = request.get("subject_id")
-    subject_name = request.get("subject")
+    subject_name = request.get("subject_name") or request.get("subject")
     if not subject_id and subject_name:
-        subj_res = await sb.table("subjects").select("id").eq("school_id", school_id).eq("name", subject_name).limit(1).maybe_single().aexecute()
+        subj_res = await sb.table("academic_subjects").select("id").eq("school_id", school_id).eq("name", subject_name).is_("deleted_at", "null").limit(1).maybe_single().aexecute()
         if subj_res.data:
             subject_id = subj_res.data["id"]
+        else:
+            legacy_res = await sb.table("subjects").select("id").eq("school_id", school_id).eq("name", subject_name).limit(1).maybe_single().aexecute()
+            if legacy_res.data:
+                subject_id = legacy_res.data["id"]
+
+    term_code_val = request.get("term_code")
+    if isinstance(term_code_val, str) and term_code_val.strip().upper() in ("", "NONE", "OPTIONAL"):
+        term_code_val = None
+
+    counts_toward_result = bool(request.get("counts_toward_result", True))
+    xp_reward = int(request.get("xp_reward") or (50 if not counts_toward_result else 0))
 
     dur_val = request.get("duration_minutes") or request.get("duration") or 120
     if isinstance(dur_val, str):
@@ -740,14 +849,18 @@ async def create_new_exam(
     exam_insert = {
         "school_id": school_id,
         "subject_id": subject_id,
+        "subject_name": subject_name or "General",
         "teacher_id": teacher_id,
         "title": request.get("title", "New Examination"),
         "exam_code": request.get("exam_code") or f"EXAM-{datetime.utcnow().strftime('%Y%m%d%H%M')}",
-        "academic_session": request.get("academic_session", "2025-26"),
+        "academic_session": request.get("academic_session", "2026-27"),
+        "term_code": term_code_val,
+        "counts_toward_result": counts_toward_result,
+        "xp_reward": xp_reward,
         "exam_type": request.get("exam_type", "offline"),
         "exam_mode": request.get("exam_mode", "offline"),
         "exam_category": request.get("exam_category") or request.get("type") or "Unit Test",
-        "exam_purpose": request.get("exam_purpose", "Summative Assessment"),
+        "exam_purpose": request.get("exam_purpose") or ("Academic Evaluation" if counts_toward_result else "Student Improvement (XP)"),
         "exam_date": exam_date,
         "start_time": start_time,
         "duration_minutes": duration_minutes,
@@ -773,7 +886,7 @@ async def create_new_exam(
             "exam_id": new_exam.get("id"),
             "action": "EXAM_CREATED",
             "title": f"Exam Created: {new_exam.get('title')}",
-            "description": f"{', '.join(target_classes)} • Scheduled for {_format_display_date(exam_date)}",
+            "description": f"{', '.join(target_classes)} • {subject_name or 'General'} • Scheduled for {_format_display_date(exam_date)}",
             "performed_by": valid_profile_id,
             "icon": "calendar_today",
             "color": "blue",
@@ -782,35 +895,6 @@ async def create_new_exam(
         logger.warning(f"Failed to log exam creation activity: {e}")
 
     return {"success": True, "school_id": school_id, "data": new_exam}
-
-
-# ============================================================================
-# EXAM SCHEDULE (DATE SHEET) & CONFLICT CHECKING
-# ============================================================================
-
-@router.put("/schedules/{schedule_id}")
-async def update_exam_schedule(
-    schedule_id: str,
-    request: dict,
-    user=Depends(require_exam_access),
-    school_id=Depends(require_school_id),
-):
-    sb = get_supabase()
-    allowed = {"room_number", "invigilator_name", "start_time", "end_time", "exam_date", "status", "max_marks", "passing_marks"}
-    updates = {k: v for k, v in request.items() if k in allowed}
-    res = await sb.table("exam_schedules").update(updates).eq("id", schedule_id).aexecute()
-    return {"success": True, "school_id": school_id, "data": res.data[0] if res.data else {}}
-
-
-@router.delete("/schedules/{schedule_id}")
-async def delete_exam_schedule(
-    schedule_id: str,
-    user=Depends(require_exam_access),
-    school_id=Depends(require_school_id),
-):
-    sb = get_supabase()
-    await sb.table("exam_schedules").delete().eq("id", schedule_id).aexecute()
-    return {"success": True, "school_id": school_id, "message": "Schedule entry deleted"}
 
 
 
@@ -1350,7 +1434,7 @@ async def get_paper_preview(
 ):
     """Return fully formatted question paper preview (student copy and teacher marking scheme)."""
     sb = get_supabase()
-    exam_res = await sb.table("exams").select("*, subjects(name)").eq("id", exam_id).maybe_single().aexecute()
+    exam_res = await sb.table("exams").select("*").eq("id", exam_id).maybe_single().aexecute()
     exam = exam_res.data or {}
     
     school_res = await sb.table("schools").select("name, logo_url, address, phone, board").eq("id", school_id).maybe_single().aexecute()
@@ -1535,80 +1619,6 @@ async def grade_submission(
 
 
 # ============================================================================
-# EXAM SCHEDULES (DATE SHEET) & CONFLICT CHECKING
-# ============================================================================
-
-@router.get("/{exam_id}/schedules")
-async def get_exam_schedules(
-    exam_id: str,
-    user=Depends(require_exam_access),
-    school_id=Depends(require_school_id),
-):
-    """Retrieve date sheet / examination schedule for all subjects."""
-    sb = get_supabase()
-    res = await sb.table("exam_schedules").select("*, subjects(name)").eq("exam_id", exam_id).order("exam_date").order("start_time").aexecute()
-    return {"success": True, "school_id": school_id, "data": res.data or []}
-
-
-@router.post("/{exam_id}/schedules")
-async def create_exam_schedule(
-    exam_id: str,
-    request: dict,
-    user=Depends(require_exam_access),
-    school_id=Depends(require_school_id),
-):
-    """Create a date sheet schedule item with conflict checking for hall and invigilator."""
-    sb = get_supabase()
-    exam_date = request.get("exam_date") or date.today().isoformat()
-    start_time = request.get("start_time") or "09:00:00"
-    end_time = request.get("end_time") or "11:00:00"
-    room = request.get("room_number") or "Hall 101"
-    invigilator = request.get("invigilator_name") or "Assigned Faculty"
-    class_name = request.get("class_name") or "Class 10"
-    subject_name = request.get("subject_name") or "Mathematics"
-
-    conflicts = []
-    conflict_res = await sb.table("exam_schedules").select("*").eq("school_id", school_id).eq("exam_date", exam_date).aexecute()
-    for row in (conflict_res.data or []):
-        r_start = str(row.get("start_time"))
-        r_end = str(row.get("end_time"))
-        if not (end_time <= r_start or start_time >= r_end):
-            if row.get("room_number") == room:
-                conflicts.append(f"Room {room} is already allocated for {row.get('subject_name')} ({r_start[:5]}-{r_end[:5]})")
-            if row.get("invigilator_name") == invigilator:
-                conflicts.append(f"Invigilator {invigilator} is already on duty for {row.get('subject_name')}")
-
-    if conflicts and not request.get("ignore_conflicts", False):
-        return {
-            "success": False,
-            "has_conflict": True,
-            "conflicts": conflicts,
-            "message": "Schedule conflict detected: " + "; ".join(conflicts)
-        }
-
-    new_schedule = {
-        "school_id": school_id,
-        "exam_id": exam_id,
-        "academic_session": request.get("academic_session", "2025-26"),
-        "class_name": class_name,
-        "section_name": request.get("section_name", "A"),
-        "subject_id": request.get("subject_id"),
-        "subject_name": subject_name,
-        "exam_date": exam_date,
-        "start_time": start_time,
-        "end_time": end_time,
-        "duration_minutes": int(request.get("duration_minutes") or 120),
-        "max_marks": int(request.get("max_marks") or 100),
-        "passing_marks": int(request.get("passing_marks") or 33),
-        "room_number": room,
-        "invigilator_name": invigilator,
-        "status": request.get("status", "scheduled"),
-    }
-    res = await sb.table("exam_schedules").insert(new_schedule).aexecute()
-    return {"success": True, "school_id": school_id, "data": res.data[0]}
-
-
-# ============================================================================
 # MARKS ENTRY & EVALUATION ROSTER
 # ============================================================================
 
@@ -1742,6 +1752,53 @@ async def save_exam_marks_entries(
         else:
             await sb.table("exam_marks_entries").insert(row).aexecute()
         saved_count += 1
+
+    # Award XP if this exam grants XP (e.g., Student Improvement / XP-only exam or configured xp_reward)
+    try:
+        ex_meta = await sb.table("exams").select("title, counts_toward_result, xp_reward, academic_session, term_code").eq("id", exam_id).maybe_single().aexecute()
+        ex_row = ex_meta.data or {}
+        xp_amt = int(ex_row.get("xp_reward") or 0)
+        counts_result = bool(ex_row.get("counts_toward_result", True))
+        if xp_amt <= 0 and not counts_result:
+            xp_amt = 50
+        if xp_amt > 0:
+            ex_fy = ex_row.get("academic_session") or "2026-27"
+            ex_term = ex_row.get("term_code") or "TERM_1"
+            ex_title = ex_row.get("title") or "Improvement Exam"
+            src_type = "IMPROVEMENT_EXAM" if not counts_result else "EXAM"
+            for ent in entries:
+                att = str(ent.get("attendance_status") or "present").lower()
+                sid = ent.get("student_id")
+                if sid and att == "present":
+                    try:
+                        await ra_proc(
+                            "fn_xp_award_event",
+                            [
+                                "%s::UUID", "%s::UUID", "%s::INTEGER", "%s::TEXT", "%s::UUID",
+                                "%s::TEXT", "%s::TEXT", "%s::TEXT", "%s::UUID", "%s::TEXT",
+                                "%s::BOOLEAN", "%s::TEXT", "%s::TEXT", "%s::NUMERIC",
+                            ],
+                            (
+                                school_id,
+                                sid,
+                                xp_amt,
+                                src_type,
+                                exam_id,
+                                f"Completed {ex_title}",
+                                "STU_EXAM_GRADED",
+                                "EXAMS_TESTS",
+                                entered_by_val,
+                                f"exam_marks:{exam_id}:{sid}",
+                                False,
+                                ex_fy,
+                                ex_term,
+                                None,
+                            ),
+                        )
+                    except Exception:
+                        pass
+    except Exception:
+        pass
 
     return {"success": True, "school_id": school_id, "saved_count": saved_count, "message": "Marks saved successfully"}
 
@@ -2473,17 +2530,24 @@ async def save_exam_answer(
     current_q_id = request.get("current_question_id")
     current_q_idx = request.get("current_question_index")
     marked_count = request.get("marked_count")
+    question_timings = request.get("question_timings")
+    flagged_question_ids = request.get("flagged_question_ids")
     answered_count = len([k for k, v in answers.items() if v is not None and v != "" and v != [] and v != {}])
 
     # 1. Update answers in exam_submissions
     if sub_res.data:
         if sub_res.data.get("status") not in ("submitted", "graded", "evaluated"):
-            await sb.table("exam_submissions").update({
+            sub_upd: Dict[str, Any] = {
                 "answers": answers,
                 "updated_at": now_utc.isoformat(),
-            }).eq("id", sub_res.data["id"]).aexecute()
+            }
+            if isinstance(question_timings, dict):
+                sub_upd["question_timings"] = question_timings
+            if isinstance(flagged_question_ids, list):
+                sub_upd["flagged_question_ids"] = flagged_question_ids
+            await sb.table("exam_submissions").update(sub_upd).eq("id", sub_res.data["id"]).aexecute()
     else:
-        await sb.table("exam_submissions").insert({
+        sub_ins: Dict[str, Any] = {
             "id": str(uuid.uuid4()),
             "exam_id": exam_id,
             "student_id": user_id,
@@ -2491,7 +2555,12 @@ async def save_exam_answer(
             "answers": answers,
             "status": "active",
             "created_at": now_utc.isoformat(),
-        }).aexecute()
+        }
+        if isinstance(question_timings, dict):
+            sub_ins["question_timings"] = question_timings
+        if isinstance(flagged_question_ids, list):
+            sub_ins["flagged_question_ids"] = flagged_question_ids
+        await sb.table("exam_submissions").insert(sub_ins).aexecute()
 
     # 2. Update active_question, last_ping, last_answer_sync_at and progress counters on session
     session_update: Dict[str, Any] = {
@@ -2591,17 +2660,22 @@ async def submit_exam(
 
     answers = request.get("answers") or {}
     is_auto_submit = bool(request.get("is_auto_submit", False))
+    submission_type = "auto_expired" if is_auto_submit else "manual"
+    question_timings = request.get("question_timings") if isinstance(request.get("question_timings"), dict) else {}
+    flagged_question_ids = request.get("flagged_question_ids") if isinstance(request.get("flagged_question_ids"), list) else []
 
     # 1. Fetch exam questions with correct_answer and marks
     q_res = await sb.table("exam_questions").select("*").eq("exam_id", exam_id).aexecute()
     questions = q_res.data or []
 
-    exam_res = await sb.table("exams").select("*, subjects(name)").eq("id", exam_id).maybe_single().aexecute()
+    exam_res = await sb.table("exams").select("*").eq("id", exam_id).maybe_single().aexecute()
     exam = exam_res.data or {}
     passing_marks = exam.get("passing_marks") or 33
     negative_marking = bool(exam.get("negative_marking"))
 
-    # 2. Evaluate objective questions
+    # 2. Evaluate objective questions via unified review evaluation engine
+    from app.services.exam_review_service import evaluate_question_response, resolve_review_access
+
     has_subjective = False
     total_score = 0.0
     correct_count = 0
@@ -2611,80 +2685,60 @@ async def submit_exam(
 
     for q in questions:
         q_id = str(q["id"])
-        q_type = (q.get("question_type") or "mcq").lower()
-        marks = float(q.get("marks") or 1.0)
-        neg_marks = float(q.get("negative_marks") or 0.0) if negative_marking else 0.0
-        correct_ans = q.get("correct_answer")
         candidate_ans = answers.get(q_id)
-
-        # Subjective check
-        if q_type in ("subjective", "long", "short", "essay", "descriptive"):
+        ev = evaluate_question_response(q, candidate_ans, negative_marking)
+        st = ev["status"]
+        if st == "pending_evaluation":
             has_subjective = True
             question_results[q_id] = {
                 "status": "pending_evaluation",
                 "awarded_marks": None,
                 "is_correct": None,
             }
-            continue
-
-        if candidate_ans is None or candidate_ans == "":
+        elif st == "skipped":
             unanswered_count += 1
             question_results[q_id] = {
-                "status": "unanswered",
+                "status": "skipped",
                 "awarded_marks": 0.0,
                 "is_correct": False,
             }
-            continue
-
-        # Comparison logic for objective questions
-        is_correct = False
-        if q_type in ("mcq", "single_select", "true_false", "boolean"):
-            is_correct = str(candidate_ans).strip().lower() == str(correct_ans).strip().lower()
-        elif q_type in ("multi_select", "multiple_choice"):
-            if isinstance(candidate_ans, list) and isinstance(correct_ans, (list, str)):
-                c_list = [str(x).strip().lower() for x in (correct_ans if isinstance(correct_ans, list) else correct_ans.split(","))]
-                u_list = [str(x).strip().lower() for x in candidate_ans]
-                is_correct = set(c_list) == set(u_list)
-            else:
-                is_correct = str(candidate_ans).strip().lower() == str(correct_ans).strip().lower()
-        elif q_type in ("fill_blank", "fill_in_the_blanks", "numerical"):
-            try:
-                is_correct = math.isclose(float(str(candidate_ans).strip()), float(str(correct_ans).strip()), rel_tol=1e-3)
-            except Exception:
-                is_correct = str(candidate_ans).strip().lower() == str(correct_ans).strip().lower()
-        elif q_type in ("matching", "match_the_following"):
-            if isinstance(candidate_ans, dict) and isinstance(correct_ans, dict):
-                is_correct = candidate_ans == correct_ans
-            else:
-                is_correct = str(candidate_ans).strip().lower() == str(correct_ans).strip().lower()
         else:
-            is_correct = str(candidate_ans).strip().lower() == str(correct_ans or "").strip().lower()
-
-        if is_correct:
-            correct_count += 1
-            total_score += marks
-            question_results[q_id] = {"status": "correct", "awarded_marks": marks, "is_correct": True}
-        else:
-            incorrect_count += 1
-            total_score = max(0.0, total_score - neg_marks)
-            question_results[q_id] = {"status": "incorrect", "awarded_marks": -neg_marks, "is_correct": False}
+            awarded = float(ev.get("marks_obtained") or 0.0)
+            total_score = max(0.0, total_score + awarded)
+            if st == "correct":
+                correct_count += 1
+            elif st == "incorrect":
+                incorrect_count += 1
+            question_results[q_id] = {
+                "status": st,
+                "awarded_marks": awarded,
+                "negative_marks_applied": ev.get("negative_marks_applied") or 0.0,
+                "is_correct": st == "correct",
+            }
 
     submission_status = "submitted" if has_subjective else "graded"
-    final_score = total_score if not has_subjective else None
+    final_score = round(total_score, 2) if not has_subjective else None
     is_pass = (total_score >= passing_marks) if not has_subjective else None
 
     # 3. Update exam_submissions
-    sub_res = await sb.table("exam_submissions").select("id").eq("exam_id", exam_id).eq("student_id", user_id).maybe_single().aexecute()
+    sub_res = await sb.table("exam_submissions").select("id, question_timings, flagged_question_ids").eq("exam_id", exam_id).eq("student_id", user_id).maybe_single().aexecute()
+    merged_timings = question_timings or ((sub_res.data or {}).get("question_timings") if sub_res.data else {}) or {}
+    merged_flags = flagged_question_ids or ((sub_res.data or {}).get("flagged_question_ids") if sub_res.data else []) or []
+    sub_payload = {
+        "answers": answers,
+        "score": final_score,
+        "status": submission_status,
+        "is_pass": is_pass,
+        "submission_type": submission_type,
+        "question_timings": merged_timings,
+        "flagged_question_ids": merged_flags,
+        "evaluation_details": question_results,
+        "submitted_at": now_utc.isoformat(),
+        "graded_at": now_utc.isoformat() if not has_subjective else None,
+    }
     if sub_res.data:
         sub_id = sub_res.data["id"]
-        await sb.table("exam_submissions").update({
-            "answers": answers,
-            "score": final_score,
-            "status": submission_status,
-            "is_pass": is_pass,
-            "submitted_at": now_utc.isoformat(),
-            "graded_at": now_utc.isoformat() if not has_subjective else None,
-        }).eq("id", sub_id).aexecute()
+        await sb.table("exam_submissions").update(sub_payload).eq("id", sub_id).aexecute()
     else:
         sub_id = str(uuid.uuid4())
         await sb.table("exam_submissions").insert({
@@ -2692,12 +2746,7 @@ async def submit_exam(
             "exam_id": exam_id,
             "student_id": user_id,
             "school_id": school_id,
-            "answers": answers,
-            "score": final_score,
-            "status": submission_status,
-            "is_pass": is_pass,
-            "submitted_at": now_utc.isoformat(),
-            "graded_at": now_utc.isoformat() if not has_subjective else None,
+            **sub_payload,
         }).aexecute()
 
     # 4. Mark session completed cleanly with monitoring_status transition
@@ -2773,7 +2822,7 @@ async def submit_exam(
     except Exception as me_err:
         print(f"[TakeExam] Error updating exam_marks_entries: {me_err}")
 
-    # 6. Log activity
+    # 6. Log activity & dispatch student notification
     try:
         await sb.table("exam_activity_logs").insert({
             "id": str(uuid.uuid4()),
@@ -2791,10 +2840,43 @@ async def submit_exam(
     except Exception:
         pass
 
+    mon_res = await sb.table("exam_monitoring_sessions").select("*").eq("exam_id", exam_id).maybe_single().aexecute()
+    review_access = resolve_review_access(
+        exam,
+        {"status": submission_status, "score": final_score},
+        mon_res.data if mon_res else None,
+        str(user.get("role") or "student"),
+        now_utc,
+    )
+
+    try:
+        review_msg = (
+            "Your post-exam review is ready."
+            if review_access.get("can_view_answers")
+            else (review_access.get("lock_reason") or "Your submission was recorded.")
+        )
+        await sb.table("notifications").insert({
+            "id": str(uuid.uuid4()),
+            "school_id": school_id,
+            "user_id": user_id,
+            "title": f"Submitted: {exam.get('title') or 'Examination'}",
+            "body": review_msg,
+            "message": review_msg,
+            "type": "info",
+            "category": "Examinations",
+            "reference_id": exam_id,
+            "reference_type": "exam_submission",
+            "is_read": False,
+            "priority": "normal",
+        }).aexecute()
+    except Exception:
+        pass
+
     return {
         "success": True,
         "submission_id": sub_id,
         "status": submission_status,
+        "submission_type": submission_type,
         "score": final_score,
         "is_pass": is_pass,
         "total_questions": len(questions),
@@ -2803,6 +2885,7 @@ async def submit_exam(
         "incorrect_count": incorrect_count if not has_subjective else None,
         "unanswered_count": unanswered_count,
         "submitted_at": now_utc.isoformat(),
+        "review_access": review_access,
     }
 
 

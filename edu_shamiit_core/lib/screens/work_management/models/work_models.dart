@@ -51,6 +51,13 @@ class WorkItemModel {
   final String? sectionName;
   final String? targetRole;
   final String? assignmentMode;
+  final String? subjectId;
+  final String? subjectName;
+  final double? maxMarks;
+  final String? academicSession;
+  final String? termCode;
+  final bool countsTowardResult;
+  final int xpReward;
 
   const WorkItemModel({
     required this.id,
@@ -103,6 +110,13 @@ class WorkItemModel {
     this.sectionName,
     this.targetRole,
     this.assignmentMode,
+    this.subjectId,
+    this.subjectName,
+    this.maxMarks,
+    this.academicSession,
+    this.termCode,
+    this.countsTowardResult = true,
+    this.xpReward = 0,
   });
 
   factory WorkItemModel.fromJson(Map<String, dynamic> json) {
@@ -220,6 +234,13 @@ class WorkItemModel {
       sectionName: json['section_name']?.toString() ?? json['section']?.toString(),
       targetRole: json['target_role']?.toString(),
       assignmentMode: json['assignment_mode']?.toString(),
+      subjectId: json['subject_id']?.toString(),
+      subjectName: json['subject_name']?.toString(),
+      maxMarks: json['max_marks'] != null ? (json['max_marks'] as num).toDouble() : null,
+      academicSession: json['academic_session']?.toString(),
+      termCode: json['term_code']?.toString(),
+      countsTowardResult: json['counts_toward_result'] != false,
+      xpReward: (json['xp_reward'] as num?)?.toInt() ?? 0,
     );
   }
 
@@ -251,6 +272,13 @@ class WorkItemModel {
     String? sectionName,
     String? targetRole,
     String? assignmentMode,
+    String? subjectId,
+    String? subjectName,
+    double? maxMarks,
+    String? academicSession,
+    String? termCode,
+    bool? countsTowardResult,
+    int? xpReward,
     String? parentId,
     String? parentCode,
     String? parentTitle,
@@ -306,35 +334,54 @@ class WorkItemModel {
       sectionName: sectionName ?? this.sectionName,
       targetRole: targetRole ?? this.targetRole,
       assignmentMode: assignmentMode ?? this.assignmentMode,
+      subjectId: subjectId ?? this.subjectId,
+      subjectName: subjectName ?? this.subjectName,
+      maxMarks: maxMarks ?? this.maxMarks,
+      academicSession: academicSession ?? this.academicSession,
+      termCode: termCode ?? this.termCode,
+      countsTowardResult: countsTowardResult ?? this.countsTowardResult,
+      xpReward: xpReward ?? this.xpReward,
     );
   }
 }
 
 class WorkBoardModel {
   final String id;
+  final String? lookupValueId;
   final String name;
   final String code;
   final String description;
   final String boardType;
+  final int sortOrder;
   final bool isActive;
 
   const WorkBoardModel({
     required this.id,
+    this.lookupValueId,
     required this.name,
     required this.code,
     this.description = '',
     this.boardType = 'KANBAN',
+    this.sortOrder = 0,
     this.isActive = true,
   });
 
   factory WorkBoardModel.fromJson(Map<String, dynamic> json) {
+    final resolvedId = (json['board_id'] ?? json['id'] ?? '').toString().trim();
+    final lvId = (json['lookup_value_id'] ?? (json.containsKey('label') ? json['id'] : null))?.toString().trim();
+    final rawStatus = json['status']?.toString().toUpperCase();
+    final activeFlag = json['is_active'] != null
+        ? json['is_active'] != false
+        : (rawStatus != null ? rawStatus == 'ACTIVE' : true);
     return WorkBoardModel(
-      id: json['id']?.toString() ?? '',
-      name: json['name']?.toString() ?? '',
-      code: json['code']?.toString() ?? '',
+      id: resolvedId.isNotEmpty ? resolvedId : (lvId ?? ''),
+      lookupValueId: (lvId != null && lvId.isNotEmpty) ? lvId : null,
+      name: (json['name'] ?? json['label'] ?? json['value_name'] ?? '').toString().trim(),
+      code: (json['code'] ?? json['value_code'] ?? '').toString().trim(),
       description: json['description']?.toString() ?? '',
       boardType: json['board_type']?.toString() ?? 'KANBAN',
-      isActive: json['is_active'] != false,
+      sortOrder: (json['sort_order'] as num?)?.toInt() ?? 0,
+      isActive: activeFlag,
     );
   }
 }

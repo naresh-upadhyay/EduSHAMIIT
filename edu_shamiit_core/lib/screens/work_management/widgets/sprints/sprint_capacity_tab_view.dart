@@ -32,6 +32,7 @@ class _SprintCapacityTabViewState extends ConsumerState<SprintCapacityTabView> {
   final TextEditingController _gridSearchController = TextEditingController();
   Timer? _searchDebounce;
   int _selectedChartTab = 0; // 0: Sprint Burndown Trend, 1: Daily Capacity & Effort
+  bool _isMoreFiltersOpen = false;
 
   List<WorkAssigneeModel> _assignableUsers = const [
     WorkAssigneeModel(id: '1', userId: '55555555-0001-0000-0000-000000000001', fullName: 'Neha Sharma', role: 'Teacher'),
@@ -1396,27 +1397,33 @@ class _SprintCapacityTabViewState extends ConsumerState<SprintCapacityTabView> {
                 child: const Icon(Icons.groups_rounded, color: Color(0xFF2563EB), size: 22),
               ),
               const SizedBox(width: 12),
-              Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Text(
-                    dash.selectedTeam,
-                    style: TextStyle(
-                      fontSize: 15,
-                      fontWeight: FontWeight.bold,
-                      color: isDark ? Colors.white : const Color(0xFF0F172A),
+              Flexible(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(
+                      dash.selectedTeam,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 15,
+                        fontWeight: FontWeight.bold,
+                        color: isDark ? Colors.white : const Color(0xFF0F172A),
+                      ),
                     ),
-                  ),
-                  const SizedBox(height: 2),
-                  Text(
-                    '${dash.sprintName} (${dash.sprintDuration})',
-                    style: const TextStyle(
-                      fontSize: 12,
-                      color: Color(0xFF64748B),
+                    const SizedBox(height: 2),
+                    Text(
+                      '${dash.sprintName} (${dash.sprintDuration})',
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        fontSize: 12,
+                        color: Color(0xFF64748B),
+                      ),
                     ),
-                  ),
-                ],
+                  ],
+                ),
               ),
             ],
           );
@@ -1545,25 +1552,31 @@ class _SprintCapacityTabViewState extends ConsumerState<SprintCapacityTabView> {
             spacing: 12,
             runSpacing: 8,
             children: [
-              Row(
-                mainAxisSize: MainAxisSize.min,
+              Wrap(
+                crossAxisAlignment: WrapCrossAlignment.center,
+                spacing: 8,
+                runSpacing: 8,
                 children: [
-                  Text(
-                    _selectedChartTab == 0 ? 'Sprint Burndown' : 'Capacity vs Workload (Daily)',
-                    style: TextStyle(
-                      fontSize: 14,
-                      fontWeight: FontWeight.w700,
-                      color: isDark ? Colors.white : const Color(0xFF0F172A),
-                    ),
+                  Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(
+                        _selectedChartTab == 0 ? 'Sprint Burndown' : 'Capacity vs Workload (Daily)',
+                        style: TextStyle(
+                          fontSize: 14,
+                          fontWeight: FontWeight.w700,
+                          color: isDark ? Colors.white : const Color(0xFF0F172A),
+                        ),
+                      ),
+                      const SizedBox(width: 6),
+                      Tooltip(
+                        message: _selectedChartTab == 0
+                            ? 'Tracks sprint progress: Ideal burndown slope, remaining hours burn down, and actual completed work burnup.'
+                            : 'Daily planned effort and actual recorded work compared to standard team capacity.',
+                        child: const Icon(Icons.info_outline_rounded, size: 15, color: Color(0xFF94A3B8)),
+                      ),
+                    ],
                   ),
-                  const SizedBox(width: 6),
-                  Tooltip(
-                    message: _selectedChartTab == 0
-                        ? 'Tracks sprint progress: Ideal burndown slope, remaining hours burn down, and actual completed work burnup.'
-                        : 'Daily planned effort and actual recorded work compared to standard team capacity.',
-                    child: const Icon(Icons.info_outline_rounded, size: 15, color: Color(0xFF94A3B8)),
-                  ),
-                  const SizedBox(width: 14),
 
                   // View Toggle Pills
                   Container(
@@ -2068,8 +2081,10 @@ class _SprintCapacityTabViewState extends ConsumerState<SprintCapacityTabView> {
             spacing: 12,
             runSpacing: 8,
             children: [
-              Row(
-                mainAxisSize: MainAxisSize.min,
+              Wrap(
+                crossAxisAlignment: WrapCrossAlignment.center,
+                spacing: 10,
+                runSpacing: 6,
                 children: [
                   Text(
                     'Team Member Capacity & Workload ($totalCount)',
@@ -2080,7 +2095,6 @@ class _SprintCapacityTabViewState extends ConsumerState<SprintCapacityTabView> {
                     ),
                   ),
                   if (_selectedMemberIds.isNotEmpty) ...[
-                    const SizedBox(width: 10),
                     Container(
                       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                       decoration: BoxDecoration(
@@ -2460,19 +2474,7 @@ class _SprintCapacityTabViewState extends ConsumerState<SprintCapacityTabView> {
               ),
             ),
 
-            // 2. Role Dropdown Filter
-            WorkSearchableDropdown(
-              label: 'Role',
-              value: capState.selectedRole,
-              items: roleList,
-              icon: Icons.badge_outlined,
-              compact: true,
-              onChanged: (val) {
-                ref.read(workSprintCapacityProvider.notifier).setRoleFilter(val);
-              },
-            ),
-
-            // 3. Workload Status Dropdown Filter
+            // 2. Workload Status Dropdown Filter
             WorkSearchableDropdown(
               label: 'Status',
               value: capState.selectedStatus,
@@ -2490,6 +2492,61 @@ class _SprintCapacityTabViewState extends ConsumerState<SprintCapacityTabView> {
               },
             ),
 
+            // 3. More Filters Toggle Button
+            InkWell(
+              onTap: () => setState(() => _isMoreFiltersOpen = !_isMoreFiltersOpen),
+              borderRadius: BorderRadius.circular(8),
+              child: AnimatedContainer(
+                duration: const Duration(milliseconds: 180),
+                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+                decoration: BoxDecoration(
+                  color: _isMoreFiltersOpen || capState.selectedRole != 'All'
+                      ? const Color(0xFF2563EB)
+                      : (isDark ? const Color(0xFF13182C) : Colors.white),
+                  borderRadius: BorderRadius.circular(8),
+                  border: Border.all(
+                    color: _isMoreFiltersOpen || capState.selectedRole != 'All'
+                        ? const Color(0xFF2563EB)
+                        : (isDark ? const Color(0xFF1F293D) : const Color(0xFFE2E8F0)),
+                  ),
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(
+                      Icons.tune_rounded,
+                      size: 16,
+                      color: _isMoreFiltersOpen || capState.selectedRole != 'All'
+                          ? Colors.white
+                          : (isDark ? Colors.white70 : const Color(0xFF475569)),
+                    ),
+                    const SizedBox(width: 6),
+                    Text(
+                      'More Filters',
+                      style: TextStyle(
+                        fontSize: 12.5,
+                        fontWeight: FontWeight.w600,
+                        color: _isMoreFiltersOpen || capState.selectedRole != 'All'
+                            ? Colors.white
+                            : (isDark ? Colors.white : const Color(0xFF334155)),
+                      ),
+                    ),
+                    if (capState.selectedRole != 'All') ...[
+                      const SizedBox(width: 6),
+                      Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
+                        decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(10)),
+                        child: const Text(
+                          '1',
+                          style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w800, color: Color(0xFF2563EB)),
+                        ),
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+            ),
+
             // 4. Reset Filters Button
             if (hasActiveFilters)
               TextButton.icon(
@@ -2505,6 +2562,27 @@ class _SprintCapacityTabViewState extends ConsumerState<SprintCapacityTabView> {
               ),
           ],
         ),
+
+        if (_isMoreFiltersOpen) ...[
+          const SizedBox(height: 10),
+          Wrap(
+            spacing: 12,
+            runSpacing: 8,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              WorkSearchableDropdown(
+                label: 'Role',
+                value: capState.selectedRole,
+                items: roleList,
+                icon: Icons.badge_outlined,
+                compact: true,
+                onChanged: (val) {
+                  ref.read(workSprintCapacityProvider.notifier).setRoleFilter(val);
+                },
+              ),
+            ],
+          ),
+        ],
 
         // Active Filter Chips Row
         if (hasActiveFilters) ...[
@@ -2646,8 +2724,10 @@ class _SprintCapacityTabViewState extends ConsumerState<SprintCapacityTabView> {
         runSpacing: 10,
         children: [
           // Left: Showing X – Y of Z & Rows per page
-          Row(
-            mainAxisSize: MainAxisSize.min,
+          Wrap(
+            crossAxisAlignment: WrapCrossAlignment.center,
+            spacing: 12,
+            runSpacing: 6,
             children: [
               Text(
                 'Showing $from – $to of $totalCount members',
@@ -2657,43 +2737,47 @@ class _SprintCapacityTabViewState extends ConsumerState<SprintCapacityTabView> {
                   fontWeight: FontWeight.w500,
                 ),
               ),
-              const SizedBox(width: 16),
-              const Text(
-                'Rows per page:',
-                style: TextStyle(
-                  fontSize: 12,
-                  color: Color(0xFF64748B),
-                ),
-              ),
-              const SizedBox(width: 8),
-              DropdownButtonHideUnderline(
-                child: AppSearchableDropdown<int>.fromMenuItems(
-                  value: rowsPerPage,
-                  dropdownColor: isDark ? const Color(0xFF13182C) : Colors.white,
-                  style: TextStyle(
-                    fontSize: 12,
-                    fontWeight: FontWeight.w600,
-                    color: isDark ? Colors.white : const Color(0xFF0F172A),
+              Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const Text(
+                    'Rows per page:',
+                    style: TextStyle(
+                      fontSize: 12,
+                      color: Color(0xFF64748B),
+                    ),
                   ),
-                  items: [5, 10, 20, 50].map((n) {
-                    return DropdownMenuItem<int>(
-                      value: n,
-                      child: Text('$n'),
-                    );
-                  }).toList(),
-                  onChanged: (val) {
-                    if (val != null) {
-                      ref.read(workSprintCapacityProvider.notifier).setRowsPerPage(val);
-                    }
-                  },
-                ),
+                  const SizedBox(width: 8),
+                  DropdownButtonHideUnderline(
+                    child: AppSearchableDropdown<int>.fromMenuItems(
+                      value: rowsPerPage,
+                      dropdownColor: isDark ? const Color(0xFF13182C) : Colors.white,
+                      style: TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w600,
+                        color: isDark ? Colors.white : const Color(0xFF0F172A),
+                      ),
+                      items: [5, 10, 20, 50].map((n) {
+                        return DropdownMenuItem<int>(
+                          value: n,
+                          child: Text('$n'),
+                        );
+                      }).toList(),
+                      onChanged: (val) {
+                        if (val != null) {
+                          ref.read(workSprintCapacityProvider.notifier).setRowsPerPage(val);
+                        }
+                      },
+                    ),
+                  ),
+                ],
               ),
             ],
           ),
 
           // Right: Page navigation buttons
-          Row(
-            mainAxisSize: MainAxisSize.min,
+          Wrap(
+            crossAxisAlignment: WrapCrossAlignment.center,
             children: [
               IconButton(
                 icon: const Icon(Icons.first_page_rounded, size: 18),

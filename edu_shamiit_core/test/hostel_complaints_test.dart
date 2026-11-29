@@ -1227,5 +1227,97 @@ void main() {
       expect(tester.takeException(), isNull);
     });
 
+    testWidgets('HostelComplaintsTab keeps drawer closed initially, opens on row click, and updates details when clicking another row', (tester) async {
+      await tester.binding.setSurfaceSize(const Size(1440, 900));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+
+      final now = DateTime.now();
+      final complaint1 = HostelComplaintItem(
+        id: 'cmp-1',
+        complaintNumber: 'HC-2026-077',
+        displayIndex: 1,
+        title: 'MASTER',
+        description: 'Pipe leak in A-101',
+        category: 'Plumbing & Water Supply',
+        hostelName: 'Boys Hostel A',
+        roomNumber: 'A-101',
+        reportedByName: 'King Doe',
+        reportedByClass: 'Class 10 A',
+        priority: 'LOW',
+        status: 'OPEN',
+        raisedOnFormatted: '05 Nov 2026',
+        createdAt: now,
+        updatedAt: now,
+      );
+      final complaint2 = HostelComplaintItem(
+        id: 'cmp-2',
+        complaintNumber: 'HC-2026-076',
+        displayIndex: 2,
+        title: 'IOP',
+        description: 'Switch board sparking in A-102',
+        category: 'Electrical & Wiring',
+        hostelName: 'Boys Hostel A',
+        roomNumber: 'A-102',
+        reportedByName: 'Aarav Sharma',
+        reportedByClass: 'Class 11 B',
+        priority: 'HIGH',
+        status: 'IN_PROGRESS',
+        raisedOnFormatted: '04 Nov 2026',
+        createdAt: now,
+        updatedAt: now,
+      );
+
+      final container = ProviderContainer();
+      addTearDown(container.dispose);
+      final notifier = container.read(hostelProvider.notifier);
+      notifier.state = notifier.state.copyWith(
+        complaintsList: [complaint1, complaint2],
+        complaintsPagination: const ComplaintPagination(totalRecords: 2),
+        isComplaintsLoading: false,
+      );
+
+      await tester.pumpWidget(
+        UncontrolledProviderScope(
+          container: container,
+          child: const MaterialApp(
+            home: Scaffold(
+              body: HostelComplaintsTab(),
+            ),
+          ),
+        ),
+      );
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 200));
+
+      // 1. Drawer must NOT auto-open on entering Complaints tab
+      expect(find.byType(HostelComplaintDetailDrawer), findsNothing);
+      expect(find.text('Complaint Details'), findsNothing);
+
+      // 2. Clicking row 1 (even on a non-title cell like Room No.) opens drawer with row 1 details
+      await tester.tap(find.text('A-101'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 200));
+
+      expect(find.byType(HostelComplaintDetailDrawer), findsOneWidget);
+      expect(find.text('Complaint Details'), findsOneWidget);
+      expect(find.text('Complaint No: HC-2026-077'), findsOneWidget);
+
+      // Verify desktop drawer is docked side-by-side without overlapping the table
+      final tableRect = tester.getRect(find.byType(HostelComplaintsTable));
+      final drawerRect = tester.getRect(find.byType(HostelComplaintDetailDrawer));
+      expect(tableRect.right <= drawerRect.left, isTrue);
+
+      // 3. Clicking row 2 updates drawer to show row 2 details
+      await tester.ensureVisible(find.text('IOP'));
+      await tester.tap(find.text('IOP'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 200));
+
+      expect(find.byType(HostelComplaintDetailDrawer), findsOneWidget);
+      expect(find.text('Complaint No: HC-2026-076'), findsOneWidget);
+      expect(find.text('Complaint No: HC-2026-077'), findsNothing);
+      expect(tester.takeException(), isNull);
+    });
+
   });
 }

@@ -238,6 +238,7 @@ class _LiveClassroomStageState extends ConsumerState<LiveClassroomStage>
           debugPrint('[LiveClassroomStage] auto-connect timeout (smooth fallback active).');
         },
       );
+      if (!mounted) return;
 
       // Check Auto Recording Rules (Assigned Classes or SHAMIIT query clauses)
       if (sess != null) {
@@ -861,7 +862,7 @@ class _LiveClassroomStageState extends ConsumerState<LiveClassroomStage>
       builder: (ctx) {
         String? selectedOptionId;
         final currentPoll = ref.read(liveClassManagementProvider).conductSessionData?.activePoll;
-        bool isCreatingNew = currentPoll == null;
+        bool isCreatingNew = !_isStudentParticipant && currentPoll == null;
         bool isLaunchingPoll = false;
         final newQuestionCtrl = TextEditingController();
         final optionControllers = <TextEditingController>[
@@ -1186,6 +1187,18 @@ class _LiveClassroomStageState extends ConsumerState<LiveClassroomStage>
                                 if (ctx.mounted) {
                                   setDialogState(() => isLaunchingPoll = false);
                                 }
+                                if (context.mounted) {
+                                  ScaffoldMessenger.of(context).showSnackBar(
+                                    SnackBar(
+                                      content: Text(
+                                        _isStudentParticipant
+                                            ? 'Only the host or teacher can launch polls.'
+                                            : 'Failed to launch poll. Please try again.',
+                                      ),
+                                      backgroundColor: Colors.redAccent,
+                                    ),
+                                  );
+                                }
                               }
                             } catch (e) {
                               if (ctx.mounted) {
@@ -1463,12 +1476,27 @@ class _LiveClassroomStageState extends ConsumerState<LiveClassroomStage>
 
     final resolvedSession = widget.session ?? conductData?.activeSession;
     final classSection = resolvedSession != null
-        ? '${resolvedSession.className} - ${resolvedSession.sectionName} : ${resolvedSession.subject}'
+        ? (() {
+            final cs = [
+              resolvedSession.className.trim(),
+              resolvedSession.sectionName.trim(),
+            ].where((s) => s.isNotEmpty).join(' - ');
+            final base = cs.isNotEmpty
+                ? cs
+                : (resolvedSession.classSection.trim().isNotEmpty
+                    ? resolvedSession.classSection.trim()
+                    : 'General Class');
+            final subjOrTitle = resolvedSession.subject.trim().isNotEmpty &&
+                    resolvedSession.subject.trim().toLowerCase() != 'general'
+                ? resolvedSession.subject.trim()
+                : resolvedSession.title.trim();
+            return '$base : ${subjOrTitle.isNotEmpty ? subjOrTitle : 'Live Class'}';
+          })()
         : (selectedClass != null
             ? '${selectedClass.classSection} : ${selectedClass.subjectName}'
             : (liveClassFromList != null
                 ? '${liveClassFromList.classSection} : ${liveClassFromList.subjectName}'
-                : 'Class 12 - A : Chemistry'));
+                : 'General Class : Live Session'));
     final authState = ref.watch(authProvider);
     final authUser = authState.userData;
     final localUserId = (authUser?['id'] as String?)?.trim().isNotEmpty == true
@@ -2420,12 +2448,18 @@ class _LiveClassroomStageState extends ConsumerState<LiveClassroomStage>
     return const SizedBox.shrink();
   }
 
+  bool _isTrackSessionHost(LiveKitParticipantTrack track) {
+    final sess = widget.session ?? ref.read(liveClassManagementProvider).conductSessionData?.activeSession;
+    final hostId = sess?.teacherId?.trim();
+    if (hostId != null && hostId.isNotEmpty) {
+      return track.userId == hostId;
+    }
+    return track.role.toLowerCase() == 'host';
+  }
+
   // MODE A: Fresh Plain Zoom / Google Meet Speaker View (Default when meeting starts)
   Widget _buildTeacherPresentationView(LiveKitParticipantTrack primaryTrack) {
-    final isTeacherOrHost = primaryTrack.role.toLowerCase().contains('teacher') ||
-        primaryTrack.role.toLowerCase().contains('host') ||
-        primaryTrack.role.toLowerCase().contains('admin') ||
-        primaryTrack.isLocal;
+    final isTeacherOrHost = _isTrackSessionHost(primaryTrack);
     final hasCamera = !primaryTrack.isCamOff && primaryTrack.videoTrack != null;
 
     return Container(
@@ -2574,10 +2608,7 @@ class _LiveClassroomStageState extends ConsumerState<LiveClassroomStage>
           final count = allTracks.length;
           if (count <= 1 && allTracks.isNotEmpty) {
             final track = allTracks.first;
-            final isTeacher = track.role.toLowerCase().contains('teacher') ||
-                track.role.toLowerCase().contains('host') ||
-                track.role.toLowerCase().contains('admin') ||
-                track.isLocal;
+            final isTeacher = _isTrackSessionHost(track);
             return _buildGridParticipantCard(
               track.name,
               isTeacher ? 'Host' : 'Participant',
@@ -2610,10 +2641,7 @@ class _LiveClassroomStageState extends ConsumerState<LiveClassroomStage>
             itemCount: allTracks.length,
             itemBuilder: (context, idx) {
               final track = allTracks[idx];
-              final isTeacher = track.role.toLowerCase().contains('teacher') ||
-                  track.role.toLowerCase().contains('host') ||
-                  track.role.toLowerCase().contains('admin') ||
-                  track.isLocal;
+              final isTeacher = _isTrackSessionHost(track);
               return _buildGridParticipantCard(
                 track.name,
                 isTeacher ? 'Host' : 'Participant',

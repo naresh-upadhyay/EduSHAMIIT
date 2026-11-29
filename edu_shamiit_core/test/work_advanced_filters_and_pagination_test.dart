@@ -44,7 +44,7 @@ void main() {
       department: 'IT Services',
     );
 
-    final studentTaskClass5SecA = WorkItemModel(
+    const studentTaskClass5SecA = WorkItemModel(
       id: 'tk-1',
       itemNumber: 'TK-101',
       title: 'Class 5 Math Assignment',
@@ -55,7 +55,7 @@ void main() {
       assignees: [studentAssignee1],
     );
 
-    final studentTaskClass5SecB = WorkItemModel(
+    const studentTaskClass5SecB = WorkItemModel(
       id: 'tk-2',
       itemNumber: 'TK-102',
       title: 'Class 5 Science Project',
@@ -66,7 +66,7 @@ void main() {
       assignees: [studentAssignee2],
     );
 
-    final teacherTask = WorkItemModel(
+    const teacherTask = WorkItemModel(
       id: 'tk-3',
       itemNumber: 'TK-103',
       title: 'Grade Midterm Papers',
@@ -77,7 +77,7 @@ void main() {
       assignees: [teacherAssignee],
     );
 
-    final itTask = WorkItemModel(
+    const itTask = WorkItemModel(
       id: 'tk-4',
       itemNumber: 'TK-104',
       title: 'WiFi Router Installation',
@@ -341,7 +341,7 @@ void main() {
         teamName: 'Examination Team',
       );
 
-      final parentStory = WorkItemModel(
+      const parentStory = WorkItemModel(
         id: 'st-parent-1',
         itemNumber: 'ST-501',
         title: 'Term 1 Exam Marks Publishing',
@@ -446,7 +446,7 @@ void main() {
     });
 
     test('Combined Role, Department, Class, Section, and Team filters', () {
-      final complexTask = WorkItemModel(
+      const complexTask = WorkItemModel(
         id: 'tk-complex',
         itemNumber: 'TK-999',
         title: 'Class 5 Mathematics Olympiad Prep',

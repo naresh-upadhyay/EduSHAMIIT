@@ -670,7 +670,11 @@ class LiveClassNotifier extends StateNotifier<LiveClassState> {
   // Action methods
   Future<void> createInstantClass(Map<String, dynamic> payload) async {
     await _api.createInstantClass(payload);
-    await refreshJoinConduct();
+    state = state.copyWith(myClassesPage: 1);
+    await Future.wait([
+      refreshJoinConduct(),
+      refreshMyClasses(),
+    ]);
   }
 
   Future<void> startClass(String sessionId) async {
@@ -1283,6 +1287,15 @@ class LiveClassNotifier extends StateNotifier<LiveClassState> {
   // CONDUCT CLASS DYNAMIC CONTROLS & INTERACTIONS
   // ==========================================================================
 
+  void setActiveConductSessionId(String sessionId) {
+    if (sessionId.isEmpty) return;
+    final switching = state.currentConductSessionId != sessionId;
+    state = state.copyWith(
+      currentConductSessionId: sessionId,
+      conductSessionData: switching ? null : state.conductSessionData,
+    );
+  }
+
   Future<void> loadConductSession([String? sessionId]) async {
     state = state.copyWith(isConductLoading: true, conductErrorMessage: null);
     try {
@@ -1602,39 +1615,17 @@ class LiveClassNotifier extends StateNotifier<LiveClassState> {
     _lastPollQuestion = questionText;
 
     try {
-      final rawOptions = (pollData['options'] as List? ?? []);
-
-      final localOptions = rawOptions.asMap().entries.map((entry) {
-        final opt = entry.value;
-        final id = (opt is Map) ? (opt['id'] ?? 'opt_${entry.key + 1}') : 'opt_${entry.key + 1}';
-        final text = (opt is Map) ? (opt['text'] ?? '') : opt.toString();
-        return LiveClassPollOption(
-          id: id.toString(),
-          text: text.toString(),
-          votes: 0,
-          percentage: 0.0,
-        );
-      }).toList();
-
-      final newPoll = LiveClassPollItem(
-        id: 'poll_${DateTime.now().millisecondsSinceEpoch}',
-        title: (pollData['title'] as String? ?? questionText).trim(),
-        question: questionText,
-        pollType: 'single_choice',
-        status: 'ACTIVE',
-        options: localOptions,
-        totalVotes: 0,
-      );
-
-      setLocalActivePoll(newPoll);
-
-      if (sessId != null) {
-        final created = await _api.createPoll(sessId, pollData);
-        if (created != null) {
-          setLocalActivePoll(created);
-        }
-        await loadConductSession(sessId);
+      if (sessId == null || sessId.isEmpty) {
+        return false;
       }
+
+      final created = await _api.createPoll(sessId, pollData);
+      if (created == null) {
+        return false;
+      }
+
+      setLocalActivePoll(created);
+      await loadConductSession(sessId);
       return true;
     } finally {
       _isCreatingPoll = false;

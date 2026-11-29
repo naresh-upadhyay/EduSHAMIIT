@@ -6,6 +6,7 @@ import 'package:edu_shamiit_core/utils/responsive.dart';
 import 'package:edu_shamiit_core/services/api_service.dart';
 import '../../models/calendar_models.dart';
 import '../../../classes/services/academic_lookup_helper.dart';
+import '../../../live_classes/utils/meeting_link_helper.dart';
 import 'recurrence_scope_dialog.dart';
 
 class CreateEditScheduleDialog extends StatefulWidget {
@@ -79,8 +80,9 @@ class _CreateEditScheduleDialogState extends State<CreateEditScheduleDialog>
 
   Future<void> _fetchCalendars() async {
     if (widget.calendars.isNotEmpty) {
-      if (mounted)
+      if (mounted) {
         setState(() => _dynamicCalendars = List.from(widget.calendars));
+      }
       return;
     }
     try {
@@ -437,9 +439,7 @@ class _CreateEditScheduleDialogState extends State<CreateEditScheduleDialog>
         (widget.isLiveClass ? 'edushamiit' : 'google_meet');
 
     if (widget.isLiveClass && _virtualUrlController.text.trim().isEmpty) {
-      final randomId =
-          DateTime.now().millisecondsSinceEpoch.toString().substring(7);
-      _virtualUrlController.text = 'https://meet.edushamiit.com/cls/$randomId';
+      _virtualUrlController.text = MeetingLinkHelper.buildUniqueMeetingUrl();
     }
 
     _isAllDay = init?.isAllDay ?? false;
@@ -627,24 +627,9 @@ class _CreateEditScheduleDialogState extends State<CreateEditScheduleDialog>
   }
 
   void _generateVirtualLink() {
-    final randomId =
-        DateTime.now().millisecondsSinceEpoch.toString().substring(7);
     setState(() {
-      if (_virtualProvider == 'edushamiit' || _virtualProvider == 'livekit') {
-        _virtualUrlController.text =
-            'https://meet.edushamiit.com/cls/$randomId';
-      } else if (_virtualProvider == 'google_meet') {
-        _virtualUrlController.text =
-            'https://meet.google.com/edu-$randomId-shm';
-      } else if (_virtualProvider == 'zoom') {
-        _virtualUrlController.text = 'https://zoom.us/j/987$randomId';
-      } else if (_virtualProvider == 'teams') {
-        _virtualUrlController.text =
-            'https://teams.microsoft.com/l/meetup-join/$randomId';
-      } else {
-        _virtualUrlController.text =
-            'https://meet.edushamiit.com/cls/$randomId';
-      }
+      _virtualUrlController.text =
+          MeetingLinkHelper.buildProviderAutoLink(_virtualProvider);
     });
   }
 
@@ -657,9 +642,7 @@ class _CreateEditScheduleDialogState extends State<CreateEditScheduleDialog>
     }
 
     if (widget.isLiveClass && _virtualUrlController.text.trim().isEmpty) {
-      final randomId =
-          DateTime.now().millisecondsSinceEpoch.toString().substring(7);
-      _virtualUrlController.text = 'https://meet.edushamiit.com/cls/$randomId';
+      _virtualUrlController.text = MeetingLinkHelper.buildUniqueMeetingUrl();
     }
 
     final startIso =
@@ -1523,8 +1506,9 @@ class _CreateEditScheduleDialogState extends State<CreateEditScheduleDialog>
                     ),
                     items: calendarDropdownItems,
                     onChanged: (val) {
-                      if (val != null)
+                      if (val != null) {
                         setState(() => _selectedCalendarId = val);
+                      }
                     },
                   ),
                 ],

@@ -105,6 +105,8 @@ class _TakeExamScreenState extends ConsumerState<TakeExamScreen> with WidgetsBin
 
   // Controllers for text/descriptive questions
   final Map<String, TextEditingController> _textControllers = {};
+  // Per-question active seconds spent (recorded genuinely during attempt)
+  final Map<String, int> _questionTimeSpentSeconds = {};
 
   bool _isAnswerProvided(dynamic value) {
     if (value == null) return false;
@@ -1041,8 +1043,12 @@ class _TakeExamScreenState extends ConsumerState<TakeExamScreen> with WidgetsBin
         return;
       }
       if (_remainingSeconds > 0) {
+        final qId = _currentQuestion?['id']?.toString();
         setState(() {
           _remainingSeconds--;
+          if (qId != null) {
+            _questionTimeSpentSeconds[qId] = (_questionTimeSpentSeconds[qId] ?? 0) + 1;
+          }
         });
       } else {
         timer.cancel();
@@ -1080,6 +1086,8 @@ class _TakeExamScreenState extends ConsumerState<TakeExamScreen> with WidgetsBin
         examId,
         answers: _selectedAnswers,
         currentQuestionId: qId,
+        questionTimings: _questionTimeSpentSeconds,
+        flaggedQuestionIds: _markedForReview.toList(),
       );
     } catch (_) {} finally {
       if (mounted) setState(() => _isSaving = false);
@@ -1363,6 +1371,8 @@ class _TakeExamScreenState extends ConsumerState<TakeExamScreen> with WidgetsBin
         examId,
         answers: _selectedAnswers,
         isAutoSubmit: isAutoSubmit,
+        questionTimings: _questionTimeSpentSeconds,
+        flaggedQuestionIds: _markedForReview.toList(),
       );
 
       _countdownTimer?.cancel();
@@ -1381,6 +1391,13 @@ class _TakeExamScreenState extends ConsumerState<TakeExamScreen> with WidgetsBin
         _isSubmitted = true;
         _submissionSummary = res;
       });
+
+      if (_remoteSessionActive && mounted) {
+        try {
+          final base = getExamsBaseRoute(context);
+          context.go('$base/review/$examId');
+        } catch (_) {}
+      }
     } catch (e) {
       setState(() => _isSubmitting = false);
       if (mounted) {
@@ -4121,15 +4138,36 @@ class _TakeExamScreenState extends ConsumerState<TakeExamScreen> with WidgetsBin
                     ),
                     const SizedBox(height: 20),
 
-                    ElevatedButton.icon(
-                      onPressed: () => safeGoBack(context),
-                      icon: const Icon(Icons.arrow_back_rounded, size: 16, color: Colors.white),
-                      label: const Text('Back to Examinations', style: TextStyle(fontWeight: FontWeight.bold, color: Colors.white)),
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: const Color(0xFF2563EB),
-                        padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
-                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-                      ),
+                    Wrap(
+                      spacing: 10,
+                      runSpacing: 10,
+                      alignment: WrapAlignment.center,
+                      children: [
+                        OutlinedButton.icon(
+                          onPressed: () => safeGoBack(context),
+                          icon: Icon(Icons.arrow_back_rounded, size: 16, color: palette.primaryText),
+                          label: Text('Back to Examinations', style: TextStyle(fontWeight: FontWeight.bold, color: palette.primaryText)),
+                          style: OutlinedButton.styleFrom(
+                            side: BorderSide(color: palette.borderColor),
+                            padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
+                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                          ),
+                        ),
+                        if (widget.examId != null)
+                          ElevatedButton.icon(
+                            onPressed: () {
+                              final base = getExamsBaseRoute(context);
+                              context.go('$base/review/${widget.examId}');
+                            },
+                            icon: const Icon(Icons.fact_check_rounded, size: 16, color: Colors.white),
+                            label: const Text('Review Examination', style: TextStyle(fontWeight: FontWeight.bold, color: Colors.white)),
+                            style: ElevatedButton.styleFrom(
+                              backgroundColor: const Color(0xFF2563EB),
+                              padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 12),
+                              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                            ),
+                          ),
+                      ],
                     ),
                   ],
                 ),

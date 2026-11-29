@@ -4,6 +4,8 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:livekit_client/livekit_client.dart';
 import 'package:uuid/uuid.dart';
+import 'package:web_socket_channel/web_socket_channel.dart';
+import '../../../config/app_config.dart';
 import '../../../services/api_service.dart';
 import '../../../utils/js_helper.dart';
 
@@ -26,13 +28,18 @@ class LiveRoomChatMessage {
   });
 
   factory LiveRoomChatMessage.fromJson(Map<String, dynamic> json) {
+    final rawTime = json['time'] ?? json['created_at'];
+    DateTime parsedTime = DateTime.now();
+    if (rawTime != null) {
+      parsedTime = DateTime.tryParse(rawTime.toString())?.toLocal() ?? DateTime.now();
+    }
     return LiveRoomChatMessage(
-      id: json['id'] ?? '',
-      senderId: json['sender_id'] ?? '',
-      senderName: json['sender_name'] ?? 'Unknown',
-      senderRole: json['sender_role'] ?? 'student',
-      text: json['text'] ?? json['message'] ?? '',
-      time: json['time'] != null ? DateTime.parse(json['time']) : DateTime.now(),
+      id: (json['id'] ?? '').toString(),
+      senderId: (json['sender_id'] ?? '').toString(),
+      senderName: (json['sender_name'] ?? 'User').toString(),
+      senderRole: (json['sender_role'] ?? 'student').toString(),
+      text: (json['text'] ?? json['message'] ?? '').toString(),
+      time: parsedTime,
     );
   }
 
@@ -167,15 +174,188 @@ class InAppLiveRoomService extends ChangeNotifier {
   final Map<String, String> _customRoles = {};
   Map<String, String> get customRoles => _customRoles;
 
+  WebSocketChannel? _wsChannel;
+  StreamSubscription? _wsSub;
+  String? _wsSessionId;
+
+  Future<void> _applyParticipantControl(Map<String, dynamic> decoded) async {
+    if (_isDisposed) return;
+    final action = decoded['action'] as String?;
+    final targetUserId = decoded['targetUserId'] as String?;
+    final isMe = targetUserId == currentUserId || targetUserId == null || targetUserId == 'all';
+    if (!isMe) return;
+
+    if (action == 'camera_off' && !_isCamOff) {
+      await setCameraOff(true);
+      _addSystemMessage("The host has turned off camera video.");
+      if (!_controlStreamController.isClosed) {
+        _controlStreamController.add({'action': 'camera_disabled_by_host', 'message': 'The host has turned off your camera video.'});
+      }
+    } else if (action == 'camera_on') {
+      if (!_controlStreamController.isClosed) {
+        _controlStreamController.add({'action': 'camera_requested', 'message': 'The host requested you to turn on your camera.'});
+      }
+      _addSystemMessage("The host requested you to turn on your camera.");
+    } else if (action == 'mute' && !_isMicMuted) {
+      await setMicrophoneMuted(true);
+      _addSystemMessage("The host has muted your microphone.");
+      if (!_controlStreamController.isClosed) {
+        _controlStreamController.add({'action': 'muted_by_host', 'message': 'The host has muted your microphone.'});
+      }
+    } else if (action == 'unmute') {
+      if (!_controlStreamController.isClosed) {
+        _controlStreamController.add({'action': 'unmute_requested', 'message': 'The host requested you to unmute your microphone.'});
+      }
+      _addSystemMessage("The host requested you to unmute your microphone.");
+    }
+    _safeNotify();
+    _safeRoomUpdate();
+  }
+
+  Future<void> _connectBackendWs() async {
+    if (_isDisposed || liveClassId.isEmpty) return;
+    if (_wsSessionId == liveClassId && _wsChannel != null) return;
+    await _closeBackendWs();
+    try {
+      final base = AppConfig.apiBaseUrl;
+      final wsBase = base.startsWith('https://')
+          ? base.replaceFirst('https://', 'wss://')
+          : base.replaceFirst('http://', 'ws://');
+      final wsUri = Uri.parse('$wsBase/live-classes/$liveClassId/ws');
+      _wsChannel = WebSocketChannel.connect(wsUri);
+      _wsSessionId = liveClassId;
+      _wsSub = _wsChannel!.stream.listen(
+        (raw) {
+          if (_isDisposed) return;
+          try {
+            final data = json.decode(raw.toString()) as Map<String, dynamic>;
+            final type = data['type']?.toString();
+            if (type == 'chat' && data['message'] is Map) {
+              final msg = LiveRoomChatMessage.fromJson(
+                Map<String, dynamic>.from(data['message'] as Map),
+              );
+              if (!_chatMessages.any((m) => m.id == msg.id)) {
+                _chatMessages.add(msg);
+                _safeNotify();
+                _safeRoomUpdate();
+              }
+            } else if (type == 'participant_joined' || type == 'participant_left') {
+              _pollStreamController.add(data);
+              _safeNotify();
+              _safeRoomUpdate();
+            } else if (type == 'question.created' ||
+                type == 'question.answered' ||
+                type == 'poll_launched' ||
+                type == 'poll.launched' ||
+                type == 'poll_vote' ||
+                type == 'poll.vote' ||
+                type == 'session_ended' ||
+                type == 'class_ended') {
+              _pollStreamController.add(data);
+              _safeNotify();
+              _safeRoomUpdate();
+            } else if (type == 'media_state_changed' || type == 'role_assigned') {
+              if (type == 'role_assigned' && data['userId'] != null && data['newRole'] != null) {
+                _customRoles[data['userId'].toString()] = data['newRole'].toString();
+              }
+              _pollStreamController.add(data);
+              _safeNotify();
+              _safeRoomUpdate();
+            } else if (type == 'participant_control') {
+              unawaited(_applyParticipantControl(data));
+            } else if (type == 'reaction') {
+              _reactionStreamController.add({
+                'userId': data['userId'] ?? '',
+                'emoji': data['emoji'] ?? '👍',
+              });
+            }
+          } catch (_) {}
+        },
+        onError: (_) {},
+        onDone: () {
+          _wsChannel = null;
+          _wsSessionId = null;
+        },
+      );
+    } catch (e) {
+      debugPrint('[LiveRoomService] Backend WS connect notice: $e');
+    }
+  }
+
+  Future<void> _closeBackendWs() async {
+    await _wsSub?.cancel();
+    _wsSub = null;
+    try {
+      await _wsChannel?.sink.close();
+    } catch (_) {}
+    _wsChannel = null;
+    _wsSessionId = null;
+  }
+
+  Future<void> _syncMediaStateToBackend({
+    String? targetUserId,
+    bool? isMicMuted,
+    bool? isCamOff,
+    String? action,
+  }) async {
+    if (_isDisposed || liveClassId.isEmpty) return;
+    try {
+      await ApiService().post('/live-classes/$liveClassId/media-state', {
+        if (targetUserId != null) 'target_user_id': targetUserId,
+        if (isMicMuted != null) 'is_mic_muted': isMicMuted,
+        if (isCamOff != null) 'is_cam_off': isCamOff,
+        if (action != null) 'action': action,
+      });
+    } catch (e) {
+      debugPrint('[LiveRoomService] Media state sync notice: $e');
+    }
+  }
+
+  Future<void> _sendParticipantHeartbeat() async {
+    if (_isDisposed || liveClassId.isEmpty) return;
+    try {
+      await ApiService().post('/live-classes/$liveClassId/heartbeat', {});
+    } catch (_) {}
+  }
+
+  Future<void> refreshChatHistory() async {
+    if (_isDisposed || liveClassId.isEmpty) return;
+    try {
+      final chatResponse = await ApiService().get(
+        '/live-classes/$liveClassId/chat',
+        useCache: false,
+      );
+      final List chats = chatResponse['data']?['chats'] ?? [];
+      final fetched = chats
+          .whereType<Map>()
+          .map((c) => LiveRoomChatMessage.fromJson(Map<String, dynamic>.from(c)))
+          .toList();
+      if (fetched.length != _chatMessages.length ||
+          (fetched.isNotEmpty && _chatMessages.isNotEmpty && fetched.last.id != _chatMessages.last.id)) {
+        _chatMessages
+          ..clear()
+          ..addAll(fetched);
+        _safeNotify();
+        _safeRoomUpdate();
+      }
+    } catch (_) {}
+  }
+
   String? _spotlightUserId;
   String? get spotlightUserId => _spotlightUserId;
 
   Future<void> muteRemoteParticipant(String targetUserId, {bool isMuted = true}) async {
-    await _broadcastData({
+    final payload = {
       'type': 'participant_control',
       'action': isMuted ? 'mute' : 'unmute',
       'targetUserId': targetUserId,
-    });
+    };
+    await _broadcastData(payload);
+    await _syncMediaStateToBackend(
+      targetUserId: targetUserId,
+      isMicMuted: isMuted,
+      action: isMuted ? 'mute' : 'unmute',
+    );
     // If local user is target
     final isLocal = targetUserId == currentUserId || targetUserId == 'all' || targetUserId.isEmpty;
     if (isLocal) {
@@ -186,11 +366,17 @@ class InAppLiveRoomService extends ChangeNotifier {
   }
 
   Future<void> cameraRemoteParticipant(String targetUserId, {bool turnOff = true}) async {
-    await _broadcastData({
+    final payload = {
       'type': 'participant_control',
       'action': turnOff ? 'camera_off' : 'camera_on',
       'targetUserId': targetUserId,
-    });
+    };
+    await _broadcastData(payload);
+    await _syncMediaStateToBackend(
+      targetUserId: targetUserId,
+      isCamOff: turnOff,
+      action: turnOff ? 'camera_off' : 'camera_on',
+    );
     // If local user is target
     final isLocal = targetUserId == currentUserId || targetUserId == 'all' || targetUserId.isEmpty;
     if (isLocal) {
@@ -572,15 +758,16 @@ class InAppLiveRoomService extends ChangeNotifier {
         await _room?.localParticipant?.setCameraEnabled(false);
       } catch (_) {}
 
-      // Load initial chat
-      try {
-        final chatResponse = await apiService.get('/live-classes/$liveClassId/chat');
-        final List chats = chatResponse['data']?['chats'] ?? [];
-        _chatMessages.clear();
-        for (final c in chats) {
-          _chatMessages.add(LiveRoomChatMessage.fromJson(c));
+      // Connect backend WebSocket & load initial chat regardless of LiveKit SFU outcome
+      unawaited(_connectBackendWs());
+      unawaited(_sendParticipantHeartbeat());
+      _heartbeatTimer?.cancel();
+      _heartbeatTimer = Timer.periodic(const Duration(seconds: 20), (_) {
+        if (!_isDisposed && liveClassId.isNotEmpty) {
+          unawaited(_sendParticipantHeartbeat());
         }
-      } catch (_) {}
+      });
+      await refreshChatHistory();
 
       if (_isRecording) {
         _addSystemMessage("Recording in progress");
@@ -661,6 +848,7 @@ class InAppLiveRoomService extends ChangeNotifier {
       }
       notifyListeners();
       _roomUpdateController.add(null);
+      unawaited(_syncMediaStateToBackend(isMicMuted: _isMicMuted));
       return !_isMicMuted;
     } catch (e) {
       debugPrint('[LiveKitService] toggleMic error: $e');
@@ -761,6 +949,7 @@ class InAppLiveRoomService extends ChangeNotifier {
       }
       notifyListeners();
       _roomUpdateController.add(null);
+      unawaited(_syncMediaStateToBackend(isCamOff: _isCamOff));
       return !_isCamOff;
     } catch (e) {
       debugPrint('[LiveKitService] toggleCamera error: $e');
@@ -866,28 +1055,43 @@ class InAppLiveRoomService extends ChangeNotifier {
   }
 
   Future<void> sendReaction(String emoji) async {
-    if (_room == null) return;
-    await _broadcastData({'type': 'reaction', 'userId': currentUserId, 'emoji': emoji});
+    if (_room != null) {
+      await _broadcastData({'type': 'reaction', 'userId': currentUserId, 'emoji': emoji});
+    }
+    try {
+      _wsChannel?.sink.add(json.encode({'type': 'reaction', 'userId': currentUserId, 'emoji': emoji}));
+    } catch (_) {}
     _reactionStreamController.add({'userId': currentUserId, 'emoji': emoji});
   }
 
   Future<void> sendChatMessage(String text) async {
-    if (_room == null || text.trim().isEmpty) return;
-    final msg = LiveRoomChatMessage(
-      id: const Uuid().v4(),
-      senderId: currentUserId,
-      senderName: currentUserName,
-      senderRole: currentUserRole,
-      text: text,
-      time: DateTime.now(),
-    );
+    final trimmed = text.trim();
+    if (trimmed.isEmpty || liveClassId.isEmpty) return;
 
+    LiveRoomChatMessage? saved;
     try {
       final apiService = ApiService();
-      await apiService.post('/live-classes/$liveClassId/chat', {'message': text});
-    } catch (_) {}
+      final res = await apiService.post('/live-classes/$liveClassId/chat', {'message': trimmed});
+      if (res['data'] is Map) {
+        saved = LiveRoomChatMessage.fromJson(Map<String, dynamic>.from(res['data'] as Map));
+      }
+    } catch (e) {
+      debugPrint('[LiveRoomService] Chat POST error: $e');
+    }
 
-    await _broadcastData({'type': 'chat', 'message': msg.toJson()});
+    final msg = saved ??
+        LiveRoomChatMessage(
+          id: const Uuid().v4(),
+          senderId: currentUserId,
+          senderName: currentUserName,
+          senderRole: currentUserRole,
+          text: trimmed,
+          time: DateTime.now(),
+        );
+
+    if (_room != null) {
+      await _broadcastData({'type': 'chat', 'message': msg.toJson()});
+    }
     if (!_chatMessages.any((m) => m.id == msg.id)) {
       _chatMessages.add(msg);
       _safeNotify();
@@ -1108,6 +1312,12 @@ class InAppLiveRoomService extends ChangeNotifier {
 
   Future<void> leaveRoom() async {
     _heartbeatTimer?.cancel();
+    if (liveClassId.isNotEmpty) {
+      try {
+        await ApiService().post('/live-classes/$liveClassId/leave', {});
+      } catch (_) {}
+    }
+    await _closeBackendWs();
     // Disconnect WebRTC media & room cleanly without force-ending the session
     // (End vs Leave API calls are orchestrated explicitly by LiveClassNotifier).
 

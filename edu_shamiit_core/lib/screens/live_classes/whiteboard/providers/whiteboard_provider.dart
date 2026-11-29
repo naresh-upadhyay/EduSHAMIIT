@@ -1618,7 +1618,9 @@ class WhiteboardNotifier extends StateNotifier<WhiteboardState> {
     final doc = state.document;
     if (doc == null ||
         doc.pages.length <= 1 ||
-        !doc.myPermission.canManagePages) return false;
+        !doc.myPermission.canManagePages) {
+      return false;
+    }
     final ok = await _api.deletePage(doc.id, pageId);
     if (ok) {
       final remaining = doc.pages.where((p) => p.id != pageId).toList();
@@ -1769,7 +1771,9 @@ class WhiteboardNotifier extends StateNotifier<WhiteboardState> {
     final page = state.activePage;
     if (page == null ||
         state.selectedObjectIds.isEmpty ||
-        !state.canCurrentUserEdit) return;
+        !state.canCurrentUserEdit) {
+      return;
+    }
     final maxZ = page.objects
         .fold<int>(0, (prev, o) => o.zIndex > prev ? o.zIndex : prev);
     for (final id in state.selectedObjectIds) {
@@ -1782,7 +1786,9 @@ class WhiteboardNotifier extends StateNotifier<WhiteboardState> {
     final page = state.activePage;
     if (page == null ||
         state.selectedObjectIds.isEmpty ||
-        !state.canCurrentUserEdit) return;
+        !state.canCurrentUserEdit) {
+      return;
+    }
     final minZ = page.objects
         .fold<int>(0, (prev, o) => o.zIndex < prev ? o.zIndex : prev);
     for (final id in state.selectedObjectIds) {
@@ -1940,7 +1946,9 @@ class WhiteboardNotifier extends StateNotifier<WhiteboardState> {
     if (doc == null ||
         page == null ||
         updatedList.isEmpty ||
-        !state.canCurrentUserEdit) return;
+        !state.canCurrentUserEdit) {
+      return;
+    }
 
     final nextObjs = List<WhiteboardObject>.from(page.objects);
     final beforeList = <WhiteboardObject>[];
@@ -2002,7 +2010,9 @@ class WhiteboardNotifier extends StateNotifier<WhiteboardState> {
     if (doc == null ||
         page == null ||
         newObjects.isEmpty ||
-        !state.canCurrentUserEdit) return;
+        !state.canCurrentUserEdit) {
+      return;
+    }
 
     final nextObjs = List<WhiteboardObject>.from(page.objects)
       ..addAll(newObjects);

@@ -5,8 +5,10 @@ Egress recordings, stored procedure execution, and real-time WebSockets.
 """
 import os
 import io
+import logging
 import re
 import csv
+import hashlib
 import json
 import time
 import uuid
@@ -33,7 +35,10 @@ require_live_class_host = require_any_role(
     "teacher", "admin", "super_admin", "director", "principal", "teacher_admin", "academic_admin"
 )
 
+logger = logging.getLogger(__name__)
 router = APIRouter()
+_SSOT_PROCS_READY = False
+_SSOT_PROCS_LOCK = asyncio.Lock()
 
 
 # ============================================================================
@@ -46,7 +51,10 @@ async def exec_sql(sql: str, params: tuple = (), fetch: bool = True) -> List[Dic
         conn = psycopg2.connect(settings.DATABASE_URL, connect_timeout=5)
         try:
             with conn.cursor(cursor_factory=RealDictCursor) as cur:
-                cur.execute(sql, params)
+                if params:
+                    cur.execute(sql, params)
+                else:
+                    cur.execute(sql)
                 if fetch and cur.description:
                     rows = cur.fetchall()
                     conn.commit()
@@ -61,6 +69,183 @@ async def exec_sql(sql: str, params: tuple = (), fetch: bool = True) -> List[Dic
             conn.close()
 
     return await asyncio.to_thread(_run)
+
+
+async def _ensure_ssot_procs() -> None:
+    """Idempotently install Calendar <-> Live Class SSOT stored procedures once per process."""
+    global _SSOT_PROCS_READY
+    if _SSOT_PROCS_READY:
+        return
+    async with _SSOT_PROCS_LOCK:
+        if _SSOT_PROCS_READY:
+            return
+        try:
+            from app.api.live_class_ssot_sql import SSOT_PROCS_SQL
+            if SSOT_PROCS_SQL.strip():
+                await exec_sql(SSOT_PROCS_SQL, fetch=False)
+            _SSOT_PROCS_READY = True
+        except Exception as e:
+            logger.warning(f"[_ensure_ssot_procs] Skipped auto-upgrade of SSOT procs: {e}")
+
+
+def _parse_uuid_str(val: Any) -> Optional[str]:
+    if not val:
+        return None
+    try:
+        return str(uuid.UUID(str(val).strip()))
+    except Exception:
+        return None
+
+
+_MEET_ALPHABET = "abcdefghjkmnpqrstuvwxyz23456789"
+
+
+def _generate_edu_meet_code() -> str:
+    """Generate a Google-Meet-style unique room code such as `edu-k8m2-p4q9`."""
+    p1 = "".join(secrets.choice(_MEET_ALPHABET) for _ in range(4))
+    p2 = "".join(secrets.choice(_MEET_ALPHABET) for _ in range(4))
+    return f"edu-{p1}-{p2}"
+
+
+def _extract_meeting_ref(raw_ref: Optional[str]) -> Optional[str]:
+    if not raw_ref:
+        return None
+    cleaned = str(raw_ref).strip().split("?")[0].rstrip("/")
+    if not cleaned:
+        return None
+    if "/" in cleaned:
+        cleaned = cleaned.split("/")[-1].strip()
+    return cleaned or None
+
+
+def _get_meeting_token_secret() -> str:
+    return (
+        os.environ.get("MEETING_JOIN_SECRET")
+        or os.environ.get("LIVEKIT_API_SECRET")
+        or getattr(settings, "JWT_SECRET", None)
+        or "secretkey_edushamiit_livekit_2026_secure"
+    )
+
+
+def _issue_meeting_join_token(
+    school_id: str,
+    user_id: str,
+    live_class_id: str,
+    room_code: str,
+    role: str,
+) -> str:
+    now = int(time.time())
+    claims = {
+        "aud": "edushamiit_meet_join",
+        "school_id": str(school_id),
+        "sub": str(user_id),
+        "live_class_id": str(live_class_id),
+        "room_code": str(room_code),
+        "role": str(role),
+        "iat": now,
+        "nbf": now - 10,
+        "exp": now + 6 * 3600,
+    }
+    return jwt.encode(claims, _get_meeting_token_secret(), algorithm="HS256")
+
+
+def _verify_meeting_join_token(
+    token: str,
+    school_id: str,
+    live_class_id: str,
+) -> Dict[str, Any]:
+    try:
+        claims = jwt.decode(
+            token,
+            _get_meeting_token_secret(),
+            algorithms=["HS256"],
+            audience="edushamiit_meet_join",
+        )
+    except Exception:
+        raise HTTPException(
+            status_code=403,
+            detail="Invalid or expired meeting launch token credentials.",
+        )
+
+    if str(claims.get("school_id") or "") != str(school_id):
+        raise HTTPException(
+            status_code=403,
+            detail="Access denied: Meeting token credentials belong to a different organization.",
+        )
+    if str(claims.get("live_class_id") or "") != str(live_class_id):
+        raise HTTPException(
+            status_code=403,
+            detail="Access denied: Meeting token credentials do not match this meeting room.",
+        )
+    return claims
+
+
+_ORG_HOST_ROLES = {
+    "teacher",
+    "admin",
+    "super_admin",
+    "superadmin",
+    "owner",
+    "director",
+    "principal",
+    "academic_admin",
+    "teacher_admin",
+}
+
+_ORG_ADMIN_ROLES = {
+    "admin",
+    "super_admin",
+    "superadmin",
+    "owner",
+    "director",
+    "principal",
+    "academic_admin",
+    "teacher_admin",
+}
+
+
+async def sync_schedule_to_live_class(
+    schedule_id: Optional[str],
+    school_id: Optional[str] = None,
+    user_id: Optional[str] = None,
+) -> Optional[str]:
+    """
+    Single Source of Truth: Synchronize a Calendar schedule (schedule_type == 'Class')
+    into public.live_classes via stored procedure sp_sync_schedule_to_live_class.
+    """
+    clean_sched_id = _parse_uuid_str(schedule_id)
+    if not clean_sched_id:
+        return None
+    try:
+        await _ensure_ssot_procs()
+        rows = await exec_sql(
+            "SELECT public.sp_sync_schedule_to_live_class(%s::UUID, %s::UUID, %s::UUID) AS data;",
+            (clean_sched_id, _parse_uuid_str(school_id), _parse_uuid_str(user_id)),
+        )
+        res = rows[0].get("data") if rows else None
+        if isinstance(res, dict):
+            return res.get("live_class_id")
+    except Exception as e:
+        logger.warning(f"[sync_schedule_to_live_class] Failed for schedule {clean_sched_id}: {e}")
+    return None
+
+
+async def sync_school_calendar_classes(school_id: Optional[str], user_id: Optional[str] = None) -> None:
+    """
+    Backfill and synchronize Calendar 'Class' schedules with public.live_classes
+    via stored procedure sp_sync_school_calendar_classes.
+    """
+    clean_school_id = _parse_uuid_str(school_id)
+    if not clean_school_id:
+        return
+    try:
+        await _ensure_ssot_procs()
+        await exec_sql(
+            "SELECT public.sp_sync_school_calendar_classes(%s::UUID, %s::UUID) AS data;",
+            (clean_school_id, _parse_uuid_str(user_id)),
+        )
+    except Exception as e:
+        logger.warning(f"[sync_school_calendar_classes] Error syncing school {clean_school_id}: {e}")
 
 
 def resolve_browser_livekit_url(request: Optional[Request] = None) -> str:
@@ -118,17 +303,34 @@ async def generate_livekit_token(
     user=Depends(get_current_user),
     school_id=Depends(require_school_id),
 ):
+    await _ensure_ssot_procs()
     api_key = os.environ.get("LIVEKIT_API_KEY", "devkey")
     api_secret = os.environ.get("LIVEKIT_API_SECRET", "secretkey_edushamiit_livekit_2026_secure")
-    
+
+    role = str(user.get("role") or "student").strip().lower()
+    is_teacher = role in _ORG_HOST_ROLES
+
+    # Enforce strict organization isolation via stored procedure sp_authorize_meeting_join
+    auth_rows = await exec_sql(
+        "SELECT public.sp_authorize_meeting_join(%s::UUID, %s::UUID, %s::TEXT, %s::TEXT, FALSE) AS data;",
+        (school_id, user["id"], role, room),
+    )
+    auth_res = auth_rows[0].get("data") if auth_rows else None
+    if isinstance(auth_res, dict) and auth_res.get("authorized") is False:
+        http_status = int(auth_res.get("http_status") or 403)
+        if http_status == 403:
+            raise HTTPException(
+                status_code=403,
+                detail=auth_res.get("error") or "Access denied: You are not authorized to join this meeting.",
+            )
+    elif isinstance(auth_res, dict) and auth_res.get("authorized") is True:
+        is_teacher = bool(auth_res.get("is_host", is_teacher))
+
     if not identity:
         identity = user["id"]
     if not name:
         name = user.get("full_name", "User")
-        
-    role = user.get("role", "student")
-    is_teacher = role in ("teacher", "admin", "teacher_admin", "superadmin")
-    
+
     now = int(time.time())
     claims = {
         "iss": api_key,
@@ -149,9 +351,9 @@ async def generate_livekit_token(
         "nbf": now - 10,
         "exp": now + 6 * 3600  # 6 hours expiration
     }
-    
+
     token = jwt.encode(claims, api_secret, algorithm="HS256")
-    
+
     is_recording = False
     try:
         livekit_url = os.environ.get("LIVEKIT_URL", "http://livekit:7880")
@@ -195,6 +397,103 @@ async def generate_livekit_token(
     }
 
 
+@router.get("/live-classes/meetings/{meeting_ref}/authorize-join")
+@router.post("/live-classes/meetings/{meeting_ref}/authorize-join")
+async def authorize_meeting_join(
+    meeting_ref: str,
+    request: Request,
+    token: Optional[str] = Query(None),
+    start_if_host: bool = Query(False),
+    payload: Optional[Dict[str, Any]] = Body(default=None),
+    user=Depends(get_current_user),
+    school_id=Depends(require_school_id),
+):
+    """
+    Authorize an authenticated organization member to join a unique `/meet/<ref>` URL
+    via stored procedure `sp_authorize_meeting_join`.
+    """
+    await _ensure_ssot_procs()
+
+    body_dict = payload if isinstance(payload, dict) else {}
+    launch_token = (token or body_dict.get("token") or "").strip() or None
+    should_start = bool(start_if_host or body_dict.get("start_if_host"))
+
+    role = str(user.get("role") or "student").strip().lower()
+    user_id = str(user.get("id") or "")
+    full_name = str(user.get("full_name") or user.get("name") or "User")
+
+    rows = await exec_sql(
+        "SELECT public.sp_authorize_meeting_join(%s::UUID, %s::UUID, %s::TEXT, %s::TEXT, %s::BOOLEAN) AS data;",
+        (school_id, user_id, role, meeting_ref, should_start),
+    )
+    res = rows[0].get("data") if rows else None
+    if not isinstance(res, dict):
+        raise HTTPException(status_code=500, detail="Failed to authorize meeting join")
+
+    if not res.get("authorized"):
+        code = int(res.get("http_status") or 403)
+        raise HTTPException(status_code=code, detail=res.get("error") or "Access denied")
+
+    lc_id = str(res.get("live_class_id") or "")
+    room_code = str(res.get("room_code") or "")
+    is_host = bool(res.get("is_host"))
+
+    if launch_token:
+        _verify_meeting_join_token(launch_token, school_id, lc_id)
+
+    join_token = _issue_meeting_join_token(
+        school_id=school_id,
+        user_id=user_id,
+        live_class_id=lc_id,
+        room_code=room_code,
+        role=role,
+    )
+
+    api_key = os.environ.get("LIVEKIT_API_KEY", "devkey")
+    api_secret = os.environ.get("LIVEKIT_API_SECRET", "secretkey_edushamiit_livekit_2026_secure")
+    now = int(time.time())
+    lk_claims = {
+        "iss": api_key,
+        "sub": user_id,
+        "name": full_name,
+        "video": {
+            "roomJoin": True,
+            "room": lc_id,
+            "canPublish": True,
+            "canSubscribe": True,
+            "canPublishData": True,
+            "canPublishSources": ["camera", "microphone", "screen_share"],
+            "canUpdateOwnMetadata": True,
+            "roomAdmin": is_host,
+            "roomCreate": is_host,
+        },
+        "metadata": role,
+        "nbf": now - 10,
+        "exp": now + 6 * 3600,
+    }
+    lk_token = jwt.encode(lk_claims, api_secret, algorithm="HS256")
+
+    for peer in list(_active_connections.get(lc_id, [])):
+        try:
+            await peer.send_json({"type": "participant_joined", "user_id": user_id, "name": full_name})
+        except Exception:
+            pass
+
+    return {
+        "success": True,
+        "data": {
+            "authorized": True,
+            "is_host": is_host,
+            "school_id": str(school_id),
+            "join_token": join_token,
+            "livekit_token": lk_token,
+            "livekit_url": resolve_browser_livekit_url(request),
+            "meeting_ref": room_code,
+            "session": res.get("session") or {},
+        },
+    }
+
+
 # ============================================================================
 # 2. DASHBOARD ENDPOINTS (POWERED BY STORED PROCEDURES)
 # ============================================================================
@@ -206,9 +505,13 @@ async def get_join_conduct_dashboard(
     school_id=Depends(require_school_id),
 ):
     """Fetch Join & Conduct Tab KPIs, active session, participants, and upcoming classes via SP."""
+    await _ensure_ssot_procs()
+    await sync_school_calendar_classes(school_id, user.get("id"))
+    _admin_roles = {"super_admin", "admin", "principal", "director", "owner", "academic_admin"}
+    user_id_param = None if user.get("role", "").lower() in _admin_roles else user["id"]
     rows = await exec_sql(
         "SELECT public.sp_get_live_classes_join_conduct_kpis(%s::UUID, %s::UUID, %s::TEXT) AS data;",
-        (school_id, user.get("id"), date_filter)
+        (school_id, user_id_param, date_filter)
     )
     if not rows or not rows[0].get("data"):
         raise HTTPException(status_code=500, detail="Failed to load Join & Conduct dashboard")
@@ -279,10 +582,10 @@ async def create_instant_live_class(
     user=Depends(require_live_class_host),
     school_id=Depends(require_school_id),
 ):
-    """Create an instant or scheduled live class session backed by stored procedure."""
-    import json
+    """Create or upsert a live class session backed by stored procedure sp_upsert_live_class_for_schedule."""
+    await _ensure_ssot_procs()
     rows = await exec_sql(
-        "SELECT public.sp_create_instant_live_class(%s::UUID, %s::UUID, %s::JSONB) AS data;",
+        "SELECT public.sp_upsert_live_class_for_schedule(%s::UUID, %s::UUID, %s::JSONB) AS data;",
         (school_id, user["id"], json.dumps(payload))
     )
     if not rows or not rows[0].get("data"):
@@ -297,7 +600,10 @@ async def get_my_classes_dashboard(
     school_id=Depends(require_school_id),
 ):
     """Fetch My Classes 6 KPIs, Today's Class Progress Donut, Teaching Summary, and Weekly Class Trend."""
-    user_id_param = user["id"] if user.get("role", "").lower() == "teacher" else None
+    await _ensure_ssot_procs()
+    await sync_school_calendar_classes(school_id, user.get("id"))
+    _admin_roles = {"super_admin", "admin", "principal", "director", "owner", "academic_admin"}
+    user_id_param = None if user.get("role", "").lower() in _admin_roles else user["id"]
     rows = await exec_sql(
         "SELECT public.sp_get_live_class_my_classes_dashboard(%s::UUID, %s::UUID, %s::TEXT) AS data;",
         (school_id, user_id_param, date_filter)
@@ -344,8 +650,11 @@ async def get_live_classes_sessions(
     school_id=Depends(require_school_id),
 ):
     """List live class sessions with filtering, database sorting, and pagination via stored procedure."""
+    await _ensure_ssot_procs()
+    await sync_school_calendar_classes(school_id, user.get("id"))
     effective_status = status or status_filter
-    user_id_param = user["id"] if user.get("role", "").lower() == "teacher" else None
+    _admin_roles = {"super_admin", "admin", "principal", "director", "owner", "academic_admin"}
+    user_id_param = None if user.get("role", "").lower() in _admin_roles else user["id"]
     rows = await exec_sql(
         "SELECT public.sp_get_live_class_my_classes_list(%s::UUID, %s::UUID, %s::TEXT, %s::TEXT, %s::UUID, %s::UUID, %s::TEXT, %s::TEXT, %s::INT, %s::INT, %s::UUID, %s::TEXT, %s::TEXT) AS data;",
         (school_id, user_id_param, date_filter, session_name, class_id, subject_id, effective_status, search, page, page_size, section_id, sort_by, sort_order)
@@ -378,13 +687,21 @@ async def update_live_class_session(
     user=Depends(get_current_user),
     school_id=Depends(require_school_id),
 ):
-    """Update/Reschedule an existing live class session via stored procedure."""
+    """Update/Reschedule an existing live class session via stored procedures."""
+    await _ensure_ssot_procs()
     rows = await exec_sql(
         "SELECT public.sp_manage_live_class_crud(%s::UUID, %s::UUID, 'UPDATE', %s::UUID, %s::JSONB) AS data;",
         (school_id, user["id"], session_id, json.dumps(payload))
     )
     if not rows or not rows[0].get("data"):
         raise HTTPException(status_code=400, detail="Failed to update live class")
+    try:
+        await exec_sql(
+            "SELECT public.sp_update_live_class_schedule_and_capacity(%s::UUID, %s::UUID, %s::JSONB) AS data;",
+            (school_id, session_id, json.dumps(payload)),
+        )
+    except Exception as e:
+        logger.warning(f"[update_live_class_session] Optional schedule/capacity sync skipped: {e}")
     return {"success": True, "data": rows[0]["data"]}
 
 
@@ -394,7 +711,18 @@ async def delete_live_class_session(
     user=Depends(get_current_user),
     school_id=Depends(require_school_id),
 ):
-    """Delete a live class session and associated records via stored procedure."""
+    """Delete a live class session and sync deletion to Calendar via stored procedures."""
+    await _ensure_ssot_procs()
+    clean_sid = _parse_uuid_str(session_id)
+    if clean_sid:
+        try:
+            await exec_sql(
+                "SELECT public.sp_sync_live_class_to_schedule(%s::UUID, ARRAY[%s::UUID], 'DELETE', NULL) AS data;",
+                (school_id, clean_sid),
+            )
+        except Exception as e:
+            logger.warning(f"[delete_live_class_session] Schedule sync failed: {e}")
+
     rows = await exec_sql(
         "SELECT public.sp_manage_live_class_crud(%s::UUID, %s::UUID, 'DELETE', %s::UUID, '{}'::JSONB) AS data;",
         (school_id, user["id"], session_id)
@@ -410,13 +738,24 @@ async def bulk_cancel_live_classes(
     user=Depends(get_current_user),
     school_id=Depends(require_school_id),
 ):
-    """Bulk cancel multiple live classes via stored procedure."""
+    """Bulk cancel multiple live classes and linked Calendar schedules via stored procedures."""
+    await _ensure_ssot_procs()
     rows = await exec_sql(
         "SELECT public.sp_manage_live_class_crud(%s::UUID, %s::UUID, 'BULK_CANCEL', NULL, %s::JSONB) AS data;",
         (school_id, user["id"], json.dumps(payload))
     )
     if not rows or not rows[0].get("data"):
         raise HTTPException(status_code=400, detail="Failed to bulk cancel live classes")
+    raw_ids = payload.get("session_ids") or []
+    valid_ids = [i for i in (_parse_uuid_str(x) for x in raw_ids) if i]
+    if valid_ids:
+        try:
+            await exec_sql(
+                "SELECT public.sp_sync_live_class_to_schedule(%s::UUID, %s::UUID[], 'CANCEL', %s::TEXT) AS data;",
+                (school_id, valid_ids, payload.get("reason", "Bulk cancellation")),
+            )
+        except Exception as e:
+            logger.warning(f"[bulk_cancel_live_classes] Schedule sync failed: {e}")
     return {"success": True, "data": rows[0]["data"]}
 
 
@@ -426,7 +765,19 @@ async def bulk_delete_live_classes(
     user=Depends(get_current_user),
     school_id=Depends(require_school_id),
 ):
-    """Bulk delete multiple live classes via stored procedure."""
+    """Bulk delete multiple live classes and linked Calendar schedules via stored procedures."""
+    await _ensure_ssot_procs()
+    raw_ids = payload.get("session_ids") or []
+    valid_ids = [i for i in (_parse_uuid_str(x) for x in raw_ids) if i]
+    if valid_ids:
+        try:
+            await exec_sql(
+                "SELECT public.sp_sync_live_class_to_schedule(%s::UUID, %s::UUID[], 'DELETE', NULL) AS data;",
+                (school_id, valid_ids),
+            )
+        except Exception as e:
+            logger.warning(f"[bulk_delete_live_classes] Schedule sync failed: {e}")
+
     rows = await exec_sql(
         "SELECT public.sp_manage_live_class_crud(%s::UUID, %s::UUID, 'BULK_DELETE', NULL, %s::JSONB) AS data;",
         (school_id, user["id"], json.dumps(payload))
@@ -459,7 +810,8 @@ async def cancel_live_class_session(
     user=Depends(require_live_class_host),
     school_id=Depends(require_school_id),
 ):
-    """Cancel a live class session."""
+    """Cancel a live class session and linked Calendar schedule via stored procedures."""
+    await _ensure_ssot_procs()
     reason = payload.get("reason", "Cancelled by instructor")
     rows = await exec_sql(
         "SELECT public.sp_cancel_live_class_session(%s::UUID, %s::UUID, %s::UUID, %s::TEXT) AS data;",
@@ -467,6 +819,15 @@ async def cancel_live_class_session(
     )
     if not rows or not rows[0].get("data"):
         raise HTTPException(status_code=500, detail="Failed to cancel session")
+    clean_sid = _parse_uuid_str(session_id)
+    if clean_sid:
+        try:
+            await exec_sql(
+                "SELECT public.sp_sync_live_class_to_schedule(%s::UUID, ARRAY[%s::UUID], 'CANCEL', %s::TEXT) AS data;",
+                (school_id, clean_sid, reason),
+            )
+        except Exception as e:
+            logger.warning(f"[cancel_live_class_session] Schedule sync failed: {e}")
     return {"success": True, "data": rows[0]["data"]}
 
 
@@ -697,6 +1058,17 @@ async def _finalize_end_live_class(
         await cleanup_room_egress_and_delete(live_class_id, elapsed_sec or 60)
     elif background_tasks is not None:
         background_tasks.add_task(cleanup_room_egress_and_delete, live_class_id, elapsed_sec or 60, False)
+
+    # Notify all connected participants immediately that the host ended the meeting
+    for peer in list(_active_connections.get(live_class_id, [])):
+        try:
+            await peer.send_json({
+                "type": "session_ended",
+                "session_id": live_class_id,
+                "reason": reason,
+            })
+        except Exception:
+            pass
     else:
         await cleanup_room_egress_and_delete(live_class_id, elapsed_sec or 60, False)
 
@@ -719,6 +1091,69 @@ async def end_live_class(
     """End a live class session for all participants, calculate attendance, and finalize egress."""
     await _finalize_end_live_class(live_class_id, school_id, background_tasks, reason="ended_by_host")
     return {"success": True, "auto_ended": False, "ended": True, "message": "Class ended for all participants and attendance calculated successfully"}
+
+
+@router.post("/live-classes/{live_class_id}/media-state")
+async def update_participant_media_state(
+    live_class_id: str,
+    payload: Dict[str, Any] = Body(...),
+    user=Depends(get_current_user),
+    school_id=Depends(require_school_id),
+):
+    """Persist and broadcast local or host-enforced mic/camera state."""
+    await _ensure_ssot_procs()
+    target_user_id = payload.get("target_user_id")
+    is_mic_muted = payload.get("is_mic_muted")
+    is_cam_off = payload.get("is_cam_off")
+    action = payload.get("action")
+
+    # If target_user_id is 'all' or another user, require host/teacher/admin role
+    if target_user_id and str(target_user_id) != str(user["id"]):
+        role = str(user.get("role") or "").lower()
+        if role not in {"teacher", "admin", "super_admin", "director", "principal", "teacher_admin", "academic_admin", "owner"}:
+            raise HTTPException(status_code=403, detail="Only host/teacher can control remote participants")
+
+    db_target = None if (target_user_id == "all") else (target_user_id or user["id"])
+    await exec_sql(
+        "SELECT public.sp_update_participant_media_state(%s::UUID, %s::UUID, %s::BOOLEAN, %s::BOOLEAN);",
+        (live_class_id, db_target, is_mic_muted, is_cam_off),
+        fetch=False,
+    )
+
+    for peer in list(_active_connections.get(live_class_id, [])):
+        try:
+            await peer.send_json({
+                "type": "media_state_changed",
+                "user_id": target_user_id or user["id"],
+                "is_mic_muted": is_mic_muted,
+                "is_cam_off": is_cam_off,
+            })
+            if action:
+                await peer.send_json({
+                    "type": "participant_control",
+                    "action": action,
+                    "targetUserId": target_user_id or user["id"],
+                })
+        except Exception:
+            pass
+
+    return {"success": True}
+
+
+@router.post("/live-classes/{live_class_id}/heartbeat")
+async def heartbeat_live_class_participant(
+    live_class_id: str,
+    user=Depends(get_current_user),
+    school_id=Depends(require_school_id),
+):
+    await _ensure_ssot_procs()
+    role = str(user.get("role") or "student").strip().lower()
+    await exec_sql(
+        "SELECT public.sp_register_live_class_participant(%s::UUID, %s::UUID, %s::UUID, %s::TEXT);",
+        (live_class_id, user["id"], school_id, role),
+        fetch=False,
+    )
+    return {"success": True}
 
 
 @router.post("/live-classes/{live_class_id}/leave")
@@ -1882,16 +2317,35 @@ async def send_chat_message(
     user=Depends(get_current_user),
     school_id=Depends(require_school_id),
 ):
-    message = payload.get("message")
+    await _ensure_ssot_procs()
+    message = (payload.get("message") or "").strip()
     if not message:
         raise HTTPException(status_code=400, detail="message is required")
 
-    await exec_sql(
-        "INSERT INTO public.live_class_chats (live_class_id, sender_id, message) VALUES (%s, %s, %s);",
+    rows = await exec_sql(
+        "SELECT public.sp_save_live_class_chat_message(%s::UUID, %s::UUID, %s::TEXT) AS msg;",
         (live_class_id, user["id"], message),
-        fetch=False
+        fetch=True,
     )
-    return {"success": True, "message": "Chat sent"}
+    saved_msg = (rows[0].get("msg") if rows else None) or {
+        "id": str(uuid.uuid4()),
+        "live_class_id": live_class_id,
+        "sender_id": user["id"],
+        "sender_name": user.get("full_name") or user.get("email") or "User",
+        "sender_role": user.get("role") or "student",
+        "text": message,
+        "message": message,
+        "time": datetime.now(timezone.utc).isoformat(),
+    }
+
+    # Broadcast real-time chat message to all connected WebSocket peers in this room
+    for peer in list(_active_connections.get(live_class_id, [])):
+        try:
+            await peer.send_json({"type": "chat", "message": saved_msg})
+        except Exception:
+            pass
+
+    return {"success": True, "message": "Chat sent", "data": saved_msg}
 
 
 @router.get("/live-classes/{live_class_id}/chat")
@@ -1900,18 +2354,97 @@ async def get_chat_history(
     user=Depends(get_current_user),
     school_id=Depends(require_school_id),
 ):
+    await _ensure_ssot_procs()
     rows = await exec_sql(
-        """
-        SELECT c.id, c.live_class_id, c.sender_id, c.message, c.created_at,
-               p.full_name as sender_name, p.role as sender_role
-        FROM public.live_class_chats c
-        JOIN public.profiles p ON p.id = c.sender_id
-        WHERE c.live_class_id = %s
-        ORDER BY c.created_at ASC;
-        """,
-        (live_class_id,)
+        "SELECT public.sp_get_live_class_chat_history(%s::UUID) AS chats;",
+        (live_class_id,),
+        fetch=True,
     )
-    return {"success": True, "data": {"chats": rows}}
+    chats = (rows[0].get("chats") if rows else None) or []
+    return {"success": True, "data": {"chats": chats}}
+
+
+@router.post("/live-classes/{live_class_id}/media-state")
+async def update_participant_media_state(
+    live_class_id: str,
+    payload: Dict[str, Any] = Body(...),
+    user=Depends(get_current_user),
+    school_id=Depends(require_school_id),
+):
+    """Persist and broadcast local or host-enforced mic/camera state."""
+    await _ensure_ssot_procs()
+    target_user_id = payload.get("target_user_id")
+    is_mic_muted = payload.get("is_mic_muted")
+    is_cam_off = payload.get("is_cam_off")
+    action = payload.get("action")
+
+    # If target_user_id is 'all' or another user, require host/teacher/admin role
+    if target_user_id and str(target_user_id) != str(user["id"]):
+        role = str(user.get("role") or "").lower()
+        if role not in {"teacher", "admin", "super_admin", "director", "principal", "teacher_admin", "academic_admin", "owner"}:
+            raise HTTPException(status_code=403, detail="Only host/teacher can control remote participants")
+
+    db_target = None if (target_user_id == "all") else (target_user_id or user["id"])
+    await exec_sql(
+        "SELECT public.sp_update_participant_media_state(%s::UUID, %s::UUID, %s::BOOLEAN, %s::BOOLEAN);",
+        (live_class_id, db_target, is_mic_muted, is_cam_off),
+        fetch=False,
+    )
+
+    for peer in list(_active_connections.get(live_class_id, [])):
+        try:
+            await peer.send_json({
+                "type": "media_state_changed",
+                "user_id": target_user_id or user["id"],
+                "is_mic_muted": is_mic_muted,
+                "is_cam_off": is_cam_off,
+            })
+            if action:
+                await peer.send_json({
+                    "type": "participant_control",
+                    "action": action,
+                    "targetUserId": target_user_id or user["id"],
+                })
+        except Exception:
+            pass
+
+    return {"success": True}
+
+
+@router.post("/live-classes/{live_class_id}/heartbeat")
+async def heartbeat_live_class_participant(
+    live_class_id: str,
+    user=Depends(get_current_user),
+    school_id=Depends(require_school_id),
+):
+    await _ensure_ssot_procs()
+    role = str(user.get("role") or "student").strip().lower()
+    await exec_sql(
+        "SELECT public.sp_register_live_class_participant(%s::UUID, %s::UUID, %s::UUID, %s::TEXT);",
+        (live_class_id, user["id"], school_id, role),
+        fetch=False,
+    )
+    return {"success": True}
+
+
+@router.post("/live-classes/{live_class_id}/leave")
+async def leave_live_class_participant(
+    live_class_id: str,
+    user=Depends(get_current_user),
+    school_id=Depends(require_school_id),
+):
+    await _ensure_ssot_procs()
+    await exec_sql(
+        "SELECT public.sp_leave_live_class_participant(%s::UUID, %s::UUID);",
+        (live_class_id, user["id"]),
+        fetch=False,
+    )
+    for peer in list(_active_connections.get(live_class_id, [])):
+        try:
+            await peer.send_json({"type": "participant_left", "user_id": user["id"]})
+        except Exception:
+            pass
+    return {"success": True}
 
 
 # ============================================================================

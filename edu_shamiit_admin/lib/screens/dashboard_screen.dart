@@ -39,6 +39,8 @@ class _AdminDashboardScreenState extends ConsumerState<AdminDashboardScreen> {
   bool _isInventoryExpanded = false;
   bool _isCampusExpanded = false;
   bool _isExamsExpanded = false;
+  bool _isResultsAssessmentExpanded = false;
+  bool _isLeaderboardXpExpanded = false;
   bool _isAnnouncementsExpanded = false;
   bool _isSystemConfigExpanded = false;
   bool _isSidebarCollapsed = false;
@@ -185,6 +187,16 @@ class _AdminDashboardScreenState extends ConsumerState<AdminDashboardScreen> {
         icon: Icons.quiz_outlined,
         label: 'Exams Management',
         route: '/admin/exams',
+        section: NavSection.academicsCampus),
+    _NavItem(
+        icon: Icons.fact_check_rounded,
+        label: 'Results & Assessment',
+        route: '/admin/results-assessment',
+        section: NavSection.academicsCampus),
+    _NavItem(
+        icon: Icons.emoji_events_rounded,
+        label: 'Leaderboard & XP',
+        route: '/admin/leaderboard-xp',
         section: NavSection.academicsCampus),
 
     // 3. TRANSPORTATION & FLEET
@@ -484,6 +496,12 @@ class _AdminDashboardScreenState extends ConsumerState<AdminDashboardScreen> {
               items[i].label == 'Exams Management')) {
         return i;
       }
+      if ((location.startsWith('/admin/leaderboard-xp') ||
+              location.startsWith('/leaderboard-xp')) &&
+          (route.startsWith('/admin/leaderboard-xp') ||
+              items[i].label == 'Leaderboard & XP')) {
+        return i;
+      }
       if ((location.startsWith('/admin/announcements') ||
               location.startsWith('/admin/notices') ||
               location.startsWith('/notices')) &&
@@ -603,6 +621,15 @@ class _AdminDashboardScreenState extends ConsumerState<AdminDashboardScreen> {
         currentUrl.contains('/admin/exams') ||
         location.startsWith('/exams') ||
         currentUrl.contains('/exams');
+    final isLeaderboardXpRoute = location.startsWith('/admin/leaderboard-xp') ||
+        currentUrl.contains('/admin/leaderboard-xp') ||
+        location.startsWith('/leaderboard-xp') ||
+        currentUrl.contains('/leaderboard-xp');
+    final isResultsAssessmentRoute =
+        location.startsWith('/admin/results-assessment') ||
+            currentUrl.contains('/admin/results-assessment') ||
+            location.startsWith('/results-assessment') ||
+            currentUrl.contains('/results-assessment');
     final isAnnouncementsRoute = location.startsWith('/admin/announcements') ||
         currentUrl.contains('/admin/announcements') ||
         location.startsWith('/admin/notices') ||
@@ -648,6 +675,10 @@ class _AdminDashboardScreenState extends ConsumerState<AdminDashboardScreen> {
         _expandOnlySection('campus');
       } else if (isExamsRoute) {
         _expandOnlySection('exams');
+      } else if (isResultsAssessmentRoute) {
+        _expandOnlySection('results_assessment');
+      } else if (isLeaderboardXpRoute) {
+        _expandOnlySection('leaderboard_xp');
       } else if (isAnnouncementsRoute) {
         _expandOnlySection('announcements');
       } else if (isSystemConfigRoute) {
@@ -688,6 +719,11 @@ class _AdminDashboardScreenState extends ConsumerState<AdminDashboardScreen> {
         return true;
       }
 
+      // Leaderboard & XP Platform is universal across institutional roles
+      if (item.route == '/admin/leaderboard-xp' || item.route.startsWith('/admin/leaderboard-xp')) {
+        return true;
+      }
+
       // Live Class Management is accessible for administration and teaching staff
       if (item.route == '/admin/live-classes' ||
           item.route.startsWith('/admin/live-classes')) {
@@ -717,6 +753,7 @@ class _AdminDashboardScreenState extends ConsumerState<AdminDashboardScreen> {
             item.route.startsWith('/admin/campus') ||
             item.route == '/admin/campus' ||
             item.route.startsWith('/admin/exams') ||
+            item.route.startsWith('/admin/results-assessment') ||
             item.route == '/admin/infra' ||
             item.route == '/admin/roles' ||
             item.route == '/admin/config' ||
@@ -759,6 +796,7 @@ class _AdminDashboardScreenState extends ConsumerState<AdminDashboardScreen> {
             item.route.startsWith('/admin/campus') ||
             item.route == '/admin/campus' ||
             item.route.startsWith('/admin/exams') ||
+            item.route.startsWith('/admin/results-assessment') ||
             item.route == '/admin/roles' ||
             item.route == '/admin/lookups' ||
             item.route == '/admin/finance' ||
@@ -874,6 +912,7 @@ class _AdminDashboardScreenState extends ConsumerState<AdminDashboardScreen> {
             item.route == '/admin/ai-chat' ||
             item.route == '/admin/documents' ||
             item.route.startsWith('/admin/exams') ||
+            item.route.startsWith('/admin/results-assessment') ||
             item.route == '/admin/classes' ||
             item.route == '/admin/alerts-notifications' ||
             item.route == '/admin/emergency' ||
@@ -885,6 +924,7 @@ class _AdminDashboardScreenState extends ConsumerState<AdminDashboardScreen> {
             item.route == '/admin/ai-chat' ||
             item.route == '/admin/documents' ||
             item.route.startsWith('/admin/exams') ||
+            item.route.startsWith('/admin/results-assessment') ||
             item.route == '/admin/classes' ||
             item.route == '/admin/attendance' ||
             item.route == '/admin/live-classes' ||
@@ -1361,6 +1401,30 @@ class _AdminDashboardScreenState extends ConsumerState<AdminDashboardScreen> {
                   return expandableTile;
                 }
 
+                if (item.label == 'Results & Assessment') {
+                  final expandableTile = _buildExpandableResultsAssessmentTile(
+                      isDark, showLabels, location, isDrawer);
+                  if (header != null) {
+                    return Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [header, expandableTile],
+                    );
+                  }
+                  return expandableTile;
+                }
+
+                if (item.label == 'Leaderboard & XP') {
+                  final expandableTile = _buildExpandableLeaderboardXpTile(
+                      isDark, showLabels, location, isDrawer);
+                  if (header != null) {
+                    return Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [header, expandableTile],
+                    );
+                  }
+                  return expandableTile;
+                }
+
                 if (item.label == 'Announcements') {
                   final expandableTile = _buildExpandableAnnouncementsTile(
                       isDark, showLabels, location, isDrawer);
@@ -1686,6 +1750,8 @@ class _AdminDashboardScreenState extends ConsumerState<AdminDashboardScreen> {
     _isInventoryExpanded = false;
     _isCampusExpanded = false;
     _isExamsExpanded = false;
+    _isResultsAssessmentExpanded = false;
+    _isLeaderboardXpExpanded = false;
     _isAnnouncementsExpanded = false;
     _isSystemConfigExpanded = false;
   }
@@ -1740,6 +1806,12 @@ class _AdminDashboardScreenState extends ConsumerState<AdminDashboardScreen> {
         break;
       case 'exams':
         _isExamsExpanded = true;
+        break;
+      case 'results_assessment':
+        _isResultsAssessmentExpanded = true;
+        break;
+      case 'leaderboard_xp':
+        _isLeaderboardXpExpanded = true;
         break;
       case 'announcements':
         _isAnnouncementsExpanded = true;
@@ -1801,6 +1873,12 @@ class _AdminDashboardScreenState extends ConsumerState<AdminDashboardScreen> {
           break;
         case 'exams':
           isCurrentlyOpen = _isExamsExpanded;
+          break;
+        case 'results_assessment':
+          isCurrentlyOpen = _isResultsAssessmentExpanded;
+          break;
+        case 'leaderboard_xp':
+          isCurrentlyOpen = _isLeaderboardXpExpanded;
           break;
         case 'announcements':
           isCurrentlyOpen = _isAnnouncementsExpanded;
@@ -2322,13 +2400,21 @@ class _AdminDashboardScreenState extends ConsumerState<AdminDashboardScreen> {
     int activeTab =
         int.tryParse(Uri.parse(currentUrl).queryParameters['tab'] ?? '0') ?? 0;
     if (location.startsWith('/admin/work/list') ||
-        currentUrl.contains('/admin/work/list')) activeTab = 1;
+        currentUrl.contains('/admin/work/list')) {
+      activeTab = 1;
+    }
     if (location.startsWith('/admin/work/backlog') ||
-        currentUrl.contains('/admin/work/backlog')) activeTab = 2;
+        currentUrl.contains('/admin/work/backlog')) {
+      activeTab = 2;
+    }
     if (location.startsWith('/admin/work/sprints') ||
-        currentUrl.contains('/admin/work/sprints')) activeTab = 3;
+        currentUrl.contains('/admin/work/sprints')) {
+      activeTab = 3;
+    }
     if (location.startsWith('/admin/work/team') ||
-        currentUrl.contains('/admin/work/team')) activeTab = 4;
+        currentUrl.contains('/admin/work/team')) {
+      activeTab = 4;
+    }
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -2860,6 +2946,306 @@ class _AdminDashboardScreenState extends ConsumerState<AdminDashboardScreen> {
     );
   }
 
+  Widget _buildExpandableResultsAssessmentTile(
+      bool isDark, bool showLabels, String location, bool isDrawer) {
+    final currentUrl = kIsWeb ? html.window.location.href : location;
+    final isRaRoute = location.startsWith('/admin/results-assessment') ||
+        currentUrl.contains('/admin/results-assessment') ||
+        location.startsWith('/results-assessment') ||
+        currentUrl.contains('/results-assessment');
+
+    int activeTab = 0;
+    if (isRaRoute) {
+      activeTab =
+          ref.watch(resultsAssessmentProvider.select((s) => s.activeTab));
+    } else {
+      try {
+        final uri = Uri.parse(location);
+        final q = uri.queryParameters['tab'];
+        if (q != null) activeTab = int.tryParse(q) ?? 0;
+      } catch (_) {}
+    }
+
+    const raTabs = [
+      'Evaluation',
+      'Gradebook',
+      'Moderation & Approval',
+      'Results & Reports',
+      'Publish Results',
+      'Revaluation / Appeal',
+      'Analysis & Insights',
+      'Settings',
+      'Reports & Templates',
+    ];
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        _buildSidebarTile(
+          item: const _NavItem(
+            icon: Icons.fact_check_rounded,
+            label: 'Results & Assessment',
+            route: '/admin/results-assessment',
+            section: NavSection.academicsCampus,
+          ),
+          isSelected: isRaRoute && !_isResultsAssessmentExpanded,
+          isDark: isDark,
+          showLabels: showLabels,
+          onTap: () {
+            if (isRaRoute) {
+              _toggleSection('results_assessment');
+            } else {
+              if (isDrawer) Navigator.of(context).pop();
+              _expandOnlySection('results_assessment');
+              context.go('/admin/results-assessment?tab=0');
+            }
+          },
+          trailing: showLabels
+              ? _buildChevronTrailing(
+                  isExpanded: _isResultsAssessmentExpanded,
+                  isRouteActive: isRaRoute,
+                  isDark: isDark,
+                  onToggle: () => _toggleSection('results_assessment'),
+                )
+              : null,
+        ),
+        if (_isResultsAssessmentExpanded && showLabels)
+          for (int i = 0; i < raTabs.length; i++)
+            _buildRaSubTile(
+              raTabs[i],
+              '/admin/results-assessment',
+              i,
+              isRaRoute && activeTab == i,
+              isDark,
+              isDrawer,
+              isRaRoute,
+            ),
+      ],
+    );
+  }
+
+  Widget _buildRaSubTile(String label, String baseRoute, int tabIndex,
+      bool isSelected, bool isDark, bool isDrawer, bool isAlreadyOnRoute) {
+    final primaryColor = Theme.of(context).primaryColor;
+    return Container(
+      margin: const EdgeInsets.only(left: 20, bottom: 2),
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          onTap: () {
+            if (isDrawer) Navigator.of(context).pop();
+            setState(() => _expandOnlySection('results_assessment'));
+            if (isAlreadyOnRoute) {
+              ref.read(resultsAssessmentProvider.notifier).setTab(tabIndex);
+            }
+            context.go('$baseRoute?tab=$tabIndex');
+          },
+          borderRadius: BorderRadius.circular(6),
+          child: Container(
+            padding: const EdgeInsets.symmetric(vertical: 6.5, horizontal: 10),
+            decoration: BoxDecoration(
+              color: isSelected
+                  ? (isDark
+                      ? primaryColor.withValues(alpha: 0.15)
+                      : primaryColor.withValues(alpha: 0.1))
+                  : Colors.transparent,
+              borderRadius: BorderRadius.circular(6),
+            ),
+            child: Row(
+              children: [
+                Container(
+                  width: 5,
+                  height: 5,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    color: isSelected
+                        ? primaryColor
+                        : (isDark
+                            ? const Color(0xFF64748B)
+                            : const Color(0xFF94A3B8)),
+                  ),
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Text(
+                    label,
+                    style: TextStyle(
+                      color: isSelected
+                          ? primaryColor
+                          : (isDark
+                              ? const Color(0xFFCBD5E1)
+                              : const Color(0xFF475569)),
+                      fontWeight:
+                          isSelected ? FontWeight.w600 : FontWeight.w500,
+                      fontSize: 12,
+                    ),
+                    overflow: TextOverflow.ellipsis,
+                    maxLines: 1,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildExpandableLeaderboardXpTile(
+      bool isDark, bool showLabels, String location, bool isDrawer) {
+    final currentUrl = kIsWeb ? html.window.location.href : location;
+    final isXpRoute = location.startsWith('/admin/leaderboard-xp') ||
+        currentUrl.contains('/admin/leaderboard-xp') ||
+        location.startsWith('/leaderboard-xp') ||
+        currentUrl.contains('/leaderboard-xp');
+
+    int activeTab = 0;
+    if (isXpRoute) {
+      activeTab = ref.watch(leaderboardXpProvider.select((s) => s.activeTab));
+    } else {
+      try {
+        final uri = Uri.parse(location);
+        final q = uri.queryParameters['tab'];
+        if (q != null) activeTab = parseXpTabIndex(q);
+      } catch (_) {}
+    }
+
+    const xpTabs = [
+      'Overview',
+      'Leaderboard',
+      'Competitions',
+      'Goals & OKRs',
+      'Achievements',
+      'Rewards',
+      'Analytics',
+      'Settings',
+    ];
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        _buildSidebarTile(
+          item: const _NavItem(
+            icon: Icons.emoji_events_rounded,
+            label: 'Leaderboard & XP',
+            route: '/admin/leaderboard-xp',
+            section: NavSection.academicsCampus,
+          ),
+          isSelected: isXpRoute && !_isLeaderboardXpExpanded,
+          isDark: isDark,
+          showLabels: showLabels,
+          onTap: () {
+            if (isXpRoute) {
+              _toggleSection('leaderboard_xp');
+            } else {
+              if (isDrawer) Navigator.of(context).pop();
+              _expandOnlySection('leaderboard_xp');
+              context.go('/admin/leaderboard-xp?tab=0');
+            }
+          },
+          trailing: showLabels
+              ? _buildChevronTrailing(
+                  isExpanded: _isLeaderboardXpExpanded,
+                  isRouteActive: isXpRoute,
+                  isDark: isDark,
+                  onToggle: () => _toggleSection('leaderboard_xp'),
+                )
+              : null,
+        ),
+        if (_isLeaderboardXpExpanded && showLabels)
+          for (int i = 0; i < xpTabs.length; i++)
+            _buildXpSubTile(
+              xpTabs[i],
+              '/admin/leaderboard-xp',
+              i,
+              isXpRoute && activeTab == i,
+              isDark,
+              isDrawer,
+              isXpRoute,
+            ),
+      ],
+    );
+  }
+
+  Widget _buildXpSubTile(String label, String baseRoute, int tabIndex,
+      bool isSelected, bool isDark, bool isDrawer, bool isAlreadyOnRoute) {
+    final primaryColor = Theme.of(context).primaryColor;
+    return Container(
+      margin: const EdgeInsets.only(left: 20, bottom: 2),
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          onTap: () {
+            if (isDrawer) Navigator.of(context).pop();
+            setState(() => _expandOnlySection('leaderboard_xp'));
+            if (isAlreadyOnRoute) {
+              final uid = ref.read(authProvider).userData?['id']?.toString();
+              ref
+                  .read(leaderboardXpProvider.notifier)
+                  .setTab(tabIndex, userId: uid);
+            }
+            context.go('$baseRoute?tab=$tabIndex');
+            if (kIsWeb) {
+              Future.microtask(() {
+                try {
+                  html.window.history
+                      .replaceState(null, '', '$baseRoute?tab=$tabIndex');
+                  html.window.dispatchEvent(html.CustomEvent('tab_changed'));
+                } catch (_) {}
+              });
+            }
+          },
+          borderRadius: BorderRadius.circular(6),
+          child: Container(
+            padding: const EdgeInsets.symmetric(vertical: 6.5, horizontal: 10),
+            decoration: BoxDecoration(
+              color: isSelected
+                  ? (isDark
+                      ? primaryColor.withValues(alpha: 0.15)
+                      : primaryColor.withValues(alpha: 0.1))
+                  : Colors.transparent,
+              borderRadius: BorderRadius.circular(6),
+            ),
+            child: Row(
+              children: [
+                Container(
+                  width: 4,
+                  height: 4,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    color: isSelected
+                        ? primaryColor
+                        : (isDark
+                            ? const Color(0xFF64748B)
+                            : const Color(0xFFCBD5E1)),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    label,
+                    style: TextStyle(
+                      color: isSelected
+                          ? primaryColor
+                          : (isDark
+                              ? const Color(0xFF94A3B8)
+                              : const Color(0xFF64748B)),
+                      fontWeight:
+                          isSelected ? FontWeight.bold : FontWeight.normal,
+                      fontSize: 11.5,
+                    ),
+                    overflow: TextOverflow.ellipsis,
+                    maxLines: 1,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
   Widget _buildSubTileDirect(String label, String directRoute, bool isSelected,
       bool isDark, bool isDrawer,
       [String? sectionKey]) {
@@ -2935,11 +3321,44 @@ class _AdminDashboardScreenState extends ConsumerState<AdminDashboardScreen> {
         currentUrl.contains('/admin/campus') ||
         location.startsWith('/campus') ||
         currentUrl.contains('/campus');
-    final activeTab = int.tryParse(
-            Uri.tryParse(currentUrl)?.queryParameters['tab'] ??
-                Uri.tryParse(location)?.queryParameters['tab'] ??
-                '0') ??
-        0;
+
+    const campusRoutes = [
+      '/admin/campus/buildings-rooms',
+      '/admin/campus/facilities',
+      '/admin/campus/space-booking',
+      '/admin/campus/maintenance',
+      '/admin/campus/safety-compliance',
+      '/admin/campus/device-management',
+      '/admin/campus/utilities-services',
+      '/admin/campus/reports',
+    ];
+    const campusLabels = [
+      'Buildings & Rooms',
+      'Facilities',
+      'Space Booking',
+      'Maintenance',
+      'Safety & Compliance',
+      'Device Management & Control',
+      'Utilities & Services',
+      'Reports',
+    ];
+
+    int activeTab = -1;
+    final pathToCheck = location.isNotEmpty ? location : currentUrl;
+    for (int i = 0; i < campusRoutes.length; i++) {
+      if (pathToCheck.contains(campusRoutes[i]) ||
+          currentUrl.contains(campusRoutes[i])) {
+        activeTab = i;
+        break;
+      }
+    }
+    if (activeTab == -1) {
+      activeTab = int.tryParse(
+              Uri.tryParse(currentUrl)?.queryParameters['tab'] ??
+                  Uri.tryParse(location)?.queryParameters['tab'] ??
+                  '0') ??
+          0;
+    }
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -2960,7 +3379,7 @@ class _AdminDashboardScreenState extends ConsumerState<AdminDashboardScreen> {
             } else {
               if (isDrawer) Navigator.of(context).pop();
               _expandOnlySection('campus');
-              context.go('/admin/campus');
+              context.go('/admin/campus/buildings-rooms');
             }
           },
           trailing: showLabels
@@ -2973,22 +3392,15 @@ class _AdminDashboardScreenState extends ConsumerState<AdminDashboardScreen> {
               : null,
         ),
         if (_isCampusExpanded && showLabels) ...[
-          _buildSubTile('Buildings & Rooms', '/admin/campus', 0,
-              isCampusRoute && activeTab == 0, isDark, isDrawer, 'campus'),
-          _buildSubTile('Facilities', '/admin/campus', 1,
-              isCampusRoute && activeTab == 1, isDark, isDrawer, 'campus'),
-          _buildSubTile('Space Booking', '/admin/campus', 2,
-              isCampusRoute && activeTab == 2, isDark, isDrawer, 'campus'),
-          _buildSubTile('Maintenance', '/admin/campus', 3,
-              isCampusRoute && activeTab == 3, isDark, isDrawer, 'campus'),
-          _buildSubTile('Safety & Compliance', '/admin/campus', 4,
-              isCampusRoute && activeTab == 4, isDark, isDrawer, 'campus'),
-          _buildSubTile('Device Management & Control', '/admin/campus', 5,
-              isCampusRoute && activeTab == 5, isDark, isDrawer, 'campus'),
-          _buildSubTile('Utilities & Services', '/admin/campus', 6,
-              isCampusRoute && activeTab == 6, isDark, isDrawer, 'campus'),
-          _buildSubTile('Reports', '/admin/campus', 7,
-              isCampusRoute && activeTab == 7, isDark, isDrawer, 'campus'),
+          for (int i = 0; i < campusRoutes.length; i++)
+            _buildSubTileDirect(
+              campusLabels[i],
+              campusRoutes[i],
+              isCampusRoute && activeTab == i,
+              isDark,
+              isDrawer,
+              'campus',
+            ),
         ],
       ],
     );

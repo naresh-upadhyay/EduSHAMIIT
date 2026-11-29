@@ -17,7 +17,7 @@ import psycopg2
 from psycopg2.extras import RealDictCursor
 
 from app.config import settings
-from app.middleware.auth import get_current_user, require_school_id
+from app.middleware.auth import get_current_user, require_bulk_admin, require_school_id
 
 logger = logging.getLogger(__name__)
 router = APIRouter()
@@ -407,7 +407,7 @@ class BulkImportRequest(BaseModel):
 async def import_academic_data(
     entity: str,
     req: BulkImportRequest,
-    current_user: dict = Depends(get_current_user),
+    current_user: dict = Depends(require_bulk_admin),
     school_id: str = Depends(require_school_id)
 ):
     """Bulk import classes, sections, subjects, or rooms from CSV content or record list."""

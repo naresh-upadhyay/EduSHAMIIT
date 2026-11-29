@@ -2,6 +2,7 @@ import 'package:edu_shamiit_core/widgets/dropdowns/dropdowns.dart';
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../../../../providers/auth_provider.dart';
 import '../../models/work_models.dart';
 import '../../providers/work_management_provider.dart';
 import '../../services/work_api_service.dart';
@@ -38,9 +39,7 @@ class WorkBacklogTabView extends ConsumerStatefulWidget {
 
 class _WorkBacklogTabViewState extends ConsumerState<WorkBacklogTabView> {
   String _selectedBoard = 'All Boards';
-  String _selectedView = 'Product & Work Backlog';
-  String _selectedType = 'All Types';
-  String _selectedAssignee = 'All';
+  String _selectedSprint = 'All Sprints';
 
   void _handleCreateItem({
     String? type,
@@ -275,8 +274,8 @@ class _WorkBacklogTabViewState extends ConsumerState<WorkBacklogTabView> {
     }
   }
 
-  // SHAMIIT Filter Bar State
-  bool _isFilterBarOpen = true;
+  // SHAMIIT Filter Bar State (Collapsed by default under "More Filters"; Search Bar always visible)
+  bool _isFilterBarOpen = false;
   String _keywordFilter = '';
   String _typeFilter = 'All';
   String _assigneeFilter = 'All';
@@ -290,10 +289,9 @@ class _WorkBacklogTabViewState extends ConsumerState<WorkBacklogTabView> {
   List<WorkAcademicClassModel> _classesList = [];
   List<String> _teamsList = WorkFilterHelper.defaultTeams;
 
-  int get _activeFiltersCount {
+  int get _extraFiltersCount {
     int count = 0;
-    if (_keywordFilter.trim().isNotEmpty) count++;
-    if (_typeFilter != 'All') count++;
+    if (_selectedSprint != 'All Sprints') count++;
     if (_assigneeFilter != 'All') count++;
     if (_priorityFilter != 'All') count++;
     if (_categoryFilter != 'All') count++;
@@ -302,18 +300,21 @@ class _WorkBacklogTabViewState extends ConsumerState<WorkBacklogTabView> {
     if (_teamFilter != 'All') count++;
     if (_classFilter != 'All') count++;
     if (_sectionFilter != 'All') count++;
-    if (_selectedView != 'Product & Work Backlog') count++;
     return count;
   }
+
+  int get _activeFiltersCount =>
+      _extraFiltersCount +
+      (_keywordFilter.trim().isNotEmpty ? 1 : 0) +
+      (_typeFilter != 'All' ? 1 : 0);
 
   void _clearAllFilters() {
     setState(() {
       _keywordFilter = '';
       _searchController.clear();
+      _selectedSprint = 'All Sprints';
       _typeFilter = 'All';
-      _selectedType = 'All Types';
       _assigneeFilter = 'All';
-      _selectedAssignee = 'All';
       _priorityFilter = 'All';
       _categoryFilter = 'All';
       _roleFilter = 'All';
@@ -321,7 +322,6 @@ class _WorkBacklogTabViewState extends ConsumerState<WorkBacklogTabView> {
       _teamFilter = 'All';
       _classFilter = 'All';
       _sectionFilter = 'All';
-      _selectedView = 'Product & Work Backlog';
       _currentPage = 1;
     });
   }
@@ -431,6 +431,11 @@ class _WorkBacklogTabViewState extends ConsumerState<WorkBacklogTabView> {
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final backlogState = ref.watch(workBacklogProvider);
+    final allSprintsState = ref.watch(allSprintsProvider);
+    ref.watch(workBoardsProvider);
+    final authUserData = ref.watch(authProvider).userData;
+    final currentUserId = authUserData?['id']?.toString();
+    final currentUserName = authUserData?['full_name']?.toString();
     final epics = _getEpics(backlogState);
 
     final filteredEpics = epics.where((epic) {
@@ -483,9 +488,18 @@ class _WorkBacklogTabViewState extends ConsumerState<WorkBacklogTabView> {
         final hasMatchingChild = story.children.any((c) => c.category.toLowerCase() == _categoryFilter.toLowerCase());
         if (!hasMatchingChild) return false;
       }
-      // 4. View filter
-      if (_selectedView == 'Unassigned Sprints' && story.sprintId != null && story.sprintId!.isNotEmpty) {
-        return false;
+      // 4. Sprint Scope filter (merges 'Unassigned Sprints' + specific sprint filter)
+      if (_selectedSprint == 'Unassigned Sprints') {
+        if (story.sprintId != null && story.sprintId!.isNotEmpty) return false;
+      } else if (_selectedSprint != 'All Sprints') {
+        final matchSprint = allSprintsState.sprints
+            .where((s) => s.displayLabel == _selectedSprint || s.name == _selectedSprint)
+            .firstOrNull;
+        if (matchSprint != null) {
+          final matchStory = story.sprintId == matchSprint.id;
+          final matchChild = story.children.any((c) => c.sprintId == matchSprint.id);
+          if (!matchStory && !matchChild) return false;
+        }
       }
       // 5. Keyword search
       if (_keywordFilter.isNotEmpty) {
@@ -498,9 +512,14 @@ class _WorkBacklogTabViewState extends ConsumerState<WorkBacklogTabView> {
       if (_assigneeFilter == 'Unassigned') {
         if (story.assignees.isNotEmpty) return false;
       } else if (_assigneeFilter == 'Assigned to Me') {
-        final matchStory = story.assignees.any((a) => a.fullName.toLowerCase().contains('king') || a.fullName.toLowerCase().contains('doe') || a.fullName.toLowerCase().contains('rajesh'));
-        final matchChild = story.children.any((c) => c.assignees.any((a) => a.fullName.toLowerCase().contains('king') || a.fullName.toLowerCase().contains('doe')));
-        if (!matchStory && !matchChild) return false;
+        if (!WorkFilterHelper.matchesCurrentUser(
+          story,
+          currentUserId: currentUserId,
+          currentUserName: currentUserName,
+          includeChildren: true,
+        )) {
+          return false;
+        }
       } else if (_assigneeFilter != 'All') {
         final matchStory = story.assignees.any((a) => a.fullName.toLowerCase() == _assigneeFilter.toLowerCase());
         final matchChild = story.children.any((c) => c.assignees.any((a) => a.fullName.toLowerCase() == _assigneeFilter.toLowerCase()));
@@ -542,14 +561,18 @@ class _WorkBacklogTabViewState extends ConsumerState<WorkBacklogTabView> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          // 1. Sub-filters Bar (Board, View, Work Type, Assigned To, Filters toggle)
+          // 1. Primary Filters Bar (Search Bar always visible, Board, Types, More Filters)
           _buildFilterBar(context, isDark),
 
-          // 2. Inline Collapsible SHAMIIT Filter Bar
+          // 2. Inline Collapsible Extra Filters Panel ("More Filters")
           if (_isFilterBarOpen) ...[
             const SizedBox(height: 12),
-            _buildShamiitFilterBar(isDark),
+            _buildShamiitFilterBar(isDark, allSprintsState),
             const SizedBox(height: 16),
+          ] else if (_activeFiltersCount > 0) ...[
+            const SizedBox(height: 10),
+            _buildActiveChipsBar(isDark),
+            const SizedBox(height: 12),
           ] else ...[
             const SizedBox(height: 16),
           ],
@@ -636,15 +659,55 @@ class _WorkBacklogTabViewState extends ConsumerState<WorkBacklogTabView> {
     );
   }
 
+  Widget _buildSearchField(bool isDark) {
+    final borderColor = isDark ? const Color(0xFF1F293D) : const Color(0xFFE2E8F0);
+    return SizedBox(
+      width: 240,
+      height: 36,
+      child: TextField(
+        controller: _searchController,
+        onChanged: _onKeywordSearchChanged,
+        style: TextStyle(fontSize: 12.5, color: isDark ? Colors.white : Colors.black),
+        decoration: InputDecoration(
+          hintText: 'Search epics, stories, #ID...',
+          hintStyle: TextStyle(
+            fontSize: 12,
+            color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B),
+          ),
+          prefixIcon: const Icon(Icons.search_rounded, size: 17, color: Color(0xFF3B82F6)),
+          suffixIcon: _keywordFilter.isNotEmpty
+              ? InkWell(
+                  onTap: () {
+                    _searchController.clear();
+                    setState(() {
+                      _keywordFilter = '';
+                      _currentPage = 1;
+                    });
+                  },
+                  child: const Icon(Icons.close_rounded, size: 15),
+                )
+              : null,
+          contentPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+          filled: true,
+          fillColor: isDark ? const Color(0xFF0B0F19) : const Color(0xFFF8FAFC),
+          border: OutlineInputBorder(borderRadius: BorderRadius.circular(8), borderSide: BorderSide(color: borderColor)),
+          enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(8), borderSide: BorderSide(color: borderColor)),
+          focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(8), borderSide: const BorderSide(color: Color(0xFF2563EB), width: 1.5)),
+        ),
+      ),
+    );
+  }
+
   Widget _buildFilterBar(BuildContext context, bool isDark) {
     return LayoutBuilder(
       builder: (context, constraints) {
-        final isCompact = constraints.maxWidth < 1380;
+        final isCompact = constraints.maxWidth < 980;
         final filters = Wrap(
           spacing: 12,
           runSpacing: 8,
           crossAxisAlignment: WrapCrossAlignment.center,
           children: [
+            _buildSearchField(isDark),
             _buildSelector('Board', _selectedBoard, WorkFilterHelper.boardOptions, (v) {
               final newB = v ?? 'All Boards';
               setState(() => _selectedBoard = newB);
@@ -653,26 +716,18 @@ class _WorkBacklogTabViewState extends ConsumerState<WorkBacklogTabView> {
                 forceRefresh: true,
               );
             }, isDark),
-            _buildSelector('View', _selectedView, ['Product & Work Backlog', 'All Backlog', 'Unassigned Sprints'], (v) {
-              setState(() {
-                _selectedView = v ?? 'Product & Work Backlog';
-                _currentPage = 1;
-              });
-            }, isDark),
-            _buildSelector('Work Type', _selectedType, ['All Types', 'Story', 'Task', 'Bug', 'Epic'], (v) {
-              setState(() {
-                _selectedType = v ?? 'All Types';
-                _typeFilter = (v ?? 'All Types') == 'All Types' ? 'All' : (v ?? '').toUpperCase();
-                _currentPage = 1;
-              });
-            }, isDark),
-            _buildSelector('Assigned To', _selectedAssignee, ['All', 'Assigned to Me', 'Unassigned'], (v) {
-              setState(() {
-                _selectedAssignee = v ?? 'All';
-                _assigneeFilter = v ?? 'All';
-                _currentPage = 1;
-              });
-            }, isDark),
+            WorkSearchableDropdown(
+              label: 'Types',
+              value: _typeFilter,
+              items: WorkFilterHelper.workTypeOptions,
+              compact: false,
+              onChanged: (v) {
+                setState(() {
+                  _typeFilter = v;
+                  _currentPage = 1;
+                });
+              },
+            ),
           ],
         );
 
@@ -688,12 +743,12 @@ class _WorkBacklogTabViewState extends ConsumerState<WorkBacklogTabView> {
                 duration: const Duration(milliseconds: 180),
                 padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
                 decoration: BoxDecoration(
-                  color: _isFilterBarOpen || _activeFiltersCount > 0
+                  color: _isFilterBarOpen || _extraFiltersCount > 0
                       ? const Color(0xFF2563EB)
                       : (isDark ? const Color(0xFF13182C) : Colors.white),
                   borderRadius: BorderRadius.circular(8),
                   border: Border.all(
-                    color: _isFilterBarOpen || _activeFiltersCount > 0
+                    color: _isFilterBarOpen || _extraFiltersCount > 0
                         ? const Color(0xFF2563EB)
                         : (isDark ? const Color(0xFF1F293D) : const Color(0xFFE2E8F0)),
                   ),
@@ -702,24 +757,24 @@ class _WorkBacklogTabViewState extends ConsumerState<WorkBacklogTabView> {
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     Icon(
-                      Icons.filter_list_rounded,
+                      Icons.tune_rounded,
                       size: 16,
-                      color: _isFilterBarOpen || _activeFiltersCount > 0
+                      color: _isFilterBarOpen || _extraFiltersCount > 0
                           ? Colors.white
                           : (isDark ? Colors.white70 : const Color(0xFF475569)),
                     ),
                     const SizedBox(width: 6),
                     Text(
-                      'Filters',
+                      'More Filters',
                       style: TextStyle(
                         fontSize: 12.5,
                         fontWeight: FontWeight.w600,
-                        color: _isFilterBarOpen || _activeFiltersCount > 0
+                        color: _isFilterBarOpen || _extraFiltersCount > 0
                             ? Colors.white
                             : (isDark ? Colors.white : const Color(0xFF334155)),
                       ),
                     ),
-                    if (_activeFiltersCount > 0) ...[
+                    if (_extraFiltersCount > 0) ...[
                       const SizedBox(width: 6),
                       Container(
                         padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
@@ -728,11 +783,19 @@ class _WorkBacklogTabViewState extends ConsumerState<WorkBacklogTabView> {
                           borderRadius: BorderRadius.circular(10),
                         ),
                         child: Text(
-                          '$_activeFiltersCount',
+                          '$_extraFiltersCount',
                           style: const TextStyle(fontSize: 10.5, fontWeight: FontWeight.w800, color: Color(0xFF2563EB)),
                         ),
                       ),
                     ],
+                    const SizedBox(width: 4),
+                    Icon(
+                      _isFilterBarOpen ? Icons.keyboard_arrow_up_rounded : Icons.keyboard_arrow_down_rounded,
+                      size: 16,
+                      color: _isFilterBarOpen || _extraFiltersCount > 0
+                          ? Colors.white
+                          : (isDark ? Colors.white60 : const Color(0xFF64748B)),
+                    ),
                   ],
                 ),
               ),
@@ -740,7 +803,10 @@ class _WorkBacklogTabViewState extends ConsumerState<WorkBacklogTabView> {
             const SizedBox(width: 8),
             IconButton(
               onPressed: () {
-                ref.read(workBacklogProvider.notifier).loadBacklog();
+                WorkApiService.instance.invalidateCache();
+                ref.read(workBoardsProvider.notifier).loadBoards(forceRefresh: true);
+                _loadAssignees();
+                ref.read(workBacklogProvider.notifier).loadBacklog(forceRefresh: true);
               },
               tooltip: 'Refresh Backlog',
               icon: const Icon(Icons.refresh_rounded, size: 20),
@@ -781,9 +847,14 @@ class _WorkBacklogTabViewState extends ConsumerState<WorkBacklogTabView> {
     );
   }
 
-  Widget _buildShamiitFilterBar(bool isDark) {
+  Widget _buildShamiitFilterBar(bool isDark, WorkAllSprintsState allSprintsState) {
     final bgColor = isDark ? const Color(0xFF13182C) : Colors.white;
     final borderColor = isDark ? const Color(0xFF1F293D) : const Color(0xFFE2E8F0);
+    final sprintOptions = [
+      'All Sprints',
+      'Unassigned Sprints',
+      ...allSprintsState.sprints.map((s) => s.displayLabel),
+    ];
 
     return Container(
       width: double.infinity,
@@ -808,60 +879,26 @@ class _WorkBacklogTabViewState extends ConsumerState<WorkBacklogTabView> {
             runSpacing: 10,
             crossAxisAlignment: WrapCrossAlignment.center,
             children: [
-              // 1. Keyword search
-              SizedBox(
-                width: 240,
-                height: 36,
-                child: TextField(
-                  controller: _searchController,
-                  onChanged: _onKeywordSearchChanged,
-                  style: TextStyle(fontSize: 12, color: isDark ? Colors.white : Colors.black),
-                  decoration: InputDecoration(
-                    hintText: 'Filter by keyword...',
-                    hintStyle: TextStyle(
-                      fontSize: 12,
-                      color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B),
-                    ),
-                    prefixIcon: const Icon(Icons.search_rounded, size: 16, color: Color(0xFF3B82F6)),
-                    suffixIcon: _keywordFilter.isNotEmpty
-                        ? InkWell(
-                            onTap: () {
-                              _searchController.clear();
-                              setState(() => _keywordFilter = '');
-                            },
-                            child: const Icon(Icons.close_rounded, size: 14),
-                          )
-                        : null,
-                    contentPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-                    filled: true,
-                    fillColor: isDark ? const Color(0xFF0B0F19) : const Color(0xFFF8FAFC),
-                    border: OutlineInputBorder(borderRadius: BorderRadius.circular(8), borderSide: BorderSide(color: borderColor)),
-                    enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(8), borderSide: BorderSide(color: borderColor)),
-                    focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(8), borderSide: const BorderSide(color: Color(0xFF2563EB), width: 1.5)),
-                  ),
-                ),
-              ),
-
-              // 2. Types
-              _buildDevOpsFilterDropdown(
-                label: 'Types',
-                value: _typeFilter,
-                items: const ['All', 'TASK', 'STORY', 'BUG', 'EPIC'],
+              // 1. Sprint Scope (Merged 'Unassigned Sprints' from View + Sprints)
+              WorkSearchableDropdown(
+                label: 'Sprint',
+                value: sprintOptions.contains(_selectedSprint) ? _selectedSprint : 'All Sprints',
+                items: sprintOptions,
+                icon: Icons.directions_run_rounded,
+                compact: true,
                 onChanged: (v) => setState(() {
-                  _typeFilter = v!;
-                  _selectedType = v == 'All' ? 'All Types' : (v == 'TASK' ? 'Task' : (v == 'STORY' ? 'Story' : (v == 'BUG' ? 'Bug' : 'Epic')));
+                  _selectedSprint = v;
                   _currentPage = 1;
                 }),
-                isDark: isDark,
               ),
 
-              // 3. Priority
+              // 2. Priority
               _buildPriorityFilterDropdown(isDark),
 
-              // 4. Assigned To
+              // 3. Assigned To (Unified)
               _buildAssigneeFilterDropdown(isDark),
 
-              // 5. Role Filter
+              // 4. Role Filter
               WorkFilterHelper.buildFilterDropdown(
                 label: 'Role',
                 value: _roleFilter,
@@ -880,7 +917,7 @@ class _WorkBacklogTabViewState extends ConsumerState<WorkBacklogTabView> {
                 prefixIcon: Icons.badge_outlined,
               ),
 
-              // 6. Department Filter
+              // 5. Department Filter
               WorkFilterHelper.buildFilterDropdown(
                 label: 'Department',
                 value: _departmentFilter,
@@ -893,7 +930,7 @@ class _WorkBacklogTabViewState extends ConsumerState<WorkBacklogTabView> {
                 prefixIcon: Icons.apartment_rounded,
               ),
 
-              // 7. Team Filter
+              // 6. Team Filter
               WorkFilterHelper.buildFilterDropdown(
                 label: 'Team',
                 value: _teamFilter,
@@ -907,7 +944,7 @@ class _WorkBacklogTabViewState extends ConsumerState<WorkBacklogTabView> {
                 accentColor: const Color(0xFF6366F1),
               ),
 
-              // 8. Cascaded Class Filter (Visible when Role is Student)
+              // 7. Cascaded Class Filter (Visible when Role is Student)
               if (_roleFilter.toLowerCase() == 'student') ...[
                 WorkFilterHelper.buildFilterDropdown(
                   label: 'Class',
@@ -925,7 +962,7 @@ class _WorkBacklogTabViewState extends ConsumerState<WorkBacklogTabView> {
                   accentColor: const Color(0xFF2563EB),
                 ),
 
-                // 8. Cascaded Section Filter (Visible when Class is chosen)
+                // Cascaded Section Filter (Visible when Class is chosen)
                 if (_classFilter != 'All')
                   WorkFilterHelper.buildFilterDropdown(
                     label: 'Section',
@@ -941,21 +978,11 @@ class _WorkBacklogTabViewState extends ConsumerState<WorkBacklogTabView> {
                   ),
               ],
 
-              // 9. Area
+              // 8. Area
               _buildDevOpsFilterDropdown(
                 label: 'Area',
                 value: _categoryFilter,
-                items: const [
-                  'All',
-                  'Academic',
-                  'IT Services',
-                  'Administration',
-                  'Department',
-                  'Student Activity',
-                  'Facilities',
-                  'Safety',
-                  'Examination'
-                ],
+                items: WorkFilterHelper.areaOptions,
                 onChanged: (v) => setState(() {
                   _categoryFilter = v!;
                   _currentPage = 1;
@@ -994,84 +1021,109 @@ class _WorkBacklogTabViewState extends ConsumerState<WorkBacklogTabView> {
           // Active Filter Chips Tray
           if (_activeFiltersCount > 0) ...[
             const SizedBox(height: 10),
-            Wrap(
-              spacing: 6,
-              runSpacing: 4,
-              crossAxisAlignment: WrapCrossAlignment.center,
-              children: [
-                Text(
-                  'Active filters:',
-                  style: TextStyle(
-                    fontSize: 11,
-                    fontWeight: FontWeight.w600,
-                    color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B),
-                  ),
-                ),
-                if (_keywordFilter.isNotEmpty)
-                  _buildActiveFilterChip('Keyword: "$_keywordFilter"', () {
-                    _searchController.clear();
-                    setState(() => _keywordFilter = '');
-                  }, isDark),
-                if (_typeFilter != 'All')
-                  _buildActiveFilterChip('Type: $_typeFilter', () => setState(() {
-                    _typeFilter = 'All';
-                    _selectedType = 'All Types';
-                  }), isDark),
-                if (_priorityFilter != 'All')
-                  _buildActiveFilterChip('Priority: $_priorityFilter', () => setState(() => _priorityFilter = 'All'), isDark),
-                if (_assigneeFilter != 'All')
-                  _buildActiveFilterChip('Assigned: $_assigneeFilter', () => setState(() {
-                    _assigneeFilter = 'All';
-                    _selectedAssignee = 'All';
-                    _currentPage = 1;
-                  }), isDark),
-                if (_roleFilter != 'All')
-                  _buildActiveFilterChip('Role: $_roleFilter', () {
-                    setState(() {
-                      _roleFilter = 'All';
-                      _classFilter = 'All';
-                      _sectionFilter = 'All';
-                      _currentPage = 1;
-                    });
-                  }, isDark),
-                if (_departmentFilter != 'All')
-                  _buildActiveFilterChip('Dept: $_departmentFilter', () {
-                    setState(() {
-                      _departmentFilter = 'All';
-                      _currentPage = 1;
-                    });
-                  }, isDark),
-                if (_teamFilter != 'All')
-                  _buildActiveFilterChip('Team: $_teamFilter', () {
-                    setState(() {
-                      _teamFilter = 'All';
-                      _currentPage = 1;
-                    });
-                  }, isDark),
-                if (_classFilter != 'All')
-                  _buildActiveFilterChip('Class: $_classFilter', () {
-                    setState(() {
-                      _classFilter = 'All';
-                      _sectionFilter = 'All';
-                      _currentPage = 1;
-                    });
-                  }, isDark),
-                if (_sectionFilter != 'All')
-                  _buildActiveFilterChip('Section: $_sectionFilter', () {
-                    setState(() {
-                      _sectionFilter = 'All';
-                      _currentPage = 1;
-                    });
-                  }, isDark),
-                if (_categoryFilter != 'All')
-                  _buildActiveFilterChip('Area: $_categoryFilter', () => setState(() => _categoryFilter = 'All'), isDark),
-                if (_selectedView != 'Product & Work Backlog')
-                  _buildActiveFilterChip('View: $_selectedView', () => setState(() => _selectedView = 'Product & Work Backlog'), isDark),
-              ],
-            ),
+            _buildActiveChipsBar(isDark),
           ],
         ],
       ),
+    );
+  }
+
+  Widget _buildActiveChipsBar(bool isDark) {
+    return Wrap(
+      spacing: 6,
+      runSpacing: 4,
+      crossAxisAlignment: WrapCrossAlignment.center,
+      children: [
+        Text(
+          'Active filters:',
+          style: TextStyle(
+            fontSize: 11,
+            fontWeight: FontWeight.w600,
+            color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B),
+          ),
+        ),
+        if (_keywordFilter.isNotEmpty)
+          _buildActiveFilterChip('Keyword: "$_keywordFilter"', () {
+            _searchController.clear();
+            setState(() {
+              _keywordFilter = '';
+              _currentPage = 1;
+            });
+          }, isDark),
+        if (_typeFilter != 'All')
+          _buildActiveFilterChip('Type: $_typeFilter', () => setState(() {
+            _typeFilter = 'All';
+            _currentPage = 1;
+          }), isDark),
+        if (_selectedSprint != 'All Sprints')
+          _buildActiveFilterChip('Sprint: $_selectedSprint', () => setState(() {
+            _selectedSprint = 'All Sprints';
+            _currentPage = 1;
+          }), isDark),
+        if (_priorityFilter != 'All')
+          _buildActiveFilterChip('Priority: $_priorityFilter', () => setState(() {
+            _priorityFilter = 'All';
+            _currentPage = 1;
+          }), isDark),
+        if (_assigneeFilter != 'All')
+          _buildActiveFilterChip('Assigned: $_assigneeFilter', () => setState(() {
+            _assigneeFilter = 'All';
+            _currentPage = 1;
+          }), isDark),
+        if (_roleFilter != 'All')
+          _buildActiveFilterChip('Role: $_roleFilter', () {
+            setState(() {
+              _roleFilter = 'All';
+              _classFilter = 'All';
+              _sectionFilter = 'All';
+              _currentPage = 1;
+            });
+          }, isDark),
+        if (_departmentFilter != 'All')
+          _buildActiveFilterChip('Dept: $_departmentFilter', () {
+            setState(() {
+              _departmentFilter = 'All';
+              _currentPage = 1;
+            });
+          }, isDark),
+        if (_teamFilter != 'All')
+          _buildActiveFilterChip('Team: $_teamFilter', () {
+            setState(() {
+              _teamFilter = 'All';
+              _currentPage = 1;
+            });
+          }, isDark),
+        if (_classFilter != 'All')
+          _buildActiveFilterChip('Class: $_classFilter', () {
+            setState(() {
+              _classFilter = 'All';
+              _sectionFilter = 'All';
+              _currentPage = 1;
+            });
+          }, isDark),
+        if (_sectionFilter != 'All')
+          _buildActiveFilterChip('Section: $_sectionFilter', () {
+            setState(() {
+              _sectionFilter = 'All';
+              _currentPage = 1;
+            });
+          }, isDark),
+        if (_categoryFilter != 'All')
+          _buildActiveFilterChip('Area: $_categoryFilter', () => setState(() {
+            _categoryFilter = 'All';
+            _currentPage = 1;
+          }), isDark),
+        if (!_isFilterBarOpen && _activeFiltersCount > 0)
+          TextButton(
+            onPressed: _clearAllFilters,
+            style: TextButton.styleFrom(
+              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+              minimumSize: Size.zero,
+              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+            ),
+            child: const Text('Clear all', style: TextStyle(fontSize: 11, color: Color(0xFFEF4444), fontWeight: FontWeight.w700)),
+          ),
+      ],
     );
   }
 
@@ -1107,7 +1159,6 @@ class _WorkBacklogTabViewState extends ConsumerState<WorkBacklogTabView> {
       compact: true,
       onChanged: (v) => setState(() {
         _assigneeFilter = v;
-        _selectedAssignee = v;
         _currentPage = 1;
       }),
     );
@@ -1230,7 +1281,6 @@ class _WorkBacklogTabViewState extends ConsumerState<WorkBacklogTabView> {
         isSelected: _typeFilter == 'All',
         onTap: () => setState(() {
           _typeFilter = 'All';
-          _selectedType = 'All Types';
           _currentPage = 1;
         }),
         isDark: isDark,
@@ -1244,11 +1294,9 @@ class _WorkBacklogTabViewState extends ConsumerState<WorkBacklogTabView> {
         onTap: () => setState(() {
           if (_typeFilter == 'EPIC') {
             _typeFilter = 'All';
-            _selectedType = 'All Types';
           } else {
             _isEpicsSidebarOpen = true;
             _typeFilter = 'EPIC';
-            _selectedType = 'Epic';
           }
           _currentPage = 1;
         }),
@@ -1261,13 +1309,7 @@ class _WorkBacklogTabViewState extends ConsumerState<WorkBacklogTabView> {
         color: const Color(0xFF3B82F6),
         isSelected: _typeFilter == 'STORY',
         onTap: () => setState(() {
-          if (_typeFilter == 'STORY') {
-            _typeFilter = 'All';
-            _selectedType = 'All Types';
-          } else {
-            _typeFilter = 'STORY';
-            _selectedType = 'Story';
-          }
+          _typeFilter = _typeFilter == 'STORY' ? 'All' : 'STORY';
           _currentPage = 1;
         }),
         isDark: isDark,
@@ -1279,13 +1321,7 @@ class _WorkBacklogTabViewState extends ConsumerState<WorkBacklogTabView> {
         color: const Color(0xFF0EA5E9),
         isSelected: _typeFilter == 'TASK',
         onTap: () => setState(() {
-          if (_typeFilter == 'TASK') {
-            _typeFilter = 'All';
-            _selectedType = 'All Types';
-          } else {
-            _typeFilter = 'TASK';
-            _selectedType = 'Task';
-          }
+          _typeFilter = _typeFilter == 'TASK' ? 'All' : 'TASK';
           _currentPage = 1;
         }),
         isDark: isDark,
@@ -1297,13 +1333,7 @@ class _WorkBacklogTabViewState extends ConsumerState<WorkBacklogTabView> {
         color: const Color(0xFFEF4444),
         isSelected: _typeFilter == 'BUG',
         onTap: () => setState(() {
-          if (_typeFilter == 'BUG') {
-            _typeFilter = 'All';
-            _selectedType = 'All Types';
-          } else {
-            _typeFilter = 'BUG';
-            _selectedType = 'Bug';
-          }
+          _typeFilter = _typeFilter == 'BUG' ? 'All' : 'BUG';
           _currentPage = 1;
         }),
         isDark: isDark,
@@ -1315,13 +1345,7 @@ class _WorkBacklogTabViewState extends ConsumerState<WorkBacklogTabView> {
         color: const Color(0xFFF59E0B),
         isSelected: _typeFilter == 'ISSUE',
         onTap: () => setState(() {
-          if (_typeFilter == 'ISSUE') {
-            _typeFilter = 'All';
-            _selectedType = 'All Types';
-          } else {
-            _typeFilter = 'ISSUE';
-            _selectedType = 'Issue';
-          }
+          _typeFilter = _typeFilter == 'ISSUE' ? 'All' : 'ISSUE';
           _currentPage = 1;
         }),
         isDark: isDark,
@@ -1784,8 +1808,14 @@ class _WorkBacklogTabViewState extends ConsumerState<WorkBacklogTabView> {
       if (_assigneeFilter == 'Unassigned') {
         if (child.assignees.isNotEmpty) return false;
       } else if (_assigneeFilter == 'Assigned to Me') {
-        final match = child.assignees.any((a) => a.fullName.toLowerCase().contains('king') || a.fullName.toLowerCase().contains('doe'));
-        if (!match) return false;
+        final authUserData = ref.read(authProvider).userData;
+        if (!WorkFilterHelper.matchesCurrentUser(
+          child,
+          currentUserId: authUserData?['id']?.toString(),
+          currentUserName: authUserData?['full_name']?.toString(),
+        )) {
+          return false;
+        }
       } else if (_assigneeFilter != 'All') {
         final match = child.assignees.any((a) => a.fullName.toLowerCase() == _assigneeFilter.toLowerCase());
         if (!match) return false;
@@ -1961,90 +1991,43 @@ class _WorkBacklogTabViewState extends ConsumerState<WorkBacklogTabView> {
                 ],
                 const SizedBox(height: 14),
 
-                // Responsive Actions Toolbar
-                LayoutBuilder(
-                  builder: (context, toolbarConstraints) {
-                    final isFullWidthSearch = toolbarConstraints.maxWidth < 640;
-
-                    final searchField = SizedBox(
-                      width: isFullWidthSearch ? double.infinity : 240,
-                      height: 34,
-                      child: TextField(
-                        controller: _searchController,
-                        onChanged: (v) => setState(() {
-                          _keywordFilter = v.trim();
-                          _currentPage = 1;
-                        }),
-                        style: TextStyle(fontSize: 12, color: isDark ? Colors.white : Colors.black),
-                        decoration: InputDecoration(
-                          prefixIcon: const Icon(Icons.search, size: 16, color: Color(0xFF94A3B8)),
-                          hintText: 'Search in backlog...',
-                          hintStyle: const TextStyle(fontSize: 12, color: Color(0xFF94A3B8)),
-                          contentPadding: const EdgeInsets.symmetric(vertical: 0, horizontal: 8),
-                          filled: true,
-                          fillColor: isDark ? const Color(0xFF0B0F19) : const Color(0xFFF8FAFC),
-                          border: OutlineInputBorder(
-                            borderRadius: BorderRadius.circular(8),
-                            borderSide: BorderSide(
-                              color: isDark ? const Color(0xFF1F293D) : const Color(0xFFE2E8F0),
-                            ),
-                          ),
-                          enabledBorder: OutlineInputBorder(
-                            borderRadius: BorderRadius.circular(8),
-                            borderSide: BorderSide(
-                              color: isDark ? const Color(0xFF1F293D) : const Color(0xFFE2E8F0),
-                            ),
-                          ),
+                // Responsive Actions Toolbar (Add, Reorder, Bulk Actions — Search stays in primary bar above)
+                Align(
+                  alignment: Alignment.centerRight,
+                  child: Wrap(
+                    spacing: 8,
+                    runSpacing: 8,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    children: [
+                      _buildAddWorkItemButton(activeEpic),
+                      OutlinedButton.icon(
+                        onPressed: () => _openReorderBacklogDialog(filteredStories),
+                        icon: const Icon(Icons.swap_vert_rounded, size: 14, color: Color(0xFF64748B)),
+                        label: Text(
+                          'Reorder',
+                          style: TextStyle(fontSize: 12, color: isDark ? Colors.white70 : const Color(0xFF475569)),
+                        ),
+                        style: OutlinedButton.styleFrom(
+                          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                          side: BorderSide(color: isDark ? const Color(0xFF1F293D) : const Color(0xFFE2E8F0)),
+                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
                         ),
                       ),
-                    );
-
-                    final buttons = Wrap(
-                      spacing: 8,
-                      runSpacing: 8,
-                      crossAxisAlignment: WrapCrossAlignment.center,
-                      children: [
-                        _buildAddWorkItemButton(activeEpic),
-                        OutlinedButton.icon(
-                          onPressed: () => _openReorderBacklogDialog(filteredStories),
-                          icon: const Icon(Icons.swap_vert_rounded, size: 14, color: Color(0xFF64748B)),
-                          label: Text(
-                            'Reorder',
-                            style: TextStyle(fontSize: 12, color: isDark ? Colors.white70 : const Color(0xFF475569)),
-                          ),
-                          style: OutlinedButton.styleFrom(
-                            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-                            side: BorderSide(color: isDark ? const Color(0xFF1F293D) : const Color(0xFFE2E8F0)),
-                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-                          ),
+                      OutlinedButton.icon(
+                        onPressed: () => _openBulkActionsDialog(filteredStories),
+                        icon: const Icon(Icons.checklist_rounded, size: 14, color: Color(0xFF64748B)),
+                        label: Text(
+                          _selectedItemIds.isNotEmpty ? 'Bulk Actions (${_selectedItemIds.length})' : 'Bulk Actions',
+                          style: TextStyle(fontSize: 12, color: isDark ? Colors.white70 : const Color(0xFF475569)),
                         ),
-                        OutlinedButton.icon(
-                          onPressed: () => _openBulkActionsDialog(filteredStories),
-                          icon: const Icon(Icons.checklist_rounded, size: 14, color: Color(0xFF64748B)),
-                          label: Text(
-                            _selectedItemIds.isNotEmpty ? 'Bulk Actions (${_selectedItemIds.length})' : 'Bulk Actions',
-                            style: TextStyle(fontSize: 12, color: isDark ? Colors.white70 : const Color(0xFF475569)),
-                          ),
-                          style: OutlinedButton.styleFrom(
-                            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-                            side: BorderSide(color: isDark ? const Color(0xFF1F293D) : const Color(0xFFE2E8F0)),
-                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-                          ),
+                        style: OutlinedButton.styleFrom(
+                          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                          side: BorderSide(color: isDark ? const Color(0xFF1F293D) : const Color(0xFFE2E8F0)),
+                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
                         ),
-                      ],
-                    );
-
-                    return Wrap(
-                      spacing: 12,
-                      runSpacing: 10,
-                      alignment: WrapAlignment.spaceBetween,
-                      crossAxisAlignment: WrapCrossAlignment.center,
-                      children: [
-                        searchField,
-                        buttons,
-                      ],
-                    );
-                  },
+                      ),
+                    ],
+                  ),
                 ),
 
                 // Active Multiselect Floating Action Bar
