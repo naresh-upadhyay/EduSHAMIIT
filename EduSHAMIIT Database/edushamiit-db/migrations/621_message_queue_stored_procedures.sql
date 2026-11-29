@@ -1599,7 +1599,7 @@ BEGIN
         END IF;
 
         IF v_act = 'send_now' THEN
-            IF v_msg.status IN ('DRAFT', 'SCHEDULED', 'RETRY_PENDING', 'FAILED', 'DEAD_LETTER', 'AWAITING_APPROVAL') THEN
+            IF v_msg.status IN ('DRAFT', 'QUEUED', 'SCHEDULED', 'RETRY_PENDING', 'FAILED', 'DEAD_LETTER', 'AWAITING_APPROVAL') THEN
                 UPDATE public.communication_message_queue
                 SET status = 'QUEUED', scheduled_at = NOW(), next_attempt_at = NOW(),
                     schedule_mode = 'INSTANT', updated_at = NOW()

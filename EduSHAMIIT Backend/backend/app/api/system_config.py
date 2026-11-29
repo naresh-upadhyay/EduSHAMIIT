@@ -48,8 +48,12 @@ def _sanitize_email_sms_settings(data: Optional[dict], school_id: Optional[str] 
     # Never expose raw SMTP password to frontend
     raw_pwd = cfg.pop("smtp_password", None)
     cfg["has_smtp_password"] = bool(raw_pwd or cfg.get("has_smtp_password") or settings.SMTP_PASSWORD)
+    if str(cfg.get("smtp_host") or "").strip().lower() == "smtp.shamiit-infra.com":
+        cfg["smtp_host"] = ""
     if not cfg.get("smtp_host") and settings.SMTP_HOST:
         cfg["smtp_host"] = settings.SMTP_HOST
+    if not cfg.get("smtp_host") and cfg.get("email_provider") == "GMAIL_SMTP":
+        cfg["smtp_host"] = "smtp.gmail.com"
     if not cfg.get("smtp_port") and settings.SMTP_PORT:
         cfg["smtp_port"] = settings.SMTP_PORT
     if not cfg.get("smtp_user") and settings.SMTP_USER:
@@ -669,6 +673,8 @@ async def test_system_email_smtp(
 
     if not host or not smtp_user or not pwd:
         raise HTTPException(status_code=400, detail="SMTP host, username, and password are required to test connection")
+    if host.strip().lower() == "smtp.shamiit-infra.com":
+        raise HTTPException(status_code=400, detail="smtp.shamiit-infra.com is a placeholder host; set SMTP Gateway Endpoint to your real SMTP host (e.g. smtp.gmail.com)")
 
     def _run_test():
         from email.mime.text import MIMEText

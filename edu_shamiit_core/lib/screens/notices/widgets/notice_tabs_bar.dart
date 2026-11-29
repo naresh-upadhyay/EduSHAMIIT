@@ -5,11 +5,17 @@ import '../providers/notice_provider.dart';
 class NoticeTabsBar extends ConsumerWidget {
   final String userRole;
   final VoidCallback? onOpenMessageQueue;
+  final VoidCallback? onSelectNoticeTab;
+  final ValueChanged<String>? onTabSelected;
+  final bool isMessageQueueActive;
 
   const NoticeTabsBar({
     super.key,
     required this.userRole,
     this.onOpenMessageQueue,
+    this.onSelectNoticeTab,
+    this.onTabSelected,
+    this.isMessageQueueActive = false,
   });
 
   List<Map<String, String>> getTabsForRole(String role) {
@@ -81,16 +87,22 @@ class NoticeTabsBar extends ConsumerWidget {
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: tabs.map((tab) {
-            final isSelected = state.activeTab == tab['id'];
+            final isSelected = tab['id'] == 'message_queue'
+                ? isMessageQueueActive
+                : (!isMessageQueueActive && state.activeTab == tab['id']);
 
             return Padding(
               padding: const EdgeInsets.symmetric(horizontal: 2.0),
               child: InkWell(
                 onTap: () {
-                  if (tab['id'] == 'message_queue') {
+                  final id = tab['id']!;
+                  if (onTabSelected != null) {
+                    onTabSelected!(id);
+                  } else if (id == 'message_queue') {
                     onOpenMessageQueue?.call();
                   } else {
-                    ref.read(noticeProvider.notifier).setTab(tab['id']!);
+                    onSelectNoticeTab?.call();
+                    ref.read(noticeProvider.notifier).setTab(id);
                   }
                 },
                 borderRadius: BorderRadius.circular(8),

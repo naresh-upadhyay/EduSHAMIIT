@@ -636,8 +636,10 @@ class _AdminSystemConfigScreenState
 
           // Load SMTP & SMS Sender values to controllers
           _emailProvider = _emailSmsSettings['email_provider']?.toString() ?? 'GMAIL_SMTP';
-          _smtpHostController.text =
-              _emailSmsSettings['smtp_host'] ?? 'smtp.gmail.com';
+          final loadedHost = (_emailSmsSettings['smtp_host']?.toString() ?? '').trim();
+          _smtpHostController.text = (loadedHost.isEmpty || loadedHost == 'smtp.shamiit-infra.com')
+              ? (_emailProvider == 'GMAIL_SMTP' ? 'smtp.gmail.com' : loadedHost)
+              : loadedHost;
           _smtpPortController.text =
               (_emailSmsSettings['smtp_port'] ?? 587).toString();
           _smtpEncryption = _emailSmsSettings['smtp_encryption']?.toString() ?? 'STARTTLS';
@@ -2696,8 +2698,12 @@ class _AdminSystemConfigScreenState
     } catch (e) {
       if (mounted) {
         setState(() => _testingSmtp = false);
+        final errText = e.toString().trim();
+        final displayErr = errText.toLowerCase().contains('smtp test failed')
+            ? errText
+            : 'SMTP test failed: $errText';
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('SMTP test failed: $e'), backgroundColor: const Color(0xFFEF4444)),
+          SnackBar(content: Text(displayErr), backgroundColor: const Color(0xFFEF4444)),
         );
       }
     }
@@ -2785,7 +2791,31 @@ class _AdminSystemConfigScreenState
                       _emailProvider,
                       _emailProviders,
                       (val) {
-                        if (val != null) setState(() => _emailProvider = val);
+                        if (val != null) {
+                          setState(() {
+                            _emailProvider = val;
+                            final curHost = _smtpHostController.text.trim().toLowerCase();
+                            const presetHosts = {
+                              '',
+                              'smtp.shamiit-infra.com',
+                              'smtp.gmail.com',
+                              'smtp.sendgrid.net',
+                              'email-smtp.ap-south-1.amazonaws.com',
+                            };
+                            if (presetHosts.contains(curHost)) {
+                              if (val == 'GMAIL_SMTP') {
+                                _smtpHostController.text = 'smtp.gmail.com';
+                                _smtpPortController.text = '587';
+                              } else if (val == 'SENDGRID') {
+                                _smtpHostController.text = 'smtp.sendgrid.net';
+                                _smtpPortController.text = '587';
+                              } else if (val == 'AWS_SES') {
+                                _smtpHostController.text = 'email-smtp.ap-south-1.amazonaws.com';
+                                _smtpPortController.text = '587';
+                              }
+                            }
+                          });
+                        }
                       },
                       isDark,
                     ),

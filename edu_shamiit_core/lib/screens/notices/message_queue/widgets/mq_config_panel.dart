@@ -137,17 +137,139 @@ class _MqConfigPanelState extends ConsumerState<MqConfigPanel> {
   }
 
   Future<void> _testChannel(ChannelConfigModel ch) async {
-    final res = await MessageQueueApiService.instance.testChannel(ch.channel);
-    if (!mounted) return;
-    final ok = res['success'] == true;
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text('${ch.channel}: ${res['message'] ?? (ok ? 'Connected' : 'Failed')}'),
-        backgroundColor: ok ? const Color(0xFF10B981) : const Color(0xFFEF4444),
+    try {
+      final res = await MessageQueueApiService.instance.testChannel(ch.channel);
+      if (!mounted) return;
+      final ok = res['success'] == true;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('${ch.channel}: ${res['message'] ?? (ok ? 'Connected' : 'Failed')}'),
+          backgroundColor: ok ? const Color(0xFF10B981) : const Color(0xFFEF4444),
+        ),
+      );
+      ref.read(messageQueueProvider.notifier).loadConfiguration();
+      ref.read(messageQueueProvider.notifier).fetchDashboard();
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('${ch.channel} test failed: $e'), backgroundColor: const Color(0xFFEF4444)),
+      );
+    }
+  }
+
+  Future<void> _editChannelLimitsDialog(ChannelConfigModel ch) async {
+    final rateCtrl = TextEditingController(text: ch.rateLimitCount.toString());
+    final dailyQuotaCtrl = TextEditingController(text: ch.dailyQuota.toString());
+    final monthlyQuotaCtrl = TextEditingController(text: ch.monthlyQuota.toString());
+    final costCtrl = TextEditingController(text: ch.costPerUnit.toStringAsFixed(2));
+    String interval = ch.rateLimitInterval;
+    final rateIntervals = ref.read(messageQueueProvider).lookups['COMM_RATE_INTERVAL'] ??
+        const [
+          LookupOption(code: 'SECOND', label: 'Per Second'),
+          LookupOption(code: 'MINUTE', label: 'Per Minute'),
+          LookupOption(code: 'HOUR', label: 'Per Hour'),
+          LookupOption(code: 'DAY', label: 'Per Day'),
+        ];
+
+    final saved = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setLocal) => AlertDialog(
+          title: Text('Configure ${ch.channel} Limits & Tariff'),
+          content: SizedBox(
+            width: 380,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Row(
+                  children: [
+                    Expanded(
+                      child: TextField(
+                        controller: rateCtrl,
+                        keyboardType: TextInputType.number,
+                        decoration: const InputDecoration(labelText: 'Send Rate Limit', border: OutlineInputBorder(), isDense: true),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: DropdownButtonFormField<String>(
+                        value: rateIntervals.any((r) => r.code == interval) ? interval : rateIntervals.first.code,
+                        decoration: const InputDecoration(labelText: 'Interval', border: OutlineInputBorder(), isDense: true),
+                        items: rateIntervals
+                            .map<DropdownMenuItem<String>>((r) => DropdownMenuItem<String>(value: r.code, child: Text(r.label)))
+                            .toList(),
+                        onChanged: (v) {
+                          if (v != null) setLocal(() => interval = v);
+                        },
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 12),
+                Row(
+                  children: [
+                    Expanded(
+                      child: TextField(
+                        controller: dailyQuotaCtrl,
+                        keyboardType: TextInputType.number,
+                        decoration: const InputDecoration(labelText: 'Daily Quota', border: OutlineInputBorder(), isDense: true),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: TextField(
+                        controller: monthlyQuotaCtrl,
+                        keyboardType: TextInputType.number,
+                        decoration: const InputDecoration(labelText: 'Monthly Quota', border: OutlineInputBorder(), isDense: true),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 12),
+                TextField(
+                  controller: costCtrl,
+                  keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                  decoration: const InputDecoration(labelText: 'Estimated Cost per Unit', border: OutlineInputBorder(), isDense: true),
+                ),
+              ],
+            ),
+          ),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
+            ElevatedButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Save Limits')),
+          ],
+        ),
       ),
     );
-    ref.read(messageQueueProvider.notifier).loadConfiguration();
-    ref.read(messageQueueProvider.notifier).fetchDashboard();
+    if (saved == true) {
+      try {
+        await MessageQueueApiService.instance.saveConfiguration(channelConfig: {
+          'channel': ch.channel,
+          'rate_limit_count': int.tryParse(rateCtrl.text.trim()) ?? ch.rateLimitCount,
+          'rate_limit_interval': interval,
+          'daily_quota': int.tryParse(dailyQuotaCtrl.text.trim()) ?? ch.dailyQuota,
+          'monthly_quota': int.tryParse(monthlyQuotaCtrl.text.trim()) ?? ch.monthlyQuota,
+          'cost_per_unit': double.tryParse(costCtrl.text.trim()) ?? ch.costPerUnit,
+        });
+        await ref.read(messageQueueProvider.notifier).loadConfiguration();
+        await ref.read(messageQueueProvider.notifier).fetchDashboard();
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(content: Text('${ch.channel} rate & quota settings updated'), backgroundColor: const Color(0xFF10B981)),
+          );
+        }
+      } catch (e) {
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(content: Text('Failed to save ${ch.channel} limits: $e'), backgroundColor: const Color(0xFFEF4444)),
+          );
+        }
+      }
+    }
+    rateCtrl.dispose();
+    dailyQuotaCtrl.dispose();
+    monthlyQuotaCtrl.dispose();
+    costCtrl.dispose();
   }
 
   Future<void> _sendTestMessageDialog(ChannelConfigModel ch) async {
@@ -193,20 +315,27 @@ class _MqConfigPanelState extends ConsumerState<MqConfigPanel> {
       ),
     );
     if (sent != true || recipientCtrl.text.trim().isEmpty) return;
-    final res = await MessageQueueApiService.instance.testChannel(
-      ch.channel,
-      recipient: recipientCtrl.text.trim(),
-      messageBody: bodyCtrl.text.trim(),
-      sendReal: true,
-    );
-    if (!mounted) return;
-    ref.read(messageQueueProvider.notifier).refreshAll();
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(res['message']?.toString() ?? 'Test queued'),
-        backgroundColor: res['success'] == true ? const Color(0xFF10B981) : const Color(0xFFEF4444),
-      ),
-    );
+    try {
+      final res = await MessageQueueApiService.instance.testChannel(
+        ch.channel,
+        recipient: recipientCtrl.text.trim(),
+        messageBody: bodyCtrl.text.trim(),
+        sendReal: true,
+      );
+      if (!mounted) return;
+      ref.read(messageQueueProvider.notifier).refreshAll();
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(res['message']?.toString() ?? 'Test queued'),
+          backgroundColor: res['success'] == true ? const Color(0xFF10B981) : const Color(0xFFEF4444),
+        ),
+      );
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Failed to queue test message: $e'), backgroundColor: const Color(0xFFEF4444)),
+      );
+    }
   }
 
   @override
@@ -559,12 +688,20 @@ class _MqConfigPanelState extends ConsumerState<MqConfigPanel> {
                 Expanded(
                   child: TextButton.icon(
                     onPressed: () async {
-                      final res = await MessageQueueApiService.instance.processNow();
-                      if (mounted) {
-                        ref.read(messageQueueProvider.notifier).refreshAll();
-                        ScaffoldMessenger.of(context).showSnackBar(
-                          SnackBar(content: Text('Worker cycle claimed ${res['claimed'] ?? 0} message(s)')),
-                        );
+                      try {
+                        final res = await MessageQueueApiService.instance.processNow();
+                        if (mounted) {
+                          ref.read(messageQueueProvider.notifier).refreshAll();
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            SnackBar(content: Text('Worker cycle claimed ${res['claimed'] ?? 0} message(s)')),
+                          );
+                        }
+                      } catch (e) {
+                        if (mounted) {
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            SnackBar(content: Text('Worker cycle failed: $e'), backgroundColor: const Color(0xFFEF4444)),
+                          );
+                        }
                       }
                     },
                     icon: const Icon(Icons.play_arrow_rounded, size: 16),
@@ -624,6 +761,7 @@ class _MqConfigPanelState extends ConsumerState<MqConfigPanel> {
                               const SizedBox(height: 2),
                               Text(
                                 '${ch.providerName} • Sender: ${ch.senderIdentity ?? "Not Set"}',
+                                maxLines: 2,
                                 style: TextStyle(fontSize: 11, color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B)),
                                 overflow: TextOverflow.ellipsis,
                               ),
@@ -643,7 +781,9 @@ class _MqConfigPanelState extends ConsumerState<MqConfigPanel> {
                       style: TextStyle(fontSize: 11, color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B)),
                     ),
                     const SizedBox(height: 8),
-                    Row(
+                    Wrap(
+                      spacing: 6,
+                      runSpacing: 6,
                       children: [
                         OutlinedButton(
                           onPressed: () => _testChannel(ch),
@@ -653,7 +793,6 @@ class _MqConfigPanelState extends ConsumerState<MqConfigPanel> {
                           ),
                           child: const Text('Test Connection', style: TextStyle(fontSize: 11)),
                         ),
-                        const SizedBox(width: 8),
                         OutlinedButton(
                           onPressed: () => _sendTestMessageDialog(ch),
                           style: OutlinedButton.styleFrom(
@@ -661,6 +800,14 @@ class _MqConfigPanelState extends ConsumerState<MqConfigPanel> {
                             minimumSize: Size.zero,
                           ),
                           child: const Text('Test Message', style: TextStyle(fontSize: 11)),
+                        ),
+                        OutlinedButton(
+                          onPressed: () => _editChannelLimitsDialog(ch),
+                          style: OutlinedButton.styleFrom(
+                            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                            minimumSize: Size.zero,
+                          ),
+                          child: const Text('Edit Limits', style: TextStyle(fontSize: 11)),
                         ),
                       ],
                     ),

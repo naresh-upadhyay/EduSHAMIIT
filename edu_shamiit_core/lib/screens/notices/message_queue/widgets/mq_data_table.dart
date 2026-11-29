@@ -10,7 +10,7 @@ import '../services/message_queue_api_service.dart';
 import 'dialogs/compose_message_dialog.dart';
 import 'dialogs/message_detail_dialog.dart';
 
-class MqDataTable extends ConsumerWidget {
+class MqDataTable extends ConsumerStatefulWidget {
   final VoidCallback? onOpenAnalytics;
   final VoidCallback? onOpenSchedules;
   final VoidCallback? onOpenFailedDeadLetter;
@@ -23,7 +23,20 @@ class MqDataTable extends ConsumerWidget {
   });
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<MqDataTable> createState() => _MqDataTableState();
+}
+
+class _MqDataTableState extends ConsumerState<MqDataTable> {
+  final TextEditingController _searchController = TextEditingController();
+
+  @override
+  void dispose() {
+    _searchController.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
     final state = ref.watch(messageQueueProvider);
     final notifier = ref.read(messageQueueProvider.notifier);
     final isDark = Theme.of(context).brightness == Brightness.dark;
@@ -97,9 +110,9 @@ class MqDataTable extends ConsumerWidget {
                 spacing: 8,
                 runSpacing: 8,
                 children: [
-                  if (onOpenFailedDeadLetter != null)
+                  if (widget.onOpenFailedDeadLetter != null)
                     OutlinedButton.icon(
-                      onPressed: onOpenFailedDeadLetter,
+                      onPressed: widget.onOpenFailedDeadLetter,
                       icon: const Icon(Icons.report_gmailerrorred_rounded, size: 15, color: Color(0xFFEF4444)),
                       label: Text('Dead Letter (${state.kpis.deadLetter})', style: const TextStyle(fontSize: 12)),
                       style: OutlinedButton.styleFrom(
@@ -107,9 +120,9 @@ class MqDataTable extends ConsumerWidget {
                         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
                       ),
                     ),
-                  if (onOpenSchedules != null)
+                  if (widget.onOpenSchedules != null)
                     OutlinedButton.icon(
-                      onPressed: onOpenSchedules,
+                      onPressed: widget.onOpenSchedules,
                       icon: const Icon(Icons.event_repeat_rounded, size: 15, color: Color(0xFF3B82F6)),
                       label: const Text('Schedules', style: TextStyle(fontSize: 12)),
                       style: OutlinedButton.styleFrom(
@@ -117,9 +130,9 @@ class MqDataTable extends ConsumerWidget {
                         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
                       ),
                     ),
-                  if (onOpenAnalytics != null)
+                  if (widget.onOpenAnalytics != null)
                     OutlinedButton.icon(
-                      onPressed: onOpenAnalytics,
+                      onPressed: widget.onOpenAnalytics,
                       icon: const Icon(Icons.insights_rounded, size: 15, color: Color(0xFF10B981)),
                       label: const Text('Cost & Analytics', style: TextStyle(fontSize: 12)),
                       style: OutlinedButton.styleFrom(
@@ -161,14 +174,25 @@ class MqDataTable extends ConsumerWidget {
                   border: Border.all(color: isDark ? const Color(0xFF334155) : const Color(0xFFCBD5E1)),
                 ),
                 child: TextField(
+                  controller: _searchController,
                   onChanged: notifier.setSearchQuery,
                   style: const TextStyle(fontSize: 12.5),
-                  decoration: const InputDecoration(
+                  decoration: InputDecoration(
                     hintText: 'Search by title, receiver, message, queue ID...',
-                    hintStyle: TextStyle(fontSize: 12),
-                    prefixIcon: Icon(Icons.search_rounded, size: 17),
+                    hintStyle: const TextStyle(fontSize: 12),
+                    prefixIcon: const Icon(Icons.search_rounded, size: 17),
+                    suffixIcon: _searchController.text.isNotEmpty
+                        ? IconButton(
+                            tooltip: 'Clear search',
+                            icon: const Icon(Icons.close_rounded, size: 15),
+                            onPressed: () {
+                              _searchController.clear();
+                              notifier.setSearchQuery('');
+                            },
+                          )
+                        : null,
                     border: InputBorder.none,
-                    contentPadding: EdgeInsets.symmetric(vertical: 9),
+                    contentPadding: const EdgeInsets.symmetric(vertical: 9),
                     isDense: true,
                   ),
                 ),
@@ -287,10 +311,24 @@ class MqDataTable extends ConsumerWidget {
                   ),
                   style: _toolBtnStyle(isDark),
                 ),
-                if (state.statusFilter != 'PENDING_QUEUE' || state.searchQuery.isNotEmpty || state.fromDate != null || state.messageTypeFilter != 'ALL') ...[
+                if (state.statusFilter != 'PENDING_QUEUE' ||
+                    state.searchQuery.isNotEmpty ||
+                    state.fromDate != null ||
+                    state.messageTypeFilter != 'ALL' ||
+                    state.scheduleModeFilter != 'ALL' ||
+                    state.recipientTypeFilter != 'ALL' ||
+                    state.frequencyFilter != 'ALL' ||
+                    state.priorityFilter != 'ALL' ||
+                    state.campusIdFilter != null ||
+                    state.classFilter != null ||
+                    state.sectionFilter != null ||
+                    state.departmentFilter != null) ...[
                   const SizedBox(width: 6),
                   TextButton(
-                    onPressed: notifier.resetFilters,
+                    onPressed: () {
+                      _searchController.clear();
+                      notifier.resetFilters();
+                    },
                     child: const Text('Reset', style: TextStyle(fontSize: 11.5)),
                   ),
                 ],
@@ -322,6 +360,28 @@ class MqDataTable extends ConsumerWidget {
                   _bulkBtn('Bulk Retry', Icons.refresh_rounded, const Color(0xFFF59E0B), () => _confirmBulk(context, ref, 'retry', 'Retry Failed')),
                   _bulkBtn('Bulk Cancel', Icons.cancel_outlined, const Color(0xFFEF4444), () => _confirmBulk(context, ref, 'cancel', 'Cancel Messages')),
                   _bulkBtn('Delete Drafts', Icons.delete_outline_rounded, const Color(0xFF64748B), () => _confirmBulk(context, ref, 'delete_draft', 'Delete Drafts')),
+                  PopupMenuButton<String>(
+                    tooltip: 'Bulk Change Priority',
+                    onSelected: (p) => _bulkChangePriority(context, ref, p),
+                    itemBuilder: (_) => (state.lookups['COMM_PRIORITY'] ?? [])
+                        .map<PopupMenuEntry<String>>((p) => PopupMenuItem<String>(value: p.code, child: Text('Priority: ${p.label}')))
+                        .toList(),
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                      decoration: BoxDecoration(
+                        borderRadius: BorderRadius.circular(20),
+                        border: Border.all(color: const Color(0xFF8B5CF6).withValues(alpha: 0.4)),
+                      ),
+                      child: const Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(Icons.flag_outlined, size: 14, color: Color(0xFF8B5CF6)),
+                          SizedBox(width: 5),
+                          Text('Priority', style: TextStyle(fontSize: 11.5, color: Color(0xFF8B5CF6), fontWeight: FontWeight.w700)),
+                        ],
+                      ),
+                    ),
+                  ),
                   TextButton(
                     onPressed: () => notifier.toggleSelectAll(false),
                     child: const Text('Clear', style: TextStyle(fontSize: 11.5)),
@@ -381,6 +441,7 @@ class MqDataTable extends ConsumerWidget {
             SingleChildScrollView(
               scrollDirection: Axis.horizontal,
               child: DataTable(
+                showCheckboxColumn: false,
                 headingRowHeight: 42,
                 dataRowMinHeight: 54,
                 dataRowMaxHeight: 68,
@@ -392,8 +453,14 @@ class MqDataTable extends ConsumerWidget {
                 columns: [
                   DataColumn(
                     label: Checkbox(
-                      value: state.items.isNotEmpty && state.items.every((i) => state.selectedIds.contains(i.id)),
-                      onChanged: (v) => notifier.toggleSelectAll(v == true),
+                      tristate: true,
+                      value: state.items.isNotEmpty && state.items.every((i) => state.selectedIds.contains(i.id))
+                          ? true
+                          : (state.items.any((i) => state.selectedIds.contains(i.id)) ? null : false),
+                      onChanged: (v) {
+                        final allSelected = state.items.isNotEmpty && state.items.every((i) => state.selectedIds.contains(i.id));
+                        notifier.toggleSelectAll(!allSelected && (v == true || v == null));
+                      },
                     ),
                   ),
                   if (state.visibleColumns.contains('queue_code'))
@@ -420,36 +487,48 @@ class MqDataTable extends ConsumerWidget {
                     const DataColumn(label: Text('Actions', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700))),
                 ],
                 rows: state.items.map((item) {
+                  final isSelected = state.selectedIds.contains(item.id);
                   return DataRow(
-                    selected: state.selectedIds.contains(item.id),
-                    onSelectChanged: (_) {
-                      showDialog(
-                        context: context,
-                        builder: (ctx) => MessageDetailDialog(queueId: item.id),
-                      );
-                    },
+                    selected: isSelected,
                     cells: [
                       DataCell(
                         Checkbox(
-                          value: state.selectedIds.contains(item.id),
+                          value: isSelected,
                           onChanged: (_) => notifier.toggleSelection(item.id),
                         ),
                       ),
                       if (state.visibleColumns.contains('queue_code'))
-                        DataCell(Text(item.queueCode, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700))),
+                        DataCell(
+                          InkWell(
+                            onTap: () => showDialog(
+                              context: context,
+                              builder: (ctx) => MessageDetailDialog(queueId: item.id),
+                            ),
+                            child: Text(
+                              item.queueCode,
+                              style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: Color(0xFF4F46E5)),
+                            ),
+                          ),
+                        ),
                       if (state.visibleColumns.contains('channel'))
                         DataCell(_channelPill(item.channel)),
                       if (state.visibleColumns.contains('message_title'))
                         DataCell(
-                          SizedBox(
-                            width: 170,
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              mainAxisAlignment: MainAxisAlignment.center,
-                              children: [
-                                Text(item.messageTitle, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700)),
-                                Text(item.messageType, style: TextStyle(fontSize: 10, color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B))),
-                              ],
+                          InkWell(
+                            onTap: () => showDialog(
+                              context: context,
+                              builder: (ctx) => MessageDetailDialog(queueId: item.id),
+                            ),
+                            child: SizedBox(
+                              width: 170,
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                mainAxisAlignment: MainAxisAlignment.center,
+                                children: [
+                                  Text(item.messageTitle, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700)),
+                                  Text(item.messageType, style: TextStyle(fontSize: 10, color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B))),
+                                ],
+                              ),
                             ),
                           ),
                         ),
@@ -556,7 +635,7 @@ class MqDataTable extends ConsumerWidget {
 
   Widget _buildRowActions(BuildContext context, WidgetRef ref, MessageQueueItem item) {
     final notifier = ref.read(messageQueueProvider.notifier);
-    final canSend = ['DRAFT', 'SCHEDULED', 'RETRY_PENDING', 'FAILED', 'DEAD_LETTER', 'AWAITING_APPROVAL'].contains(item.status);
+    final canSend = ['DRAFT', 'QUEUED', 'SCHEDULED', 'RETRY_PENDING', 'FAILED', 'DEAD_LETTER', 'AWAITING_APPROVAL'].contains(item.status);
     final canRetry = ['FAILED', 'DEAD_LETTER', 'RETRY_PENDING'].contains(item.status);
     final canCancel = ['DRAFT', 'AWAITING_APPROVAL', 'SCHEDULED', 'QUEUED', 'RETRY_PENDING', 'FAILED'].contains(item.status);
     final canEdit = ['DRAFT', 'AWAITING_APPROVAL', 'SCHEDULED', 'QUEUED', 'FAILED', 'RETRY_PENDING'].contains(item.status);
@@ -569,8 +648,17 @@ class MqDataTable extends ConsumerWidget {
           icon: Icon(Icons.send_rounded, size: 16, color: canSend ? const Color(0xFF4F46E5) : Colors.grey),
           onPressed: canSend
               ? () async {
-                  await MessageQueueApiService.instance.sendNow(item.id);
-                  notifier.refreshAll();
+                  try {
+                    await MessageQueueApiService.instance.sendNow(item.id);
+                    notifier.refreshAll();
+                    if (context.mounted) {
+                      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('${item.queueCode} dispatched to immediate worker cycle')));
+                    }
+                  } catch (e) {
+                    if (context.mounted) {
+                      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Send Now failed: $e'), backgroundColor: const Color(0xFFEF4444)));
+                    }
+                  }
                 }
               : null,
         ),
@@ -587,16 +675,28 @@ class MqDataTable extends ConsumerWidget {
         PopupMenuButton<String>(
           icon: const Icon(Icons.more_vert_rounded, size: 16),
           onSelected: (act) async {
-            if (act == 'edit') {
-              await _openEditDialog(context, ref, item);
-            } else if (act == 'reschedule') {
-              await _openRescheduleDialog(context, ref, item);
-            } else if (act == 'retry') {
-              await MessageQueueApiService.instance.retryMessage(item.id);
-              notifier.refreshAll();
-            } else if (act == 'cancel') {
-              await MessageQueueApiService.instance.cancelMessage(item.id);
-              notifier.refreshAll();
+            try {
+              if (act == 'edit') {
+                await _openEditDialog(context, ref, item);
+              } else if (act == 'reschedule') {
+                await _openRescheduleDialog(context, ref, item);
+              } else if (act == 'retry') {
+                await MessageQueueApiService.instance.retryMessage(item.id);
+                notifier.refreshAll();
+                if (context.mounted) {
+                  ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('${item.queueCode} re-queued for retry')));
+                }
+              } else if (act == 'cancel') {
+                await MessageQueueApiService.instance.cancelMessage(item.id);
+                notifier.refreshAll();
+                if (context.mounted) {
+                  ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('${item.queueCode} cancelled')));
+                }
+              }
+            } catch (e) {
+              if (context.mounted) {
+                ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Action failed: $e'), backgroundColor: const Color(0xFFEF4444)));
+              }
             }
           },
           itemBuilder: (_) => [
@@ -660,7 +760,7 @@ class MqDataTable extends ConsumerWidget {
     final selected = state.items.where((i) => state.selectedIds.contains(i.id)).toList();
     int eligible = 0;
     for (final item in selected) {
-      if (action == 'send_now' && ['DRAFT', 'SCHEDULED', 'RETRY_PENDING', 'FAILED', 'DEAD_LETTER', 'AWAITING_APPROVAL'].contains(item.status)) eligible++;
+      if (action == 'send_now' && ['DRAFT', 'QUEUED', 'SCHEDULED', 'RETRY_PENDING', 'FAILED', 'DEAD_LETTER', 'AWAITING_APPROVAL'].contains(item.status)) eligible++;
       if (action == 'retry' && ['FAILED', 'DEAD_LETTER', 'RETRY_PENDING'].contains(item.status)) eligible++;
       if (action == 'cancel' && ['DRAFT', 'AWAITING_APPROVAL', 'SCHEDULED', 'QUEUED', 'RETRY_PENDING', 'FAILED'].contains(item.status)) eligible++;
       if (action == 'delete_draft' && item.status == 'DRAFT') eligible++;
@@ -688,12 +788,40 @@ class MqDataTable extends ConsumerWidget {
       ),
     );
     if (ok == true) {
-      final res = await MessageQueueApiService.instance.bulkActions(state.selectedIds.toList(), action);
+      try {
+        final res = await MessageQueueApiService.instance.bulkActions(state.selectedIds.toList(), action);
+        ref.read(messageQueueProvider.notifier).toggleSelectAll(false);
+        ref.read(messageQueueProvider.notifier).refreshAll();
+        if (context.mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(content: Text('$label completed: ${res['eligible_count'] ?? 0} processed, ${res['ineligible_count'] ?? 0} skipped')),
+          );
+        }
+      } catch (e) {
+        if (context.mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(content: Text('Bulk $label failed: $e'), backgroundColor: const Color(0xFFEF4444)),
+          );
+        }
+      }
+    }
+  }
+
+  Future<void> _bulkChangePriority(BuildContext context, WidgetRef ref, String priority) async {
+    try {
+      final ids = ref.read(messageQueueProvider).selectedIds.toList();
+      final res = await MessageQueueApiService.instance.bulkActions(ids, 'change_priority', params: {'priority': priority});
       ref.read(messageQueueProvider.notifier).toggleSelectAll(false);
       ref.read(messageQueueProvider.notifier).refreshAll();
       if (context.mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('$label completed: ${res['eligible_count'] ?? 0} processed, ${res['ineligible_count'] ?? 0} skipped')),
+          SnackBar(content: Text('Priority set to $priority for ${res['eligible_count'] ?? 0} message(s)')),
+        );
+      }
+    } catch (e) {
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Priority update failed: $e'), backgroundColor: const Color(0xFFEF4444)),
         );
       }
     }
@@ -710,14 +838,22 @@ class MqDataTable extends ConsumerWidget {
     final time = await showTimePicker(context: context, initialTime: TimeOfDay.now());
     if (time == null) return;
     final dt = DateTime(date.year, date.month, date.day, time.hour, time.minute);
-    final ids = ref.read(messageQueueProvider).selectedIds.toList();
-    final res = await MessageQueueApiService.instance.bulkActions(ids, 'schedule', params: {'scheduled_at': dt.toUtc().toIso8601String()});
-    ref.read(messageQueueProvider.notifier).toggleSelectAll(false);
-    ref.read(messageQueueProvider.notifier).refreshAll();
-    if (context.mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Bulk schedule: ${res['eligible_count'] ?? 0} scheduled, ${res['ineligible_count'] ?? 0} skipped')),
-      );
+    try {
+      final ids = ref.read(messageQueueProvider).selectedIds.toList();
+      final res = await MessageQueueApiService.instance.bulkActions(ids, 'schedule', params: {'scheduled_at': dt.toUtc().toIso8601String()});
+      ref.read(messageQueueProvider.notifier).toggleSelectAll(false);
+      ref.read(messageQueueProvider.notifier).refreshAll();
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Bulk schedule: ${res['eligible_count'] ?? 0} scheduled, ${res['ineligible_count'] ?? 0} skipped')),
+        );
+      }
+    } catch (e) {
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Bulk schedule failed: $e'), backgroundColor: const Color(0xFFEF4444)),
+        );
+      }
     }
   }
 
@@ -772,6 +908,19 @@ class MqDataTable extends ConsumerWidget {
               ),
               const SizedBox(height: 12),
               DropdownButtonFormField<String>(
+                value: state.sectionFilter,
+                decoration: const InputDecoration(labelText: 'Section', border: OutlineInputBorder()),
+                items: <DropdownMenuItem<String>>[
+                  const DropdownMenuItem<String>(value: null, child: Text('All Sections')),
+                  ...state.sections.map<DropdownMenuItem<String>>((s) => DropdownMenuItem<String>(
+                        value: s['name']?.toString(),
+                        child: Text('${s['class_name'] ?? ''} ${s['name'] ?? ''}'.trim()),
+                      )),
+                ],
+                onChanged: (v) => notifier.setFilter(sectionName: v, clearSection: v == null),
+              ),
+              const SizedBox(height: 12),
+              DropdownButtonFormField<String>(
                 value: state.departmentFilter,
                 decoration: const InputDecoration(labelText: 'Department', border: OutlineInputBorder()),
                 items: <DropdownMenuItem<String>>[
@@ -784,7 +933,7 @@ class MqDataTable extends ConsumerWidget {
           ),
         ),
         actions: [
-          TextButton(onPressed: () { notifier.resetFilters(); Navigator.pop(ctx); }, child: const Text('Reset All')),
+          TextButton(onPressed: () { _searchController.clear(); notifier.resetFilters(); Navigator.pop(ctx); }, child: const Text('Reset All')),
           ElevatedButton(onPressed: () => Navigator.pop(ctx), child: const Text('Close')),
         ],
       ),

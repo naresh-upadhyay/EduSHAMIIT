@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import '../../providers/auth_provider.dart';
+import '../../utils/tab_url_sync.dart';
 import 'providers/notice_provider.dart';
 import 'message_queue/message_queue_screen.dart';
 import 'message_queue/providers/message_queue_provider.dart';
@@ -34,6 +36,19 @@ class _UniversalNoticesScreenState extends ConsumerState<UniversalNoticesScreen>
     'archived',
   ];
 
+  static const Map<String, int> _tabIdToIndex = {
+    'all': 0,
+    'my': 1,
+    'school': 2,
+    'department': 3,
+    'drafts': 4,
+    'scheduled': 5,
+    'pending_approval': 6,
+    'expired': 7,
+    'archived': 8,
+    'message_queue': 9,
+  };
+
   bool _isMessageQueueMode = false;
 
   @override
@@ -46,6 +61,28 @@ class _UniversalNoticesScreenState extends ConsumerState<UniversalNoticesScreen>
       }
       ref.read(noticeProvider.notifier).refreshAll();
     });
+  }
+
+  void _syncRouteAndSidebar(String tabId) {
+    final tabIndex = _tabIdToIndex[tabId] ?? 0;
+    final isMq = tabIndex == 9;
+    setState(() => _isMessageQueueMode = isMq);
+    if (!isMq) {
+      ref.read(noticeProvider.notifier).setTab(tabId);
+    }
+
+    String currentPath = '/admin/announcements';
+    try {
+      final router = GoRouter.maybeOf(context);
+      if (router != null) {
+        final uriPath = router.routeInformationProvider.value.uri.path;
+        if (uriPath.isNotEmpty) currentPath = uriPath;
+        router.go('$currentPath?tab=$tabIndex');
+      }
+    } catch (_) {}
+
+    updateTabUrl(currentPath, tabIndex);
+    Future.microtask(dispatchTabChanged);
   }
 
   @override
@@ -181,53 +218,21 @@ class _UniversalNoticesScreenState extends ConsumerState<UniversalNoticesScreen>
                       },
                     ),
 
-                    // 1b. Primary Module Switcher (Notices & Circulars | Message Queue)
-                    if (canViewMessageQueue) ...[
-                      Align(
-                        alignment: Alignment.centerLeft,
-                        child: Container(
-                          padding: const EdgeInsets.all(4),
-                          decoration: BoxDecoration(
-                            color: isDark ? const Color(0xFF1E293B) : const Color(0xFFF1F5F9),
-                            borderRadius: BorderRadius.circular(10),
-                            border: Border.all(
-                              color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0),
-                            ),
-                          ),
-                          child: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              _modePill(
-                                label: 'Notices & Circulars',
-                                isSelected: !_isMessageQueueMode,
-                                isDark: isDark,
-                                onTap: () => setState(() => _isMessageQueueMode = false),
-                              ),
-                              const SizedBox(width: 4),
-                              _modePill(
-                                label: 'Message Queue',
-                                isSelected: _isMessageQueueMode,
-                                isDark: isDark,
-                                onTap: () => setState(() => _isMessageQueueMode = true),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ),
-                      const SizedBox(height: 14),
-                    ],
+                    // 2. Role-adapted Tabs Bar (with Message Queue left of Archived)
+                    NoticeTabsBar(
+                      userRole: userRole,
+                      isMessageQueueActive: _isMessageQueueMode,
+                      onTabSelected: _syncRouteAndSidebar,
+                      onOpenMessageQueue: canViewMessageQueue
+                          ? () => _syncRouteAndSidebar('message_queue')
+                          : null,
+                      onSelectNoticeTab: () {},
+                    ),
+                    const SizedBox(height: 14),
 
                     if (_isMessageQueueMode) ...[
                       MessageQueueScreen(userRole: userRole),
                     ] else ...[
-                    // 2. Role-adapted Tabs Bar (with Message Queue left of Archived)
-                    NoticeTabsBar(
-                      userRole: userRole,
-                      onOpenMessageQueue: canViewMessageQueue
-                          ? () => setState(() => _isMessageQueueMode = true)
-                          : null,
-                    ),
-                    const SizedBox(height: 14),
 
                     // 3. Search & Filter Bar
                     NoticeFilterBar(
@@ -281,36 +286,6 @@ class _UniversalNoticesScreenState extends ConsumerState<UniversalNoticesScreen>
               ),
             );
           },
-        ),
-      ),
-    );
-  }
-
-  Widget _modePill({
-    required String label,
-    required bool isSelected,
-    required bool isDark,
-    required VoidCallback onTap,
-  }) {
-    return InkWell(
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(8),
-      child: AnimatedContainer(
-        duration: const Duration(milliseconds: 180),
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-        decoration: BoxDecoration(
-          color: isSelected ? const Color(0xFF4F46E5) : Colors.transparent,
-          borderRadius: BorderRadius.circular(8),
-        ),
-        child: Text(
-          label,
-          style: TextStyle(
-            fontSize: 13,
-            fontWeight: isSelected ? FontWeight.w700 : FontWeight.w600,
-            color: isSelected
-                ? Colors.white
-                : (isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B)),
-          ),
         ),
       ),
     );
