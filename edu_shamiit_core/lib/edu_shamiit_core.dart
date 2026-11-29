@@ -89,6 +89,10 @@ export 'screens/notices/universal_notices_screen.dart';
 export 'screens/notices/models/notice_models.dart';
 export 'screens/notices/providers/notice_provider.dart';
 export 'screens/notices/services/notice_api_service.dart';
+export 'screens/notices/message_queue/message_queue_screen.dart';
+export 'screens/notices/message_queue/models/message_queue_models.dart';
+export 'screens/notices/message_queue/providers/message_queue_provider.dart';
+export 'screens/notices/message_queue/services/message_queue_api_service.dart';
 
 // Shared Lookup Management Module
 export 'screens/lookups/lookup_management_screen.dart';

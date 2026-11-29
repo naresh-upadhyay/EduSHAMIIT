@@ -141,6 +141,19 @@ class PlatformBridge {
     }
   }
 
+  static Future<bool> setSimPhoneNumber(int subscriptionId, String? phoneNumber) async {
+    if (!isAndroid) return true;
+    try {
+      return await _channel.invokeMethod<bool>('setSimPhoneNumber', {
+            'subscription_id': subscriptionId,
+            'phone_number': phoneNumber,
+          }) ??
+          false;
+    } catch (_) {
+      return false;
+    }
+  }
+
   static Future<Map<String, dynamic>> getLocalSettings() async {
     if (!isAndroid) return {};
     try {

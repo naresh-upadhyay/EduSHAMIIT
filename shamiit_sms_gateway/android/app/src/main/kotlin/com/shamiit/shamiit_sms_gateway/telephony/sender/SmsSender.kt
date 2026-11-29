@@ -70,16 +70,20 @@ class SmsSender(private val context: Context) {
         requestDeliveryReport: Boolean = true,
         applicationSource: String = "SMS Gateway App",
         referenceId: String? = null,
-        priority: String = "NORMAL"
+        priority: String = "NORMAL",
+        explicitSenderNumber: String? = null,
+        explicitSimSlot: Int? = null
     ): SendSmsResult {
         val nowIso = utcNowIso()
 
         if (!hasSendPermission()) {
+            val err = "SEND_SMS runtime permission is not granted."
+            enqueueFailureEvent(messageUuid, err, explicitSimSlot, explicitSubscriptionId, applicationSource, nowIso)
             return SendSmsResult(
                 success = false,
                 messageUuid = messageUuid,
                 status = "FAILED",
-                error = "SEND_SMS runtime permission is not granted."
+                error = err
             )
         }
 
@@ -100,30 +104,36 @@ class SmsSender(private val context: Context) {
         val normalizedRecipient = try {
             SmsValidator.normalizePhoneNumber(rawRecipient)
         } catch (e: IllegalArgumentException) {
+            val err = e.message ?: "Invalid recipient number"
+            enqueueFailureEvent(messageUuid, err, explicitSimSlot, explicitSubscriptionId, applicationSource, nowIso)
             return SendSmsResult(
                 success = false,
                 messageUuid = messageUuid,
                 status = "FAILED",
-                error = e.message
+                error = err
             )
         }
 
         if (messageBody.isBlank()) {
+            val err = "Message body cannot be empty."
+            enqueueFailureEvent(messageUuid, err, explicitSimSlot, explicitSubscriptionId, applicationSource, nowIso)
             return SendSmsResult(
                 success = false,
                 messageUuid = messageUuid,
                 status = "FAILED",
-                error = "Message body cannot be empty."
+                error = err
             )
         }
 
         val settings = dbHelper.getSettings()
         if (((settings["emergency_disabled"] as? Number)?.toInt() ?: 0) == 1) {
+            val err = "Emergency gateway disable is active."
+            enqueueFailureEvent(messageUuid, err, explicitSimSlot, explicitSubscriptionId, applicationSource, nowIso)
             return SendSmsResult(
                 success = false,
                 messageUuid = messageUuid,
                 status = "FAILED",
-                error = "Emergency gateway disable is active."
+                error = err
             )
         }
 
@@ -141,7 +151,9 @@ class SmsSender(private val context: Context) {
             preferredSubscriptionId = prefSub,
             secondarySubscriptionId = secSub,
             autoFallbackEnabled = autoFallback,
-            switchWhenUnavailable = switchUnavail
+            switchWhenUnavailable = switchUnavail,
+            explicitSenderNumber = explicitSenderNumber,
+            explicitSimSlot = explicitSimSlot
         )
 
         val chosenSim = resolution.selectedSim
@@ -293,6 +305,14 @@ class SmsSender(private val context: Context) {
                 failureReason = reason,
                 syncStatus = "PENDING"
             )
+            enqueueFailureEvent(
+                messageUuid = messageUuid,
+                reason = reason,
+                simSlot = chosenSim.simSlotIndex,
+                subscriptionId = chosenSim.subscriptionId,
+                applicationSource = applicationSource,
+                nowIso = nowIso
+            )
             SendSmsResult(
                 success = false,
                 messageUuid = messageUuid,
@@ -302,6 +322,46 @@ class SmsSender(private val context: Context) {
                 carrierName = chosenSim.carrierName,
                 error = reason
             )
+        }
+    }
+
+    private fun enqueueFailureEvent(
+        messageUuid: String,
+        reason: String,
+        simSlot: Int?,
+        subscriptionId: Int?,
+        applicationSource: String,
+        nowIso: String
+    ) {
+        try {
+            val evtId = "evt-fail-${UUID.randomUUID().toString().replace("-", "")}"
+            val evtPayload = gson.toJson(
+                mapOf(
+                    "event_uuid" to evtId,
+                    "message_uuid" to messageUuid,
+                    "event_type" to "SMS_FAILED",
+                    "title" to "SMS Failed",
+                    "description" to reason,
+                    "failure_reason" to reason,
+                    "sim_slot" to simSlot,
+                    "subscription_id" to subscriptionId,
+                    "event_timestamp" to nowIso
+                )
+            )
+            dbHelper.insertEvent(
+                eventUuid = evtId,
+                messageUuid = messageUuid,
+                eventType = "SMS_FAILED",
+                title = "SMS Failed",
+                description = reason,
+                simSlot = simSlot,
+                subscriptionId = subscriptionId,
+                applicationSource = applicationSource,
+                payloadJson = evtPayload,
+                eventTimestamp = nowIso
+            )
+            dbHelper.enqueuePendingUpload("up-$evtId", "EVENT", messageUuid, evtPayload)
+        } catch (_: Exception) {
         }
     }
 
@@ -341,6 +401,7 @@ class SmsSender(private val context: Context) {
             put("sync_status", "PENDING")
         }
         dbHelper.upsertMessage(cv)
+        enqueueFailureEvent(messageUuid, reason, null, null, applicationSource, nowIso)
     }
 
     private fun utcNowIso(): String =

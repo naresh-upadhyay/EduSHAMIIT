@@ -2,6 +2,7 @@ import 'package:edu_shamiit_core/widgets/dropdowns/dropdowns.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../providers/staff_salary_provider.dart';
+import '../../shared/notification_channel_selector.dart';
 
 class AutomatedPayrollDialog extends ConsumerStatefulWidget {
   const AutomatedPayrollDialog({super.key});
@@ -12,6 +13,7 @@ class AutomatedPayrollDialog extends ConsumerStatefulWidget {
 
 class _AutomatedPayrollDialogState extends ConsumerState<AutomatedPayrollDialog> {
   bool _sendEmail = true;
+  Set<String> _notifyChannels = {'EMAIL', 'SMS'};
   String _paymentMode = 'Direct Bank Transfer (NEFT/RTGS)';
   bool _executing = false;
   Map<String, dynamic>? _lastResult;
@@ -202,15 +204,14 @@ class _AutomatedPayrollDialogState extends ConsumerState<AutomatedPayrollDialog>
                 ),
                 const SizedBox(height: 14),
 
-                // Email Notification Switch
-                SwitchListTile(
-                  contentPadding: EdgeInsets.zero,
-                  title: const Text('Send Email Salary Advice', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
-                  subtitle: const Text('Automatically dispatches detailed payslip statements to staff email addresses', style: TextStyle(fontSize: 11)),
-                  value: _sendEmail,
-                  activeThumbColor: const Color(0xFF16A34A),
-                  activeTrackColor: const Color(0xFF16A34A).withValues(alpha: 0.5),
-                  onChanged: (val) => setState(() => _sendEmail = val),
+                // Message Queue Notification Channels (Email, SMS, WhatsApp, In-App)
+                NotificationChannelSelector(
+                  enabled: _sendEmail,
+                  onEnabledChanged: (val) => setState(() => _sendEmail = val),
+                  selectedChannels: _notifyChannels,
+                  onChannelsChanged: (s) => setState(() => _notifyChannels = s),
+                  title: 'Send Salary Advice via Message Queue',
+                  subtitle: 'Automatically dispatches payslip & salary notifications using System Config sender settings',
                 ),
                 const SizedBox(height: 12),
 
@@ -261,7 +262,10 @@ class _AutomatedPayrollDialogState extends ConsumerState<AutomatedPayrollDialog>
                           ? null
                           : () async {
                               setState(() => _executing = true);
-                              final res = await notifier.runAutomatedPayroll(sendEmail: _sendEmail);
+                              final res = await notifier.runAutomatedPayroll(
+                                sendEmail: _sendEmail && _notifyChannels.isNotEmpty,
+                                notifyChannels: _notifyChannels.toList(),
+                              );
                               if (mounted) {
                                 setState(() {
                                   _executing = false;

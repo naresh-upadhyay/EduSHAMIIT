@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../providers/role_provider.dart';
 import '../../providers/student_fee_provider.dart';
+import '../shared/notification_channel_selector.dart';
 import 'dialogs/generate_student_invoice_dialog.dart';
 import 'dialogs/bulk_and_scheduled_invoice_dialog.dart';
 import 'dialogs/collect_student_payment_dialog.dart';
@@ -165,10 +166,20 @@ class StudentFeeFilterBar extends ConsumerWidget {
                   icon: const Icon(Icons.notifications_active_outlined, size: 16),
                   label: const Text('Send Reminders', style: TextStyle(fontSize: 12)),
                   onPressed: () async {
-                    final ok = await notifier.executeBulkAction('send_reminder');
-                    if (ok && context.mounted) {
+                    final picked = await showNotificationChannelPickerDialog(
+                      context,
+                      title: 'Queue Bulk Fee Reminders',
+                      subtitle: 'Dispatch fee reminders to selected students & parents through Announcements > Message Queue.',
+                    );
+                    if (picked == null) return;
+                    final ok = await notifier.executeBulkAction(
+                      'send_reminder',
+                      notifyChannels: picked.channels,
+                      customMessage: picked.customMessage,
+                    );
+                    if (context.mounted && ok) {
                       ScaffoldMessenger.of(context).showSnackBar(
-                        const SnackBar(content: Text('Payment reminders queued!'), backgroundColor: Color(0xFF16A34A)),
+                        SnackBar(content: Text('Payment reminders queued via ${picked.channels.join(", ")}!'), backgroundColor: const Color(0xFF16A34A)),
                       );
                     }
                   },

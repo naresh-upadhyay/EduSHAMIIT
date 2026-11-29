@@ -115,6 +115,40 @@ class _SimConfigScreenState extends State<SimConfigScreen> {
     }
   }
 
+  Future<void> _editSimPhoneNumber(SimInfo sim) async {
+    final ctrl = TextEditingController(text: sim.phoneNumber ?? '');
+    final updated = await showDialog<String>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text('Set Mobile Number (${sim.slotLabel})'),
+        content: TextField(
+          controller: ctrl,
+          keyboardType: TextInputType.phone,
+          decoration: const InputDecoration(
+            labelText: 'SIM Mobile Number',
+            hintText: '+919119394591 or 9119394591',
+            border: OutlineInputBorder(),
+          ),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
+          ElevatedButton(
+            onPressed: () => Navigator.pop(ctx, ctrl.text.trim()),
+            child: const Text('Apply'),
+          ),
+        ],
+      ),
+    );
+    if (updated == null) return;
+    await PlatformBridge.setSimPhoneNumber(sim.subscriptionId, updated);
+    if (mounted) {
+      setState(() {
+        sim.phoneNumber = updated.isEmpty ? null : updated;
+      });
+    }
+    await _saveConfiguration();
+  }
+
   void _showHelpDialog() {
     showDialog(
       context: context,
@@ -512,7 +546,23 @@ class _SimConfigScreenState extends State<SimConfigScreen> {
                                       children: [
                                         Expanded(child: _DetailCell('Carrier', selectedSim.carrierName)),
                                         const SizedBox(width: 10),
-                                        Expanded(child: _DetailCell('Phone Number', selectedSim.phoneNumber ?? 'Not Available')),
+                                        Expanded(
+                                          child: InkWell(
+                                            onTap: () => _editSimPhoneNumber(selectedSim),
+                                            borderRadius: BorderRadius.circular(8),
+                                            child: Row(
+                                              children: [
+                                                Expanded(
+                                                  child: _DetailCell(
+                                                    'Phone Number',
+                                                    selectedSim.phoneNumber ?? 'Tap to set number',
+                                                  ),
+                                                ),
+                                                const Icon(Icons.edit_outlined, size: 16, color: AppColors.primaryBlue),
+                                              ],
+                                            ),
+                                          ),
+                                        ),
                                       ],
                                     ),
                                     const Divider(height: 18),

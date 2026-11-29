@@ -6,7 +6,7 @@ import json
 import time
 import asyncio
 
-from app.api import auth, student, teacher, shared, chat, voice, image, iot, rag, payments, students_admin, teachers_admin, documents, calls, live_classes, whiteboards, broadcasts, superadmin, audit_logs, tickets, announcements, system_config, insights, contact, alerts, transport, gis, calendar, notices, lookups, classes, attendance, library, recruitment, onboarding, hr_documents, hr_training, hr_overview, hostel, visitors, payments_management, inventory, exams, exam_review, campus, space_booking, maintenance, safety_compliance, device_management, work_management, payment_bridge, departments, sms_gateway, leaderboard_xp, leaderboard_xp_modules, results_assessment, results_assessment_ops, reports_templates, bulk_onboarding
+from app.api import auth, student, teacher, shared, chat, voice, image, iot, rag, payments, students_admin, teachers_admin, documents, calls, live_classes, whiteboards, broadcasts, superadmin, audit_logs, tickets, announcements, system_config, insights, contact, alerts, transport, gis, calendar, notices, lookups, classes, attendance, library, recruitment, onboarding, hr_documents, hr_training, hr_overview, hostel, visitors, payments_management, inventory, exams, exam_review, campus, space_booking, maintenance, safety_compliance, device_management, work_management, payment_bridge, departments, sms_gateway, leaderboard_xp, leaderboard_xp_modules, results_assessment, results_assessment_ops, reports_templates, bulk_onboarding, message_queue
 
 
 @asynccontextmanager
@@ -36,6 +36,14 @@ async def lifespan(app: FastAPI):
         asyncio.create_task(start_exam_cleanup_scheduler(30))
     except Exception as e:
         print(f"[MinIO] Bucket initialization/cleanup/scheduler failed: {e}")
+
+    # Start Enterprise Message Queue Scheduler & Dispatch Workers
+    try:
+        from app.services.message_queue_worker import start_message_queue_workers
+        await start_message_queue_workers()
+        print("[MessageQueue] Workers and recurring scheduler started inside lifespan.", flush=True)
+    except Exception as e:
+        print(f"[MessageQueue] Startup failed: {e}", flush=True)
     yield
     print("EduSHAMIIT API shutting down...")
 
@@ -434,6 +442,8 @@ app.include_router(superadmin.vault_router, prefix="/api/admin", tags=["Vault Ad
 app.include_router(audit_logs.router, prefix="/api/admin", tags=["Audit Logs"])
 app.include_router(tickets.router, prefix="/api/admin", tags=["Tickets"])
 app.include_router(announcements.router, prefix="/api/admin/announcements", tags=["Announcements"])
+app.include_router(message_queue.router, prefix="/api/announcements/message-queue", tags=["Message Queue"])
+app.include_router(message_queue.router, prefix="/api/v1/announcements/message-queue", tags=["Message Queue v1"])
 app.include_router(alerts.router, prefix="/api/admin/system-alerts", tags=["System Alerts"])
 app.include_router(system_config.router, prefix="/api/admin/system-config", tags=["System Configuration"])
 app.include_router(insights.router, prefix="/api/admin/insights", tags=["AI Smart Insights"])
@@ -640,5 +650,11 @@ async def start_automated_archiving_loop():
             await asyncio.sleep(120)
 
     asyncio.create_task(fee_invoices_scheduling_cron_scheduler())
+
+    try:
+        from app.services.message_queue_worker import start_message_queue_workers
+        await start_message_queue_workers()
+    except Exception as e:
+        print(f"[Message Queue] Startup failed: {e}", flush=True)
 
 

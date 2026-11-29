@@ -104,10 +104,28 @@ class _AdminSystemConfigScreenState
   final _resetPasswordIllustrationController = TextEditingController();
   final _otpVerificationIllustrationController = TextEditingController();
 
-  // SMTP Settings
+  // SMTP & Communication Sender Settings
   final _smtpHostController = TextEditingController();
   final _smtpPortController = TextEditingController();
+  final _smtpUserController = TextEditingController();
+  final _smtpPasswordController = TextEditingController();
+  final _senderEmailController = TextEditingController();
+  final _senderNameController = TextEditingController();
+  final _replyToEmailController = TextEditingController();
   final _twilioSenderController = TextEditingController();
+  final _smsSenderNumberController = TextEditingController();
+
+  String _emailProvider = "GMAIL_SMTP";
+  String _smtpEncryption = "STARTTLS";
+  String _smsProvider = "SHAMIIT_SMS_GATEWAY";
+  bool _hasSmtpPassword = false;
+  bool _verifyingSim = false;
+  bool _testingSmtp = false;
+  Map<String, dynamic>? _simVerificationResult;
+  List<Map<String, dynamic>> _gatewaySims = [];
+  List<Map<String, dynamic>> _emailProviders = [];
+  List<Map<String, dynamic>> _smsProviders = [];
+  List<Map<String, dynamic>> _smtpEncryptions = [];
 
   // Footer Settings
   final _footerDescController = TextEditingController();
@@ -156,6 +174,8 @@ class _AdminSystemConfigScreenState
     super.initState();
     _activeTab = widget.initialTab.clamp(0, 11);
     _fetchSchools();
+    _fetchCommunicationLookups();
+    _fetchGatewaySims();
     _fetchConfig();
     _fetchStats();
   }
@@ -189,7 +209,13 @@ class _AdminSystemConfigScreenState
     _liveChatInfoController.dispose();
     _smtpHostController.dispose();
     _smtpPortController.dispose();
+    _smtpUserController.dispose();
+    _smtpPasswordController.dispose();
+    _senderEmailController.dispose();
+    _senderNameController.dispose();
+    _replyToEmailController.dispose();
     _twilioSenderController.dispose();
+    _smsSenderNumberController.dispose();
     _loginTitleController.dispose();
     _loginSubtitleController.dispose();
     _loginDescController.dispose();
@@ -608,16 +634,34 @@ class _AdminSystemConfigScreenState
           _advancedSettings =
               Map<String, dynamic>.from(data['advanced_settings'] ?? {});
 
-          // Load SMTP values to controllers
+          // Load SMTP & SMS Sender values to controllers
+          _emailProvider = _emailSmsSettings['email_provider']?.toString() ?? 'GMAIL_SMTP';
           _smtpHostController.text =
-              _emailSmsSettings['smtp_host'] ?? 'smtp.shamiit-infra.com';
+              _emailSmsSettings['smtp_host'] ?? 'smtp.gmail.com';
           _smtpPortController.text =
               (_emailSmsSettings['smtp_port'] ?? 587).toString();
+          _smtpEncryption = _emailSmsSettings['smtp_encryption']?.toString() ?? 'STARTTLS';
+          _smtpUserController.text =
+              _emailSmsSettings['smtp_user']?.toString() ?? '';
+          _hasSmtpPassword = _emailSmsSettings['has_smtp_password'] == true;
+          _smtpPasswordController.text = '';
+          _senderEmailController.text =
+              _emailSmsSettings['sender_email']?.toString() ?? '';
+          _senderNameController.text =
+              _emailSmsSettings['sender_name']?.toString() ?? 'EduSHAMIIT';
+          _replyToEmailController.text =
+              _emailSmsSettings['reply_to_email']?.toString() ?? '';
+          _smsProvider = _emailSmsSettings['sms_provider']?.toString() ?? 'SHAMIIT_SMS_GATEWAY';
           _twilioSenderController.text =
               _emailSmsSettings['twilio_sender'] ?? '+1-888-SHAMIIT';
+          _smsSenderNumberController.text =
+              _emailSmsSettings['sms_sender_number']?.toString() ?? '';
 
           _isLoading = false;
         });
+        if (_smsSenderNumberController.text.trim().isNotEmpty) {
+          _verifyGatewaySim(_smsSenderNumberController.text.trim(), silent: true);
+        }
       }
     } catch (e) {
       if (mounted) {
@@ -650,11 +694,26 @@ class _AdminSystemConfigScreenState
   Future<void> _saveConfig() async {
     setState(() => _isSaving = true);
 
-    // Sync SMTP values from controllers
+    // Sync SMTP & SMS Sender values from controllers
+    _emailSmsSettings['email_provider'] = _emailProvider;
     _emailSmsSettings['smtp_host'] = _smtpHostController.text.trim();
     _emailSmsSettings['smtp_port'] =
         int.tryParse(_smtpPortController.text) ?? 587;
+    _emailSmsSettings['smtp_encryption'] = _smtpEncryption;
+    _emailSmsSettings['smtp_user'] = _smtpUserController.text.trim();
+    if (_smtpPasswordController.text.trim().isNotEmpty) {
+      _emailSmsSettings['smtp_password'] = _smtpPasswordController.text.trim();
+    }
+    _emailSmsSettings['sender_email'] = _senderEmailController.text.trim();
+    _emailSmsSettings['sender_name'] = _senderNameController.text.trim();
+    _emailSmsSettings['reply_to_email'] = _replyToEmailController.text.trim();
+    _emailSmsSettings['sms_provider'] = _smsProvider;
     _emailSmsSettings['twilio_sender'] = _twilioSenderController.text.trim();
+    _emailSmsSettings['sms_sender_number'] = _smsSenderNumberController.text.trim();
+    if (_simVerificationResult != null && _simVerificationResult!['matched'] == true) {
+      _emailSmsSettings['sms_gateway_device_id'] = _simVerificationResult!['device_id'];
+      _emailSmsSettings['sms_gateway_subscription_id'] = _simVerificationResult!['subscription_id'];
+    }
 
     // Sync Login settings to appearance_settings map
     _appearanceSettings['login_title'] = _loginTitleController.text.trim();
@@ -2530,23 +2589,491 @@ class _AdminSystemConfigScreenState
     );
   }
 
-  Widget _buildEmailSMSTab(bool isDark) {
-    return _buildConfigCard(
-      isDark,
-      title: "Email & SMS Settings",
-      subtitle:
-          "Configure notification dispatch templates and providers API credentials.",
-      child: Column(
-        children: [
-          _buildInputField("SMTP Gateway Endpoint", _smtpHostController, isDark,
-              "smtp.shamiit-infra.com"),
-          const SizedBox(height: 16),
-          _buildInputField("SMTP Port", _smtpPortController, isDark, "587"),
-          const SizedBox(height: 16),
-          _buildInputField("Twilio SMS Route Sender", _twilioSenderController,
-              isDark, "+1-888-SHAMIIT"),
+  Future<void> _fetchCommunicationLookups() async {
+    try {
+      String url = '/admin/system-config/communication-lookups';
+      if (_selectedSchoolId != "All Institutions") {
+        url += '?school_id=$_selectedSchoolId';
+      }
+      final res = await ApiService().get(url, useCache: false);
+      if (res['success'] == true && res['data'] is Map && mounted) {
+        final d = Map<String, dynamic>.from(res['data']);
+        setState(() {
+          _emailProviders = List<Map<String, dynamic>>.from(d['COMM_EMAIL_PROVIDER'] ?? []);
+          _smsProviders = List<Map<String, dynamic>>.from(d['COMM_SMS_PROVIDER'] ?? []);
+          _smtpEncryptions = List<Map<String, dynamic>>.from(d['COMM_SMTP_ENCRYPTION'] ?? []);
+        });
+      }
+    } catch (_) {}
+  }
+
+  Future<void> _fetchGatewaySims() async {
+    try {
+      String url = '/admin/system-config/sms-gateway/sims';
+      if (_selectedSchoolId != "All Institutions") {
+        url += '?school_id=$_selectedSchoolId';
+      }
+      final res = await ApiService().get(url, useCache: false);
+      if (res['success'] == true && mounted) {
+        setState(() {
+          _gatewaySims = List<Map<String, dynamic>>.from(res['sims'] ?? []);
+        });
+      }
+    } catch (_) {}
+  }
+
+  Future<void> _verifyGatewaySim(String phoneNumber, {bool silent = false}) async {
+    if (phoneNumber.trim().isEmpty) return;
+    if (!silent) setState(() => _verifyingSim = true);
+    try {
+      final res = await ApiService().post('/admin/system-config/sms-gateway/verify-sim', {
+        'phone_number': phoneNumber.trim(),
+        if (_selectedSchoolId != "All Institutions") 'school_id': _selectedSchoolId,
+      });
+      if (mounted) {
+        setState(() {
+          _simVerificationResult = res;
+          _verifyingSim = false;
+        });
+      }
+    } catch (e) {
+      if (mounted) {
+        setState(() => _verifyingSim = false);
+        if (!silent) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(content: Text('SIM check failed: $e')),
+          );
+        }
+      }
+    }
+  }
+
+  Future<void> _testSmtpConnection({bool sendEmail = false}) async {
+    String? testRecipient;
+    if (sendEmail) {
+      final ctrl = TextEditingController(text: _senderEmailController.text.trim());
+      testRecipient = await showDialog<String>(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          title: const Text('Send Test Email'),
+          content: TextField(
+            controller: ctrl,
+            decoration: const InputDecoration(labelText: 'Recipient Email', border: OutlineInputBorder()),
+          ),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
+            ElevatedButton(onPressed: () => Navigator.pop(ctx, ctrl.text.trim()), child: const Text('Send')),
+          ],
+        ),
+      );
+      if (testRecipient == null || testRecipient.isEmpty) return;
+    }
+
+    setState(() => _testingSmtp = true);
+    try {
+      final res = await ApiService().post('/admin/system-config/email/test', {
+        if (_selectedSchoolId != "All Institutions") 'school_id': _selectedSchoolId,
+        'smtp_host': _smtpHostController.text.trim(),
+        'smtp_port': int.tryParse(_smtpPortController.text.trim()) ?? 587,
+        'smtp_encryption': _smtpEncryption,
+        'smtp_user': _smtpUserController.text.trim(),
+        if (_smtpPasswordController.text.trim().isNotEmpty)
+          'smtp_password': _smtpPasswordController.text.trim(),
+        'sender_email': _senderEmailController.text.trim(),
+        'sender_name': _senderNameController.text.trim(),
+        if (testRecipient != null) 'recipient_email': testRecipient,
+        'send_test_email': sendEmail,
+      });
+      if (mounted) {
+        setState(() => _testingSmtp = false);
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(res['message']?.toString() ?? 'SMTP test succeeded!'),
+            backgroundColor: const Color(0xFF10B981),
+          ),
+        );
+      }
+    } catch (e) {
+      if (mounted) {
+        setState(() => _testingSmtp = false);
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('SMTP test failed: $e'), backgroundColor: const Color(0xFFEF4444)),
+        );
+      }
+    }
+  }
+
+  Future<void> _sendTestGatewaySms() async {
+    final sender = _smsSenderNumberController.text.trim();
+    if (sender.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Enter a sender mobile number first.')),
+      );
+      return;
+    }
+    final recCtrl = TextEditingController(text: '9548450539');
+    final bodyCtrl = TextEditingController(text: 'Test SMS from EduSHAMIIT System Config via SHAMIIT SMS Gateway.');
+    final send = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Send Test SMS via Message Queue'),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            TextField(
+              controller: recCtrl,
+              decoration: const InputDecoration(labelText: 'Receiver Mobile Number', border: OutlineInputBorder()),
+            ),
+            const SizedBox(height: 12),
+            TextField(
+              controller: bodyCtrl,
+              maxLines: 3,
+              decoration: const InputDecoration(labelText: 'Message Body', border: OutlineInputBorder()),
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
+          ElevatedButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Queue Test SMS')),
         ],
       ),
+    );
+    if (send != true) return;
+    try {
+      final res = await ApiService().post('/admin/system-config/sms/test', {
+        if (_selectedSchoolId != "All Institutions") 'school_id': _selectedSchoolId,
+        'sender_number': sender,
+        'recipient_number': recCtrl.text.trim(),
+        'message_body': bodyCtrl.text.trim(),
+      });
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('Test SMS queued (${res['queued_count'] ?? 1} item). Check Announcements > Message Queue!'),
+            backgroundColor: const Color(0xFF10B981),
+          ),
+        );
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Test SMS failed: $e'), backgroundColor: const Color(0xFFEF4444)),
+        );
+      }
+    }
+  }
+
+  Widget _buildEmailSMSTab(bool isDark) {
+    final simMatched = _simVerificationResult?['matched'] == true;
+    final simConnected = _simVerificationResult?['connected'] == true;
+
+    return Column(
+      children: [
+        _buildConfigCard(
+          isDark,
+          title: "Mail / SMTP Sender Configuration",
+          subtitle:
+              "Configure institutional SMTP relay, sender identity, and authentication credentials.",
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  Expanded(
+                    child: _buildLookupDropdownField(
+                      "Email Provider",
+                      _emailProvider,
+                      _emailProviders,
+                      (val) {
+                        if (val != null) setState(() => _emailProvider = val);
+                      },
+                      isDark,
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: _buildLookupDropdownField(
+                      "SMTP Encryption",
+                      _smtpEncryption,
+                      _smtpEncryptions,
+                      (val) {
+                        if (val != null) setState(() => _smtpEncryption = val);
+                      },
+                      isDark,
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 16),
+              Row(
+                children: [
+                  Expanded(
+                    flex: 3,
+                    child: _buildInputField("SMTP Gateway Endpoint", _smtpHostController, isDark, "smtp.gmail.com"),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    flex: 1,
+                    child: _buildInputField("SMTP Port", _smtpPortController, isDark, "587"),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 16),
+              Row(
+                children: [
+                  Expanded(
+                    child: _buildInputField("SMTP Username", _smtpUserController, isDark, "noreply@school.edu"),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          _hasSmtpPassword ? "SMTP Password (Stored — enter to replace)" : "SMTP Password / App Password",
+                          style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: isDark ? Colors.white70 : const Color(0xFF334155)),
+                        ),
+                        const SizedBox(height: 6),
+                        TextField(
+                          controller: _smtpPasswordController,
+                          obscureText: true,
+                          style: TextStyle(fontSize: 12, color: isDark ? Colors.white : const Color(0xFF0F172A)),
+                          decoration: InputDecoration(
+                            hintText: _hasSmtpPassword ? "•••••••• (unchanged)" : "Enter SMTP app password",
+                            filled: true,
+                            fillColor: isDark ? const Color(0xFF0F172A) : const Color(0xFFF8FAFC),
+                            border: OutlineInputBorder(borderRadius: BorderRadius.circular(8)),
+                            contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                            isDense: true,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 16),
+              Row(
+                children: [
+                  Expanded(
+                    child: _buildInputField("Sender Email (From)", _senderEmailController, isDark, "noreply@edushamiit.com"),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: _buildInputField("Sender Display Name", _senderNameController, isDark, "EduSHAMIIT ERP"),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 16),
+              _buildInputField("Reply-To Email (Optional)", _replyToEmailController, isDark, "accounts@edushamiit.com"),
+              const SizedBox(height: 16),
+              Wrap(
+                spacing: 10,
+                runSpacing: 8,
+                children: [
+                  OutlinedButton.icon(
+                    onPressed: _testingSmtp ? null : () => _testSmtpConnection(sendEmail: false),
+                    icon: const Icon(Icons.verified_outlined, size: 16),
+                    label: Text(_testingSmtp ? 'Testing...' : 'Test SMTP Connection'),
+                  ),
+                  ElevatedButton.icon(
+                    onPressed: _testingSmtp ? null : () => _testSmtpConnection(sendEmail: true),
+                    icon: const Icon(Icons.mark_email_read_outlined, size: 16),
+                    label: const Text('Send Test Email'),
+                    style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF4F46E5), foregroundColor: Colors.white),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 20),
+        _buildConfigCard(
+          isDark,
+          title: "SMS Sender & SHAMIIT SMS Gateway Integration",
+          subtitle:
+              "Select or configure your outbound SMS mobile number and verify its connected SIM in shamiit_sms_gateway.",
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              _buildLookupDropdownField(
+                "SMS Gateway Provider",
+                _smsProvider,
+                _smsProviders,
+                (val) {
+                  if (val != null) setState(() => _smsProvider = val);
+                },
+                isDark,
+              ),
+              const SizedBox(height: 16),
+              if (_smsProvider == 'SHAMIIT_SMS_GATEWAY') ...[
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.end,
+                  children: [
+                    Expanded(
+                      child: _buildInputField(
+                        "Sender Mobile Number (SIM Number)",
+                        _smsSenderNumberController,
+                        isDark,
+                        "9119394591 or +919119394591",
+                      ),
+                    ),
+                    const SizedBox(width: 10),
+                    ElevatedButton.icon(
+                      onPressed: _verifyingSim ? null : () => _verifyGatewaySim(_smsSenderNumberController.text),
+                      icon: const Icon(Icons.sim_card_outlined, size: 16),
+                      label: Text(_verifyingSim ? 'Checking...' : 'Verify SIM'),
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: const Color(0xFF4F46E5),
+                        foregroundColor: Colors.white,
+                        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    IconButton(
+                      tooltip: 'Refresh Connected SIMs',
+                      onPressed: _fetchGatewaySims,
+                      icon: const Icon(Icons.refresh_rounded),
+                    ),
+                  ],
+                ),
+                if (_gatewaySims.isNotEmpty) ...[
+                  const SizedBox(height: 12),
+                  const Text("Registered SIMs in shamiit_sms_gateway:", style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700)),
+                  const SizedBox(height: 6),
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 6,
+                    children: _gatewaySims.map((s) {
+                      final numStr = (s['phone_number'] ?? '').toString();
+                      final label = '${s['device_name'] ?? s['device_id']} • SIM ${(s['sim_slot_index'] as int? ?? 0) + 1} (${s['carrier_name'] ?? 'SIM'}) ${numStr.isNotEmpty ? "• $numStr" : ""}';
+                      return ActionChip(
+                        avatar: Icon(
+                          Icons.circle,
+                          size: 10,
+                          color: (s['is_online'] == true && s['is_active'] == true) ? const Color(0xFF10B981) : const Color(0xFFF59E0B),
+                        ),
+                        label: Text(label, style: const TextStyle(fontSize: 11)),
+                        onPressed: numStr.isNotEmpty
+                            ? () {
+                                setState(() => _smsSenderNumberController.text = numStr);
+                                _verifyGatewaySim(numStr);
+                              }
+                            : null,
+                      );
+                    }).toList(),
+                  ),
+                ],
+                if (_simVerificationResult != null) ...[
+                  const SizedBox(height: 12),
+                  Container(
+                    padding: const EdgeInsets.all(12),
+                    decoration: BoxDecoration(
+                      color: (simConnected
+                              ? const Color(0xFF10B981)
+                              : (simMatched ? const Color(0xFFF59E0B) : const Color(0xFFEF4444)))
+                          .withValues(alpha: 0.12),
+                      borderRadius: BorderRadius.circular(10),
+                      border: Border.all(
+                        color: simConnected
+                            ? const Color(0xFF10B981)
+                            : (simMatched ? const Color(0xFFF59E0B) : const Color(0xFFEF4444)),
+                      ),
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
+                          children: [
+                            Icon(
+                              simConnected ? Icons.check_circle_rounded : Icons.info_outline_rounded,
+                              size: 18,
+                              color: simConnected
+                                  ? const Color(0xFF10B981)
+                                  : (simMatched ? const Color(0xFFF59E0B) : const Color(0xFFEF4444)),
+                            ),
+                            const SizedBox(width: 8),
+                            Expanded(
+                              child: Text(
+                                _simVerificationResult!['message']?.toString() ?? '',
+                                style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700),
+                              ),
+                            ),
+                          ],
+                        ),
+                        if (simMatched) ...[
+                          const SizedBox(height: 6),
+                          Text(
+                            'Device: ${_simVerificationResult!['device_name'] ?? _simVerificationResult!['device_id']} • Online: ${_simVerificationResult!['is_online']} • Mode: ${_simVerificationResult!['usage_mode']} • Signal: ${_simVerificationResult!['signal_label'] ?? 'N/A'}',
+                            style: const TextStyle(fontSize: 11, color: Color(0xFF64748B)),
+                          ),
+                        ],
+                      ],
+                    ),
+                  ),
+                ],
+                const SizedBox(height: 14),
+                OutlinedButton.icon(
+                  onPressed: _sendTestGatewaySms,
+                  icon: const Icon(Icons.sms_outlined, size: 16),
+                  label: const Text('Send Test SMS via Message Queue'),
+                ),
+              ] else ...[
+                _buildInputField("Twilio / External SMS Route Sender", _twilioSenderController, isDark, "+1-888-SHAMIIT"),
+              ],
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildLookupDropdownField(
+    String label,
+    String currentValue,
+    List<Map<String, dynamic>> items,
+    ValueChanged<String?> onChanged,
+    bool isDark,
+  ) {
+    final opts = items.isNotEmpty
+        ? items
+        : [
+            {'code': currentValue, 'label': currentValue},
+          ];
+    final effectiveVal = opts.any((o) => (o['code'] ?? o['value_code']).toString() == currentValue)
+        ? currentValue
+        : (opts.first['code'] ?? opts.first['value_code']).toString();
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          label,
+          style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: isDark ? Colors.white70 : const Color(0xFF334155)),
+        ),
+        const SizedBox(height: 6),
+        Container(
+          height: 40,
+          padding: const EdgeInsets.symmetric(horizontal: 12),
+          decoration: BoxDecoration(
+            color: isDark ? const Color(0xFF0F172A) : const Color(0xFFF8FAFC),
+            borderRadius: BorderRadius.circular(8),
+            border: Border.all(color: isDark ? Colors.white12 : const Color(0xFFE2E8F0)),
+          ),
+          child: DropdownButtonHideUnderline(
+            child: DropdownButton<String>(
+              value: effectiveVal,
+              isExpanded: true,
+              dropdownColor: isDark ? const Color(0xFF1E293B) : Colors.white,
+              items: opts.map<DropdownMenuItem<String>>((o) {
+                final code = (o['code'] ?? o['value_code'] ?? '').toString();
+                final text = (o['label'] ?? o['value_name'] ?? code).toString();
+                return DropdownMenuItem<String>(value: code, child: Text(text, style: const TextStyle(fontSize: 12.5)));
+              }).toList(),
+              onChanged: onChanged,
+            ),
+          ),
+        ),
+      ],
     );
   }
 

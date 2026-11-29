@@ -6,6 +6,7 @@ import 'package:intl/intl.dart';
 import '../../../services/payment_lookup_helper.dart';
 import '../../../services/payment_management_api_service.dart';
 import '../../../providers/staff_salary_provider.dart';
+import '../../shared/notification_channel_selector.dart';
 import 'staff_payslip_dialog.dart';
 
 class ProcessStaffPayoutDialog extends ConsumerStatefulWidget {
@@ -96,6 +97,8 @@ class _ProcessStaffPayoutDialogState extends ConsumerState<ProcessStaffPayoutDia
   String _paymentMode = 'Direct Bank Transfer (NEFT/RTGS)';
   String _payoutStatus = 'Paid';
   bool _submitting = false;
+  bool _sendNotification = true;
+  Set<String> _notifyChannels = {'EMAIL', 'SMS'};
   bool _loadingStaffDetail = false;
   String? _errorMessage;
 
@@ -463,6 +466,17 @@ class _ProcessStaffPayoutDialogState extends ConsumerState<ProcessStaffPayoutDia
 
                       // Authorization & Disbursal Status
                       _buildAuthorizationSection(isDark),
+                      const SizedBox(height: 16),
+
+                      // Message Queue Notification Channels (Email, SMS, WhatsApp, In-App)
+                      NotificationChannelSelector(
+                        enabled: _sendNotification,
+                        onEnabledChanged: (v) => setState(() => _sendNotification = v),
+                        selectedChannels: _notifyChannels,
+                        onChannelsChanged: (s) => setState(() => _notifyChannels = s),
+                        title: 'Notify Staff via Message Queue',
+                        subtitle: 'Queues salary advice & payslip notice via Email / SMS (shamiit_sms_gateway) / WhatsApp',
+                      ),
                     ],
                   ),
                 ),
@@ -1718,6 +1732,8 @@ class _ProcessStaffPayoutDialogState extends ConsumerState<ProcessStaffPayoutDia
       'ifsc_code': _ifscController.text.trim(),
       'pan_number': _panNumberController.text.trim(),
       'update_permanent_structure': _updatePermanentStructure,
+      'send_notification': _sendNotification && _notifyChannels.isNotEmpty,
+      'notify_channels': _notifyChannels.toList(),
     };
 
     final result = await PaymentManagementApiService.instance.processStaffPayout(payload);

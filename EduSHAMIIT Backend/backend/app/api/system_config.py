@@ -1,9 +1,14 @@
 from fastapi import APIRouter, Depends, HTTPException, Query, UploadFile, File
 from typing import Optional, List
 from datetime import datetime
+import asyncio
+import json
+import os
 import shutil
+import smtplib
 try:
     import psycopg2
+    from psycopg2.extras import RealDictCursor
 except ImportError:
     psycopg2 = None
 import httpx
@@ -16,6 +21,46 @@ from app.config import settings
 router = APIRouter()
 
 require_super_admin_or_director = require_any_role("super_admin", "director")
+
+
+async def _exec_cfg_sql(sql: str, params: tuple = (), fetch: bool = True):
+    def _run():
+        conn = psycopg2.connect(settings.DATABASE_URL, connect_timeout=5)
+        try:
+            with conn.cursor(cursor_factory=RealDictCursor) as cur:
+                cur.execute(sql, params)
+                if fetch and cur.description:
+                    rows = cur.fetchall()
+                    conn.commit()
+                    return [dict(r) for r in rows]
+                conn.commit()
+                return []
+        except Exception as e:
+            conn.rollback()
+            raise e
+        finally:
+            conn.close()
+    return await asyncio.to_thread(_run)
+
+
+def _sanitize_email_sms_settings(data: Optional[dict], school_id: Optional[str] = None) -> dict:
+    cfg = dict(data or {})
+    # Never expose raw SMTP password to frontend
+    raw_pwd = cfg.pop("smtp_password", None)
+    cfg["has_smtp_password"] = bool(raw_pwd or cfg.get("has_smtp_password") or settings.SMTP_PASSWORD)
+    if not cfg.get("smtp_host") and settings.SMTP_HOST:
+        cfg["smtp_host"] = settings.SMTP_HOST
+    if not cfg.get("smtp_port") and settings.SMTP_PORT:
+        cfg["smtp_port"] = settings.SMTP_PORT
+    if not cfg.get("smtp_user") and settings.SMTP_USER:
+        cfg["smtp_user"] = settings.SMTP_USER
+    if not cfg.get("sender_email") and (settings.EMAIL_FROM or settings.SMTP_USER):
+        cfg["sender_email"] = settings.EMAIL_FROM or settings.SMTP_USER
+    if not cfg.get("sender_name"):
+        cfg["sender_name"] = os.getenv("SMTP_SENDER_NAME") or "EduSHAMIIT"
+    if not cfg.get("sms_provider"):
+        cfg["sms_provider"] = "SHAMIIT_SMS_GATEWAY"
+    return cfg
 
 # ===========================================================
 # Schemas
@@ -83,17 +128,54 @@ async def get_public_system_config(school_id: Optional[str] = Query(None)):
 async def get_system_config(school_id: Optional[str] = Query(None), user=Depends(require_super_admin_or_director)):
     sb = get_supabase()
     try:
+        data = None
         if school_id and school_id != "All Institutions":
             # Fetch school specific config
             res = await sb.table("system_configurations").select("*").eq("school_id", school_id).maybe_single().aexecute()
             if res.data:
-                return {"success": True, "data": res.data}
+                data = res.data
         
-        # Fallback to global config
-        res = await sb.table("system_configurations").select("*").is_("school_id", "null").maybe_single().aexecute()
-        if not res.data:
+        if not data:
+            # Fallback to global config
+            res = await sb.table("system_configurations").select("*").is_("school_id", "null").maybe_single().aexecute()
+            data = res.data
+
+        if not data:
             raise HTTPException(status_code=404, detail="Global system configuration not found")
-        return {"success": True, "data": res.data}
+
+        # Enrich with non-sensitive channel config status from communication_channel_configs
+        target_sid = None if (not school_id or school_id == "All Institutions") else school_id
+        data["email_sms_settings"] = _sanitize_email_sms_settings(data.get("email_sms_settings"), target_sid)
+        try:
+            ch_rows = await _exec_cfg_sql(
+                """
+                SELECT channel, provider_code, provider_name, is_enabled, is_configured, connection_status,
+                       sender_email, sender_name, reply_to_email, smtp_host, smtp_port, smtp_encryption, smtp_user,
+                       (smtp_password_enc IS NOT NULL AND smtp_password_enc <> '') AS has_smtp_password,
+                       sms_sender_number, sms_gateway_device_id, sms_gateway_subscription_id
+                FROM public.communication_channel_configs
+                WHERE (%s::UUID IS NULL AND school_id IS NULL) OR school_id = %s::UUID
+                """,
+                (target_sid, target_sid),
+            )
+            for c in ch_rows:
+                if c["channel"] == "EMAIL":
+                    es = data["email_sms_settings"]
+                    if c.get("has_smtp_password"):
+                        es["has_smtp_password"] = True
+                    for k in ("provider_code", "smtp_host", "smtp_port", "smtp_encryption", "smtp_user", "sender_email", "sender_name", "reply_to_email"):
+                        if c.get(k) is not None and not es.get(k):
+                            es[k] = c[k]
+                elif c["channel"] == "SMS":
+                    es = data["email_sms_settings"]
+                    if c.get("sms_sender_number") and not es.get("sms_sender_number"):
+                        es["sms_sender_number"] = c["sms_sender_number"]
+                    if c.get("provider_code") and not es.get("sms_provider"):
+                        es["sms_provider"] = c["provider_code"]
+        except Exception:
+            pass
+
+        return {"success": True, "data": data}
     except Exception as e:
         if isinstance(e, HTTPException):
             raise e
@@ -131,8 +213,10 @@ async def save_system_config(payload: SystemConfigSave, user=Depends(require_sup
     
     if payload.security_settings is not None:
         update_data["security_settings"] = payload.security_settings
+    incoming_email_sms = dict(payload.email_sms_settings or {})
+    raw_smtp_password = incoming_email_sms.pop("smtp_password", None)
     if payload.email_sms_settings is not None:
-        update_data["email_sms_settings"] = payload.email_sms_settings
+        update_data["email_sms_settings"] = _sanitize_email_sms_settings(incoming_email_sms)
     if payload.modules_settings is not None:
         update_data["modules_settings"] = payload.modules_settings
     if payload.appearance_settings is not None:
@@ -156,7 +240,7 @@ async def save_system_config(payload: SystemConfigSave, user=Depends(require_sup
             res = await sb.table("system_configurations").update(update_data).eq("id", "c0f1da7a-0000-0000-0000-000000000000").aexecute()
             if not res.data:
                 raise HTTPException(status_code=500, detail="Failed to update global config")
-            return {"success": True, "data": res.data[0]}
+            saved_row = res.data[0]
         else:
             # Upsert school level config
             check_res = await sb.table("system_configurations").select("id").eq("school_id", target_school).maybe_single().aexecute()
@@ -168,7 +252,52 @@ async def save_system_config(payload: SystemConfigSave, user=Depends(require_sup
                 
             if not res.data:
                 raise HTTPException(status_code=500, detail="Failed to save school override config")
-            return {"success": True, "data": res.data[0]}
+            saved_row = res.data[0]
+
+        # Sync Email & SMS Sender settings into communication_channel_configs via Stored Procedure
+        if payload.email_sms_settings is not None:
+            sync_schools = [target_school] if target_school else [None]
+            if not target_school:
+                # Also sync into existing school channel configs that haven't overridden sender
+                sch_rows = await _exec_cfg_sql("SELECT id::TEXT FROM public.schools;")
+                sync_schools.extend([r["id"] for r in sch_rows])
+
+            for sid in sync_schools:
+                email_cfg_payload = {
+                    "channel": "EMAIL",
+                    "provider_code": incoming_email_sms.get("email_provider") or "GMAIL_SMTP",
+                    "provider_name": incoming_email_sms.get("email_provider") or "SMTP Relay",
+                    "is_enabled": payload.email_notifications,
+                    "smtp_host": incoming_email_sms.get("smtp_host"),
+                    "smtp_port": incoming_email_sms.get("smtp_port"),
+                    "smtp_encryption": incoming_email_sms.get("smtp_encryption") or "STARTTLS",
+                    "smtp_user": incoming_email_sms.get("smtp_user"),
+                    "smtp_password": raw_smtp_password,
+                    "sender_email": incoming_email_sms.get("sender_email") or incoming_email_sms.get("smtp_user"),
+                    "sender_name": incoming_email_sms.get("sender_name"),
+                    "reply_to_email": incoming_email_sms.get("reply_to_email"),
+                }
+                await _exec_cfg_sql(
+                    "SELECT public.fn_mq_save_channel_config(%s::UUID, %s::UUID, %s::JSONB) AS res;",
+                    (sid, user.get("id"), json.dumps({k: v for k, v in email_cfg_payload.items() if v is not None})),
+                )
+
+                sms_num = incoming_email_sms.get("sms_sender_number") or incoming_email_sms.get("twilio_sender")
+                sms_cfg_payload = {
+                    "channel": "SMS",
+                    "provider_code": incoming_email_sms.get("sms_provider") or "SHAMIIT_SMS_GATEWAY",
+                    "provider_name": "SHAMIIT SMS Gateway (SIM)" if (incoming_email_sms.get("sms_provider") or "SHAMIIT_SMS_GATEWAY") == "SHAMIIT_SMS_GATEWAY" else incoming_email_sms.get("sms_provider"),
+                    "is_enabled": payload.sms_notifications,
+                    "sms_sender_number": sms_num,
+                    "sms_gateway_device_id": incoming_email_sms.get("sms_gateway_device_id"),
+                    "sms_gateway_subscription_id": incoming_email_sms.get("sms_gateway_subscription_id"),
+                }
+                await _exec_cfg_sql(
+                    "SELECT public.fn_mq_save_channel_config(%s::UUID, %s::UUID, %s::JSONB) AS res;",
+                    (sid, user.get("id"), json.dumps({k: v for k, v in sms_cfg_payload.items() if v is not None})),
+                )
+
+        return {"success": True, "data": saved_row}
     except Exception as e:
         if isinstance(e, HTTPException):
             raise e
@@ -440,3 +569,172 @@ async def get_system_logs(user=Depends(require_super_admin_or_director)):
         return {"success": True, "data": res.data or []}
     except Exception as e:
         raise HTTPException(status_code=500, detail=f"Failed to fetch logs: {e}")
+
+
+# ===========================================================
+# Communication Senders, SMTP Verification & SHAMIIT SMS Gateway Integration
+# ===========================================================
+class VerifySimSenderPayload(BaseModel):
+    phone_number: str
+    school_id: Optional[str] = None
+
+
+class EmailTestPayload(BaseModel):
+    school_id: Optional[str] = None
+    smtp_host: Optional[str] = None
+    smtp_port: Optional[int] = None
+    smtp_encryption: Optional[str] = None
+    smtp_user: Optional[str] = None
+    smtp_password: Optional[str] = None
+    sender_email: Optional[str] = None
+    sender_name: Optional[str] = None
+    recipient_email: Optional[str] = None
+    send_test_email: bool = False
+
+
+class SmsTestPayload(BaseModel):
+    school_id: Optional[str] = None
+    sender_number: str
+    recipient_number: str
+    message_body: Optional[str] = "Test SMS from EduSHAMIIT System Configuration via SHAMIIT SMS Gateway."
+
+
+@router.get("/communication-lookups")
+async def get_system_config_communication_lookups(
+    school_id: Optional[str] = Query(None),
+    user=Depends(require_super_admin_or_director),
+):
+    """Fetch Email/SMS provider and encryption dropdowns from lookup tables (zero hardcoding)."""
+    target_sid = school_id if school_id and school_id != "All Institutions" else "11111111-1111-1111-1111-111111111111"
+    lookups = {}
+    for code in ("COMM_EMAIL_PROVIDER", "COMM_SMS_PROVIDER", "COMM_SMTP_ENCRYPTION"):
+        rows = await _exec_cfg_sql("SELECT public.fn_get_lookup_by_code(%s::UUID, %s, FALSE) AS res;", (target_sid, code))
+        res = rows[0]["res"] if rows and rows[0].get("res") else {}
+        lookups[code] = res.get("values") or []
+    return {"success": True, "data": lookups}
+
+
+@router.get("/sms-gateway/sims")
+async def list_registered_gateway_sims(
+    school_id: Optional[str] = Query(None),
+    user=Depends(require_super_admin_or_director),
+):
+    target_sid = None if (not school_id or school_id == "All Institutions") else school_id
+    rows = await _exec_cfg_sql(
+        """
+        SELECT s.school_id::TEXT, s.device_id, d.device_name, d.model, d.is_online,
+               d.battery_level, d.last_heartbeat_at,
+               s.subscription_id, s.sim_slot_index, s.carrier_name, s.display_name,
+               s.phone_number, s.sim_state, s.is_active, s.usage_mode, s.signal_label
+        FROM public.sms_gateway_sims s
+        JOIN public.sms_gateway_devices d ON d.device_id = s.device_id
+        WHERE (%s::UUID IS NULL OR s.school_id = %s::UUID)
+        ORDER BY d.is_online DESC, s.is_active DESC, s.sim_slot_index ASC;
+        """,
+        (target_sid, target_sid),
+    )
+    return {"success": True, "sims": rows}
+
+
+@router.post("/sms-gateway/verify-sim")
+async def verify_sms_gateway_sim(
+    payload: VerifySimSenderPayload,
+    user=Depends(require_super_admin_or_director),
+):
+    target_sid = None if (not payload.school_id or payload.school_id == "All Institutions") else payload.school_id
+    rows = await _exec_cfg_sql(
+        "SELECT public.fn_mq_verify_sms_gateway_sender(%s::UUID, %s) AS res;",
+        (target_sid, payload.phone_number),
+    )
+    return rows[0]["res"] if rows else {"success": True, "matched": False, "connected": False}
+
+
+@router.post("/email/test")
+async def test_system_email_smtp(
+    payload: EmailTestPayload,
+    user=Depends(require_super_admin_or_director),
+):
+    target_sid = None if (not payload.school_id or payload.school_id == "All Institutions") else payload.school_id
+    host = payload.smtp_host or settings.SMTP_HOST
+    port = int(payload.smtp_port or settings.SMTP_PORT or 587)
+    enc = (payload.smtp_encryption or "STARTTLS").upper()
+    smtp_user = payload.smtp_user or settings.SMTP_USER
+    pwd = payload.smtp_password if (payload.smtp_password and payload.smtp_password != "••••••••") else None
+    if not pwd:
+        p_rows = await _exec_cfg_sql(
+            "SELECT smtp_password_enc FROM public.communication_channel_configs WHERE channel='EMAIL' AND ((%s::UUID IS NULL AND school_id IS NULL) OR school_id=%s::UUID) ORDER BY (school_id IS NOT NULL) DESC LIMIT 1;",
+            (target_sid, target_sid),
+        )
+        pwd = (p_rows[0]["smtp_password_enc"] if p_rows and p_rows[0].get("smtp_password_enc") else None) or settings.SMTP_PASSWORD
+
+    if not host or not smtp_user or not pwd:
+        raise HTTPException(status_code=400, detail="SMTP host, username, and password are required to test connection")
+
+    def _run_test():
+        from email.mime.text import MIMEText
+        from email.header import Header
+        if enc == "SSL_TLS":
+            srv = smtplib.SMTP_SSL(host, port, timeout=10)
+        else:
+            srv = smtplib.SMTP(host, port, timeout=10)
+        with srv:
+            srv.ehlo()
+            if enc == "STARTTLS":
+                srv.starttls()
+                srv.ehlo()
+            srv.login(smtp_user, pwd)
+            if payload.send_test_email and payload.recipient_email:
+                msg = MIMEText("SMTP configuration test succeeded from EduSHAMIIT System Configuration.", "plain", "utf-8")
+                sender = payload.sender_email or smtp_user
+                msg["From"] = f"{payload.sender_name or 'EduSHAMIIT'} <{sender}>"
+                msg["To"] = payload.recipient_email
+                msg["Subject"] = Header("EduSHAMIIT SMTP Test", "utf-8")
+                srv.send_message(msg)
+
+    try:
+        await asyncio.to_thread(_run_test)
+        return {
+            "success": True,
+            "message": f"SMTP connection verified ({host}:{port})" + (f" and test email sent to {payload.recipient_email}" if payload.send_test_email and payload.recipient_email else ""),
+        }
+    except Exception as e:
+        raise HTTPException(status_code=400, detail=f"SMTP test failed: {e}")
+
+
+@router.post("/sms/test")
+async def send_test_sms_via_queue(
+    payload: SmsTestPayload,
+    user=Depends(require_super_admin_or_director),
+):
+    """Queue a controlled test SMS to verify System Config sender -> shamiit_sms_gateway -> Message Queue flow."""
+    target_sid = payload.school_id if (payload.school_id and payload.school_id != "All Institutions") else "11111111-1111-1111-1111-111111111111"
+    # Save/verify sender number on channel config first
+    await _exec_cfg_sql(
+        "SELECT public.fn_mq_save_channel_config(%s::UUID, %s::UUID, %s::JSONB) AS res;",
+        (target_sid, user.get("id"), json.dumps({"channel": "SMS", "sms_sender_number": payload.sender_number, "is_enabled": True})),
+    )
+    enq_rows = await _exec_cfg_sql(
+        "SELECT public.fn_mq_enqueue_messages(%s::UUID, %s::UUID, %s::JSONB) AS res;",
+        (
+            target_sid,
+            user.get("id"),
+            json.dumps({
+                "channel": "SMS",
+                "message_type": "DEFAULT",
+                "message_title": "System Config SMS Gateway Test",
+                "message_body": payload.message_body or "Test SMS from EduSHAMIIT Message Queue",
+                "sender_identity": payload.sender_number,
+                "priority": "HIGH",
+                "schedule_mode": "INSTANT",
+                "source_module": "SYSTEM_CONFIG",
+                "recipients": [{
+                    "full_name": "Gateway Test Receiver",
+                    "recipient_type": "USER",
+                    "recipient_contact": payload.recipient_number,
+                }],
+            }),
+        ),
+    )
+    from app.services.message_queue_worker import notify_worker_wakeup
+    notify_worker_wakeup()
+    return enq_rows[0]["res"] if enq_rows else {"success": True}

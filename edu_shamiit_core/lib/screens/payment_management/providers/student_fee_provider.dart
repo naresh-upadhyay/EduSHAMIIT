@@ -447,11 +447,17 @@ class StudentFeeNotifier extends StateNotifier<StudentFeeState> {
     }
   }
 
-  Future<bool> executeBulkAction(String action) async {
+  Future<bool> executeBulkAction(
+    String action, {
+    List<String>? notifyChannels,
+    String? customMessage,
+  }) async {
     if (state.selectedStudentIds.isEmpty) return false;
     final ok = await _service.executeStudentFeeBulkAction({
       'action': action,
       'ids': state.selectedStudentIds.toList(),
+      if (notifyChannels != null) 'notify_channels': notifyChannels,
+      if (customMessage != null && customMessage.isNotEmpty) 'custom_message': customMessage,
     });
     if (ok) {
       state = state.copyWith(selectedStudentIds: {});

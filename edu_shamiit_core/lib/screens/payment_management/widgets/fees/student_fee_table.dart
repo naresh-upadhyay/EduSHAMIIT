@@ -5,6 +5,7 @@ import 'package:edu_shamiit_core/utils/js_helper.dart';
 import '../../models/student_fee_models.dart';
 import '../../providers/student_fee_provider.dart';
 import '../../services/payment_management_api_service.dart';
+import '../shared/notification_channel_selector.dart';
 import 'dialogs/collect_student_payment_dialog.dart';
 import 'dialogs/generate_student_invoice_dialog.dart';
 import 'dialogs/apply_student_concession_dialog.dart';
@@ -455,10 +456,20 @@ class _StudentFeeTableState extends ConsumerState<StudentFeeTable> {
               icon: const Icon(Icons.notifications_active_outlined, size: 16),
               label: const Text('Send Reminder', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
               onPressed: () async {
-                final ok = await notifier.executeBulkAction('send_reminder');
+                final picked = await showNotificationChannelPickerDialog(
+                  context,
+                  title: 'Send Fee Payment Reminder',
+                  subtitle: 'Selected messages will be queued for ${state.selectedStudentIds.length} students & their parents.',
+                );
+                if (picked == null) return;
+                final ok = await notifier.executeBulkAction(
+                  'send_reminder',
+                  notifyChannels: picked.channels,
+                  customMessage: picked.customMessage,
+                );
                 if (context.mounted && ok) {
                   ScaffoldMessenger.of(context).showSnackBar(
-                    SnackBar(content: Text('Payment reminders queued for ${state.selectedStudentIds.length} students')),
+                    SnackBar(content: Text('Payment reminders queued via ${picked.channels.join(", ")} for ${state.selectedStudentIds.length} students')),
                   );
                 }
               },

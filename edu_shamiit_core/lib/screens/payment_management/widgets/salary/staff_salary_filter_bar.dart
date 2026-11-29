@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../providers/role_provider.dart';
 import '../../providers/staff_salary_provider.dart';
+import '../shared/notification_channel_selector.dart';
 import 'dialogs/process_staff_payout_dialog.dart';
 import 'dialogs/bulk_staff_payroll_dialog.dart';
 import 'dialogs/request_salary_advance_dialog.dart';
@@ -143,10 +144,48 @@ class StaffSalaryFilterBar extends ConsumerWidget {
                   icon: const Icon(Icons.payments_rounded, size: 16),
                   label: const Text('Disburse Selected', style: TextStyle(fontSize: 12)),
                   onPressed: () async {
-                    final ok = await notifier.executeBulkAction('disburse_selected');
+                    final picked = await showNotificationChannelPickerDialog(
+                      context,
+                      title: 'Disburse & Notify Selected Staff',
+                      subtitle: 'Salary payouts will be disbursed and queued in Announcements > Message Queue.',
+                    );
+                    if (picked == null) return;
+                    final ok = await notifier.executeBulkAction(
+                      'disburse_selected',
+                      notifyChannels: picked.channels,
+                      customMessage: picked.customMessage,
+                    );
                     if (ok && context.mounted) {
                       ScaffoldMessenger.of(context).showSnackBar(
-                        const SnackBar(content: Text('Salaries disbursed for selected staff!'), backgroundColor: Color(0xFF16A34A)),
+                        SnackBar(content: Text('Salaries disbursed & queued via ${picked.channels.join(", ")}!'), backgroundColor: const Color(0xFF16A34A)),
+                      );
+                    }
+                  },
+                ),
+                const SizedBox(width: 8),
+                OutlinedButton.icon(
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: const Color(0xFF2563EB),
+                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                    visualDensity: VisualDensity.compact,
+                  ),
+                  icon: const Icon(Icons.notifications_active_outlined, size: 16),
+                  label: const Text('Notify Staff', style: TextStyle(fontSize: 12)),
+                  onPressed: () async {
+                    final picked = await showNotificationChannelPickerDialog(
+                      context,
+                      title: 'Queue Staff Salary Notification',
+                      subtitle: 'Send salary status & payslip notifications for ${state.selectedStaffIds.length} selected staff.',
+                    );
+                    if (picked == null) return;
+                    final ok = await notifier.executeBulkAction(
+                      'send_notification',
+                      notifyChannels: picked.channels,
+                      customMessage: picked.customMessage,
+                    );
+                    if (ok && context.mounted) {
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        SnackBar(content: Text('Salary notifications queued via ${picked.channels.join(", ")}!'), backgroundColor: const Color(0xFF2563EB)),
                       );
                     }
                   },

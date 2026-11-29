@@ -85,6 +85,26 @@ data class SimSelectionResolution(
  */
 object SimSelectionResolver {
 
+    fun normalizePhone(raw: String?): String? {
+        val cleaned = raw?.replace(Regex("[\\s\\-().]"), "")?.trim() ?: return null
+        if (cleaned.isEmpty()) return null
+        return when {
+            cleaned.matches(Regex("^[6-9]\\d{9}$")) -> "+91$cleaned"
+            cleaned.matches(Regex("^0[6-9]\\d{9}$")) -> "+91${cleaned.substring(1)}"
+            cleaned.matches(Regex("^91[6-9]\\d{9}$")) -> "+$cleaned"
+            else -> cleaned
+        }
+    }
+
+    private fun phoneMatches(simPhone: String?, targetPhone: String?): Boolean {
+        val n1 = normalizePhone(simPhone) ?: return false
+        val n2 = normalizePhone(targetPhone) ?: return false
+        if (n1 == n2) return true
+        val d1 = n1.replace(Regex("\\D"), "")
+        val d2 = n2.replace(Regex("\\D"), "")
+        return d1.length >= 10 && d2.length >= 10 && d1.takeLast(10) == d2.takeLast(10)
+    }
+
     fun resolveForSending(
         availableSims: List<SimSubscriptionInfo>,
         explicitSubscriptionId: Int?,
@@ -92,11 +112,29 @@ object SimSelectionResolver {
         preferredSubscriptionId: Int?,
         secondarySubscriptionId: Int?,
         autoFallbackEnabled: Boolean,
-        switchWhenUnavailable: Boolean
+        switchWhenUnavailable: Boolean,
+        explicitSenderNumber: String? = null,
+        explicitSimSlot: Int? = null
     ): SimSelectionResolution {
         val sendable = availableSims.filter { it.canSend() }
         if (availableSims.isEmpty()) {
             return SimSelectionResolution(null, errorReason = "No active SIM cards detected on device.")
+        }
+
+        // 0. Explicit sender mobile number requested (strict match; never silently switch to another number)
+        if (!explicitSenderNumber.isNullOrBlank()) {
+            val match = availableSims.firstOrNull { phoneMatches(it.phoneNumber, explicitSenderNumber) }
+                ?: return SimSelectionResolution(
+                    selectedSim = null,
+                    errorReason = "No SIM matching configured sender number $explicitSenderNumber found on this device."
+                )
+            if (!match.canSend()) {
+                return SimSelectionResolution(
+                    selectedSim = null,
+                    errorReason = "SIM ${match.simSlotIndex + 1} ($explicitSenderNumber) cannot send (active=${match.isActive}, mode=${match.usageMode.value})."
+                )
+            }
+            return SimSelectionResolution(selectedSim = match)
         }
 
         // 1. Explicit subscription ID requested (e.g. Manual Send SMS or rule-targeted sub)
@@ -125,6 +163,18 @@ object SimSelectionResolver {
                 )
             }
             return SimSelectionResolution(selectedSim = match)
+        }
+
+        // 1b. Explicit SIM slot requested
+        if (explicitSimSlot != null) {
+            val match = availableSims.firstOrNull { it.simSlotIndex == explicitSimSlot }
+            if (match != null && match.canSend()) {
+                return SimSelectionResolution(selectedSim = match)
+            }
+            return SimSelectionResolution(
+                selectedSim = null,
+                errorReason = "Requested SIM slot ${explicitSimSlot + 1} is unavailable or receive-only."
+            )
         }
 
         // 2. Preferred subscription ID configured

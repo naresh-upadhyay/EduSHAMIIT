@@ -81,7 +81,10 @@ class SimManager(private val context: Context) {
             val display = info.displayName?.toString()?.takeIf { it.isNotBlank() } ?: carrier
             val countryIso = info.countryIso ?: tm?.simCountryIso ?: ""
 
-            val phoneNumber: String? = resolvePhoneNumberSafely(subManager, info, tm)
+            val existing = existingUsageMap[subId]
+            val rawPhone = resolvePhoneNumberSafely(subManager, info, tm)
+                ?: (existing?.get("phone_number") as? String)?.takeIf { it.isNotBlank() }
+            val phoneNumber: String? = SimSelectionResolver.normalizePhone(rawPhone) ?: rawPhone
 
             val simState = mapSimState(
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && tm != null) {
@@ -98,7 +101,6 @@ class SimManager(private val context: Context) {
                 try { tm.isDataEnabled } catch (_: Exception) { false }
             } else false
 
-            val existing = existingUsageMap[subId]
             val usageMode = SimUsageMode.fromString(existing?.get("usage_mode") as? String)
             val sentCount = (existing?.get("sent_count") as? Number)?.toInt() ?: 0
             val receivedCount = (existing?.get("received_count") as? Number)?.toInt() ?: 0

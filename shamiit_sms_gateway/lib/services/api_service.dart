@@ -101,6 +101,7 @@ class ApiService {
         'Accept': 'application/json',
         'X-School-ID': _schoolId,
         if (_deviceId.isNotEmpty) 'X-Device-ID': _deviceId,
+        if (_deviceToken.isNotEmpty) 'X-Device-Token': _deviceToken,
         if (_authToken.isNotEmpty) 'Authorization': 'Bearer $_authToken',
       };
 
@@ -477,7 +478,16 @@ class ApiService {
             .map((e) => SimInfo.fromMap(Map<String, dynamic>.from(e as Map)))
             .toList();
         final resolvedSims = localSims.isNotEmpty
-            ? localSims.map(SimInfo.fromMap).toList()
+            ? localSims.map((m) {
+                final s = SimInfo.fromMap(m);
+                if (s.phoneNumber == null || s.phoneNumber!.isEmpty) {
+                  final match = backendSims.where((b) => b.subscriptionId == s.subscriptionId).firstOrNull;
+                  if (match?.phoneNumber != null && match!.phoneNumber!.isNotEmpty) {
+                    s.phoneNumber = match.phoneNumber;
+                  }
+                }
+                return s;
+              }).toList()
             : backendSims;
         return {
           'sims': resolvedSims,
@@ -497,6 +507,9 @@ class ApiService {
   }) async {
     for (final s in sims) {
       await PlatformBridge.setSimUsageMode(s.subscriptionId, s.usageMode);
+      if (s.phoneNumber != null && s.phoneNumber!.trim().isNotEmpty) {
+        await PlatformBridge.setSimPhoneNumber(s.subscriptionId, s.phoneNumber!.trim());
+      }
     }
     await PlatformBridge.saveLocalSettings(configuration);
 

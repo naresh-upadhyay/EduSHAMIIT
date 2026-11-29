@@ -407,11 +407,15 @@ class StaffSalaryNotifier extends StateNotifier<StaffSalaryState> {
     return ok;
   }
 
-  Future<Map<String, dynamic>> runAutomatedPayroll({bool sendEmail = true}) async {
+  Future<Map<String, dynamic>> runAutomatedPayroll({
+    bool sendEmail = true,
+    List<String>? notifyChannels,
+  }) async {
     state = state.copyWith(isLoading: true);
     final res = await _service.triggerAutoPayrollRun(
       monthStr: state.selectedMonthStr,
       sendEmail: sendEmail,
+      notifyChannels: notifyChannels,
     );
     await loadAllData();
     state = state.copyWith(isLoading: false);
@@ -702,12 +706,18 @@ class StaffSalaryNotifier extends StateNotifier<StaffSalaryState> {
     }
   }
 
-  Future<bool> executeBulkAction(String action) async {
+  Future<bool> executeBulkAction(
+    String action, {
+    List<String>? notifyChannels,
+    String? customMessage,
+  }) async {
     if (state.selectedStaffIds.isEmpty) return false;
     final ok = await _service.executeStaffSalaryBulkAction({
       'action': action,
       'ids': state.selectedStaffIds.toList(),
       'month_str': state.selectedMonthStr,
+      if (notifyChannels != null) 'notify_channels': notifyChannels,
+      if (customMessage != null && customMessage.isNotEmpty) 'custom_message': customMessage,
     });
     if (ok) {
       state = state.copyWith(selectedStaffIds: {});

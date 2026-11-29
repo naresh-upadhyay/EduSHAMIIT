@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../providers/auth_provider.dart';
 import 'providers/notice_provider.dart';
+import 'message_queue/message_queue_screen.dart';
+import 'message_queue/providers/message_queue_provider.dart';
 import 'widgets/notice_header_bar.dart';
 import 'widgets/notice_tabs_bar.dart';
 import 'widgets/notice_filter_bar.dart';
@@ -20,12 +22,48 @@ class UniversalNoticesScreen extends ConsumerStatefulWidget {
 }
 
 class _UniversalNoticesScreenState extends ConsumerState<UniversalNoticesScreen> {
+  static const List<String> _tabIds = [
+    'all',
+    'my',
+    'school',
+    'department',
+    'drafts',
+    'scheduled',
+    'pending_approval',
+    'expired',
+    'archived',
+  ];
+
+  bool _isMessageQueueMode = false;
+
   @override
   void initState() {
     super.initState();
+    _isMessageQueueMode = widget.initialTab == 9;
     WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!_isMessageQueueMode && widget.initialTab >= 0 && widget.initialTab < _tabIds.length) {
+        ref.read(noticeProvider.notifier).setTab(_tabIds[widget.initialTab]);
+      }
       ref.read(noticeProvider.notifier).refreshAll();
     });
+  }
+
+  @override
+  void didUpdateWidget(covariant UniversalNoticesScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.initialTab != oldWidget.initialTab) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        if (widget.initialTab == 9) {
+          setState(() => _isMessageQueueMode = true);
+        } else {
+          setState(() => _isMessageQueueMode = false);
+          if (widget.initialTab >= 0 && widget.initialTab < _tabIds.length) {
+            ref.read(noticeProvider.notifier).setTab(_tabIds[widget.initialTab]);
+          }
+        }
+      });
+    }
   }
 
   void _openAdvancedFiltersDrawer(BuildContext context) {
@@ -102,6 +140,8 @@ class _UniversalNoticesScreenState extends ConsumerState<UniversalNoticesScreen>
 
     final userRole = authState.userData?['role']?.toString() ?? authState.role.name;
     final currentUserId = authState.userData?['id']?.toString() ?? '';
+    final rLower = userRole.toLowerCase();
+    final canViewMessageQueue = ['super_admin', 'admin', 'principal', 'vice_principal', 'director', 'accountant', 'hr'].contains(rLower);
 
     return Scaffold(
       backgroundColor: isDark ? const Color(0xFF0F172A) : const Color(0xFFF8FAFC),
@@ -112,7 +152,13 @@ class _UniversalNoticesScreenState extends ConsumerState<UniversalNoticesScreen>
             final isMobile = constraints.maxWidth < 768;
 
             return RefreshIndicator(
-              onRefresh: () => ref.read(noticeProvider.notifier).refreshAll(),
+              onRefresh: () async {
+                if (_isMessageQueueMode) {
+                  await ref.read(messageQueueProvider.notifier).refreshAll();
+                } else {
+                  await ref.read(noticeProvider.notifier).refreshAll();
+                }
+              },
               color: const Color(0xFF4F46E5),
               child: SingleChildScrollView(
                 physics: const AlwaysScrollableScrollPhysics(),
@@ -124,10 +170,63 @@ class _UniversalNoticesScreenState extends ConsumerState<UniversalNoticesScreen>
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
                     // 1. Header Bar
-                    NoticeHeaderBar(userRole: userRole),
+                    NoticeHeaderBar(
+                      userRole: userRole,
+                      onRefresh: () {
+                        if (_isMessageQueueMode) {
+                          ref.read(messageQueueProvider.notifier).refreshAll();
+                        } else {
+                          ref.read(noticeProvider.notifier).refreshAll();
+                        }
+                      },
+                    ),
 
-                    // 2. Role-adapted Tabs Bar
-                    NoticeTabsBar(userRole: userRole),
+                    // 1b. Primary Module Switcher (Notices & Circulars | Message Queue)
+                    if (canViewMessageQueue) ...[
+                      Align(
+                        alignment: Alignment.centerLeft,
+                        child: Container(
+                          padding: const EdgeInsets.all(4),
+                          decoration: BoxDecoration(
+                            color: isDark ? const Color(0xFF1E293B) : const Color(0xFFF1F5F9),
+                            borderRadius: BorderRadius.circular(10),
+                            border: Border.all(
+                              color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0),
+                            ),
+                          ),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              _modePill(
+                                label: 'Notices & Circulars',
+                                isSelected: !_isMessageQueueMode,
+                                isDark: isDark,
+                                onTap: () => setState(() => _isMessageQueueMode = false),
+                              ),
+                              const SizedBox(width: 4),
+                              _modePill(
+                                label: 'Message Queue',
+                                isSelected: _isMessageQueueMode,
+                                isDark: isDark,
+                                onTap: () => setState(() => _isMessageQueueMode = true),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                      const SizedBox(height: 14),
+                    ],
+
+                    if (_isMessageQueueMode) ...[
+                      MessageQueueScreen(userRole: userRole),
+                    ] else ...[
+                    // 2. Role-adapted Tabs Bar (with Message Queue left of Archived)
+                    NoticeTabsBar(
+                      userRole: userRole,
+                      onOpenMessageQueue: canViewMessageQueue
+                          ? () => setState(() => _isMessageQueueMode = true)
+                          : null,
+                    ),
                     const SizedBox(height: 14),
 
                     // 3. Search & Filter Bar
@@ -176,11 +275,42 @@ class _UniversalNoticesScreenState extends ConsumerState<UniversalNoticesScreen>
                           NoticeAnalyticsSidebar(userRole: userRole),
                         ],
                       ),
+                    ],
                   ],
                 ),
               ),
             );
           },
+        ),
+      ),
+    );
+  }
+
+  Widget _modePill({
+    required String label,
+    required bool isSelected,
+    required bool isDark,
+    required VoidCallback onTap,
+  }) {
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(8),
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 180),
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+        decoration: BoxDecoration(
+          color: isSelected ? const Color(0xFF4F46E5) : Colors.transparent,
+          borderRadius: BorderRadius.circular(8),
+        ),
+        child: Text(
+          label,
+          style: TextStyle(
+            fontSize: 13,
+            fontWeight: isSelected ? FontWeight.w700 : FontWeight.w600,
+            color: isSelected
+                ? Colors.white
+                : (isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B)),
+          ),
         ),
       ),
     );

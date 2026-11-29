@@ -1,0 +1,629 @@
+"""
+Enterprise Message Queue Background Scheduler, Worker & Channel Adapters
+======================================================================
+- Runs non-blocking async scheduler (recurring schedules + scheduled activation)
+- Runs concurrent worker claiming via PostgreSQL FOR UPDATE SKIP LOCKED
+- Enforces per-message-type & per-channel rate limits, quotas, quiet hours, and budgets
+- Never holds DB connections open during external provider I/O
+- Integrates Email (SMTP), SMS (shamiit_sms_gateway), WhatsApp (Gupshup), In-App, and Push adapters
+"""
+
+import asyncio
+import json
+import logging
+import os
+import smtplib
+import socket
+import uuid
+from datetime import datetime, timezone
+from email.header import Header
+from email.mime.application import MIMEApplication
+from email.mime.multipart import MIMEMultipart
+from email.mime.text import MIMEText
+from typing import Any, Dict, List, Optional, Tuple
+
+import httpx
+import psycopg2
+from psycopg2.extras import RealDictCursor
+
+from app.config import settings
+
+logger = logging.getLogger(__name__)
+
+# Event used to wake up the worker immediately when new instant messages are queued
+_worker_wakeup_event: Optional[asyncio.Event] = None
+_workers_started = False
+
+
+def get_wakeup_event() -> asyncio.Event:
+    global _worker_wakeup_event
+    if _worker_wakeup_event is None:
+        _worker_wakeup_event = asyncio.Event()
+    return _worker_wakeup_event
+
+
+def notify_worker_wakeup():
+    try:
+        ev = get_wakeup_event()
+        ev.set()
+    except Exception:
+        pass
+
+
+async def exec_mq_sql(sql: str, params: tuple = (), fetch: bool = True) -> List[Dict[str, Any]]:
+    """Execute SQL / Stored Procedure asynchronously in thread pool without holding transactions."""
+    def _run():
+        conn = psycopg2.connect(settings.DATABASE_URL, connect_timeout=8)
+        try:
+            with conn.cursor(cursor_factory=RealDictCursor) as cur:
+                cur.execute(sql, params)
+                if fetch and cur.description:
+                    rows = cur.fetchall()
+                    conn.commit()
+                    return [dict(r) for r in rows]
+                conn.commit()
+                return []
+        except Exception as e:
+            conn.rollback()
+            raise e
+        finally:
+            conn.close()
+
+    return await asyncio.to_thread(_run)
+
+
+async def _broadcast_queue_event(school_id: str, payload: Dict[str, Any]):
+    try:
+        from app.api.message_queue import mq_ws_manager
+        await mq_ws_manager.broadcast(str(school_id), payload)
+    except Exception:
+        pass
+
+
+# ============================================================================
+# CHANNEL ADAPTERS (Never mark DELIVERED without real evidence)
+# ============================================================================
+
+def _fetch_smtp_secret(school_id: str) -> Optional[str]:
+    conn = psycopg2.connect(settings.DATABASE_URL, connect_timeout=5)
+    try:
+        with conn.cursor() as cur:
+            cur.execute(
+                """
+                SELECT smtp_password_enc
+                FROM public.communication_channel_configs
+                WHERE channel = 'EMAIL' AND (school_id = %s::UUID OR school_id IS NULL)
+                ORDER BY (school_id IS NOT NULL) DESC
+                LIMIT 1
+                """,
+                (school_id,),
+            )
+            row = cur.fetchone()
+            return row[0] if row and row[0] else None
+    finally:
+        conn.close()
+
+
+def _dispatch_email_sync(job: Dict[str, Any]) -> Dict[str, Any]:
+    cfg = job.get("channel_config") or {}
+    school_id = str(job["school_id"])
+    to_email = (job.get("recipient_contact") or "").strip()
+    if not to_email or "@" not in to_email:
+        return {
+            "status": "FAILED",
+            "provider_name": "SMTP",
+            "failure_category": "INVALID_RECIPIENT",
+            "failure_code": "INVALID_EMAIL",
+            "failure_message": f"Invalid recipient email: '{to_email}'",
+        }
+
+    smtp_host = cfg.get("smtp_host") or os.getenv("SMTP_HOST") or getattr(settings, "SMTP_HOST", "")
+    smtp_port = int(cfg.get("smtp_port") or os.getenv("SMTP_PORT") or getattr(settings, "SMTP_PORT", 587) or 587)
+    smtp_enc = (cfg.get("smtp_encryption") or "STARTTLS").upper()
+    smtp_user = cfg.get("smtp_user") or os.getenv("SMTP_USER") or getattr(settings, "SMTP_USER", "")
+    smtp_pass = (
+        _fetch_smtp_secret(school_id)
+        or os.getenv("SMTP_PASSWORD")
+        or os.getenv("SMTP_PASS")
+        or getattr(settings, "SMTP_PASSWORD", "")
+    )
+    sender_email = (
+        job.get("sender_identity")
+        or cfg.get("sender_identity")
+        or os.getenv("EMAIL_FROM")
+        or getattr(settings, "EMAIL_FROM", "")
+        or smtp_user
+        or "noreply@edushamiit.com"
+    )
+    sender_name = cfg.get("sender_name") or os.getenv("SMTP_SENDER_NAME") or "EduSHAMIIT ERP"
+    reply_to = cfg.get("reply_to_email")
+
+    if not smtp_host or not smtp_user or not smtp_pass:
+        return {
+            "status": "FAILED",
+            "provider_name": f"SMTP ({smtp_host or 'unconfigured'})",
+            "failure_category": "AUTHENTICATION_FAILURE",
+            "failure_code": "SMTP_NOT_CONFIGURED",
+            "failure_message": "SMTP host, username, or password is not configured in System Config / Channel Settings.",
+        }
+
+    subject = job.get("email_subject") or job.get("message_title") or "EduSHAMIIT Notification"
+    plain_body = job.get("message_body") or ""
+    html_body = job.get("html_body") or f"<div style='font-family:sans-serif;line-height:1.6'><p>{plain_body.replace(chr(10), '<br>')}</p></div>"
+
+    msg = MIMEMultipart("mixed")
+    msg["From"] = f"{sender_name} <{sender_email}>" if sender_name else sender_email
+    msg["To"] = to_email
+    msg["Subject"] = Header(subject, "utf-8")
+    if reply_to:
+        msg["Reply-To"] = reply_to
+
+    alt = MIMEMultipart("alternative")
+    alt.attach(MIMEText(plain_body, "plain", "utf-8"))
+    alt.attach(MIMEText(html_body, "html", "utf-8"))
+    msg.attach(alt)
+
+    for att in (job.get("attachments") or []):
+        if isinstance(att, dict) and att.get("content_bytes"):
+            part = MIMEApplication(att["content_bytes"], _subtype=att.get("subtype", "octet-stream"))
+            part.add_header("Content-Disposition", "attachment", filename=att.get("filename", "attachment.bin"))
+            msg.attach(part)
+
+    msg_id = f"<mq-{job['queue_code']}-{uuid.uuid4().hex[:10]}@edushamiit>"
+    msg["Message-ID"] = msg_id
+
+    try:
+        if smtp_enc == "SSL_TLS":
+            server = smtplib.SMTP_SSL(smtp_host, smtp_port, timeout=15)
+        else:
+            server = smtplib.SMTP(smtp_host, smtp_port, timeout=15)
+        with server:
+            server.ehlo()
+            if smtp_enc == "STARTTLS":
+                server.starttls()
+                server.ehlo()
+            server.login(smtp_user, smtp_pass)
+            refused = server.send_message(msg)
+            if refused:
+                return {
+                    "status": "FAILED",
+                    "provider_name": f"SMTP ({smtp_host})",
+                    "failure_category": "INVALID_RECIPIENT",
+                    "failure_code": "RECIPIENT_REFUSED",
+                    "failure_message": f"SMTP refused recipient(s): {list(refused.keys())}",
+                    "provider_response": {"refused": str(refused)},
+                }
+        return {
+            "status": "DELIVERED",
+            "provider_name": f"SMTP ({smtp_host})",
+            "provider_message_id": msg_id,
+            "http_status": 250,
+            "provider_response": {
+                "smtp_host": smtp_host,
+                "smtp_port": smtp_port,
+                "sender": sender_email,
+                "accepted": True,
+            },
+        }
+    except smtplib.SMTPAuthenticationError as e:
+        return {
+            "status": "FAILED",
+            "provider_name": f"SMTP ({smtp_host})",
+            "http_status": 535,
+            "failure_category": "AUTHENTICATION_FAILURE",
+            "failure_code": "SMTP_AUTH_ERROR",
+            "failure_message": f"SMTP authentication failed: {e}",
+        }
+    except smtplib.SMTPRecipientsRefused as e:
+        return {
+            "status": "FAILED",
+            "provider_name": f"SMTP ({smtp_host})",
+            "http_status": 550,
+            "failure_category": "INVALID_RECIPIENT",
+            "failure_code": "SMTP_RECIPIENT_REFUSED",
+            "failure_message": f"SMTP rejected recipient: {e}",
+        }
+    except (socket.timeout, TimeoutError) as e:
+        return {
+            "status": "FAILED",
+            "provider_name": f"SMTP ({smtp_host})",
+            "failure_category": "NETWORK_TIMEOUT",
+            "failure_code": "SMTP_TIMEOUT",
+            "failure_message": f"SMTP network timeout: {e}",
+        }
+    except Exception as e:
+        return {
+            "status": "FAILED",
+            "provider_name": f"SMTP ({smtp_host})",
+            "failure_category": "TEMPORARY_PROVIDER_ERROR",
+            "failure_code": "SMTP_ERROR",
+            "failure_message": str(e),
+        }
+
+
+async def _dispatch_sms_via_gateway(job: Dict[str, Any]) -> Dict[str, Any]:
+    """
+    Dispatch SMS through SHAMIIT SMS Gateway (sms_gateway_messages).
+    Does NOT mark DELIVERED prematurely; leaves status as SUBMITTED_TO_PROVIDER
+    until the gateway device sends SMS_SENT / SMS_DELIVERED via POST /api/v1/device/events.
+    """
+    cfg = job.get("channel_config") or {}
+    school_id = str(job["school_id"])
+    recipient = (job.get("recipient_contact") or "").strip()
+    sender_number = (job.get("sender_identity") or cfg.get("sender_identity") or "").strip()
+    body = job.get("message_body") or ""
+
+    if not recipient:
+        return {
+            "status": "FAILED",
+            "provider_name": "SHAMIIT SMS Gateway",
+            "failure_category": "INVALID_RECIPIENT",
+            "failure_code": "EMPTY_PHONE",
+            "failure_message": "Recipient mobile number is empty.",
+        }
+
+    if not sender_number:
+        return {
+            "status": "FAILED",
+            "provider_name": "SHAMIIT SMS Gateway",
+            "failure_category": "AUTHENTICATION_FAILURE",
+            "failure_code": "NO_SENDER_NUMBER",
+            "failure_message": "SMS sender mobile number is not configured in System Configuration.",
+        }
+
+    # Verify registered SIM for configured sender number
+    verify_rows = await exec_mq_sql(
+        "SELECT public.fn_mq_verify_sms_gateway_sender(%s::UUID, %s) AS res;",
+        (school_id, sender_number),
+    )
+    verify = verify_rows[0]["res"] if verify_rows and verify_rows[0].get("res") else {}
+    if not verify.get("matched"):
+        return {
+            "status": "FAILED",
+            "provider_name": "SHAMIIT SMS Gateway",
+            "failure_category": "AUTHENTICATION_FAILURE",
+            "failure_code": "SIM_NOT_REGISTERED",
+            "failure_message": verify.get("message") or f"No SIM registered with {sender_number} in shamiit_sms_gateway.",
+            "provider_response": verify,
+        }
+    if not verify.get("can_send"):
+        return {
+            "status": "FAILED",
+            "provider_name": "SHAMIIT SMS Gateway",
+            "failure_category": "PERMANENT_PROVIDER_REJECTION",
+            "failure_code": "SIM_CANNOT_SEND",
+            "failure_message": verify.get("message") or "Matched SIM is inactive or RECEIVE_ONLY.",
+            "provider_response": verify,
+        }
+
+    from app.api.sms_gateway import analyze_sms_encoding, normalize_phone_number, record_gateway_event
+    try:
+        norm_recipient = normalize_phone_number(recipient)
+        norm_sender = verify.get("normalized_number") or normalize_phone_number(sender_number)
+    except Exception as e:
+        return {
+            "status": "FAILED",
+            "provider_name": "SHAMIIT SMS Gateway",
+            "failure_category": "INVALID_RECIPIENT",
+            "failure_code": "INVALID_PHONE_FORMAT",
+            "failure_message": str(e),
+        }
+
+    enc = analyze_sms_encoding(body)
+    msg_uuid = f"mqsms-{uuid.uuid4().hex}"
+    device_id = verify.get("device_id") or cfg.get("sms_gateway_device_id")
+    sub_id = verify.get("subscription_id") or cfg.get("sms_gateway_subscription_id")
+    sim_slot = verify.get("sim_slot_index")
+    carrier_name = verify.get("carrier_name")
+    prio = "URGENT" if job.get("priority") == "CRITICAL" else (job.get("priority") or "NORMAL")
+
+    await exec_mq_sql(
+        """
+        INSERT INTO public.sms_gateway_messages (
+            school_id, message_uuid, device_id, direction,
+            sender_number, recipient_number, message_body,
+            encoding, segment_count, sending_sim_slot, sending_subscription_id,
+            carrier_name, application_source, reference_id, priority,
+            status, delivery_report_requested, queued_at, metadata
+        ) VALUES (
+            %s::UUID, %s, %s, 'OUTBOUND',
+            %s, %s, %s,
+            %s, %s, %s, %s,
+            %s, %s, %s, %s,
+            'QUEUED', TRUE, NOW(), %s::JSONB
+        )
+        """,
+        (
+            school_id,
+            msg_uuid,
+            device_id,
+            norm_sender,
+            norm_recipient,
+            body,
+            enc["encoding"],
+            enc["segment_count"],
+            sim_slot,
+            sub_id,
+            carrier_name,
+            f"MessageQueue:{job.get('message_type', 'DEFAULT')}",
+            str(job["id"]),
+            prio,
+            json.dumps({"queue_id": str(job["id"]), "queue_code": job.get("queue_code")}),
+        ),
+        fetch=False,
+    )
+
+    await record_gateway_event(
+        school_id=school_id,
+        event_type="SMS_SUBMITTED",
+        title=f"Queued from Message Queue ({job.get('queue_code')})",
+        description=f"Sender {norm_sender} -> {norm_recipient}",
+        device_id=device_id,
+        message_uuid=msg_uuid,
+        sim_slot=sim_slot,
+        subscription_id=sub_id,
+        application_source="Message Queue",
+    )
+
+    return {
+        "status": "SUBMITTED_TO_PROVIDER",
+        "provider_name": f"SHAMIIT SMS Gateway ({verify.get('device_name') or device_id})",
+        "provider_message_id": msg_uuid,
+        "http_status": 202,
+        "provider_response": {
+            "gateway_message_uuid": msg_uuid,
+            "device_id": device_id,
+            "device_name": verify.get("device_name"),
+            "sender_number": norm_sender,
+            "sim_slot": sim_slot,
+            "subscription_id": sub_id,
+            "carrier_name": carrier_name,
+            "segments": enc["segment_count"],
+            "awaiting_device_confirmation": True,
+        },
+    }
+
+
+async def _dispatch_whatsapp(job: Dict[str, Any]) -> Dict[str, Any]:
+    cfg = job.get("channel_config") or {}
+    api_key = os.getenv("WHATSAPP_API_KEY") or getattr(settings, "WHATSAPP_API_KEY", "")
+    source_num = cfg.get("whatsapp_sender_number") or os.getenv("WHATSAPP_NUMBER") or getattr(settings, "WHATSAPP_NUMBER", "")
+    recipient = (job.get("recipient_contact") or "").strip().lstrip("+")
+    body = job.get("message_body") or ""
+
+    if not api_key or not source_num or api_key == "your_whatsapp_api_key":
+        return {
+            "status": "FAILED",
+            "provider_name": "WhatsApp Business (Gupshup)",
+            "failure_category": "AUTHENTICATION_FAILURE",
+            "failure_code": "WHATSAPP_NOT_CONFIGURED",
+            "failure_message": "WhatsApp Business API credentials are not configured.",
+        }
+
+    if not recipient or len(recipient) < 8:
+        return {
+            "status": "FAILED",
+            "provider_name": "WhatsApp Business (Gupshup)",
+            "failure_category": "INVALID_RECIPIENT",
+            "failure_code": "INVALID_WHATSAPP_NUMBER",
+            "failure_message": f"Invalid WhatsApp recipient number: '{recipient}'",
+        }
+
+    try:
+        async with httpx.AsyncClient(timeout=12.0) as client:
+            resp = await client.post(
+                "https://api.gupshup.io/wa/api/v1/msg",
+                headers={"apikey": api_key, "Content-Type": "application/x-www-form-urlencoded"},
+                data={
+                    "channel": "whatsapp",
+                    "source": source_num.lstrip("+"),
+                    "destination": recipient,
+                    "message": json.dumps({"type": "text", "text": body}),
+                    "src.name": "EduSHAMIIT",
+                },
+            )
+        if resp.status_code in (200, 202):
+            res_json = resp.json() if resp.headers.get("content-type", "").startswith("application/json") else {"raw": resp.text}
+            return {
+                "status": "SUBMITTED_TO_PROVIDER",
+                "provider_name": "WhatsApp Business (Gupshup)",
+                "provider_message_id": res_json.get("messageId") or f"wa-{uuid.uuid4().hex[:12]}",
+                "http_status": resp.status_code,
+                "provider_response": res_json,
+            }
+        fc = "AUTHENTICATION_FAILURE" if resp.status_code in (401, 403) else ("RATE_LIMIT_EXCEEDED" if resp.status_code == 429 else "TEMPORARY_PROVIDER_ERROR")
+        return {
+            "status": "FAILED",
+            "provider_name": "WhatsApp Business (Gupshup)",
+            "http_status": resp.status_code,
+            "failure_category": fc,
+            "failure_code": f"WA_HTTP_{resp.status_code}",
+            "failure_message": resp.text[:300],
+        }
+    except httpx.TimeoutException as e:
+        return {
+            "status": "FAILED",
+            "provider_name": "WhatsApp Business (Gupshup)",
+            "failure_category": "NETWORK_TIMEOUT",
+            "failure_code": "WA_TIMEOUT",
+            "failure_message": str(e),
+        }
+    except Exception as e:
+        return {
+            "status": "FAILED",
+            "provider_name": "WhatsApp Business (Gupshup)",
+            "failure_category": "TEMPORARY_PROVIDER_ERROR",
+            "failure_code": "WA_ERROR",
+            "failure_message": str(e),
+        }
+
+
+async def _dispatch_in_app(job: Dict[str, Any]) -> Dict[str, Any]:
+    uid = job.get("recipient_user_id")
+    if not uid:
+        return {
+            "status": "FAILED",
+            "provider_name": "EduSHAMIIT In-App Engine",
+            "failure_category": "INVALID_RECIPIENT",
+            "failure_code": "NO_USER_ID",
+            "failure_message": "In-App notification requires a valid recipient_user_id.",
+        }
+    rows = await exec_mq_sql(
+        """
+        INSERT INTO public.notifications (
+            school_id, user_id, title, body, message, type, category,
+            reference_id, reference_type, is_read, priority, status, created_at
+        ) VALUES (
+            %s::UUID, %s::UUID, %s, %s, %s, %s, %s,
+            %s::UUID, %s, FALSE, %s, 'Unread', NOW()
+        )
+        RETURNING id
+        """,
+        (
+            str(job["school_id"]),
+            str(uid),
+            job.get("message_title") or "Notification",
+            job.get("message_body") or "",
+            job.get("message_body") or "",
+            (job.get("message_type") or "general").lower(),
+            (job.get("source_module") or "message_queue").lower(),
+            str(job["source_entity_id"]) if job.get("source_entity_id") else None,
+            job.get("source_module") or "MESSAGE_QUEUE",
+            (job.get("priority") or "NORMAL").lower(),
+        ),
+    )
+    notif_id = str(rows[0]["id"]) if rows else str(uuid.uuid4())
+    return {
+        "status": "DELIVERED",
+        "provider_name": "EduSHAMIIT In-App Engine",
+        "provider_message_id": notif_id,
+        "http_status": 201,
+        "provider_response": {"notification_id": notif_id, "delivered_to_user_id": str(uid)},
+    }
+
+
+async def _dispatch_push(job: Dict[str, Any]) -> Dict[str, Any]:
+    return {
+        "status": "FAILED",
+        "provider_name": "Push Notification Provider",
+        "failure_category": "AUTHENTICATION_FAILURE",
+        "failure_code": "PUSH_PROVIDER_NOT_CONFIGURED",
+        "failure_message": "Push provider (FCM / APNs) credentials are not configured for this institution.",
+    }
+
+
+async def dispatch_single_job(job: Dict[str, Any], worker_id: str) -> Dict[str, Any]:
+    ch = (job.get("channel") or "EMAIL").upper()
+    if ch == "EMAIL":
+        res = await asyncio.to_thread(_dispatch_email_sync, job)
+    elif ch == "SMS":
+        res = await _dispatch_sms_via_gateway(job)
+    elif ch == "WHATSAPP":
+        res = await _dispatch_whatsapp(job)
+    elif ch == "IN_APP":
+        res = await _dispatch_in_app(job)
+    else:
+        res = await _dispatch_push(job)
+
+    rec_rows = await exec_mq_sql(
+        """
+        SELECT public.fn_mq_record_attempt_result(
+            %s::UUID, %s, %s::INT, %s, %s, %s, %s::JSONB, %s::INT, %s, %s, %s, %s::NUMERIC
+        ) AS result;
+        """,
+        (
+            str(job["id"]),
+            worker_id,
+            int(job.get("attempt_number") or 1),
+            res["status"],
+            res.get("provider_name"),
+            res.get("provider_message_id"),
+            json.dumps(res.get("provider_response") or {}),
+            res.get("http_status"),
+            res.get("failure_category"),
+            res.get("failure_code"),
+            res.get("failure_message"),
+            res.get("actual_cost"),
+        ),
+    )
+    out = rec_rows[0]["result"] if rec_rows and rec_rows[0].get("result") else res
+    await _broadcast_queue_event(
+        str(job["school_id"]),
+        {
+            "type": "QUEUE_STATUS_CHANGED",
+            "queue_id": str(job["id"]),
+            "queue_code": job.get("queue_code"),
+            "channel": ch,
+            "status": out.get("status"),
+        },
+    )
+    return out
+
+
+async def process_queue_batch_once(worker_id: str = "mq-worker-1", batch_size: int = 20) -> Dict[str, Any]:
+    """Claim due jobs atomically via SP and dispatch them concurrently outside DB transaction."""
+    claim_rows = await exec_mq_sql(
+        "SELECT public.fn_mq_claim_due_jobs(%s, %s::INT, %s::INT) AS result;",
+        (worker_id, batch_size, 120),
+    )
+    claim_res = claim_rows[0]["result"] if claim_rows and claim_rows[0].get("result") else {"count": 0, "jobs": []}
+    jobs = claim_res.get("jobs") or []
+    if not jobs:
+        return {"claimed": 0, "results": []}
+
+    sem = asyncio.Semaphore(10)
+
+    async def _run_job(j):
+        async with sem:
+            try:
+                return await dispatch_single_job(j, worker_id)
+            except Exception as e:
+                logger.error(f"[MQ Worker] Job {j.get('queue_code')} failed unexpectedly: {e}", exc_info=True)
+                return {"queue_id": str(j.get("id")), "status": "FAILED", "error": str(e)}
+
+    results = await asyncio.gather(*[_run_job(j) for j in jobs])
+    return {"claimed": len(jobs), "results": results}
+
+
+async def start_message_queue_workers():
+    """Start persistent background scheduler & worker loops (idempotent)."""
+    global _workers_started
+    if _workers_started:
+        return
+    _workers_started = True
+
+    async def scheduler_loop():
+        await asyncio.sleep(5)
+        while True:
+            try:
+                rows = await exec_mq_sql("SELECT public.fn_mq_process_due_schedules() AS result;")
+                res = rows[0]["result"] if rows and rows[0].get("result") else {}
+                if res.get("schedules_processed", 0) > 0:
+                    logger.info(f"[MQ Scheduler] Materialized {res['schedules_processed']} recurring schedule(s)")
+                    notify_worker_wakeup()
+            except Exception as e:
+                logger.warning(f"[MQ Scheduler] Loop error: {e}")
+            await asyncio.sleep(5)
+
+    async def worker_loop(worker_id: str):
+        ev = get_wakeup_event()
+        await asyncio.sleep(3)
+        while True:
+            try:
+                res = await process_queue_batch_once(worker_id=worker_id, batch_size=25)
+                if res.get("claimed", 0) > 0:
+                    # Keep draining immediately if jobs were claimed
+                    continue
+            except Exception as e:
+                logger.warning(f"[MQ Worker {worker_id}] Loop error: {e}")
+
+            try:
+                await asyncio.wait_for(ev.wait(), timeout=2.5)
+                ev.clear()
+            except asyncio.TimeoutError:
+                pass
+
+    asyncio.create_task(scheduler_loop())
+    asyncio.create_task(worker_loop("mq-worker-primary"))
+    asyncio.create_task(worker_loop("mq-worker-secondary"))
+    logger.info("[Message Queue] Background scheduler and workers started.")

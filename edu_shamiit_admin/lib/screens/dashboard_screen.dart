@@ -3657,6 +3657,15 @@ class _AdminDashboardScreenState extends ConsumerState<AdminDashboardScreen> {
               isDark,
               isDrawer,
               'announcements'),
+          _buildSubTile(
+              'Message Queue',
+              '/admin/announcements',
+              9,
+              isAnnouncementsRoute && activeTab == 9,
+              isDark,
+              isDrawer,
+              'announcements',
+              'New'),
         ],
       ],
     );
@@ -3869,7 +3878,7 @@ class _AdminDashboardScreenState extends ConsumerState<AdminDashboardScreen> {
 
   Widget _buildSubTile(String label, String baseRoute, int tabIndex,
       bool isSelected, bool isDark, bool isDrawer,
-      [String? sectionKey]) {
+      [String? sectionKey, String? badge]) {
     final primaryColor = Theme.of(context).primaryColor;
     return Container(
       margin: const EdgeInsets.only(left: 20, bottom: 2),
@@ -3936,6 +3945,24 @@ class _AdminDashboardScreenState extends ConsumerState<AdminDashboardScreen> {
                     maxLines: 1,
                   ),
                 ),
+                if (badge != null && badge.isNotEmpty) ...[
+                  const SizedBox(width: 6),
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFF4F46E5),
+                      borderRadius: BorderRadius.circular(6),
+                    ),
+                    child: Text(
+                      badge,
+                      style: const TextStyle(
+                        color: Colors.white,
+                        fontSize: 9.5,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ),
+                ],
               ],
             ),
           ),

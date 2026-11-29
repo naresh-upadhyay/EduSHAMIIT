@@ -142,7 +142,7 @@ class GatewaySyncEngine(private val context: Context) {
             val sims = simManager.discoverSims()
             val (battery, charging) = TelephonyDiagnostics.getBatteryInfo(context)
             val (connected, netType) = TelephonyDiagnostics.getNetworkInfo(context)
-            val activeSim = sims.firstOrNull { it.isActive }
+            val activeSim = sims.firstOrNull { it.canSend() } ?: sims.firstOrNull { it.isActive }
 
             val hbBody = gson.toJson(
                 mapOf(
@@ -197,6 +197,7 @@ class GatewaySyncEngine(private val context: Context) {
                 val msgUuid = job["message_uuid"] as? String ?: continue
                 val recipient = job["recipient_number"] as? String ?: continue
                 val text = job["message_body"] as? String ?: continue
+                val senderNum = job["sender_number"] as? String
                 val subId = (job["sending_subscription_id"] as? Number)?.toInt()
                 val simSlot = (job["sending_sim_slot"] as? Number)?.toInt()
                 val priority = job["priority"] as? String ?: "NORMAL"
@@ -204,6 +205,10 @@ class GatewaySyncEngine(private val context: Context) {
                 val expiresAt = job["expires_at"] as? String
                 val appSource = job["application_source"] as? String ?: "Backend Automation"
                 val refId = job["reference_id"] as? String
+
+                if (isExpiredIso(expiresAt)) {
+                    continue
+                }
 
                 val accepted = db.savePendingJob(
                     messageUuid = msgUuid,
@@ -228,7 +233,9 @@ class GatewaySyncEngine(private val context: Context) {
                     requestDeliveryReport = deliveryReq,
                     applicationSource = appSource,
                     referenceId = refId,
-                    priority = priority
+                    priority = priority,
+                    explicitSenderNumber = senderNum,
+                    explicitSimSlot = simSlot
                 )
                 if (res.success) dispatched++
             }
@@ -240,12 +247,25 @@ class GatewaySyncEngine(private val context: Context) {
         }
     }
 
+    private fun isExpiredIso(expiresAt: String?): Boolean {
+        if (expiresAt.isNullOrBlank()) return false
+        return try {
+            val instant = java.time.Instant.parse(expiresAt)
+            instant.isBefore(java.time.Instant.now())
+        } catch (_: Exception) {
+            false
+        }
+    }
+
     private fun httpGet(urlStr: String): Pair<Int, String?> {
         val conn = (URL(urlStr).openConnection() as HttpURLConnection).apply {
             requestMethod = "GET"
             setRequestProperty("Accept", "application/json")
             setRequestProperty("X-Device-ID", getDeviceId())
             setRequestProperty("X-School-ID", getSchoolId())
+            creds.getDeviceToken()?.takeIf { it.isNotEmpty() }?.let {
+                setRequestProperty("X-Device-Token", it)
+            }
             getAuthToken()?.takeIf { it.isNotEmpty() }?.let {
                 setRequestProperty("Authorization", "Bearer $it")
             }
@@ -265,6 +285,9 @@ class GatewaySyncEngine(private val context: Context) {
             setRequestProperty("Accept", "application/json")
             setRequestProperty("X-Device-ID", getDeviceId())
             setRequestProperty("X-School-ID", getSchoolId())
+            creds.getDeviceToken()?.takeIf { it.isNotEmpty() }?.let {
+                setRequestProperty("X-Device-Token", it)
+            }
             getAuthToken()?.takeIf { it.isNotEmpty() }?.let {
                 setRequestProperty("Authorization", "Bearer $it")
             }

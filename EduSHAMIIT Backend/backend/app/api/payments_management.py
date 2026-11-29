@@ -127,6 +127,9 @@ class GenerateStudentInvoicePayload(BaseModel):
     concession_amount: float = 0.0
     penalty_amount: float = 0.0
     notes: Optional[str] = None
+    send_notification: bool = True
+    notify_channels: Optional[List[str]] = ["EMAIL", "SMS"]
+    notification_scheduled_at: Optional[str] = None
 
 
 class CreateFeeScheduleRulePayload(BaseModel):
@@ -294,6 +297,9 @@ class ProcessStaffPayoutPayload(BaseModel):
     ifsc_code: Optional[str] = None
     pan_number: Optional[str] = None
     update_permanent_structure: bool = False
+    send_notification: bool = True
+    notify_channels: Optional[List[str]] = ["EMAIL", "SMS"]
+    notification_scheduled_at: Optional[str] = None
 
 
 class BulkStaffPayrollPayload(BaseModel):
@@ -302,12 +308,15 @@ class BulkStaffPayrollPayload(BaseModel):
     month_str: str
     department: Optional[str] = "All Departments"
     payment_mode: str = "Direct Bank Transfer (NEFT/RTGS)"
+    send_notification: bool = True
+    notify_channels: Optional[List[str]] = ["EMAIL", "SMS"]
 
 
 class AutoPayrollRunPayload(BaseModel):
     month_str: str = Field(..., description="Target month in YYYY-MM format")
     payment_mode: Optional[str] = "Direct Bank Transfer (NEFT/RTGS)"
     send_email_notifications: bool = True
+    notify_channels: Optional[List[str]] = ["EMAIL", "SMS"]
 
 
 class UpdatePayoutStatusPayload(BaseModel):
@@ -354,11 +363,13 @@ class StaffSalaryAdvancePayload(BaseModel):
 
 
 class BulkActionPayload(BaseModel):
-    action: str  # "send_reminder", "mark_paid", "disburse_selected", "hold_selected", "void_invoices"
+    action: str  # "send_reminder", "mark_paid", "disburse_selected", "hold_selected", "void_invoices", "send_notification"
     ids: List[str]
     notes: Optional[str] = None
     month_str: Optional[str] = None
     payment_mode: Optional[str] = "Direct Bank Transfer (NEFT/RTGS)"
+    notify_channels: Optional[List[str]] = ["EMAIL", "SMS"]
+    custom_message: Optional[str] = None
 
 
 class UpdateAdvanceStatusPayload(BaseModel):
@@ -739,9 +750,33 @@ async def generate_student_invoice(
             payload.subtotal, payload.due_date, payload.title, payload.notes, user_id, user_name
         )
     )
-    if rows and rows[0].get("result"):
-        return rows[0]["result"]
-    return {"success": True, "message": "Invoice generated successfully"}
+    res = rows[0]["result"] if (rows and rows[0].get("result")) else {"success": True, "message": "Invoice generated successfully"}
+    if res.get("success") and payload.send_notification and (payload.notify_channels or []):
+        inv_id = _clean_uuid(res.get("invoice_id"))
+        if inv_id:
+            try:
+                mq_rows = await exec_sql(
+                    """
+                    SELECT public.fn_mq_enqueue_fee_notification(
+                        %s::UUID, %s::UUID, %s::UUID, %s::UUID, %s::TEXT[], 'INVOICE_GENERATED', NULL, %s::TIMESTAMPTZ, NULL
+                    ) AS res;
+                    """,
+                    (
+                        school_id,
+                        user_id,
+                        inv_id,
+                        sid,
+                        [c.upper() for c in (payload.notify_channels or ["EMAIL", "SMS"])],
+                        payload.notification_scheduled_at,
+                    ),
+                )
+                mq_res = mq_rows[0]["res"] if mq_rows else {}
+                res["message_queue"] = mq_res
+                from app.services.message_queue_worker import notify_worker_wakeup
+                notify_worker_wakeup()
+            except Exception as mq_err:
+                logger.warning(f"[Fee Invoice] Failed to enqueue notification: {mq_err}")
+    return res
 
 
 @router.post("/student-fees/invoices/bulk", status_code=status.HTTP_201_CREATED)
@@ -1054,41 +1089,54 @@ async def _background_dispatch_fee_invoice_emails(
     title: str,
     fee_type: str,
     due_date_str: str,
-    target_section: str
+    target_section: str,
+    late_penalty_note: Optional[str] = None,
+    notice_stage: Optional[str] = None,
+    channels: Optional[List[str]] = None,
 ):
-    """Background asynchronous dispatcher for parent email notifications."""
+    """Background asynchronous dispatcher routing parent invoice notifications into Message Queue."""
     try:
         sch_rows = await exec_sql("SELECT name FROM public.schools WHERE id = %s::UUID;", (school_id,))
         school_name = sch_rows[0]["name"] if sch_rows else "EduSHAMIIT Global Academy"
+        target_channels = [c.upper() for c in (channels or ["EMAIL", "SMS"])]
 
-        emails_dispatched = 0
+        queued_total = 0
         for inv in invoices:
-            to_email = inv.get("student_email")
-            if to_email and "@" in to_email:
-                sent = await asyncio.to_thread(
-                    dispatch_fee_invoice_email,
-                    student_email=to_email,
-                    school_name=school_name,
-                    student_name=inv.get("student_name", "Student"),
-                    class_name=inv.get("class_name", ""),
-                    section_name=target_section or "",
-                    roll_number=inv.get("roll_number", "-"),
-                    admission_number=inv.get("admission_number", ""),
-                    invoice_number=inv.get("invoice_number", ""),
-                    title=title,
-                    fee_type=fee_type,
-                    due_date=due_date_str,
-                    gross_amount=float(inv.get("gross_amount") or 0.0),
-                    advance_deducted=float(inv.get("advance_deducted") or 0.0),
-                    net_payable=float(inv.get("net_payable") or 0.0),
-                    remaining_advance=float(inv.get("remaining_advance") or 0.0),
-                    public_payment_url=inv.get("public_payment_url") or (f"/pay/invoice/{inv.get('payment_token')}" if inv.get("payment_token") else None)
-                )
-                if sent:
-                    emails_dispatched += 1
-                await asyncio.sleep(0.01)
+            inv_id = _clean_uuid(inv.get("invoice_id") or inv.get("id"))
+            stu_id = _clean_uuid(inv.get("student_id"))
+            if not stu_id:
+                continue
+            html = generate_fee_invoice_email_html(
+                school_name=school_name,
+                student_name=inv.get("student_name", "Student"),
+                class_name=inv.get("class_name", ""),
+                section_name=target_section or "",
+                roll_number=inv.get("roll_number", "-"),
+                admission_number=inv.get("admission_number", ""),
+                invoice_number=inv.get("invoice_number", ""),
+                title=title,
+                fee_type=fee_type,
+                due_date=due_date_str,
+                gross_amount=float(inv.get("gross_amount") or 0.0),
+                advance_deducted=float(inv.get("advance_deducted") or 0.0),
+                net_payable=float(inv.get("net_payable") or 0.0),
+                remaining_advance=float(inv.get("remaining_advance") or 0.0),
+                public_payment_url=inv.get("public_payment_url") or (f"/pay/invoice/{inv.get('payment_token')}" if inv.get("payment_token") else None)
+            )
+            mq_rows = await exec_sql(
+                """
+                SELECT public.fn_mq_enqueue_fee_notification(
+                    %s::UUID, NULL, %s::UUID, %s::UUID, %s::TEXT[], 'INVOICE_GENERATED', NULL, NULL, %s
+                ) AS res;
+                """,
+                (school_id, inv_id, stu_id, target_channels, html),
+            )
+            if mq_rows and mq_rows[0].get("res"):
+                queued_total += int(mq_rows[0]["res"].get("queued_count") or 0)
 
-        if emails_dispatched > 0:
+        if queued_total > 0:
+            from app.services.message_queue_worker import notify_worker_wakeup
+            notify_worker_wakeup()
             await exec_sql("""
                 UPDATE public.student_fee_schedule_runs
                 SET emails_sent = %s
@@ -1098,10 +1146,10 @@ async def _background_dispatch_fee_invoice_emails(
                     ORDER BY executed_at DESC 
                     LIMIT 1
                 );
-            """, (emails_dispatched, school_id), fetch=False)
-            logger.info(f"[Fee Email Engine] Background dispatched {emails_dispatched} parent emails successfully.")
+            """, (queued_total, school_id), fetch=False)
+            logger.info(f"[Fee MQ Engine] Queued {queued_total} parent notifications into Message Queue.")
     except Exception as e:
-        logger.error(f"[Fee Email Engine] Error in background dispatch: {e}")
+        logger.error(f"[Fee MQ Engine] Error in background queue dispatch: {e}")
 
 
 async def process_due_fee_schedules_internal():
@@ -2275,9 +2323,29 @@ async def execute_student_fee_bulk_action(
         "SELECT public.fn_bulk_student_fee_action(%s::UUID, %s, %s::UUID[], %s::UUID, %s) AS result;",
         (school_id, payload.action, uuids, user_id, payload.notes)
     )
-    if rows and rows[0].get("result"):
-        return rows[0]["result"]
-    return {"success": True, "count": len(payload.ids), "message": f"Bulk action {payload.action} executed"}
+    res = rows[0]["result"] if (rows and rows[0].get("result")) else {"success": True, "count": len(payload.ids), "message": f"Bulk action {payload.action} executed"}
+    if payload.action.lower().strip() == "send_reminder" and res.get("success"):
+        queued_total = 0
+        target_channels = [c.upper() for c in (payload.notify_channels or ["EMAIL", "SMS"])]
+        for stu_id in uuids:
+            try:
+                mq_rows = await exec_sql(
+                    """
+                    SELECT public.fn_mq_enqueue_fee_notification(
+                        %s::UUID, %s::UUID, NULL, %s::UUID, %s::TEXT[], 'FEE_REMINDER', %s, NULL, NULL
+                    ) AS res;
+                    """,
+                    (school_id, user_id, stu_id, target_channels, payload.custom_message),
+                )
+                if mq_rows and mq_rows[0].get("res"):
+                    queued_total += int(mq_rows[0]["res"].get("queued_count") or 0)
+            except Exception as e:
+                logger.warning(f"[Fee Reminder MQ] Failed for student {stu_id}: {e}")
+        res["message_queue_queued"] = queued_total
+        if queued_total > 0:
+            from app.services.message_queue_worker import notify_worker_wakeup
+            notify_worker_wakeup()
+    return res
 
 
 @router.get("/student-fees/export/csv")
@@ -2535,15 +2603,14 @@ async def search_all_staff_for_payroll(
     }
 
 
-def _dispatch_salary_payslip_emails(payslips: list, school_id: str):
-    """Background task to dispatch official salary pay advice emails to staff."""
+async def _dispatch_salary_payslip_emails(payslips: list, school_id: str, channels: Optional[List[str]] = None):
+    """Background task to queue official salary pay advice notifications into Message Queue."""
     try:
-        email_svc = get_email_service()
+        target_channels = [c.upper() for c in (channels or ["EMAIL", "SMS"])]
+        queued_total = 0
         for p in payslips:
-            to_email = (p.get("email") or "").strip()
-            if not to_email or "@" not in to_email:
-                continue
-
+            staff_id = _clean_uuid(p.get("staff_id") or p.get("id"))
+            payout_id = _clean_uuid(p.get("payout_id"))
             staff_name = p.get("staff_name") or "Staff Member"
             emp_id = p.get("employee_id") or ""
             dept = p.get("department") or "Academic & Teaching"
@@ -2567,7 +2634,6 @@ def _dispatch_salary_payslip_emails(payslips: list, school_id: str):
             masked_acc = f"•••• {acc_num[-4:]}" if len(acc_num) >= 4 else (acc_num or "Configured Account")
             txn_ref = p.get("transaction_reference") or ""
 
-            subject = f"Official Salary Payslip - {month_str} | EduSHAMIIT ERP"
             html_content = f"""<!DOCTYPE html>
 <html>
 <head>
@@ -2599,52 +2665,48 @@ def _dispatch_salary_payslip_emails(payslips: list, school_id: str):
     <div class="content">
       <p style="font-size: 14px; margin-top: 0;">Dear <b>{staff_name}</b>,</p>
       <p style="font-size: 13px; color: #334155;">Your monthly salary has been processed and credited. Below is your verified salary statement and deductions breakdown:</p>
-      
       <div class="meta-grid">
         <div class="meta-item"><b>Employee ID</b> {emp_id}</div>
         <div class="meta-item"><b>Department / Role</b> {dept} • {desig}</div>
         <div class="meta-item"><b>Bank / A/C</b> {bank_name} ({masked_acc})</div>
         <div class="meta-item"><b>UTR / Txn Ref</b> {txn_ref or 'Direct Credit'}</div>
       </div>
-
       <table class="table">
-        <thead>
-          <tr>
-            <th>Earnings Component</th>
-            <th style="text-align: right;">Amount (₹)</th>
-            <th>Statutory Deduction</th>
-            <th style="text-align: right;">Amount (₹)</th>
-          </tr>
-        </thead>
+        <thead><tr><th>Earnings Component</th><th style="text-align: right;">Amount (₹)</th><th>Statutory Deduction</th><th style="text-align: right;">Amount (₹)</th></tr></thead>
         <tbody>
           <tr><td>Basic Pay</td><td style="text-align: right;">₹ {bpay:,.2f}</td><td>Provident Fund (PF)</td><td style="text-align: right;">₹ {pf:,.2f}</td></tr>
           <tr><td>House Rent Allowance (HRA)</td><td style="text-align: right;">₹ {hra:,.2f}</td><td>TDS / Income Tax</td><td style="text-align: right;">₹ {tds:,.2f}</td></tr>
           <tr><td>Dearness & Travel (DA/TA)</td><td style="text-align: right;">₹ {(da + ta):,.2f}</td><td>Professional Tax (PT)</td><td style="text-align: right;">₹ {ptax:,.2f}</td></tr>
           <tr><td>Special Allowance</td><td style="text-align: right;">₹ {special:,.2f}</td><td>Advance Recovery / Other</td><td style="text-align: right;">₹ {adv:,.2f}</td></tr>
-          <tr style="font-weight: 700; background: #f8fafc;">
-            <td>Total Gross Earnings</td><td style="text-align: right; color: #166534;">₹ {gross_amt:,.2f}</td>
-            <td>Total Deductions</td><td style="text-align: right; color: #991b1b;">₹ {total_ded:,.2f}</td>
-          </tr>
+          <tr style="font-weight: 700; background: #f8fafc;"><td>Total Gross Earnings</td><td style="text-align: right; color: #166534;">₹ {gross_amt:,.2f}</td><td>Total Deductions</td><td style="text-align: right; color: #991b1b;">₹ {total_ded:,.2f}</td></tr>
         </tbody>
       </table>
-
       <div class="net-box">
-        <div>
-          <div class="net-label">Net Take-Home Salary Credited</div>
-          <div style="font-size: 11px; color: #15803d; margin-top: 2px;">Direct Institutional Bank Transfer (NEFT/RTGS)</div>
-        </div>
+        <div><div class="net-label">Net Take-Home Salary Credited</div><div style="font-size: 11px; color: #15803d; margin-top: 2px;">Direct Institutional Bank Transfer (NEFT/RTGS)</div></div>
         <div class="net-amt">₹ {net_amt:,.2f}</div>
       </div>
     </div>
-    <div class="footer">
-      This is an automated institutional salary advice from EduSHAMIIT ERP SSOT.
-    </div>
+    <div class="footer">This is an automated institutional salary advice from EduSHAMIIT ERP SSOT.</div>
   </div>
 </body>
 </html>"""
-            email_svc._send_email(to_email, subject, html_content)
+            if staff_id:
+                mq_rows = await exec_sql(
+                    """
+                    SELECT public.fn_mq_enqueue_salary_notification(
+                        %s::UUID, NULL, %s::UUID, %s::UUID, %s, %s::TEXT[], NULL, NULL, %s
+                    ) AS res;
+                    """,
+                    (school_id, payout_id, staff_id, month_str, target_channels, html_content),
+                )
+                if mq_rows and mq_rows[0].get("res"):
+                    queued_total += int(mq_rows[0]["res"].get("queued_count") or 0)
+        if queued_total > 0:
+            from app.services.message_queue_worker import notify_worker_wakeup
+            notify_worker_wakeup()
+            logger.info(f"[Payroll MQ] Queued {queued_total} staff salary notifications into Message Queue.")
     except Exception as e:
-        logger.error(f"[Payroll Automation] Failed to dispatch payslip emails: {e}", exc_info=True)
+        logger.error(f"[Payroll Automation] Failed to queue payslip notifications: {e}", exc_info=True)
 
 
 @router.get("/staff-salary/unconfigured-staff")
@@ -2687,12 +2749,14 @@ async def auto_generate_monthly_payroll(
 
     res = rows[0]["result"]
 
-    # Dispatch email payslip advice asynchronously in background
+    # Dispatch salary notifications into Message Queue asynchronously
     if payload.send_email_notifications and res.get("payslips_generated"):
-        background_tasks.add_task(
-            _dispatch_salary_payslip_emails,
-            res["payslips_generated"],
-            str(school_id)
+        asyncio.create_task(
+            _dispatch_salary_payslip_emails(
+                res["payslips_generated"],
+                str(school_id),
+                payload.notify_channels,
+            )
         )
 
     return res
@@ -2749,6 +2813,31 @@ async def process_staff_salary_payout(
             res = rows[0]["result"]
             if not res.get("success", True):
                 raise HTTPException(status_code=400, detail=res.get("message", "Failed to process salary payout"))
+            if payload.send_notification and (payload.notify_channels or []):
+                payout_obj = res.get("payout") or res.get("data") or {}
+                payout_id = _clean_uuid(payout_obj.get("id") or res.get("payout_id"))
+                try:
+                    mq_rows = await exec_sql(
+                        """
+                        SELECT public.fn_mq_enqueue_salary_notification(
+                            %s::UUID, %s::UUID, %s::UUID, %s::UUID, %s, %s::TEXT[], NULL, %s::TIMESTAMPTZ, NULL
+                        ) AS res;
+                        """,
+                        (
+                            school_id,
+                            user_id,
+                            payout_id,
+                            sid,
+                            payload.month_str,
+                            [c.upper() for c in (payload.notify_channels or ["EMAIL", "SMS"])],
+                            payload.notification_scheduled_at,
+                        ),
+                    )
+                    res["message_queue"] = mq_rows[0]["res"] if mq_rows else {}
+                    from app.services.message_queue_worker import notify_worker_wakeup
+                    notify_worker_wakeup()
+                except Exception as mq_err:
+                    logger.warning(f"[Salary Payout] Failed to enqueue notification: {mq_err}")
             return res
         return {"success": True, "message": "Salary payout processed successfully"}
     except HTTPException:
@@ -3088,13 +3177,55 @@ async def execute_staff_salary_bulk_action(
     if not uuids:
         return {"success": True, "count": 0, "message": "No valid UUIDs selected"}
 
+    if payload.action.lower().strip() == "send_notification":
+        queued_total = 0
+        target_channels = [c.upper() for c in (payload.notify_channels or ["EMAIL", "SMS"])]
+        for staff_id in uuids:
+            try:
+                mq_rows = await exec_sql(
+                    """
+                    SELECT public.fn_mq_enqueue_salary_notification(
+                        %s::UUID, %s::UUID, NULL, %s::UUID, %s, %s::TEXT[], %s, NULL, NULL
+                    ) AS res;
+                    """,
+                    (school_id, user_id, staff_id, target_month, target_channels, payload.custom_message),
+                )
+                if mq_rows and mq_rows[0].get("res"):
+                    queued_total += int(mq_rows[0]["res"].get("queued_count") or 0)
+            except Exception as e:
+                logger.warning(f"[Salary Notify MQ] Failed for staff {staff_id}: {e}")
+        if queued_total > 0:
+            from app.services.message_queue_worker import notify_worker_wakeup
+            notify_worker_wakeup()
+        return {"success": True, "count": len(uuids), "message_queue_queued": queued_total, "message": f"Queued {queued_total} salary notifications"}
+
     rows = await exec_sql(
         "SELECT public.fn_bulk_staff_salary_action(%s::UUID, %s, %s::UUID[], %s, %s, %s::UUID) AS result;",
         (school_id, payload.action, uuids, target_month, payload.payment_mode or "Direct Bank Transfer (NEFT/RTGS)", user_id)
     )
-    if rows and rows[0].get("result"):
-        return rows[0]["result"]
-    return {"success": True, "count": len(payload.ids), "message": f"Bulk action {payload.action} executed"}
+    res = rows[0]["result"] if (rows and rows[0].get("result")) else {"success": True, "count": len(payload.ids), "message": f"Bulk action {payload.action} executed"}
+    if payload.action.lower().strip() in ("disburse", "disburse_selected") and res.get("success"):
+        queued_total = 0
+        target_channels = [c.upper() for c in (payload.notify_channels or ["EMAIL", "SMS"])]
+        for staff_id in uuids:
+            try:
+                mq_rows = await exec_sql(
+                    """
+                    SELECT public.fn_mq_enqueue_salary_notification(
+                        %s::UUID, %s::UUID, NULL, %s::UUID, %s, %s::TEXT[], NULL, NULL, NULL
+                    ) AS res;
+                    """,
+                    (school_id, user_id, staff_id, target_month, target_channels),
+                )
+                if mq_rows and mq_rows[0].get("res"):
+                    queued_total += int(mq_rows[0]["res"].get("queued_count") or 0)
+            except Exception:
+                pass
+        res["message_queue_queued"] = queued_total
+        if queued_total > 0:
+            from app.services.message_queue_worker import notify_worker_wakeup
+            notify_worker_wakeup()
+    return res
 
 
 @router.get("/staff-salary/export/bank-file")

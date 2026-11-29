@@ -200,6 +200,25 @@ async def resolve_school_id(
     x_school_id: Optional[str] = None,
     x_device_id: Optional[str] = None,
 ) -> str:
+    if request:
+        dev_tok = request.headers.get("x-device-token") or request.headers.get("X-Device-Token")
+        eff_dev_id = x_device_id or request.headers.get("x-device-id") or request.headers.get("X-Device-ID")
+        if dev_tok and dev_tok.strip():
+            tok_hash = hashlib.sha256(dev_tok.strip().encode()).hexdigest()
+            if eff_dev_id and eff_dev_id.strip():
+                tok_rows = await exec_sql(
+                    "SELECT school_id FROM public.sms_gateway_devices WHERE device_id = %s AND device_token_hash = %s LIMIT 1",
+                    (eff_dev_id.strip(), tok_hash),
+                )
+            else:
+                tok_rows = await exec_sql(
+                    "SELECT school_id FROM public.sms_gateway_devices WHERE device_token_hash = %s LIMIT 1",
+                    (tok_hash,),
+                )
+            if not tok_rows:
+                raise HTTPException(status_code=401, detail="Invalid or expired X-Device-Token")
+            return str(tok_rows[0]["school_id"])
+
     if x_school_id and isinstance(x_school_id, str) and x_school_id.strip():
         return x_school_id.strip()
     if request:
@@ -438,6 +457,7 @@ class SendSmsRequest(BaseModel):
     message_body: str
     subscription_id: Optional[int] = None
     sim_slot: Optional[int] = None
+    sender_number: Optional[str] = None
     priority: str = "NORMAL"
     scheduled_at: Optional[str] = None
     expires_at: Optional[str] = None
@@ -448,6 +468,17 @@ class SendSmsRequest(BaseModel):
     delivery_report_requested: bool = True
     device_id: Optional[str] = None
     client_message_uuids: Optional[List[str]] = None
+
+
+class VerifySimSenderRequest(BaseModel):
+    phone_number: str
+    school_id: Optional[str] = None
+
+
+class AssignSimPhoneRequest(BaseModel):
+    device_id: str
+    subscription_id: int
+    phone_number: str
 
 
 class DeviceSyncRequest(BaseModel):
@@ -517,6 +548,37 @@ async def sms_gateway_school_info(request: Request, school_id: Optional[str] = N
     if rows:
         return {"school_id": str(rows[0]["id"]), "school_name": rows[0]["name"]}
     return {"school_id": sid, "school_name": "Shami Innovation Academy"}
+
+
+@router.post("/sms-gateway/sims/verify")
+async def verify_sms_gateway_sender_sim(payload: VerifySimSenderRequest, request: Request):
+    sid = payload.school_id or await resolve_school_id(request)
+    rows = await exec_sql(
+        "SELECT public.fn_mq_verify_sms_gateway_sender(%s::UUID, %s) AS result;",
+        (sid if sid and sid != "All Institutions" else None, payload.phone_number),
+    )
+    if rows and rows[0].get("result"):
+        return rows[0]["result"]
+    return {"success": True, "matched": False, "connected": False}
+
+
+@router.put("/device/sims/phone-number")
+async def assign_sim_phone_number(payload: AssignSimPhoneRequest, request: Request):
+    sid = await resolve_school_id(request, x_device_id=payload.device_id)
+    norm_rows = await exec_sql("SELECT public.fn_comm_normalize_phone(%s) AS p;", (payload.phone_number,))
+    norm_phone = norm_rows[0]["p"] if norm_rows and norm_rows[0].get("p") else payload.phone_number.strip()
+    updated = await exec_sql(
+        """
+        UPDATE public.sms_gateway_sims
+        SET phone_number = %s, updated_at = NOW()
+        WHERE device_id = %s AND subscription_id = %s AND school_id = %s
+        RETURNING *
+        """,
+        (norm_phone, payload.device_id, payload.subscription_id, sid),
+    )
+    if not updated:
+        raise HTTPException(status_code=404, detail="SIM subscription not found for device")
+    return {"success": True, "sim": serialize_rows(updated)[0]}
 
 
 # ============================================================================
@@ -1128,6 +1190,21 @@ async def get_device_jobs(
                               OR (status = 'LEASED' AND leased_until IS NOT NULL AND leased_until < NOW())
                           )
                           AND (device_id IS NULL OR device_id = '' OR device_id = %s)
+                          AND (
+                              sender_number IS NULL OR sender_number = ''
+                              OR EXISTS (
+                                  SELECT 1
+                                  FROM public.sms_gateway_sims gs
+                                  WHERE gs.device_id = %s
+                                    AND gs.is_active = TRUE
+                                    AND gs.usage_mode <> 'RECEIVE_ONLY'
+                                    AND (
+                                        public.fn_comm_normalize_phone(gs.phone_number) = public.fn_comm_normalize_phone(sender_number)
+                                        OR RIGHT(regexp_replace(COALESCE(gs.phone_number, ''), '\D', '', 'g'), 10)
+                                           = RIGHT(regexp_replace(COALESCE(sender_number, ''), '\D', '', 'g'), 10)
+                                    )
+                              )
+                          )
                         ORDER BY
                             CASE priority
                                 WHEN 'URGENT' THEN 1
@@ -1149,7 +1226,7 @@ async def get_device_jobs(
                     WHERE m.id = candidate.id
                     RETURNING m.*;
                     """,
-                    (school_id, did, limit, did, lease_token, str(lease_seconds)),
+                    (school_id, did, did, limit, did, lease_token, str(lease_seconds)),
                 )
                 rows = cur.fetchall()
                 conn.commit()
@@ -1277,6 +1354,46 @@ async def ingest_device_events(payload: DeviceEventsBatchRequest, request: Reque
             event_uuid=ev.event_uuid,
             event_timestamp=ev.event_timestamp,
         )
+
+        # Synchronize delivery status back into Enterprise Message Queue
+        if ev.message_uuid and etype in ("SMS_SUBMITTED", "SMS_SENT", "SMS_DELIVERED", "SMS_FAILED"):
+            try:
+                sync_rows = await exec_sql(
+                    """
+                    SELECT public.fn_mq_sync_sms_gateway_event(
+                        %s, %s, %s, %s::INT, %s::INT, %s, %s, %s::JSONB
+                    ) AS result;
+                    """,
+                    (
+                        ev.message_uuid,
+                        etype,
+                        payload.device_id,
+                        ev.sim_slot,
+                        ev.subscription_id,
+                        ev.carrier_name,
+                        ev.failure_reason or ev.description,
+                        json.dumps({"part_statuses": ev.part_statuses or [], "event_timestamp": ev.event_timestamp}),
+                    ),
+                )
+                mq_res = sync_rows[0]["result"] if sync_rows else {}
+                if isinstance(mq_res, dict) and mq_res.get("matched"):
+                    try:
+                        from app.api.message_queue import mq_ws_manager
+                        await mq_ws_manager.broadcast(
+                            str(mq_res.get("school_id") or school_id),
+                            {
+                                "type": "QUEUE_STATUS_CHANGED",
+                                "queue_id": str(mq_res.get("queue_id")),
+                                "queue_code": mq_res.get("queue_code"),
+                                "channel": "SMS",
+                                "status": mq_res.get("status"),
+                                "gateway_event": etype,
+                            },
+                        )
+                    except Exception:
+                        pass
+            except Exception as sync_err:
+                logger.warning(f"[SMS Gateway] Failed to sync event to message queue: {sync_err}")
 
     return {"success": True, "processed": processed}
 
@@ -1537,6 +1654,8 @@ async def send_sms(payload: SendSmsRequest, request: Request):
             if payload.sim_slot is None:
                 payload.sim_slot = sim_rows[0]["sim_slot_index"]
 
+    sender_number = normalize_phone_number(payload.sender_number) if payload.sender_number and payload.sender_number.strip() else None
+
     created_messages = []
     for idx, recipient in enumerate(normalized_recipients):
         muid = (
@@ -1548,13 +1667,13 @@ async def send_sms(payload: SendSmsRequest, request: Request):
             """
             INSERT INTO public.sms_gateway_messages (
                 school_id, message_uuid, device_id, direction,
-                recipient_number, message_body, encoding, segment_count,
+                sender_number, recipient_number, message_body, encoding, segment_count,
                 sending_sim_slot, sending_subscription_id, carrier_name,
                 application_source, reference_id, template_id, priority,
                 status, delivery_report_requested, scheduled_at, expires_at
             ) VALUES (
                 %s, %s, %s, 'OUTBOUND',
-                %s, %s, %s, %s,
+                %s, %s, %s, %s, %s,
                 %s, %s, %s,
                 %s, %s, %s, %s,
                 %s, %s, %s::timestamptz, %s::timestamptz
@@ -1566,6 +1685,7 @@ async def send_sms(payload: SendSmsRequest, request: Request):
                 school_id,
                 muid,
                 payload.device_id,
+                sender_number,
                 recipient,
                 message_body,
                 enc["encoding"],

@@ -659,6 +659,7 @@ class PaymentManagementApiService {
     required String monthStr,
     String paymentMode = 'Direct Bank Transfer (NEFT/RTGS)',
     bool sendEmail = true,
+    List<String>? notifyChannels,
   }) async {
     try {
       final res = await _api.post(
@@ -667,6 +668,7 @@ class PaymentManagementApiService {
           'month_str': monthStr,
           'payment_mode': paymentMode,
           'send_email_notifications': sendEmail,
+          if (notifyChannels != null) 'notify_channels': notifyChannels,
         },
       );
       return res;

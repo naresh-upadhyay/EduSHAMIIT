@@ -154,6 +154,15 @@ class SmsGatewayChannel(
                 result.success(true)
             }
 
+            "setSimPhoneNumber" -> {
+                val subId = call.argument<Int>("subscription_id")
+                val phone = call.argument<String>("phone_number")
+                if (subId != null) {
+                    db.setSimPhoneNumber(subId, phone)
+                }
+                result.success(true)
+            }
+
             "getLocalSettings" -> {
                 result.success(db.getSettings())
             }

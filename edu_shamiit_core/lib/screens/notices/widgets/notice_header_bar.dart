@@ -73,7 +73,7 @@ class NoticeHeaderBar extends ConsumerWidget {
             mainAxisSize: MainAxisSize.min,
             children: [
               Text(
-                'Notices & Circulars',
+                'Announcements',
                 style: TextStyle(
                   fontSize: isMobile ? 20 : 24,
                   fontWeight: FontWeight.w800,
@@ -83,7 +83,7 @@ class NoticeHeaderBar extends ConsumerWidget {
               ),
               const SizedBox(height: 4),
               Text(
-                'Create, manage and publish notices and circulars to the right audience.',
+                'Create, manage and publish notices, circulars and outbound communications to the right audience.',
                 style: TextStyle(
                   fontSize: 13,
                   fontWeight: FontWeight.w500,

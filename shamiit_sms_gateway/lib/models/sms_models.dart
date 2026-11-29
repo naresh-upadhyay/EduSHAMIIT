@@ -6,7 +6,7 @@ class SimInfo {
   final String carrierName;
   final String displayName;
   final String countryIso;
-  final String? phoneNumber;
+  String? phoneNumber;
   final String simState;
   final String networkOperator;
   final String networkType;

@@ -197,6 +197,27 @@ class ApiService {
     }
   }
 
+  /// POST request returning raw response body string (e.g. CSV export)
+  Future<String> postRaw(String endpoint, Map<String, dynamic> data) async {
+    try {
+      final uri = Uri.parse('${AppConfig.apiBaseUrl}$endpoint');
+      final response = await _client
+          .post(uri, headers: await _headers, body: jsonEncode(data))
+          .timeout(AppConfig.apiTimeout);
+      if (response.statusCode >= 200 && response.statusCode < 300) {
+        return response.body;
+      } else if (response.statusCode == 401) {
+        onUnauthorized?.call();
+        throw ApiException('Unauthorized: Please login again');
+      } else {
+        throw ApiException('Server returned error: ${response.statusCode}');
+      }
+    } catch (e) {
+      if (e is ApiException) rethrow;
+      throw ApiException(e.toString());
+    }
+  }
+
   /// PUT request
   Future<Map<String, dynamic>> put(
       String endpoint, Map<String, dynamic> data) async {

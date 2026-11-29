@@ -529,7 +529,7 @@ class SmsGatewayDatabaseHelper(private val appContext: Context) :
             for (cv in sims) {
                 val subId = cv.getAsInteger("subscription_id")
                 val existingCur = db.rawQuery(
-                    "SELECT usage_mode, sent_count, received_count, failed_count FROM $TBL_SIMS WHERE subscription_id = ?",
+                    "SELECT usage_mode, sent_count, received_count, failed_count, phone_number FROM $TBL_SIMS WHERE subscription_id = ?",
                     arrayOf(subId.toString())
                 )
                 existingCur.use {
@@ -538,6 +538,11 @@ class SmsGatewayDatabaseHelper(private val appContext: Context) :
                         cv.put("sent_count", it.getInt(1))
                         cv.put("received_count", it.getInt(2))
                         cv.put("failed_count", it.getInt(3))
+                        val existingPhone = it.getString(4)
+                        val incomingPhone = cv.getAsString("phone_number")
+                        if (incomingPhone.isNullOrBlank() && !existingPhone.isNullOrBlank()) {
+                            cv.put("phone_number", existingPhone)
+                        }
                     }
                 }
                 db.insertWithOnConflict(TBL_SIMS, null, cv, SQLiteDatabase.CONFLICT_REPLACE)
@@ -550,6 +555,13 @@ class SmsGatewayDatabaseHelper(private val appContext: Context) :
 
     fun setSimUsageMode(subscriptionId: Int, usageMode: String) {
         val cv = ContentValues().apply { put("usage_mode", usageMode) }
+        writableDatabase.update(TBL_SIMS, cv, "subscription_id = ?", arrayOf(subscriptionId.toString()))
+    }
+
+    fun setSimPhoneNumber(subscriptionId: Int, phoneNumber: String?) {
+        val cv = ContentValues().apply {
+            if (phoneNumber.isNullOrBlank()) putNull("phone_number") else put("phone_number", phoneNumber.trim())
+        }
         writableDatabase.update(TBL_SIMS, cv, "subscription_id = ?", arrayOf(subscriptionId.toString()))
     }
 

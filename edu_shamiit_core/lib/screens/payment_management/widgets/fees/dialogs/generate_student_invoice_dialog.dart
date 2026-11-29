@@ -5,6 +5,7 @@ import 'package:intl/intl.dart';
 import '../../../services/payment_lookup_helper.dart';
 import '../../../services/payment_management_api_service.dart';
 import '../../../providers/student_fee_provider.dart';
+import '../../shared/notification_channel_selector.dart';
 
 class GenerateStudentInvoiceDialog extends ConsumerStatefulWidget {
   final String? preselectedStudentId;
@@ -24,6 +25,8 @@ class _GenerateStudentInvoiceDialogState extends ConsumerState<GenerateStudentIn
   final TextEditingController _notesController = TextEditingController();
   DateTime _dueDate = DateTime.now().add(const Duration(days: 15));
   bool _submitting = false;
+  bool _sendNotification = true;
+  Set<String> _notifyChannels = {'EMAIL', 'SMS'};
 
   List<PaymentLookupItem> _feeTypes = [];
   List<PaymentLookupItem> _billingCycles = [];
@@ -502,6 +505,17 @@ class _GenerateStudentInvoiceDialogState extends ConsumerState<GenerateStudentIn
                       ),
                     ],
                   ),
+                  const SizedBox(height: 16),
+
+                  // Message Queue Notification Channels (Email, SMS, WhatsApp, In-App)
+                  NotificationChannelSelector(
+                    enabled: _sendNotification,
+                    onEnabledChanged: (v) => setState(() => _sendNotification = v),
+                    selectedChannels: _notifyChannels,
+                    onChannelsChanged: (s) => setState(() => _notifyChannels = s),
+                    title: 'Notify Student & Parent via Message Queue',
+                    subtitle: 'Queues fee invoice alert via Email / SMS (shamiit_sms_gateway) / WhatsApp / In-App',
+                  ),
                   const SizedBox(height: 24),
 
                   // Actions
@@ -552,6 +566,8 @@ class _GenerateStudentInvoiceDialogState extends ConsumerState<GenerateStudentIn
       'concession_amount': 0.0,
       'penalty_amount': 0.0,
       'notes': _notesController.text.trim(),
+      'send_notification': _sendNotification && _notifyChannels.isNotEmpty,
+      'notify_channels': _notifyChannels.toList(),
     });
 
     if (mounted) {
