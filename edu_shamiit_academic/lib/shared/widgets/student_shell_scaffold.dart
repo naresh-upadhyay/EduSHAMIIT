@@ -28,6 +28,11 @@ class StudentShellScaffold extends ConsumerWidget {
         label: 'Dashboard',
         route: '/student/dashboard'),
     _NavItem(
+        icon: Icons.auto_stories_rounded,
+        emoji: '🎓',
+        label: 'LMS (Learning)',
+        route: '/student/lms'),
+    _NavItem(
         icon: Icons.menu_book_rounded,
         emoji: '📚',
         label: 'Courses',

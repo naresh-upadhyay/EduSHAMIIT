@@ -284,6 +284,29 @@ final routerProvider = Provider<GoRouter>((ref) {
           pageBuilder: (_, __) => const NoTransitionPage(child: StudentDashboard()),
         ),
         GoRoute(
+          path: '/student/lms',
+          pageBuilder: (_, state) {
+            final mode = state.uri.queryParameters['mode'] ?? 'general';
+            return NoTransitionPage(
+              child: LmsHomeScreen(
+                initialMode: mode,
+                courseRoutePrefix: '/student/lms/courses',
+                xpRoute: '/student/achievements',
+              ),
+            );
+          },
+        ),
+        GoRoute(
+          path: '/student/lms/courses/:id',
+          pageBuilder: (context, state) {
+            final cid = state.pathParameters['id']!;
+            final tid = state.uri.queryParameters['topicId'];
+            return NoTransitionPage(
+              child: LmsCourseDetailScreen(courseId: cid, initialTopicId: tid),
+            );
+          },
+        ),
+        GoRoute(
           path: '/student/calendar',
           pageBuilder: (_, __) => const NoTransitionPage(child: UniversalCalendarScreen()),
         ),
@@ -592,6 +615,124 @@ final routerProvider = Provider<GoRouter>((ref) {
           pageBuilder: (context, state) {
             final courseId = state.pathParameters['courseId']!;
             return NoTransitionPage(child: TeacherCourseDetailsScreen(courseId: courseId));
+          },
+        ),
+        GoRoute(
+          path: '/teacher/lms',
+          pageBuilder: (_, state) {
+            final mode = state.uri.queryParameters['mode'] ?? 'general';
+            return NoTransitionPage(
+              child: LmsHomeScreen(
+                initialMode: mode,
+                courseRoutePrefix: '/teacher/lms/courses',
+                studioRoute: '/teacher/lms/studio',
+                xpRoute: '/teacher/achievements',
+                isStaffOverride: true,
+              ),
+            );
+          },
+        ),
+        GoRoute(
+          path: '/teacher/lms/studio',
+          pageBuilder: (_, __) => const NoTransitionPage(
+            child: LmsTeacherStudioScreen(
+              courseRoutePrefix: '/teacher/lms/courses',
+              discoverRoute: '/teacher/lms',
+            ),
+          ),
+        ),
+        GoRoute(
+          path: '/teacher/lms/content-health',
+          pageBuilder: (_, __) => const NoTransitionPage(
+            child: LmsTeacherStudioScreen(courseRoutePrefix: '/teacher/lms/courses', discoverRoute: '/teacher/lms', initialMainTab: 0, initialContentSubView: 1),
+          ),
+        ),
+        GoRoute(
+          path: '/teacher/lms/content-library',
+          pageBuilder: (_, __) => const NoTransitionPage(
+            child: LmsTeacherStudioScreen(courseRoutePrefix: '/teacher/lms/courses', discoverRoute: '/teacher/lms', initialMainTab: 0, initialContentSubView: 2, initialHubMode: 0),
+          ),
+        ),
+        GoRoute(
+          path: '/teacher/lms/question-bank',
+          pageBuilder: (_, __) => const NoTransitionPage(
+            child: LmsTeacherStudioScreen(courseRoutePrefix: '/teacher/lms/courses', discoverRoute: '/teacher/lms', initialMainTab: 0, initialContentSubView: 2, initialHubMode: 1),
+          ),
+        ),
+        GoRoute(
+          path: '/teacher/lms/paper-builder',
+          pageBuilder: (_, __) => const NoTransitionPage(
+            child: LmsTeacherStudioScreen(courseRoutePrefix: '/teacher/lms/courses', discoverRoute: '/teacher/lms', initialMainTab: 0, initialContentSubView: 2, initialHubMode: 2),
+          ),
+        ),
+        GoRoute(
+          path: '/teacher/lms/assignments',
+          pageBuilder: (_, __) => const NoTransitionPage(
+            child: LmsTeacherStudioScreen(courseRoutePrefix: '/teacher/lms/courses', discoverRoute: '/teacher/lms', initialMainTab: 1),
+          ),
+        ),
+        GoRoute(
+          path: '/teacher/lms/enrolments',
+          pageBuilder: (_, __) => const NoTransitionPage(
+            child: LmsTeacherStudioScreen(courseRoutePrefix: '/teacher/lms/courses', discoverRoute: '/teacher/lms', initialMainTab: 2),
+          ),
+        ),
+        GoRoute(
+          path: '/teacher/lms/discussions',
+          pageBuilder: (_, __) => const NoTransitionPage(
+            child: LmsTeacherStudioScreen(courseRoutePrefix: '/teacher/lms/courses', discoverRoute: '/teacher/lms', initialMainTab: 4),
+          ),
+        ),
+        GoRoute(
+          path: '/teacher/lms/reports',
+          pageBuilder: (_, __) => const NoTransitionPage(
+            child: LmsProgressReportsHubView(initialReportKind: 'course_progress', isStandaloneRoute: true, courseRoutePrefix: '/teacher/lms/courses', studioRoutePrefix: '/teacher/lms'),
+          ),
+        ),
+        GoRoute(
+          path: '/teacher/lms/reports/students',
+          pageBuilder: (_, __) => const NoTransitionPage(
+            child: LmsProgressReportsHubView(initialReportKind: 'student_progress', isStandaloneRoute: true, courseRoutePrefix: '/teacher/lms/courses', studioRoutePrefix: '/teacher/lms'),
+          ),
+        ),
+        GoRoute(
+          path: '/teacher/lms/reports/modules',
+          pageBuilder: (_, __) => const NoTransitionPage(
+            child: LmsProgressReportsHubView(initialReportKind: 'lesson_module_progress', isStandaloneRoute: true, courseRoutePrefix: '/teacher/lms/courses', studioRoutePrefix: '/teacher/lms'),
+          ),
+        ),
+        GoRoute(
+          path: '/teacher/lms/reports/assignments',
+          pageBuilder: (_, __) => const NoTransitionPage(
+            child: LmsProgressReportsHubView(initialReportKind: 'assignment_reports', isStandaloneRoute: true, courseRoutePrefix: '/teacher/lms/courses', studioRoutePrefix: '/teacher/lms'),
+          ),
+        ),
+        GoRoute(
+          path: '/teacher/lms/reports/quizzes',
+          pageBuilder: (_, __) => const NoTransitionPage(
+            child: LmsProgressReportsHubView(initialReportKind: 'quiz_reports', isStandaloneRoute: true, courseRoutePrefix: '/teacher/lms/courses', studioRoutePrefix: '/teacher/lms'),
+          ),
+        ),
+        GoRoute(
+          path: '/teacher/lms/reports/engagement',
+          pageBuilder: (_, __) => const NoTransitionPage(
+            child: LmsProgressReportsHubView(initialReportKind: 'engagement_activity', isStandaloneRoute: true, courseRoutePrefix: '/teacher/lms/courses', studioRoutePrefix: '/teacher/lms'),
+          ),
+        ),
+        GoRoute(
+          path: '/teacher/lms/reports/certificates',
+          pageBuilder: (_, __) => const NoTransitionPage(
+            child: LmsProgressReportsHubView(initialReportKind: 'completion_certificates', isStandaloneRoute: true, courseRoutePrefix: '/teacher/lms/courses', studioRoutePrefix: '/teacher/lms'),
+          ),
+        ),
+        GoRoute(
+          path: '/teacher/lms/courses/:id',
+          pageBuilder: (context, state) {
+            final cid = state.pathParameters['id']!;
+            final tid = state.uri.queryParameters['topicId'];
+            return NoTransitionPage(
+              child: LmsCourseDetailScreen(courseId: cid, initialTopicId: tid),
+            );
           },
         ),
         GoRoute(

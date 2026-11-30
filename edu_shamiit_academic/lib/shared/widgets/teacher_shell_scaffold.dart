@@ -31,6 +31,10 @@ class TeacherShellScaffold extends ConsumerWidget {
         label: 'My Classes',
         route: '/teacher/my-classes'),
     _NavItem(
+        icon: Icons.auto_stories_rounded,
+        label: 'LMS Studio',
+        route: '/teacher/lms'),
+    _NavItem(
         icon: Icons.emoji_events_rounded,
         label: 'Leaderboard & XP',
         route: '/teacher/achievements'),

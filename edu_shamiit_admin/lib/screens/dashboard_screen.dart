@@ -184,6 +184,11 @@ class _AdminDashboardScreenState extends ConsumerState<AdminDashboardScreen> {
         route: '/admin/campus',
         section: NavSection.academicsCampus),
     _NavItem(
+        icon: Icons.auto_stories_rounded,
+        label: 'LMS Management',
+        route: '/admin/lms',
+        section: NavSection.academicsCampus),
+    _NavItem(
         icon: Icons.quiz_outlined,
         label: 'Exams Management',
         route: '/admin/exams',
@@ -490,6 +495,12 @@ class _AdminDashboardScreenState extends ConsumerState<AdminDashboardScreen> {
               items[i].label == 'Campus Management')) {
         return i;
       }
+      if ((location.startsWith('/admin/lms') ||
+              location.startsWith('/lms')) &&
+          (route.startsWith('/admin/lms') ||
+              items[i].label == 'LMS Management')) {
+        return i;
+      }
       if ((location.startsWith('/admin/exams') ||
               location.startsWith('/exams')) &&
           (route.startsWith('/admin/exams') ||
@@ -752,6 +763,7 @@ class _AdminDashboardScreenState extends ConsumerState<AdminDashboardScreen> {
             item.route.startsWith('/admin/inventory') ||
             item.route.startsWith('/admin/campus') ||
             item.route == '/admin/campus' ||
+            item.route.startsWith('/admin/lms') ||
             item.route.startsWith('/admin/exams') ||
             item.route.startsWith('/admin/results-assessment') ||
             item.route == '/admin/infra' ||
@@ -795,6 +807,7 @@ class _AdminDashboardScreenState extends ConsumerState<AdminDashboardScreen> {
             item.route.startsWith('/admin/inventory') ||
             item.route.startsWith('/admin/campus') ||
             item.route == '/admin/campus' ||
+            item.route.startsWith('/admin/lms') ||
             item.route.startsWith('/admin/exams') ||
             item.route.startsWith('/admin/results-assessment') ||
             item.route == '/admin/roles' ||

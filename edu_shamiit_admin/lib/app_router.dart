@@ -469,6 +469,124 @@ final routerProvider = Provider<GoRouter>((ref) {
           ),
           // Exams & Question Bank
           GoRoute(
+            path: '/admin/lms',
+            pageBuilder: (_, state) {
+              final mode = state.uri.queryParameters['mode'] ?? 'general';
+              return NoTransitionPage(
+                child: LmsHomeScreen(
+                  initialMode: mode,
+                  courseRoutePrefix: '/admin/lms/courses',
+                  studioRoute: '/admin/lms/studio',
+                  xpRoute: '/admin/leaderboard-xp',
+                  isStaffOverride: true,
+                ),
+              );
+            },
+          ),
+          GoRoute(
+            path: '/admin/lms/studio',
+            pageBuilder: (_, __) => const NoTransitionPage(
+              child: LmsTeacherStudioScreen(
+                courseRoutePrefix: '/admin/lms/courses',
+                discoverRoute: '/admin/lms',
+              ),
+            ),
+          ),
+          GoRoute(
+            path: '/admin/lms/content-health',
+            pageBuilder: (_, __) => const NoTransitionPage(
+              child: LmsTeacherStudioScreen(courseRoutePrefix: '/admin/lms/courses', discoverRoute: '/admin/lms', initialMainTab: 0, initialContentSubView: 1),
+            ),
+          ),
+          GoRoute(
+            path: '/admin/lms/content-library',
+            pageBuilder: (_, __) => const NoTransitionPage(
+              child: LmsTeacherStudioScreen(courseRoutePrefix: '/admin/lms/courses', discoverRoute: '/admin/lms', initialMainTab: 0, initialContentSubView: 2, initialHubMode: 0),
+            ),
+          ),
+          GoRoute(
+            path: '/admin/lms/question-bank',
+            pageBuilder: (_, __) => const NoTransitionPage(
+              child: LmsTeacherStudioScreen(courseRoutePrefix: '/admin/lms/courses', discoverRoute: '/admin/lms', initialMainTab: 0, initialContentSubView: 2, initialHubMode: 1),
+            ),
+          ),
+          GoRoute(
+            path: '/admin/lms/paper-builder',
+            pageBuilder: (_, __) => const NoTransitionPage(
+              child: LmsTeacherStudioScreen(courseRoutePrefix: '/admin/lms/courses', discoverRoute: '/admin/lms', initialMainTab: 0, initialContentSubView: 2, initialHubMode: 2),
+            ),
+          ),
+          GoRoute(
+            path: '/admin/lms/assignments',
+            pageBuilder: (_, __) => const NoTransitionPage(
+              child: LmsTeacherStudioScreen(courseRoutePrefix: '/admin/lms/courses', discoverRoute: '/admin/lms', initialMainTab: 1),
+            ),
+          ),
+          GoRoute(
+            path: '/admin/lms/enrolments',
+            pageBuilder: (_, __) => const NoTransitionPage(
+              child: LmsTeacherStudioScreen(courseRoutePrefix: '/admin/lms/courses', discoverRoute: '/admin/lms', initialMainTab: 2),
+            ),
+          ),
+          GoRoute(
+            path: '/admin/lms/discussions',
+            pageBuilder: (_, __) => const NoTransitionPage(
+              child: LmsTeacherStudioScreen(courseRoutePrefix: '/admin/lms/courses', discoverRoute: '/admin/lms', initialMainTab: 4),
+            ),
+          ),
+          GoRoute(
+            path: '/admin/lms/reports',
+            pageBuilder: (_, __) => const NoTransitionPage(
+              child: LmsProgressReportsHubView(initialReportKind: 'course_progress', isStandaloneRoute: true, courseRoutePrefix: '/admin/lms/courses', studioRoutePrefix: '/admin/lms'),
+            ),
+          ),
+          GoRoute(
+            path: '/admin/lms/reports/students',
+            pageBuilder: (_, __) => const NoTransitionPage(
+              child: LmsProgressReportsHubView(initialReportKind: 'student_progress', isStandaloneRoute: true, courseRoutePrefix: '/admin/lms/courses', studioRoutePrefix: '/admin/lms'),
+            ),
+          ),
+          GoRoute(
+            path: '/admin/lms/reports/modules',
+            pageBuilder: (_, __) => const NoTransitionPage(
+              child: LmsProgressReportsHubView(initialReportKind: 'lesson_module_progress', isStandaloneRoute: true, courseRoutePrefix: '/admin/lms/courses', studioRoutePrefix: '/admin/lms'),
+            ),
+          ),
+          GoRoute(
+            path: '/admin/lms/reports/assignments',
+            pageBuilder: (_, __) => const NoTransitionPage(
+              child: LmsProgressReportsHubView(initialReportKind: 'assignment_reports', isStandaloneRoute: true, courseRoutePrefix: '/admin/lms/courses', studioRoutePrefix: '/admin/lms'),
+            ),
+          ),
+          GoRoute(
+            path: '/admin/lms/reports/quizzes',
+            pageBuilder: (_, __) => const NoTransitionPage(
+              child: LmsProgressReportsHubView(initialReportKind: 'quiz_reports', isStandaloneRoute: true, courseRoutePrefix: '/admin/lms/courses', studioRoutePrefix: '/admin/lms'),
+            ),
+          ),
+          GoRoute(
+            path: '/admin/lms/reports/engagement',
+            pageBuilder: (_, __) => const NoTransitionPage(
+              child: LmsProgressReportsHubView(initialReportKind: 'engagement_activity', isStandaloneRoute: true, courseRoutePrefix: '/admin/lms/courses', studioRoutePrefix: '/admin/lms'),
+            ),
+          ),
+          GoRoute(
+            path: '/admin/lms/reports/certificates',
+            pageBuilder: (_, __) => const NoTransitionPage(
+              child: LmsProgressReportsHubView(initialReportKind: 'completion_certificates', isStandaloneRoute: true, courseRoutePrefix: '/admin/lms/courses', studioRoutePrefix: '/admin/lms'),
+            ),
+          ),
+          GoRoute(
+            path: '/admin/lms/courses/:id',
+            pageBuilder: (context, state) {
+              final cid = state.pathParameters['id']!;
+              final tid = state.uri.queryParameters['topicId'];
+              return NoTransitionPage(
+                child: LmsCourseDetailScreen(courseId: cid, initialTopicId: tid),
+              );
+            },
+          ),
+          GoRoute(
             path: '/admin/exams',
             pageBuilder: (_, __) => const NoTransitionPage(child: ExamsManagementScreen()),
           ),

@@ -221,6 +221,20 @@ export 'screens/results_assessment/providers/ra_provider.dart';
 export 'screens/results_assessment/results_assessment_screen.dart';
 export 'screens/results_assessment/widgets/ra_portal_view.dart';
 
+// Enterprise Learning Management System (LMS)
+export 'screens/lms/services/lms_api_service.dart';
+export 'screens/lms/widgets/lms_palette.dart';
+export 'screens/lms/screens/lms_home_screen.dart';
+export 'screens/lms/screens/lms_course_detail_screen.dart';
+export 'screens/lms/screens/lms_teacher_studio_screen.dart';
+export 'screens/lms/studio/lms_course_editor_screen.dart';
+export 'screens/lms/studio/lms_reports_hub_view.dart';
+export 'screens/lms/studio/lms_content_library_view.dart';
+export 'screens/lms/studio/lms_content_health_view.dart';
+export 'screens/lms/studio/lms_question_bank_view.dart';
+export 'screens/lms/studio/lms_paper_builder_view.dart';
+export 'screens/lms/studio/lms_content_hub_container.dart';
+
 
 
 

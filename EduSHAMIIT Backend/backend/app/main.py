@@ -6,7 +6,7 @@ import json
 import time
 import asyncio
 
-from app.api import auth, student, teacher, shared, chat, voice, image, iot, rag, payments, students_admin, teachers_admin, documents, calls, live_classes, whiteboards, broadcasts, superadmin, audit_logs, tickets, announcements, system_config, insights, contact, alerts, transport, gis, calendar, notices, lookups, classes, attendance, library, recruitment, onboarding, hr_documents, hr_training, hr_overview, hostel, visitors, payments_management, inventory, exams, exam_review, campus, space_booking, maintenance, safety_compliance, device_management, work_management, payment_bridge, departments, sms_gateway, leaderboard_xp, leaderboard_xp_modules, results_assessment, results_assessment_ops, reports_templates, bulk_onboarding, message_queue
+from app.api import auth, student, teacher, shared, chat, voice, image, iot, rag, payments, students_admin, teachers_admin, documents, calls, live_classes, whiteboards, broadcasts, superadmin, audit_logs, tickets, announcements, system_config, insights, contact, alerts, transport, gis, calendar, notices, lookups, classes, attendance, library, recruitment, onboarding, hr_documents, hr_training, hr_overview, hostel, visitors, payments_management, inventory, exams, exam_review, campus, space_booking, maintenance, safety_compliance, device_management, work_management, payment_bridge, departments, sms_gateway, leaderboard_xp, leaderboard_xp_modules, results_assessment, results_assessment_ops, reports_templates, bulk_onboarding, message_queue, lms
 
 
 @asynccontextmanager
@@ -549,6 +549,14 @@ app.include_router(results_assessment_ops.router, prefix="/api/v1/results-assess
 app.include_router(results_assessment_ops.router, prefix="/api/results-assessment", tags=["Results & Assessment Operations"])
 app.include_router(reports_templates.router, prefix="/api/v1/results-assessment/studio", tags=["Reports & Templates Studio v1"])
 app.include_router(reports_templates.router, prefix="/api/results-assessment/studio", tags=["Reports & Templates Studio"])
+app.include_router(lms.router, prefix="/api/v1/lms", tags=["Enterprise LMS v1"])
+app.include_router(lms.router, prefix="/api/lms", tags=["Enterprise LMS"])
+
+
+@app.websocket("/api/ws/lms/{course_id}")
+async def ws_lms_course_stream(websocket: WebSocket, course_id: str):
+    """Real-time WebSocket stream for course discussions, Q&A and progress sync."""
+    await lms.handle_lms_ws(websocket, course_id)
 
 
 @app.websocket("/api/ws/documents/{doc_id}")
