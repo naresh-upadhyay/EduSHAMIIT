@@ -132,6 +132,9 @@ class LmsPalette {
     }
   }
 
+  static String? cachedAuthToken;
+  static String? cachedSchoolId;
+
   static String resolveUrl(String? raw) {
     if (raw == null || raw.trim().isEmpty) return '';
     var clean = raw.trim();
@@ -139,13 +142,20 @@ class LmsPalette {
     if (docMatch != null) {
       clean = '/api/lms/media/${docMatch.group(1)}';
     }
+    String abs;
     if (clean.startsWith('http://') || clean.startsWith('https://')) {
-      return AppConfig.resolveUrl(clean);
+      abs = AppConfig.resolveUrl(clean);
+    } else if (clean.startsWith('/')) {
+      abs = '${AppConfig.baseUrl}$clean';
+    } else {
+      abs = '${AppConfig.baseUrl}/$clean';
     }
-    if (clean.startsWith('/')) {
-      return '${AppConfig.baseUrl}$clean';
+    if (abs.contains('/api/lms/media/') && cachedAuthToken != null && cachedAuthToken!.isNotEmpty) {
+      final sep = abs.contains('?') ? '&' : '?';
+      final sch = (cachedSchoolId != null && cachedSchoolId!.isNotEmpty) ? '&school_id=${Uri.encodeQueryComponent(cachedSchoolId!)}' : '';
+      return '$abs${sep}token=${Uri.encodeQueryComponent(cachedAuthToken!)}$sch';
     }
-    return '${AppConfig.baseUrl}/$clean';
+    return abs;
   }
 
   static String formatMinutes(int minutes) {

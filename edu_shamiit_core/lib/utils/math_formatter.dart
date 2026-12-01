@@ -55,7 +55,7 @@ class MathFormatter {
     r'\emptyset':   '∅',
     // Arrows
     r'\rightarrow': '→',
-    r'\lefttarrow':  '←',
+    r'\leftarrow':   '←',
     r'\Rightarrow': '⇒',
     r'\Leftarrow':  '⇐',
     r'\leftrightarrow': '↔',
@@ -142,7 +142,7 @@ class MathFormatter {
     r'\varrho':  'ϱ',
     r'\sigma':   'σ',
     r'\varsigma':'ς',
-    r'\tau':     't',
+    r'\tau':     'τ',
     r'\upsilon': 'υ',
     r'\phi':     'φ',
     r'\varphi':  'φ',
@@ -285,7 +285,7 @@ class MathFormatter {
   }
 
   static String cleanMathExpressions(String text) {
-    var r = text;
+    var r = text.replaceAll(r'\$', '\uE000');
 
     r = r.replaceAllMapped(
       RegExp(r'\$\$(.+?)\$\$', dotAll: true),
@@ -353,8 +353,9 @@ class MathFormatter {
     );
 
     r = _formatChemicalFormulas(r);
-    r = r.replaceAll(r'\$', '\u0024');
-    r = r.replaceAll(r'$', '');
+    r = r.replaceAllMapped(RegExp(r'\$\$(.+?)\$\$', dotAll: true), (m) => m.group(1)!);
+    r = r.replaceAllMapped(RegExp(r'\$([^\$]+?)\$'), (m) => m.group(1)!);
+    r = r.replaceAll('\uE000', r'$');
     r = r.replaceAll(r'\(', '').replaceAll(r'\)', '');
     r = r.replaceAll(r'\[', '').replaceAll(r'\]', '');
     r = r.replaceAll('^°', '°').replaceAll('^∘', '°').replaceAll('^o', '°');

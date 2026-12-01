@@ -26,11 +26,14 @@ class _StudioDataBindingTabState extends ConsumerState<StudioDataBindingTab> {
         .whereType<Map>()
         .toList();
     final filtered = catalog.where((f) {
-      if (_groupFilter != 'ALL' && '${f['group']}' != _groupFilter)
+      if (_groupFilter != 'ALL' && '${f['group']}' != _groupFilter) {
         return false;
+      }
       if (_search.isNotEmpty &&
           !'${f['label']}'.toLowerCase().contains(_search) &&
-          !'${f['field']}'.toLowerCase().contains(_search)) return false;
+          !'${f['field']}'.toLowerCase().contains(_search)) {
+        return false;
+      }
       return true;
     }).toList();
 

@@ -220,6 +220,8 @@ class _AppSearchableDropdownFormFieldState<T> extends FormFieldState<T> {
     super.didUpdateWidget(oldWidget);
     if (widget.value != oldWidget.value) {
       setValue(widget.value);
+    } else if (widget.value == null && widget.initialValue != oldWidget.initialValue) {
+      setValue(widget.initialValue);
     } else if (value != null && widget.items.isNotEmpty && !widget.items.contains(value)) {
       // Cascading reset: If current selection is absent in the new items list,
       // reset to widget.value (if that value is in items) or null.
@@ -293,6 +295,15 @@ class _AppSearchableDropdownFormFieldState<T> extends FormFieldState<T> {
       top = targetOffset.dy + targetSize.height + 4;
     }
 
+    final theme = Theme.of(context);
+    final fillCol = widget.decoration.fillColor;
+    final fieldIsDark = (widget.decoration.filled == true && fillCol != null && fillCol.a > 0.5)
+        ? ThemeData.estimateBrightnessForColor(fillCol) == Brightness.dark
+        : theme.brightness == Brightness.dark;
+    final popupColor = widget.dropdownColor ??
+        (fieldIsDark ? const Color(0xFF0F172A) : Colors.white);
+    final popupIsDark = ThemeData.estimateBrightnessForColor(popupColor) == Brightness.dark;
+
     showDialog<_DropdownSelectionResult<T>>(
       context: context,
       barrierColor: Colors.transparent,
@@ -320,6 +331,9 @@ class _AppSearchableDropdownFormFieldState<T> extends FormFieldState<T> {
                 itemIcon: widget.itemIcon,
                 itemIconColor: widget.itemIconColor,
                 allowClear: widget.allowClear,
+                isDark: popupIsDark,
+                surfaceColor: popupColor,
+                accentColor: theme.colorScheme.primary,
                 onSelected: (val) {
                   Navigator.of(dialogCtx).pop(_DropdownSelectionResult<T>(val));
                 },
@@ -336,17 +350,22 @@ class _AppSearchableDropdownFormFieldState<T> extends FormFieldState<T> {
   }
 
   Widget buildField(ValueChanged<T?> onSelected) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    final displayLabel = _getLabel(value);
+    final theme = Theme.of(context);
+    final fillCol = widget.decoration.fillColor;
+    final isDark = (widget.decoration.filled == true && fillCol != null && fillCol.a > 0.5)
+        ? ThemeData.estimateBrightnessForColor(fillCol) == Brightness.dark
+        : theme.brightness == Brightness.dark;
+    final effectiveVal = widget.value ?? value;
+    final displayLabel = _getLabel(effectiveVal);
     final hasVal = displayLabel.isNotEmpty;
 
     Widget? customSelectedWidget;
     if (widget.selectedItemBuilder != null &&
         widget.items.isNotEmpty &&
-        value != null &&
-        widget.items.contains(value)) {
+        effectiveVal != null &&
+        widget.items.contains(effectiveVal)) {
       try {
-        final idx = widget.items.indexOf(value as T);
+        final idx = widget.items.indexOf(effectiveVal as T);
         final builtWidgets = widget.selectedItemBuilder!(context);
         if (idx >= 0 && idx < builtWidgets.length) {
           customSelectedWidget = builtWidgets[idx];
@@ -367,6 +386,10 @@ class _AppSearchableDropdownFormFieldState<T> extends FormFieldState<T> {
       enabled: widget.enabled,
       hintText: '',
     );
+
+    final resolvedTextColor = widget.style?.color ??
+        (isDark ? const Color(0xFFF8FAFC) : const Color(0xFF0F172A));
+    final resolvedHintColor = isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B);
 
     return CompositedTransformTarget(
       link: _layerLink,
@@ -390,12 +413,7 @@ class _AppSearchableDropdownFormFieldState<T> extends FormFieldState<T> {
                         fontWeight: hasVal
                             ? (widget.style?.fontWeight ?? FontWeight.w500)
                             : FontWeight.normal,
-                        color: hasVal
-                            ? (widget.style?.color ??
-                                (isDark ? Colors.white : const Color(0xFF0F172A)))
-                            : (isDark
-                                ? const Color(0xFF94A3B8)
-                                : const Color(0xFF64748B)),
+                        color: hasVal ? resolvedTextColor : resolvedHintColor,
                       ),
                     ),
               ),
@@ -447,6 +465,9 @@ class _FormFieldPopoverContent<T> extends StatefulWidget {
   final IconData? Function(T item)? itemIcon;
   final Color? Function(T item)? itemIconColor;
   final bool allowClear;
+  final bool isDark;
+  final Color surfaceColor;
+  final Color accentColor;
   final ValueChanged<T?> onSelected;
 
   const _FormFieldPopoverContent({
@@ -459,6 +480,9 @@ class _FormFieldPopoverContent<T> extends StatefulWidget {
     this.itemIcon,
     this.itemIconColor,
     this.allowClear = false,
+    required this.isDark,
+    required this.surfaceColor,
+    required this.accentColor,
     required this.onSelected,
   });
 
@@ -513,10 +537,11 @@ class _FormFieldPopoverContentState<T>
 
   @override
   Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final isDark = widget.isDark;
     final filtered = _filteredItems;
 
-    final bgCardColor = isDark ? const Color(0xFF0F172A) : Colors.white;
+    final bgCardColor = widget.surfaceColor;
+    final accent = widget.accentColor;
     final borderColor =
         isDark ? const Color(0xFF334155) : const Color(0xFFCBD5E1);
     final textColor =
@@ -683,10 +708,7 @@ class _FormFieldPopoverContentState<T>
                         final subtitle = widget.itemSubtitle?.call(item);
                         final isSelected = item == widget.currentValue;
                         final icon = widget.itemIcon?.call(item);
-                        final iconColor = widget.itemIconColor?.call(item) ??
-                            (isDark
-                                ? const Color(0xFF60A5FA)
-                                : const Color(0xFF2563EB));
+                        final iconColor = widget.itemIconColor?.call(item) ?? accent;
 
                         return InkWell(
                           onTap: () => widget.onSelected(item),
@@ -700,10 +722,7 @@ class _FormFieldPopoverContentState<T>
                             margin: const EdgeInsets.symmetric(vertical: 1.5),
                             decoration: BoxDecoration(
                               color: isSelected
-                                  ? (isDark
-                                      ? const Color(0xFF1E3A8A)
-                                          .withValues(alpha: 0.35)
-                                      : const Color(0xFFEFF6FF))
+                                  ? accent.withValues(alpha: isDark ? 0.24 : 0.1)
                                   : Colors.transparent,
                               borderRadius: BorderRadius.circular(6),
                             ),
@@ -726,11 +745,7 @@ class _FormFieldPopoverContentState<T>
                                           fontWeight: isSelected
                                               ? FontWeight.w600
                                               : FontWeight.normal,
-                                          color: isSelected
-                                              ? (isDark
-                                                  ? const Color(0xFF93C5FD)
-                                                  : const Color(0xFF1D4ED8))
-                                              : textColor,
+                                          color: isSelected ? accent : textColor,
                                         ),
                                       ),
                                       if (subtitle != null &&
@@ -751,9 +766,7 @@ class _FormFieldPopoverContentState<T>
                                   Icon(
                                     Icons.check_rounded,
                                     size: 16,
-                                    color: isDark
-                                        ? const Color(0xFF60A5FA)
-                                        : const Color(0xFF2563EB),
+                                    color: accent,
                                   ),
                               ],
                             ),

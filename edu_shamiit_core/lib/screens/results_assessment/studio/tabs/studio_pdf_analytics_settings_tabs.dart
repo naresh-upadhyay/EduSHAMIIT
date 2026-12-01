@@ -449,8 +449,9 @@ class _StudioAnalyticsTabState extends ConsumerState<StudioAnalyticsTab> {
                               showTitles: true,
                               getTitlesWidget: (v, _) {
                                 final idx = v.toInt();
-                                if (idx < 0 || idx >= byClass.length)
+                                if (idx < 0 || idx >= byClass.length) {
                                   return const SizedBox.shrink();
+                                }
                                 return Text('${byClass[idx]['class_name']}',
                                     style: const TextStyle(fontSize: 10));
                               },

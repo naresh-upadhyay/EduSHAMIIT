@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_markdown/flutter_markdown.dart';
@@ -28,6 +29,7 @@ class LmsVideoLessonPlayer extends StatefulWidget {
   final VoidCallback onReportIssue;
   final VoidCallback? onPrevious;
   final VoidCallback? onNext;
+  final ValueListenable<int?>? seekTrigger;
 
   const LmsVideoLessonPlayer({
     super.key,
@@ -39,6 +41,7 @@ class LmsVideoLessonPlayer extends StatefulWidget {
     required this.onReportIssue,
     this.onPrevious,
     this.onNext,
+    this.seekTrigger,
   });
 
   @override
@@ -57,20 +60,34 @@ class _LmsVideoLessonPlayerState extends State<LmsVideoLessonPlayer> {
   Timer? _syncTimer;
   int _unsyncedDelta = 0;
   String? _webVideoViewType;
+  DateTime _openedAt = DateTime.now();
 
   @override
   void initState() {
     super.initState();
     _initLessonState();
+    widget.seekTrigger?.addListener(_handleExternalSeek);
   }
 
   @override
   void didUpdateWidget(covariant LmsVideoLessonPlayer oldWidget) {
     super.didUpdateWidget(oldWidget);
+    if (oldWidget.seekTrigger != widget.seekTrigger) {
+      oldWidget.seekTrigger?.removeListener(_handleExternalSeek);
+      widget.seekTrigger?.addListener(_handleExternalSeek);
+    }
     if (oldWidget.lesson['id'] != widget.lesson['id']) {
       _stopTimers();
       _initLessonState();
     }
+  }
+
+  void _handleExternalSeek() {
+    final target = widget.seekTrigger?.value;
+    if (target == null || !mounted) return;
+    final clamped = target.clamp(0, _durationSec);
+    setState(() => _positionSec = clamped);
+    widget.onSaveProgress(positionSec: clamped, timeDeltaSec: 1);
   }
 
   void _initLessonState() {
@@ -78,19 +95,25 @@ class _LmsVideoLessonPlayerState extends State<LmsVideoLessonPlayer> {
     _positionSec = ((widget.progress['last_position_seconds'] as num?)?.toInt() ?? 0).clamp(0, _durationSec);
     _playing = false;
     _unsyncedDelta = 0;
+    _openedAt = DateTime.now();
     final rawUrl = widget.lesson['media_url']?.toString() ?? '';
+    final lowerPath = (Uri.tryParse(rawUrl)?.path ?? rawUrl).toLowerCase();
     final isExternalVideo = rawUrl.isNotEmpty &&
         !rawUrl.contains('/interactive-video/') &&
-        (rawUrl.contains('youtube') ||
+        (rawUrl.contains('/api/lms/media/') ||
+            rawUrl.contains('youtube') ||
             rawUrl.contains('youtu.be') ||
             rawUrl.contains('vimeo') ||
-            rawUrl.endsWith('.mp4') ||
-            rawUrl.endsWith('.webm') ||
-            rawUrl.endsWith('.m3u8'));
+            lowerPath.endsWith('.mp4') ||
+            lowerPath.endsWith('.webm') ||
+            lowerPath.endsWith('.mov') ||
+            lowerPath.endsWith('.m3u8'));
     if (LmsApiService.supportsEmbeddedWebMedia && isExternalVideo) {
       final resolved = LmsPalette.resolveUrl(rawUrl);
       final viewId = 'lms-video-${widget.lesson['id']}-${DateTime.now().millisecondsSinceEpoch}';
-      registerDigitalVideoView(viewId, resolved);
+      registerDigitalVideoView(viewId, resolved, onDurationLoaded: (dur) {
+        if (mounted && dur >= 5) setState(() => _durationSec = dur);
+      });
       _webVideoViewType = viewId;
     } else {
       _webVideoViewType = null;
@@ -104,6 +127,7 @@ class _LmsVideoLessonPlayerState extends State<LmsVideoLessonPlayer> {
 
   @override
   void dispose() {
+    widget.seekTrigger?.removeListener(_handleExternalSeek);
     _stopTimers();
     if (_unsyncedDelta > 0) {
       widget.onSaveProgress(positionSec: _positionSec, timeDeltaSec: _unsyncedDelta);
@@ -417,16 +441,18 @@ class _LmsVideoLessonPlayerState extends State<LmsVideoLessonPlayer> {
               spacing: 8,
               runSpacing: 8,
               children: [
-                OutlinedButton.icon(
-                  onPressed: widget.onBookmark,
-                  icon: Icon(widget.lesson['is_bookmarked'] == true ? Icons.bookmark_rounded : Icons.bookmark_outline_rounded, size: 16),
-                  label: const Text('Bookmark'),
-                ),
-                OutlinedButton.icon(
-                  onPressed: () => widget.onAddTimestampNote(_positionSec),
-                  icon: const Icon(Icons.note_add_outlined, size: 16),
-                  label: Text('Note @ ${LmsPalette.formatSecondsClock(_positionSec)}'),
-                ),
+                if (widget.lesson['allow_bookmarks'] != false)
+                  OutlinedButton.icon(
+                    onPressed: widget.onBookmark,
+                    icon: Icon(widget.lesson['is_bookmarked'] == true ? Icons.bookmark_rounded : Icons.bookmark_outline_rounded, size: 16),
+                    label: const Text('Bookmark'),
+                  ),
+                if (widget.lesson['allow_notes'] != false)
+                  OutlinedButton.icon(
+                    onPressed: () => widget.onAddTimestampNote(_positionSec),
+                    icon: const Icon(Icons.note_add_outlined, size: 16),
+                    label: Text('Note @ ${LmsPalette.formatSecondsClock(_positionSec)}'),
+                  ),
                 TextButton.icon(
                   onPressed: widget.onReportIssue,
                   icon: Icon(Icons.flag_outlined, size: 16, color: p.textMuted),
@@ -448,10 +474,13 @@ class _LmsVideoLessonPlayerState extends State<LmsVideoLessonPlayer> {
                   onPressed: isCompleted
                       ? null
                       : () async {
-                          final minPos = (_durationSec * 0.85).round();
+                          final elapsedSec = DateTime.now().difference(_openedAt).inSeconds.clamp(0, 7200);
+                          final realDelta = _unsyncedDelta > elapsedSec ? _unsyncedDelta : elapsedSec;
+                          final effectivePos = _positionSec > 0 ? _positionSec : realDelta.clamp(0, _durationSec);
+                          _unsyncedDelta = 0;
                           await widget.onSaveProgress(
-                            positionSec: _positionSec < 30 ? minPos : _positionSec,
-                            timeDeltaSec: _unsyncedDelta > 0 ? _unsyncedDelta : 60,
+                            positionSec: effectivePos,
+                            timeDeltaSec: realDelta,
                             markComplete: true,
                           );
                         },
@@ -510,6 +539,15 @@ class _LmsTextLessonPlayerState extends State<LmsTextLessonPlayer> {
   double _fontSize = 14.5;
   bool _forceDarkPaper = false;
   bool _comfortableWidth = true;
+  DateTime _readOpenedAt = DateTime.now();
+
+  @override
+  void didUpdateWidget(covariant LmsTextLessonPlayer oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.lesson['id'] != widget.lesson['id']) {
+      _readOpenedAt = DateTime.now();
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -591,7 +629,7 @@ class _LmsTextLessonPlayerState extends State<LmsTextLessonPlayer> {
                           onPressed: () => setState(() => _comfortableWidth = !_comfortableWidth),
                           icon: Icon(_comfortableWidth ? Icons.open_in_full_rounded : Icons.close_fullscreen_rounded, size: 18, color: p.text),
                         ),
-                        if (widget.onDownloadPdf != null)
+                        if (widget.onDownloadPdf != null && widget.lesson['allow_downloads'] != false)
                           IconButton(
                             tooltip: 'Download Notes PDF',
                             onPressed: widget.onDownloadPdf,
@@ -630,19 +668,21 @@ class _LmsTextLessonPlayerState extends State<LmsTextLessonPlayer> {
                           Wrap(
                             spacing: 8,
                             children: [
-                              OutlinedButton.icon(
-                                onPressed: () => widget.onHighlightOrNote(
-                                  highlightText: widget.lesson['summary']?.toString(),
-                                  sectionAnchor: widget.lesson['title']?.toString(),
+                              if (widget.lesson['allow_notes'] != false)
+                                OutlinedButton.icon(
+                                  onPressed: () => widget.onHighlightOrNote(
+                                    highlightText: widget.lesson['summary']?.toString(),
+                                    sectionAnchor: widget.lesson['title']?.toString(),
+                                  ),
+                                  icon: const Icon(Icons.edit_note_rounded, size: 16),
+                                  label: const Text('Attach Note / Highlight Section'),
                                 ),
-                                icon: const Icon(Icons.edit_note_rounded, size: 16),
-                                label: const Text('Attach Note / Highlight Section'),
-                              ),
-                              OutlinedButton.icon(
-                                onPressed: widget.onBookmark,
-                                icon: const Icon(Icons.bookmark_add_outlined, size: 16),
-                                label: const Text('Bookmark Lesson'),
-                              ),
+                              if (widget.lesson['allow_bookmarks'] != false)
+                                OutlinedButton.icon(
+                                  onPressed: widget.onBookmark,
+                                  icon: const Icon(Icons.bookmark_add_outlined, size: 16),
+                                  label: const Text('Bookmark Lesson'),
+                                ),
                             ],
                           ),
                         ],
@@ -751,7 +791,10 @@ class _LmsTextLessonPlayerState extends State<LmsTextLessonPlayer> {
                   ElevatedButton.icon(
                     onPressed: isCompleted
                         ? null
-                        : () => widget.onSaveProgress(scrollPct: 100, timeDeltaSec: 30, markComplete: true),
+                        : () {
+                            final readElapsed = DateTime.now().difference(_readOpenedAt).inSeconds.clamp(1, 3600);
+                            widget.onSaveProgress(scrollPct: 100, timeDeltaSec: readElapsed, markComplete: true);
+                          },
                     style: ElevatedButton.styleFrom(
                       backgroundColor: isCompleted ? p.success : p.primary,
                       foregroundColor: Colors.white,
@@ -803,10 +846,16 @@ class LmsPdfOrSlideOrAudioPlayer extends StatefulWidget {
 class _LmsPdfOrSlideOrAudioPlayerState extends State<LmsPdfOrSlideOrAudioPlayer> {
   int _slideIdx = 0;
   int _audioPos = 0;
+  int _audioDurationSec = 600;
   bool _audioPlaying = false;
   double _audioSpeed = 1.0;
+  Timer? _audioTimer;
+  DateTime _openedAt = DateTime.now();
   final TextEditingController _interactiveAnswerCtrl = TextEditingController();
   String? _interactiveFeedback;
+  int? _interactiveSelectedIdx;
+  bool _flashcardFlipped = false;
+  final Map<String, String> _interactiveMatchAnswers = {};
   String? _pdfViewId;
   String? _audioViewId;
 
@@ -820,15 +869,26 @@ class _LmsPdfOrSlideOrAudioPlayerState extends State<LmsPdfOrSlideOrAudioPlayer>
   void didUpdateWidget(covariant LmsPdfOrSlideOrAudioPlayer oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.lesson['id'] != widget.lesson['id']) {
+      _audioTimer?.cancel();
+      _audioPlaying = false;
       _interactiveAnswerCtrl.clear();
       _interactiveFeedback = null;
+      _interactiveSelectedIdx = null;
+      _flashcardFlipped = false;
+      _interactiveMatchAnswers.clear();
       _initViews();
     }
   }
 
   void _initViews() {
+    if (_audioViewId != null) {
+      disposeWebAudio(_audioViewId!);
+      _audioViewId = null;
+    }
+    _openedAt = DateTime.now();
     _slideIdx = (widget.progress['last_slide'] as num?)?.toInt() ?? 0;
-    _audioPos = (widget.progress['last_position_seconds'] as num?)?.toInt() ?? 0;
+    _audioDurationSec = ((widget.lesson['media_duration_seconds'] as num?)?.toInt() ?? 600).clamp(15, 36000);
+    _audioPos = ((widget.progress['last_position_seconds'] as num?)?.toInt() ?? 0).clamp(0, _audioDurationSec);
     final ltype = (widget.lesson['lesson_type']?.toString() ?? 'pdf').toLowerCase();
     final url = LmsPalette.resolveUrl(widget.lesson['media_url']?.toString());
     if (LmsApiService.supportsEmbeddedWebMedia && ltype == 'pdf' && url.isNotEmpty) {
@@ -840,15 +900,57 @@ class _LmsPdfOrSlideOrAudioPlayerState extends State<LmsPdfOrSlideOrAudioPlayer>
     }
     if (LmsApiService.supportsEmbeddedWebMedia && ltype == 'audio' && url.isNotEmpty) {
       final id = 'lms-audio-${widget.lesson['id']}-${DateTime.now().millisecondsSinceEpoch}';
-      registerDigitalAudioView(id, url);
+      registerDigitalAudioView(
+        id,
+        url,
+        onDurationLoaded: (dur) {
+          if (mounted && dur >= 5) setState(() => _audioDurationSec = dur);
+        },
+        onTimeUpdate: (pos) {
+          if (mounted) setState(() => _audioPos = pos.round().clamp(0, _audioDurationSec));
+        },
+        onPlay: () {
+          if (mounted) setState(() => _audioPlaying = true);
+        },
+        onPause: () {
+          if (mounted) setState(() => _audioPlaying = false);
+        },
+        onEnded: () {
+          if (mounted) setState(() => _audioPlaying = false);
+        },
+      );
       _audioViewId = id;
     } else {
       _audioViewId = null;
     }
   }
 
+  void _toggleAudioFallback() {
+    setState(() => _audioPlaying = !_audioPlaying);
+    _audioTimer?.cancel();
+    if (_audioPlaying) {
+      if (_audioViewId != null) playWebAudio(_audioViewId!);
+      _audioTimer = Timer.periodic(const Duration(seconds: 1), (_) {
+        if (!mounted || !_audioPlaying) return;
+        setState(() {
+          _audioPos = (_audioPos + _audioSpeed.round().clamp(1, 3)).clamp(0, _audioDurationSec);
+          if (_audioPos >= _audioDurationSec) {
+            _audioPlaying = false;
+            _audioTimer?.cancel();
+          }
+        });
+      });
+    } else {
+      if (_audioViewId != null) pauseWebAudio(_audioViewId!);
+    }
+  }
+
   @override
   void dispose() {
+    _audioTimer?.cancel();
+    if (_audioViewId != null) {
+      disposeWebAudio(_audioViewId!);
+    }
     _interactiveAnswerCtrl.dispose();
     super.dispose();
   }
@@ -879,7 +981,8 @@ class _LmsPdfOrSlideOrAudioPlayerState extends State<LmsPdfOrSlideOrAudioPlayer>
                   child: Text('Presentation Slide ${idx + 1} of ${slides.isEmpty ? 1 : slides.length}', style: TextStyle(color: p.primary, fontWeight: FontWeight.w700, fontSize: 12)),
                 ),
                 const Spacer(),
-                TextButton.icon(onPressed: widget.onDownload, icon: const Icon(Icons.download_rounded, size: 16), label: const Text('Download Slides PDF')),
+                if (widget.lesson['allow_downloads'] != false)
+                  TextButton.icon(onPressed: widget.onDownload, icon: const Icon(Icons.download_rounded, size: 16), label: const Text('Download Slides PDF')),
               ],
             ),
             const SizedBox(height: 14),
@@ -951,7 +1054,22 @@ class _LmsPdfOrSlideOrAudioPlayerState extends State<LmsPdfOrSlideOrAudioPlayer>
                 width: double.infinity,
                 child: InteractiveViewer(
                   maxScale: 4,
-                  child: Image.network(imgUrl, fit: BoxFit.contain),
+                  child: imgUrl.isEmpty
+                      ? Center(child: Icon(Icons.image_not_supported_outlined, size: 48, color: p.textMuted))
+                      : Image.network(
+                          imgUrl,
+                          fit: BoxFit.contain,
+                          errorBuilder: (_, __, ___) => Center(
+                            child: Column(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Icon(Icons.broken_image_outlined, size: 42, color: p.textMuted),
+                                const SizedBox(height: 8),
+                                Text('Unable to load image', style: TextStyle(color: p.textMuted)),
+                              ],
+                            ),
+                          ),
+                        ),
                 ),
               ),
             ),
@@ -1013,26 +1131,45 @@ class _LmsPdfOrSlideOrAudioPlayerState extends State<LmsPdfOrSlideOrAudioPlayer>
               Row(
                 children: [
                   IconButton.filled(
-                    onPressed: () => setState(() => _audioPlaying = !_audioPlaying),
+                    onPressed: _toggleAudioFallback,
                     icon: Icon(_audioPlaying ? Icons.pause_rounded : Icons.play_arrow_rounded),
                   ),
                   Expanded(
                     child: Slider(
-                      value: _audioPos.toDouble().clamp(0, 600),
-                      max: 600,
-                      onChanged: (v) => setState(() => _audioPos = v.round()),
+                      value: _audioPos.toDouble().clamp(0, _audioDurationSec.toDouble()),
+                      max: _audioDurationSec.toDouble(),
+                      onChanged: (v) {
+                        final sec = v.round();
+                        setState(() => _audioPos = sec);
+                        if (_audioViewId != null) seekWebAudio(_audioViewId!, sec.toDouble());
+                      },
                     ),
                   ),
+                  Text(
+                    '${LmsPalette.formatSecondsClock(_audioPos)} / ${LmsPalette.formatSecondsClock(_audioDurationSec)}',
+                    style: TextStyle(color: p.textMuted, fontSize: 12, fontWeight: FontWeight.w600),
+                  ),
+                  const SizedBox(width: 8),
                   DropdownButton<double>(
                     value: _audioSpeed,
                     items: [0.75, 1.0, 1.25, 1.5, 2.0].map((s) => DropdownMenuItem(value: s, child: Text('${s}x'))).toList(),
-                    onChanged: (s) => setState(() => _audioSpeed = s ?? 1.0),
+                    onChanged: (s) {
+                      final spd = s ?? 1.0;
+                      setState(() => _audioSpeed = spd);
+                      if (_audioViewId != null) setAudioSpeedWeb(_audioViewId!, spd);
+                    },
                   ),
                 ],
               ),
             const SizedBox(height: 12),
             ElevatedButton.icon(
-              onPressed: isCompleted ? null : () => widget.onSaveProgress(positionSec: 580, timeDeltaSec: 45, markComplete: true),
+              onPressed: isCompleted
+                  ? null
+                  : () {
+                      final elapsed = DateTime.now().difference(_openedAt).inSeconds.clamp(1, 3600);
+                      final effPos = _audioPos > 0 ? _audioPos : elapsed.clamp(0, _audioDurationSec);
+                      widget.onSaveProgress(positionSec: effPos, timeDeltaSec: elapsed, markComplete: true);
+                    },
               style: ElevatedButton.styleFrom(backgroundColor: isCompleted ? p.success : p.primary, foregroundColor: Colors.white),
               icon: const Icon(Icons.check_rounded),
               label: Text(isCompleted ? 'Audio Completed ✓' : 'Complete Audio Lesson (+$xp XP)'),
@@ -1044,7 +1181,14 @@ class _LmsPdfOrSlideOrAudioPlayerState extends State<LmsPdfOrSlideOrAudioPlayer>
 
     if (ltype == 'interactive') {
       final cfg = Map<String, dynamic>.from(widget.lesson['interactive_config'] as Map? ?? {});
-      final expected = cfg['expected_answer']?.toString().trim() ?? '4';
+      final blocks = (cfg['blocks'] as List? ?? []).whereType<Map>().map((e) => Map<String, dynamic>.from(e)).toList();
+      final options = (cfg['options'] as List? ?? []).map((e) => e.toString()).toList();
+      final pairs = (cfg['pairs'] as List? ?? []).whereType<Map>().map((e) => Map<String, dynamic>.from(e)).toList();
+      final expected = cfg['expected_answer']?.toString().trim() ?? '';
+      final frontText = cfg['front']?.toString() ?? '';
+      final backText = cfg['back']?.toString() ?? '';
+      final elapsed = DateTime.now().difference(_openedAt).inSeconds.clamp(1, 3600);
+
       return Container(
         padding: const EdgeInsets.all(20),
         decoration: BoxDecoration(color: p.surface, borderRadius: BorderRadius.circular(18), border: Border.all(color: p.border)),
@@ -1055,39 +1199,175 @@ class _LmsPdfOrSlideOrAudioPlayerState extends State<LmsPdfOrSlideOrAudioPlayer>
               children: [
                 Icon(Icons.science_rounded, color: p.primary),
                 const SizedBox(width: 8),
-                Text('Interactive Concept Simulator', style: TextStyle(color: p.text, fontWeight: FontWeight.w800, fontSize: 17)),
+                Text('Interactive Learning Activity', style: TextStyle(color: p.text, fontWeight: FontWeight.w800, fontSize: 17)),
               ],
             ),
             const SizedBox(height: 10),
             Text(cfg['prompt']?.toString() ?? widget.lesson['summary']?.toString() ?? '', style: TextStyle(color: p.text, fontSize: 15, fontWeight: FontWeight.w600)),
-            const SizedBox(height: 6),
-            Text('Hint: ${cfg['hint'] ?? 'Verify your units and solve cleanly.'}', style: TextStyle(color: p.textMuted, fontSize: 13)),
-            const SizedBox(height: 12),
-            Row(
-              children: [
-                Expanded(
-                  child: TextField(
-                    controller: _interactiveAnswerCtrl,
-                    decoration: InputDecoration(
-                      labelText: 'Your Answer (${cfg['unit'] ?? ''})',
-                      border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
-                    ),
+            if (cfg['hint'] != null && cfg['hint'].toString().trim().isNotEmpty) ...[
+              const SizedBox(height: 6),
+              Text('Hint: ${cfg['hint']}', style: TextStyle(color: p.textMuted, fontSize: 13)),
+            ],
+            if (frontText.isNotEmpty || backText.isNotEmpty) ...[
+              const SizedBox(height: 12),
+              InkWell(
+                onTap: () => setState(() => _flashcardFlipped = !_flashcardFlipped),
+                borderRadius: BorderRadius.circular(14),
+                child: Container(
+                  width: double.infinity,
+                  padding: const EdgeInsets.all(20),
+                  decoration: BoxDecoration(
+                    gradient: _flashcardFlipped ? null : p.primaryGradient,
+                    color: _flashcardFlipped ? p.surfaceAlt : null,
+                    borderRadius: BorderRadius.circular(14),
+                    border: Border.all(color: p.primary.withValues(alpha: 0.35)),
+                  ),
+                  child: Column(
+                    children: [
+                      Text(
+                        _flashcardFlipped ? (backText.isNotEmpty ? backText : frontText) : frontText,
+                        textAlign: TextAlign.center,
+                        style: TextStyle(color: _flashcardFlipped ? p.text : Colors.white, fontSize: 16, fontWeight: FontWeight.w700),
+                      ),
+                      const SizedBox(height: 6),
+                      Text(
+                        'Tap card to flip',
+                        style: TextStyle(color: _flashcardFlipped ? p.textMuted : Colors.white70, fontSize: 11.5),
+                      ),
+                    ],
                   ),
                 ),
-                const SizedBox(width: 10),
-                ElevatedButton(
-                  onPressed: () async {
-                    final ok = _interactiveAnswerCtrl.text.trim().toLowerCase() == expected.toLowerCase();
-                    setState(() => _interactiveFeedback = ok ? 'Correct! Great mastery — lesson marked complete.' : 'Not quite. Hint: ${cfg['hint'] ?? ''}');
-                    if (ok) {
-                      await widget.onSaveProgress(scrollPct: 100, timeDeltaSec: 30, markComplete: true);
-                    }
-                  },
-                  style: ElevatedButton.styleFrom(backgroundColor: p.primary, foregroundColor: Colors.white),
-                  child: const Text('Verify & Complete'),
+              ),
+            ],
+            if (blocks.isNotEmpty) ...[
+              const SizedBox(height: 12),
+              ...blocks.map((blk) => Container(
+                    width: double.infinity,
+                    margin: const EdgeInsets.only(bottom: 8),
+                    padding: const EdgeInsets.all(12),
+                    decoration: BoxDecoration(color: p.surfaceAlt, borderRadius: BorderRadius.circular(12), border: Border.all(color: p.border)),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        if (blk['title'] != null) Text(blk['title'].toString(), style: TextStyle(color: p.text, fontWeight: FontWeight.w700)),
+                        if (blk['content'] != null) Text(blk['content'].toString(), style: TextStyle(color: p.textMuted, fontSize: 13)),
+                      ],
+                    ),
+                  )),
+            ],
+            if (pairs.isNotEmpty) ...[
+              const SizedBox(height: 12),
+              ...pairs.asMap().entries.map((e) {
+                final left = e.value['left']?.toString() ?? '';
+                final rights = pairs.map((pr) => pr['right']?.toString() ?? '').where((r) => r.isNotEmpty).toSet().toList();
+                return Padding(
+                  padding: const EdgeInsets.only(bottom: 8),
+                  child: Row(
+                    children: [
+                      Expanded(child: Text(left, style: TextStyle(color: p.text, fontWeight: FontWeight.w600))),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: DropdownButtonFormField<String>(
+                          key: ValueKey('imatch_${left}_${_interactiveMatchAnswers[left] ?? ''}'),
+                          initialValue: _interactiveMatchAnswers[left],
+                          isExpanded: true,
+                          items: rights.map((r) => DropdownMenuItem(value: r, child: Text(r, overflow: TextOverflow.ellipsis))).toList(),
+                          onChanged: (v) => setState(() {
+                            if (v != null) _interactiveMatchAnswers[left] = v;
+                          }),
+                          decoration: InputDecoration(
+                            isDense: true,
+                            hintText: 'Select match',
+                            border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                );
+              }),
+              const SizedBox(height: 8),
+              ElevatedButton(
+                onPressed: isCompleted
+                    ? null
+                    : () async {
+                        final allCorrect = pairs.every((pr) => (_interactiveMatchAnswers[pr['left']?.toString() ?? ''] ?? '').toLowerCase() == (pr['right']?.toString() ?? '').toLowerCase());
+                        setState(() => _interactiveFeedback = allCorrect ? 'Correct! Great mastery — lesson marked complete.' : 'Some pairs do not match yet. Review and try again.');
+                        if (allCorrect) {
+                          await widget.onSaveProgress(scrollPct: 100, timeDeltaSec: elapsed, markComplete: true);
+                        }
+                      },
+                style: ElevatedButton.styleFrom(backgroundColor: isCompleted ? p.success : p.primary, foregroundColor: Colors.white),
+                child: Text(isCompleted ? 'Completed ✓' : 'Check Pairs & Complete (+$xp XP)'),
+              ),
+            ] else if (options.isNotEmpty) ...[
+              const SizedBox(height: 12),
+              RadioGroup<int>(
+                groupValue: _interactiveSelectedIdx,
+                onChanged: (v) => setState(() => _interactiveSelectedIdx = v),
+                child: Column(
+                  children: options.asMap().entries.map((entry) => Padding(
+                        padding: const EdgeInsets.only(bottom: 8),
+                        child: RadioListTile<int>(
+                          value: entry.key,
+                          title: Text(entry.value, style: TextStyle(color: p.text, fontSize: 14)),
+                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10), side: BorderSide(color: p.border)),
+                        ),
+                      )).toList(),
                 ),
-              ],
-            ),
+              ),
+              ElevatedButton(
+                onPressed: isCompleted || _interactiveSelectedIdx == null
+                    ? null
+                    : () async {
+                        final chosen = options[_interactiveSelectedIdx!].trim().toLowerCase();
+                        final ok = expected.isEmpty || chosen == expected.toLowerCase();
+                        setState(() => _interactiveFeedback = ok ? 'Correct! Great mastery — lesson marked complete.' : 'Not quite. Hint: ${cfg['hint'] ?? ''}');
+                        if (ok) {
+                          await widget.onSaveProgress(scrollPct: 100, timeDeltaSec: elapsed, markComplete: true);
+                        }
+                      },
+                style: ElevatedButton.styleFrom(backgroundColor: isCompleted ? p.success : p.primary, foregroundColor: Colors.white),
+                child: Text(isCompleted ? 'Completed ✓' : 'Verify & Complete (+$xp XP)'),
+              ),
+            ] else if (expected.isNotEmpty) ...[
+              const SizedBox(height: 12),
+              Row(
+                children: [
+                  Expanded(
+                    child: TextField(
+                      controller: _interactiveAnswerCtrl,
+                      decoration: InputDecoration(
+                        labelText: 'Your Answer${cfg['unit'] != null && cfg['unit'].toString().isNotEmpty ? ' (${cfg['unit']})' : ''}',
+                        border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  ElevatedButton(
+                    onPressed: isCompleted
+                        ? null
+                        : () async {
+                            final ok = _interactiveAnswerCtrl.text.trim().toLowerCase() == expected.toLowerCase();
+                            setState(() => _interactiveFeedback = ok ? 'Correct! Great mastery — lesson marked complete.' : 'Not quite. Hint: ${cfg['hint'] ?? ''}');
+                            if (ok) {
+                              await widget.onSaveProgress(scrollPct: 100, timeDeltaSec: elapsed, markComplete: true);
+                            }
+                          },
+                    style: ElevatedButton.styleFrom(backgroundColor: isCompleted ? p.success : p.primary, foregroundColor: Colors.white),
+                    child: Text(isCompleted ? 'Completed ✓' : 'Verify & Complete'),
+                  ),
+                ],
+              ),
+            ] else ...[
+              const SizedBox(height: 14),
+              ElevatedButton.icon(
+                onPressed: isCompleted ? null : () => widget.onSaveProgress(scrollPct: 100, timeDeltaSec: elapsed, markComplete: true),
+                style: ElevatedButton.styleFrom(backgroundColor: isCompleted ? p.success : p.primary, foregroundColor: Colors.white),
+                icon: const Icon(Icons.check_rounded),
+                label: Text(isCompleted ? 'Completed ✓' : 'Mark Activity Complete (+$xp XP)'),
+              ),
+            ],
             if (_interactiveFeedback != null) ...[
               const SizedBox(height: 10),
               Text(_interactiveFeedback!, style: TextStyle(color: _interactiveFeedback!.startsWith('Correct') ? p.success : p.warning, fontWeight: FontWeight.w700)),
@@ -1109,7 +1389,8 @@ class _LmsPdfOrSlideOrAudioPlayerState extends State<LmsPdfOrSlideOrAudioPlayer>
               Icon(Icons.picture_as_pdf_rounded, color: p.danger),
               const SizedBox(width: 8),
               Expanded(child: Text(widget.lesson['title']?.toString() ?? 'PDF Lesson', style: TextStyle(color: p.text, fontWeight: FontWeight.w800, fontSize: 16))),
-              OutlinedButton.icon(onPressed: widget.onDownload, icon: const Icon(Icons.download_rounded, size: 16), label: const Text('Download PDF')),
+              if (widget.lesson['allow_downloads'] != false)
+                OutlinedButton.icon(onPressed: widget.onDownload, icon: const Icon(Icons.download_rounded, size: 16), label: const Text('Download PDF')),
             ],
           ),
           const SizedBox(height: 12),
@@ -1125,8 +1406,10 @@ class _LmsPdfOrSlideOrAudioPlayerState extends State<LmsPdfOrSlideOrAudioPlayer>
               child: Column(
                 children: [
                   Text(widget.lesson['summary']?.toString() ?? 'Download and read this PDF document.', style: TextStyle(color: p.text)),
-                  const SizedBox(height: 10),
-                  ElevatedButton.icon(onPressed: widget.onDownload, icon: const Icon(Icons.open_in_new_rounded), label: const Text('Open / Download PDF')),
+                  if (widget.lesson['allow_downloads'] != false) ...[
+                    const SizedBox(height: 10),
+                    ElevatedButton.icon(onPressed: widget.onDownload, icon: const Icon(Icons.open_in_new_rounded), label: const Text('Open / Download PDF')),
+                  ],
                 ],
               ),
             ),
@@ -1134,7 +1417,12 @@ class _LmsPdfOrSlideOrAudioPlayerState extends State<LmsPdfOrSlideOrAudioPlayer>
           Align(
             alignment: Alignment.centerRight,
             child: ElevatedButton.icon(
-              onPressed: isCompleted ? null : () => widget.onSaveProgress(lastPage: 1, scrollPct: 100, markComplete: true),
+              onPressed: isCompleted
+                  ? null
+                  : () {
+                      final elapsed = DateTime.now().difference(_openedAt).inSeconds.clamp(1, 3600);
+                      widget.onSaveProgress(lastPage: 1, scrollPct: 100, timeDeltaSec: elapsed, markComplete: true);
+                    },
               style: ElevatedButton.styleFrom(backgroundColor: isCompleted ? p.success : p.primary, foregroundColor: Colors.white),
               icon: const Icon(Icons.check_rounded),
               label: Text(isCompleted ? 'PDF Completed ✓' : 'Mark PDF Read (+$xp XP)'),

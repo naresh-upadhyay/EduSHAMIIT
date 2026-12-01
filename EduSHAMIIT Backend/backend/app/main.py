@@ -6,7 +6,7 @@ import json
 import time
 import asyncio
 
-from app.api import auth, student, teacher, shared, chat, voice, image, iot, rag, payments, students_admin, teachers_admin, documents, calls, live_classes, whiteboards, broadcasts, superadmin, audit_logs, tickets, announcements, system_config, insights, contact, alerts, transport, gis, calendar, notices, lookups, classes, attendance, library, recruitment, onboarding, hr_documents, hr_training, hr_overview, hostel, visitors, payments_management, inventory, exams, exam_review, campus, space_booking, maintenance, safety_compliance, device_management, work_management, payment_bridge, departments, sms_gateway, leaderboard_xp, leaderboard_xp_modules, results_assessment, results_assessment_ops, reports_templates, bulk_onboarding, message_queue, lms
+from app.api import auth, student, teacher, shared, chat, voice, image, iot, rag, payments, students_admin, teachers_admin, documents, calls, live_classes, whiteboards, broadcasts, superadmin, audit_logs, tickets, announcements, system_config, insights, contact, alerts, transport, gis, calendar, notices, lookups, classes, attendance, library, recruitment, onboarding, hr_documents, hr_training, hr_overview, hostel, visitors, payments_management, inventory, exams, exam_review, campus, space_booking, maintenance, safety_compliance, device_management, work_management, payment_bridge, departments, sms_gateway, leaderboard_xp, leaderboard_xp_modules, results_assessment, results_assessment_ops, reports_templates, bulk_onboarding, message_queue, lms, live_chat
 
 
 @asynccontextmanager
@@ -236,7 +236,7 @@ async def enforce_modules_middleware(request: Request, call_next):
         return await call_next(request)
 
     # Exclude open/unauthenticated endpoints and modules config endpoints
-    if os.environ.get("TESTING") == "1" or any(p in path for p in ["/api/auth", "/health", "/api/admin/schools/modules/all", "/api/contact/submit", "/api/departments", "/api/v1/departments"]):
+    if os.environ.get("TESTING") == "1" or any(p in path for p in ["/api/auth", "/health", "/api/admin/schools/modules/all", "/api/contact/submit", "/api/contact/public", "/api/contact/track", "/api/contact/attachments", "/api/live-chat/public", "/api/live-chat/attachments", "/api/departments", "/api/v1/departments"]):
         return await call_next(request)
 
     try:
@@ -454,6 +454,8 @@ app.include_router(whiteboards.router, prefix="/api/v1", tags=["Collaborative Wh
 app.include_router(broadcasts.router, prefix="/api/broadcasts", tags=["Streaming & Broadcast"])
 app.include_router(broadcasts.router, prefix="/api/v1/broadcasts", tags=["Streaming & Broadcast v1"])
 app.include_router(contact.router, prefix="/api/contact", tags=["Contact Us"])
+app.include_router(live_chat.router, prefix="/api/live-chat", tags=["Live Chat & AI Support"])
+app.include_router(live_chat.ws_router, tags=["Live Chat WebSocket"])
 app.include_router(bulk_onboarding.transport_bulk_router, prefix="/api/transport", tags=["Bulk Transport v0"])
 app.include_router(bulk_onboarding.transport_bulk_router, prefix="/api/v1/transport", tags=["Bulk Transport v1"])
 app.include_router(transport.router, prefix="/api/transport", tags=["Vehicle Live Dashboard"])
@@ -664,5 +666,11 @@ async def start_automated_archiving_loop():
         await start_message_queue_workers()
     except Exception as e:
         print(f"[Message Queue] Startup failed: {e}", flush=True)
+
+    try:
+        from app.services.contact_sla_worker import start_contact_sla_worker
+        await start_contact_sla_worker()
+    except Exception as e:
+        print(f"[Contact SLA Worker] Startup failed: {e}", flush=True)
 
 

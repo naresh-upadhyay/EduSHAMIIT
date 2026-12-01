@@ -64,10 +64,39 @@ class _StudentTransportState extends ConsumerState<StudentTransport> {
   static const Color _textPrimary = Color(0xFF1E293B);
   static const Color _textSecondary = Color(0xFF64748B);
 
+  Timer? _liveRefreshTimer;
+
   @override
   void initState() {
     super.initState();
     _loadAll();
+    _liveRefreshTimer = Timer.periodic(const Duration(seconds: 15), (_) {
+      if (mounted) _refreshLiveRouteOnly();
+    });
+  }
+
+  @override
+  void dispose() {
+    _liveRefreshTimer?.cancel();
+    _mapController.dispose();
+    super.dispose();
+  }
+
+  Future<void> _refreshLiveRouteOnly() async {
+    try {
+      final route = await _apiService.getTransportRoute();
+      if (!mounted || route == null) return;
+      LatLng? busLoc;
+      if (route.liveLatitude != null && route.liveLongitude != null) {
+        busLoc = LatLng(route.liveLatitude!, route.liveLongitude!);
+      } else if (_busLocation != null) {
+        busLoc = _busLocation;
+      }
+      setState(() {
+        _transportRoute = route;
+        if (busLoc != null) _busLocation = busLoc;
+      });
+    } catch (_) {}
   }
 
   Future<void> _loadAll() async {
@@ -90,9 +119,13 @@ class _StudentTransportState extends ConsumerState<StudentTransport> {
         if (route.liveLatitude != null && route.liveLongitude != null) {
           busLoc = LatLng(route.liveLatitude!, route.liveLongitude!);
         } else if (route.stops.isNotEmpty) {
-          final firstStop = route.stops.first;
-          if (firstStop.latitude != null && firstStop.longitude != null) {
-            busLoc = LatLng(firstStop.latitude!, firstStop.longitude!);
+          final firstWithCoords = route.stops.cast<dynamic>().firstWhere(
+                (s) => s.latitude != null && s.longitude != null,
+                orElse: () => null,
+              );
+          if (firstWithCoords != null) {
+            busLoc =
+                LatLng(firstWithCoords.latitude!, firstWithCoords.longitude!);
           }
         }
 
@@ -101,10 +134,9 @@ class _StudentTransportState extends ConsumerState<StudentTransport> {
         if (route.myStopRaw != null &&
             route.myStopRaw!['latitude'] != null &&
             route.myStopRaw!['longitude'] != null) {
-          studentStopLoc = LatLng(
-            double.tryParse(route.myStopRaw!['latitude'].toString()) ?? 28.6212,
-            double.tryParse(route.myStopRaw!['longitude'].toString()) ?? 77.3610,
-          );
+          final lat = double.tryParse(route.myStopRaw!['latitude'].toString());
+          final lng = double.tryParse(route.myStopRaw!['longitude'].toString());
+          if (lat != null && lng != null) studentStopLoc = LatLng(lat, lng);
         } else {
           for (var stop in route.stops) {
             if (stop.stopName == route.studentStopName) {
@@ -115,21 +147,19 @@ class _StudentTransportState extends ConsumerState<StudentTransport> {
             }
           }
         }
-        studentStopLoc ??= const LatLng(28.6212, 77.3610);
 
-        // School = last stop
+        // School = last stop with coords
         LatLng? schoolLoc;
-        if (route.stops.isNotEmpty) {
-          final lastStop = route.stops.last;
-          if (lastStop.latitude != null && lastStop.longitude != null) {
-            schoolLoc = LatLng(lastStop.latitude!, lastStop.longitude!);
+        for (final st in route.stops.reversed) {
+          if (st.latitude != null && st.longitude != null) {
+            schoolLoc = LatLng(st.latitude!, st.longitude!);
+            break;
           }
         }
-        schoolLoc ??= const LatLng(28.6242, 77.3635);
 
         setState(() {
           _transportRoute = route;
-          _busLocation = busLoc ?? const LatLng(28.6210, 77.3605);
+          _busLocation = busLoc;
           _studentStopLocation = studentStopLoc;
           _schoolLocation = schoolLoc;
           _userLocation = userLoc;
@@ -196,101 +226,130 @@ class _StudentTransportState extends ConsumerState<StudentTransport> {
     final stops = _transportRoute!.stops;
     if (stops.isEmpty) return;
 
-    // Build list of waypoints: bus location → all stops in order
+    // Build list of waypoints: bus location (optional) -> stops with coords
     final List<LatLng> waypoints = [];
+    final List<int> legToStopIndex = [];
     if (_busLocation != null) {
       waypoints.add(_busLocation!);
     }
-    for (final stop in stops) {
+    for (int i = 0; i < stops.length; i++) {
+      final stop = stops[i];
       if (stop.latitude != null && stop.longitude != null) {
         waypoints.add(LatLng(stop.latitude!, stop.longitude!));
+        if (_busLocation != null || waypoints.length > 1) {
+          legToStopIndex.add(i);
+        }
       }
     }
 
     if (waypoints.length < 2) return;
 
     // 1. Fetch full route polyline through all waypoints
-    _fetchFullRoutePolyline(waypoints);
+    _fetchFullRoutePolyline(waypoints, legToStopIndex, stops.length);
 
-    // 2. Fetch bus → student stop segment
+    // 2. Fetch bus -> student stop segment
     if (_busLocation != null && _studentStopLocation != null) {
       _fetchBusToStudentRoute(_busLocation!, _studentStopLocation!);
     }
 
-    // 3. Fetch OSRM table: bus → each stop distance/duration
+    // 3. Fetch OSRM table: bus -> each stop distance/duration
     _fetchOSRMTable(waypoints);
   }
 
   /// Fetch the full polyline route through all stops from OSRM
-  Future<void> _fetchFullRoutePolyline(List<LatLng> waypoints) async {
+  Future<void> _fetchFullRoutePolyline(
+      List<LatLng> waypoints, List<int> legToStopIndex, int totalStops) async {
     try {
-      final coordsStr = waypoints
-          .map((w) => '${w.longitude},${w.latitude}')
-          .join(';');
+      final coordsStr =
+          waypoints.map((w) => '${w.longitude},${w.latitude}').join(';');
       final url =
           'https://router.project-osrm.org/route/v1/driving/$coordsStr?overview=full&geometries=geojson&steps=true';
-      final response = await http.get(Uri.parse(url)).timeout(const Duration(seconds: 15));
+      final response =
+          await http.get(Uri.parse(url)).timeout(const Duration(seconds: 15));
 
       if (response.statusCode == 200) {
         final data = jsonDecode(response.body);
         if (data['routes'] != null && (data['routes'] as List).isNotEmpty) {
           final coords = data['routes'][0]['geometry']['coordinates'] as List;
-          final points = coords.map((c) => LatLng(c[1] as double, c[0] as double)).toList();
+          final points = coords
+              .map((c) => LatLng(c[1] as double, c[0] as double))
+              .toList();
 
-          final double totalDistM = double.tryParse(data['routes'][0]['distance'].toString()) ?? 0;
-          final double totalDurS = double.tryParse(data['routes'][0]['duration'].toString()) ?? 0;
+          final double totalDistM =
+              double.tryParse(data['routes'][0]['distance'].toString()) ?? 0;
+          final double totalDurS =
+              double.tryParse(data['routes'][0]['duration'].toString()) ?? 0;
 
-          // Extract per-leg data from OSRM legs
+          // Extract per-leg data aligned by real stop index
           final legs = data['routes'][0]['legs'] as List? ?? [];
-          final List<Map<String, dynamic>> perStopData = [];
+          final List<Map<String, dynamic>> perStopData =
+              List.generate(totalStops, (_) => <String, dynamic>{});
           double cumulativeDistM = 0;
           double cumulativeDurS = 0;
 
           for (int i = 0; i < legs.length; i++) {
-            cumulativeDistM += double.tryParse(legs[i]['distance'].toString()) ?? 0;
-            cumulativeDurS += double.tryParse(legs[i]['duration'].toString()) ?? 0;
-
-            perStopData.add({
-              'stop_index': i, // index in stops list
-              'leg_distance_km': (double.tryParse(legs[i]['distance'].toString()) ?? 0) / 1000.0,
-              'leg_duration_min': ((double.tryParse(legs[i]['duration'].toString()) ?? 0) / 60.0).round(),
-              'cumulative_distance_km': cumulativeDistM / 1000.0,
-              'cumulative_duration_min': (cumulativeDurS / 60.0).round(),
-            });
+            cumulativeDistM +=
+                double.tryParse(legs[i]['distance'].toString()) ?? 0;
+            cumulativeDurS +=
+                double.tryParse(legs[i]['duration'].toString()) ?? 0;
+            if (i < legToStopIndex.length) {
+              final targetIdx = legToStopIndex[i];
+              perStopData[targetIdx] = {
+                'stop_index': targetIdx,
+                'leg_distance_km':
+                    (double.tryParse(legs[i]['distance'].toString()) ?? 0) /
+                        1000.0,
+                'leg_duration_min':
+                    ((double.tryParse(legs[i]['duration'].toString()) ?? 0) /
+                            60.0)
+                        .round(),
+                'cumulative_distance_km': cumulativeDistM / 1000.0,
+                'cumulative_duration_min': (cumulativeDurS / 60.0).round(),
+              };
+            }
           }
 
-          setState(() {
-            _fullRoutePoints = points;
-            _totalRouteDistanceKm = totalDistM / 1000.0;
-            _totalRouteDurationMin = (totalDurS / 60.0).round();
-            _stopOSRMData = perStopData;
-          });
+          if (mounted) {
+            setState(() {
+              _fullRoutePoints = points;
+              _totalRouteDistanceKm = totalDistM / 1000.0;
+              _totalRouteDurationMin = (totalDurS / 60.0).round();
+              _stopOSRMData = perStopData;
+            });
+          }
         }
       }
     } catch (e) {
       debugPrint('OSRM full route error: $e');
-      // Fallback: straight line through waypoints
-      setState(() {
-        _fullRoutePoints = waypoints;
-      });
+      if (mounted) {
+        setState(() {
+          _fullRoutePoints = waypoints;
+        });
+      }
     }
   }
 
   /// Fetch bus → student stop route segment with distance/duration
-  Future<void> _fetchBusToStudentRoute(LatLng busLoc, LatLng studentStopLoc) async {
+  Future<void> _fetchBusToStudentRoute(
+      LatLng busLoc, LatLng studentStopLoc) async {
     try {
       final url =
           'https://router.project-osrm.org/route/v1/driving/${busLoc.longitude},${busLoc.latitude};${studentStopLoc.longitude},${studentStopLoc.latitude}?overview=full&geometries=geojson';
-      final response = await http.get(Uri.parse(url)).timeout(const Duration(seconds: 10));
+      final response =
+          await http.get(Uri.parse(url)).timeout(const Duration(seconds: 10));
 
       if (response.statusCode == 200) {
         final data = jsonDecode(response.body);
         if (data['routes'] != null && (data['routes'] as List).isNotEmpty) {
           final coords = data['routes'][0]['geometry']['coordinates'] as List;
-          final points = coords.map((c) => LatLng(c[1] as double, c[0] as double)).toList();
+          final points = coords
+              .map((c) => LatLng(c[1] as double, c[0] as double))
+              .toList();
 
-          final double distM = double.tryParse(data['routes'][0]['distance'].toString()) ?? 0;
-          final double durS = double.tryParse(data['routes'][0]['duration'].toString()) ?? 0;
+          final double distM =
+              double.tryParse(data['routes'][0]['distance'].toString()) ?? 0;
+          final double durS =
+              double.tryParse(data['routes'][0]['duration'].toString()) ?? 0;
 
           setState(() {
             _busToStudentRoutePoints = points;
@@ -329,7 +388,8 @@ class _StudentTransportState extends ConsumerState<StudentTransport> {
   /// Get ETA string for a given stop index (based on OSRM cumulative duration from bus)
   String _getStopETA(int stopIndex) {
     if (_stopOSRMData.isNotEmpty && stopIndex < _stopOSRMData.length) {
-      final mins = _stopOSRMData[stopIndex]['cumulative_duration_min'] as int? ?? 0;
+      final mins =
+          _stopOSRMData[stopIndex]['cumulative_duration_min'] as int? ?? 0;
       final arrivalTime = DateTime.now().add(Duration(minutes: mins));
       final hour = arrivalTime.hour > 12
           ? arrivalTime.hour - 12
@@ -344,7 +404,8 @@ class _StudentTransportState extends ConsumerState<StudentTransport> {
   /// Get leg distance text for a stop
   String _getStopLegDistance(int stopIndex) {
     if (_stopOSRMData.isNotEmpty && stopIndex < _stopOSRMData.length) {
-      final km = _stopOSRMData[stopIndex]['cumulative_distance_km'] as double? ?? 0;
+      final km =
+          _stopOSRMData[stopIndex]['cumulative_distance_km'] as double? ?? 0;
       return '${km.toStringAsFixed(1)} km';
     }
     return '';
@@ -353,7 +414,8 @@ class _StudentTransportState extends ConsumerState<StudentTransport> {
   /// Get leg duration text for a stop
   String _getStopLegDuration(int stopIndex) {
     if (_stopOSRMData.isNotEmpty && stopIndex < _stopOSRMData.length) {
-      final mins = _stopOSRMData[stopIndex]['cumulative_duration_min'] as int? ?? 0;
+      final mins =
+          _stopOSRMData[stopIndex]['cumulative_duration_min'] as int? ?? 0;
       return '$mins min';
     }
     return '';
@@ -389,7 +451,8 @@ class _StudentTransportState extends ConsumerState<StudentTransport> {
     if (allPoints.isEmpty) return;
 
     double minLat = allPoints.first.latitude, maxLat = allPoints.first.latitude;
-    double minLng = allPoints.first.longitude, maxLng = allPoints.first.longitude;
+    double minLng = allPoints.first.longitude,
+        maxLng = allPoints.first.longitude;
     for (final p in allPoints) {
       if (p.latitude < minLat) minLat = p.latitude;
       if (p.latitude > maxLat) maxLat = p.latitude;
@@ -426,7 +489,8 @@ class _StudentTransportState extends ConsumerState<StudentTransport> {
         elevation: 0,
         backgroundColor: Colors.white,
         leading: IconButton(
-          icon: const Icon(Icons.arrow_back_ios_new_rounded, color: _textPrimary, size: 20),
+          icon: const Icon(Icons.arrow_back_ios_new_rounded,
+              color: _textPrimary, size: 20),
           onPressed: () => safeGoBack(context, '/student/dashboard'),
         ),
         title: Text(
@@ -470,13 +534,17 @@ class _StudentTransportState extends ConsumerState<StudentTransport> {
                   child: Column(
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
-                      const Icon(Icons.directions_bus_filled_rounded, size: 64, color: _textSecondary),
+                      const Icon(Icons.directions_bus_filled_rounded,
+                          size: 64, color: _textSecondary),
                       const SizedBox(height: 16),
-                      Text(_error!, style: GoogleFonts.inter(fontSize: 16, color: _textSecondary)),
+                      Text(_error!,
+                          style: GoogleFonts.inter(
+                              fontSize: 16, color: _textSecondary)),
                       const SizedBox(height: 16),
                       ElevatedButton(
                         onPressed: _loadAll,
-                        style: ElevatedButton.styleFrom(backgroundColor: _primary),
+                        style:
+                            ElevatedButton.styleFrom(backgroundColor: _primary),
                         child: Text('Retry'.tr(ref)),
                       ),
                     ],
@@ -573,7 +641,8 @@ class _StudentTransportState extends ConsumerState<StudentTransport> {
                 color: const Color(0xFFEEF2FF),
                 borderRadius: BorderRadius.circular(12),
               ),
-              child: const Icon(Icons.directions_bus_rounded, color: _primary, size: 28),
+              child: const Icon(Icons.directions_bus_rounded,
+                  color: _primary, size: 28),
             ),
             const SizedBox(width: 12),
             Expanded(
@@ -582,20 +651,36 @@ class _StudentTransportState extends ConsumerState<StudentTransport> {
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
                   Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                    decoration: BoxDecoration(color: _primary, borderRadius: BorderRadius.circular(6)),
-                    child: Text('My Bus', style: GoogleFonts.inter(color: Colors.white, fontSize: 10, fontWeight: FontWeight.bold)),
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                    decoration: BoxDecoration(
+                        color: _primary,
+                        borderRadius: BorderRadius.circular(6)),
+                    child: Text('My Bus',
+                        style: GoogleFonts.inter(
+                            color: Colors.white,
+                            fontSize: 10,
+                            fontWeight: FontWeight.bold)),
                   ),
                   const SizedBox(height: 4),
-                  Text(vehicleNum, style: GoogleFonts.inter(fontSize: 14, fontWeight: FontWeight.bold, color: _textPrimary)),
-                  Text(routeName, style: GoogleFonts.inter(fontSize: 11, color: _textSecondary)),
+                  Text(vehicleNum,
+                      style: GoogleFonts.inter(
+                          fontSize: 14,
+                          fontWeight: FontWeight.bold,
+                          color: _textPrimary)),
+                  Text(routeName,
+                      style: GoogleFonts.inter(
+                          fontSize: 11, color: _textSecondary)),
                 ],
               ),
             ),
           ],
         ),
       ),
-      if (!isDesktop) const Padding(padding: EdgeInsets.symmetric(vertical: 8), child: Divider(height: 1)),
+      if (!isDesktop)
+        const Padding(
+            padding: EdgeInsets.symmetric(vertical: 8),
+            child: Divider(height: 1)),
 
       // Driver details
       Expanded(
@@ -605,7 +690,8 @@ class _StudentTransportState extends ConsumerState<StudentTransport> {
             const CircleAvatar(
               radius: 18,
               backgroundColor: Color(0xFFF1F5F9),
-              child: Icon(Icons.person_rounded, color: _textSecondary, size: 20),
+              child:
+                  Icon(Icons.person_rounded, color: _textSecondary, size: 20),
             ),
             const SizedBox(width: 10),
             Expanded(
@@ -613,16 +699,27 @@ class _StudentTransportState extends ConsumerState<StudentTransport> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
-                  Text('Driver', style: GoogleFonts.inter(fontSize: 10, color: _textSecondary)),
-                  Text(driverName, style: GoogleFonts.inter(fontSize: 12, fontWeight: FontWeight.bold, color: _textPrimary)),
+                  Text('Driver',
+                      style: GoogleFonts.inter(
+                          fontSize: 10, color: _textSecondary)),
+                  Text(driverName,
+                      style: GoogleFonts.inter(
+                          fontSize: 12,
+                          fontWeight: FontWeight.bold,
+                          color: _textPrimary)),
                   InkWell(
                     onTap: () => launchUrl(Uri.parse('tel:$driverPhone')),
                     child: Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        const Icon(Icons.phone_rounded, color: _primary, size: 12),
+                        const Icon(Icons.phone_rounded,
+                            color: _primary, size: 12),
                         const SizedBox(width: 4),
-                        Text(driverPhone, style: GoogleFonts.inter(fontSize: 11, color: _primary, fontWeight: FontWeight.w500)),
+                        Text(driverPhone,
+                            style: GoogleFonts.inter(
+                                fontSize: 11,
+                                color: _primary,
+                                fontWeight: FontWeight.w500)),
                       ],
                     ),
                   ),
@@ -632,7 +729,10 @@ class _StudentTransportState extends ConsumerState<StudentTransport> {
           ],
         ),
       ),
-      if (!isDesktop) const Padding(padding: EdgeInsets.symmetric(vertical: 8), child: Divider(height: 1)),
+      if (!isDesktop)
+        const Padding(
+            padding: EdgeInsets.symmetric(vertical: 8),
+            child: Divider(height: 1)),
 
       // Attendant details
       Expanded(
@@ -642,7 +742,8 @@ class _StudentTransportState extends ConsumerState<StudentTransport> {
             const CircleAvatar(
               radius: 18,
               backgroundColor: Color(0xFFF1F5F9),
-              child: Icon(Icons.supervised_user_circle_rounded, color: _textSecondary, size: 20),
+              child: Icon(Icons.supervised_user_circle_rounded,
+                  color: _textSecondary, size: 20),
             ),
             const SizedBox(width: 10),
             Expanded(
@@ -650,57 +751,110 @@ class _StudentTransportState extends ConsumerState<StudentTransport> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
-                  Text('Bus Attendant', style: GoogleFonts.inter(fontSize: 10, color: _textSecondary)),
-                  Text('Suresh Yadav', style: GoogleFonts.inter(fontSize: 12, fontWeight: FontWeight.bold, color: _textPrimary)),
-                  InkWell(
-                    onTap: () => launchUrl(Uri.parse('tel:9876509876')),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        const Icon(Icons.phone_rounded, color: _primary, size: 12),
-                        const SizedBox(width: 4),
-                        Text('9876509876', style: GoogleFonts.inter(fontSize: 11, color: _primary, fontWeight: FontWeight.w500)),
-                      ],
-                    ),
+                  Text('Bus Attendant',
+                      style: GoogleFonts.inter(
+                          fontSize: 10, color: _textSecondary)),
+                  Text(
+                    (_transportRoute?.attendantName ?? '').isNotEmpty
+                        ? _transportRoute!.attendantName
+                        : 'Not Assigned',
+                    style: GoogleFonts.inter(
+                        fontSize: 12,
+                        fontWeight: FontWeight.bold,
+                        color: _textPrimary),
                   ),
+                  if ((_transportRoute?.attendantPhone ?? '').isNotEmpty)
+                    InkWell(
+                      onTap: () => launchUrl(
+                          Uri.parse('tel:${_transportRoute!.attendantPhone}')),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          const Icon(Icons.phone_rounded,
+                              color: _primary, size: 12),
+                          const SizedBox(width: 4),
+                          Text(_transportRoute!.attendantPhone,
+                              style: GoogleFonts.inter(
+                                  fontSize: 11,
+                                  color: _primary,
+                                  fontWeight: FontWeight.w500)),
+                        ],
+                      ),
+                    ),
                 ],
               ),
             ),
           ],
         ),
       ),
-      if (!isDesktop) const Padding(padding: EdgeInsets.symmetric(vertical: 8), child: Divider(height: 1)),
+      if (!isDesktop)
+        const Padding(
+            padding: EdgeInsets.symmetric(vertical: 8),
+            child: Divider(height: 1)),
 
       // Status details
       Expanded(
         flex: isDesktop ? 2 : 1,
         child: Column(
-          crossAxisAlignment: isDesktop ? CrossAxisAlignment.end : CrossAxisAlignment.start,
+          crossAxisAlignment:
+              isDesktop ? CrossAxisAlignment.end : CrossAxisAlignment.start,
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            Text('Bus Status', style: GoogleFonts.inter(fontSize: 10, color: _textSecondary)),
+            Text('Bus Status',
+                style: GoogleFonts.inter(fontSize: 10, color: _textSecondary)),
             const SizedBox(height: 4),
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-              decoration: BoxDecoration(color: const Color(0xFFDCFCE7), borderRadius: BorderRadius.circular(8)),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Container(width: 6, height: 6, decoration: const BoxDecoration(color: _success, shape: BoxShape.circle)),
-                  const SizedBox(width: 6),
-                  Text('ON ROUTE', style: GoogleFonts.inter(color: _success, fontSize: 11, fontWeight: FontWeight.bold)),
-                ],
-              ),
-            ),
+            Builder(builder: (_) {
+              final rawStatus =
+                  (_transportRoute?.status ?? 'OFFLINE').toUpperCase();
+              final isLive = rawStatus == 'ON_ROUTE' ||
+                  rawStatus == 'AT_SCHOOL' ||
+                  rawStatus == 'RETURNING';
+              final isDelayed = rawStatus == 'DELAYED';
+              final badgeBg = isLive
+                  ? const Color(0xFFDCFCE7)
+                  : (isDelayed
+                      ? const Color(0xFFFEF3C7)
+                      : const Color(0xFFF1F5F9));
+              final badgeFg =
+                  isLive ? _success : (isDelayed ? _orange : _textSecondary);
+              return Container(
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                decoration: BoxDecoration(
+                    color: badgeBg, borderRadius: BorderRadius.circular(8)),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Container(
+                        width: 6,
+                        height: 6,
+                        decoration: BoxDecoration(
+                            color: badgeFg, shape: BoxShape.circle)),
+                    const SizedBox(width: 6),
+                    Text(rawStatus.replaceAll('_', ' '),
+                        style: GoogleFonts.inter(
+                            color: badgeFg,
+                            fontSize: 11,
+                            fontWeight: FontWeight.bold)),
+                  ],
+                ),
+              );
+            }),
             const SizedBox(height: 4),
             Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                Text('Updated just now', style: GoogleFonts.inter(fontSize: 9, color: _textSecondary)),
+                Text(
+                  _transportRoute?.lastUpdated != null
+                      ? 'Updated ${TimeOfDay.fromDateTime(_transportRoute!.lastUpdated!.toLocal()).format(context)}'
+                      : 'Awaiting live GPS update',
+                  style: GoogleFonts.inter(fontSize: 9, color: _textSecondary),
+                ),
                 const SizedBox(width: 4),
                 GestureDetector(
                   onTap: _loadAll,
-                  child: const Icon(Icons.refresh_rounded, size: 11, color: _primary),
+                  child: const Icon(Icons.refresh_rounded,
+                      size: 11, color: _primary),
                 ),
               ],
             ),
@@ -748,8 +902,10 @@ class _StudentTransportState extends ConsumerState<StudentTransport> {
 
   // --- LIVE MAP WIDGET ---
   Widget _buildMapWidget() {
-    final centerPos = _busLocation ?? const LatLng(28.6180, 77.3860);
-    final routeToShow = _showFullRoute ? _fullRoutePoints : _busToStudentRoutePoints;
+    final centerPos =
+        _busLocation ?? _studentStopLocation ?? const LatLng(20.5937, 78.9629);
+    final routeToShow =
+        _showFullRoute ? _fullRoutePoints : _busToStudentRoutePoints;
 
     return Container(
       height: 420,
@@ -761,16 +917,20 @@ class _StudentTransportState extends ConsumerState<StudentTransport> {
         borderRadius: BorderRadius.circular(16),
         child: Stack(
           children: [
-            // OSM Map
+            // Map
             FlutterMap(
               mapController: _mapController as dynamic,
               options: MapOptions(
                 initialCenter: centerPos as dynamic,
-                initialZoom: 14.0,
+                initialZoom:
+                    (_busLocation != null || _studentStopLocation != null)
+                        ? 14.0
+                        : 5.0,
               ),
               children: [
                 TileLayer(
-                  urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
+                  urlTemplate:
+                      'https://basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}.png',
                   userAgentPackageName: 'edu.shamiit.academic',
                 ),
                 // Route polyline
@@ -802,13 +962,18 @@ class _StudentTransportState extends ConsumerState<StudentTransport> {
                               mainAxisSize: MainAxisSize.min,
                               children: [
                                 Container(
-                                  padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
+                                  padding: const EdgeInsets.symmetric(
+                                      horizontal: 4, vertical: 2),
                                   decoration: BoxDecoration(
-                                    color: (_transportRoute!.stops[i].stopName == _transportRoute!.studentStopName)
+                                    color: (_transportRoute!
+                                                .stops[i].stopName ==
+                                            _transportRoute!.studentStopName)
                                         ? _primary
                                         : Colors.white,
                                     border: Border.all(
-                                      color: (_transportRoute!.stops[i].stopName == _transportRoute!.studentStopName)
+                                      color: (_transportRoute!
+                                                  .stops[i].stopName ==
+                                              _transportRoute!.studentStopName)
                                           ? _primary
                                           : _textSecondary,
                                       width: 1,
@@ -818,7 +983,9 @@ class _StudentTransportState extends ConsumerState<StudentTransport> {
                                   child: Text(
                                     '${i + 1}',
                                     style: GoogleFonts.inter(
-                                      color: (_transportRoute!.stops[i].stopName == _transportRoute!.studentStopName)
+                                      color: (_transportRoute!
+                                                  .stops[i].stopName ==
+                                              _transportRoute!.studentStopName)
                                           ? Colors.white
                                           : _textPrimary,
                                       fontSize: 8,
@@ -827,13 +994,16 @@ class _StudentTransportState extends ConsumerState<StudentTransport> {
                                   ),
                                 ),
                                 Icon(
-                                  (_transportRoute!.stops[i].stopName == _transportRoute!.studentStopName)
+                                  (_transportRoute!.stops[i].stopName ==
+                                          _transportRoute!.studentStopName)
                                       ? Icons.location_on_rounded
                                       : Icons.circle,
-                                  color: (_transportRoute!.stops[i].stopName == _transportRoute!.studentStopName)
+                                  color: (_transportRoute!.stops[i].stopName ==
+                                          _transportRoute!.studentStopName)
                                       ? _primary
                                       : _textSecondary,
-                                  size: (_transportRoute!.stops[i].stopName == _transportRoute!.studentStopName)
+                                  size: (_transportRoute!.stops[i].stopName ==
+                                          _transportRoute!.studentStopName)
                                       ? 22
                                       : 10,
                                 ),
@@ -851,17 +1021,22 @@ class _StudentTransportState extends ConsumerState<StudentTransport> {
                           mainAxisSize: MainAxisSize.min,
                           children: [
                             Container(
-                              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                              padding: const EdgeInsets.symmetric(
+                                  horizontal: 8, vertical: 3),
                               decoration: BoxDecoration(
                                 color: _primary,
                                 borderRadius: BorderRadius.circular(4),
                               ),
                               child: Text(
                                 'My Stop',
-                                style: GoogleFonts.inter(color: Colors.white, fontSize: 8, fontWeight: FontWeight.bold),
+                                style: GoogleFonts.inter(
+                                    color: Colors.white,
+                                    fontSize: 8,
+                                    fontWeight: FontWeight.bold),
                               ),
                             ),
-                            const Icon(Icons.location_on_rounded, color: _primary, size: 24),
+                            const Icon(Icons.location_on_rounded,
+                                color: _primary, size: 24),
                           ],
                         ),
                       ),
@@ -876,17 +1051,22 @@ class _StudentTransportState extends ConsumerState<StudentTransport> {
                           mainAxisSize: MainAxisSize.min,
                           children: [
                             Container(
-                              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                              padding: const EdgeInsets.symmetric(
+                                  horizontal: 8, vertical: 3),
                               decoration: BoxDecoration(
                                 color: const Color(0xFFDC2626),
                                 borderRadius: BorderRadius.circular(4),
                               ),
                               child: Text(
                                 'School',
-                                style: GoogleFonts.inter(color: Colors.white, fontSize: 8, fontWeight: FontWeight.bold),
+                                style: GoogleFonts.inter(
+                                    color: Colors.white,
+                                    fontSize: 8,
+                                    fontWeight: FontWeight.bold),
                               ),
                             ),
-                            const Icon(Icons.school_rounded, color: Color(0xFFDC2626), size: 24),
+                            const Icon(Icons.school_rounded,
+                                color: Color(0xFFDC2626), size: 24),
                           ],
                         ),
                       ),
@@ -901,17 +1081,22 @@ class _StudentTransportState extends ConsumerState<StudentTransport> {
                           mainAxisSize: MainAxisSize.min,
                           children: [
                             Container(
-                              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                              padding: const EdgeInsets.symmetric(
+                                  horizontal: 8, vertical: 3),
                               decoration: BoxDecoration(
                                 color: const Color(0xFF0EA5E9),
                                 borderRadius: BorderRadius.circular(4),
                               ),
                               child: Text(
                                 'You',
-                                style: GoogleFonts.inter(color: Colors.white, fontSize: 8, fontWeight: FontWeight.bold),
+                                style: GoogleFonts.inter(
+                                    color: Colors.white,
+                                    fontSize: 8,
+                                    fontWeight: FontWeight.bold),
                               ),
                             ),
-                            const Icon(Icons.person_pin_circle_rounded, color: Color(0xFF0EA5E9), size: 28),
+                            const Icon(Icons.person_pin_circle_rounded,
+                                color: Color(0xFF0EA5E9), size: 28),
                           ],
                         ),
                       ),
@@ -926,19 +1111,29 @@ class _StudentTransportState extends ConsumerState<StudentTransport> {
                           mainAxisSize: MainAxisSize.min,
                           children: [
                             Container(
-                              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                              padding: const EdgeInsets.symmetric(
+                                  horizontal: 6, vertical: 2),
                               decoration: BoxDecoration(
                                 color: Colors.white,
                                 border: Border.all(color: _orange, width: 1.5),
                                 borderRadius: BorderRadius.circular(4),
-                                boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: 0.1), blurRadius: 4)],
+                                boxShadow: [
+                                  BoxShadow(
+                                      color:
+                                          Colors.black.withValues(alpha: 0.1),
+                                      blurRadius: 4)
+                                ],
                               ),
                               child: Text(
                                 _timeLeft != null ? '$_timeLeft min' : '...',
-                                style: GoogleFonts.inter(color: _orange, fontSize: 8, fontWeight: FontWeight.bold),
+                                style: GoogleFonts.inter(
+                                    color: _orange,
+                                    fontSize: 8,
+                                    fontWeight: FontWeight.bold),
                               ),
                             ),
-                            const Icon(Icons.directions_bus_filled_rounded, color: _orange, size: 28),
+                            const Icon(Icons.directions_bus_filled_rounded,
+                                color: _orange, size: 28),
                           ],
                         ),
                       ),
@@ -952,21 +1147,35 @@ class _StudentTransportState extends ConsumerState<StudentTransport> {
               top: 12,
               left: 12,
               child: Container(
-                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
                 decoration: BoxDecoration(
                   color: Colors.white.withValues(alpha: 0.9),
                   borderRadius: BorderRadius.circular(8),
-                  boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: 0.05), blurRadius: 4)],
+                  boxShadow: [
+                    BoxShadow(
+                        color: Colors.black.withValues(alpha: 0.05),
+                        blurRadius: 4)
+                  ],
                 ),
                 child: Row(
                   children: [
                     const PulsingDot(),
                     const SizedBox(width: 6),
-                    Text('Live Tracking', style: GoogleFonts.inter(fontWeight: FontWeight.bold, fontSize: 10, color: _textPrimary)),
+                    Text('Live Tracking',
+                        style: GoogleFonts.inter(
+                            fontWeight: FontWeight.bold,
+                            fontSize: 10,
+                            color: _textPrimary)),
                     const SizedBox(width: 4),
                     Text(
-                      _userLocation != null ? '• GPS Active' : '• Bus on the way',
-                      style: GoogleFonts.inter(fontSize: 10, color: _success, fontWeight: FontWeight.w500),
+                      _userLocation != null
+                          ? '• GPS Active'
+                          : '• Bus on the way',
+                      style: GoogleFonts.inter(
+                          fontSize: 10,
+                          color: _success,
+                          fontWeight: FontWeight.w500),
                     ),
                   ],
                 ),
@@ -981,20 +1190,30 @@ class _StudentTransportState extends ConsumerState<StudentTransport> {
                 decoration: BoxDecoration(
                   color: Colors.white,
                   borderRadius: BorderRadius.circular(8),
-                  boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: 0.1), blurRadius: 4)],
+                  boxShadow: [
+                    BoxShadow(
+                        color: Colors.black.withValues(alpha: 0.1),
+                        blurRadius: 4)
+                  ],
                 ),
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     _buildRouteToggle('Full Route', _showFullRoute, () {
                       setState(() => _showFullRoute = true);
-                      Future.delayed(const Duration(milliseconds: 100), _fitFullRoute);
+                      Future.delayed(
+                          const Duration(milliseconds: 100), _fitFullRoute);
                     }),
                     _buildRouteToggle('My Route', !_showFullRoute, () {
                       setState(() => _showFullRoute = false);
-                      if (_busLocation != null && _studentStopLocation != null) {
-                        final cLat = (_busLocation!.latitude + _studentStopLocation!.latitude) / 2;
-                        final cLng = (_busLocation!.longitude + _studentStopLocation!.longitude) / 2;
+                      if (_busLocation != null &&
+                          _studentStopLocation != null) {
+                        final cLat = (_busLocation!.latitude +
+                                _studentStopLocation!.latitude) /
+                            2;
+                        final cLng = (_busLocation!.longitude +
+                                _studentStopLocation!.longitude) /
+                            2;
                         _mapController.move(LatLng(cLat, cLng), 14.5);
                       }
                     }),
@@ -1016,7 +1235,11 @@ class _StudentTransportState extends ConsumerState<StudentTransport> {
                         : _centerOnBus,
                     backgroundColor: Colors.white,
                     foregroundColor: _textPrimary,
-                    child: Icon(_userLocation != null ? Icons.gps_fixed_rounded : Icons.my_location_rounded, size: 18),
+                    child: Icon(
+                        _userLocation != null
+                            ? Icons.gps_fixed_rounded
+                            : Icons.my_location_rounded,
+                        size: 18),
                   ),
                   const SizedBox(height: 8),
                   FloatingActionButton.small(
@@ -1084,7 +1307,11 @@ class _StudentTransportState extends ConsumerState<StudentTransport> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Text('Estimated Arrival at Your Stop', style: GoogleFonts.inter(fontSize: 11, color: _textSecondary, fontWeight: FontWeight.w500)),
+          Text('Estimated Arrival at Your Stop',
+              style: GoogleFonts.inter(
+                  fontSize: 11,
+                  color: _textSecondary,
+                  fontWeight: FontWeight.w500)),
           const SizedBox(height: 4),
           Text(
             _getEstimatedArrival(),
@@ -1097,10 +1324,13 @@ class _StudentTransportState extends ConsumerState<StudentTransport> {
           const SizedBox(height: 4),
           Row(
             children: [
-              const Icon(Icons.schedule_rounded, size: 12, color: _textSecondary),
+              const Icon(Icons.schedule_rounded,
+                  size: 12, color: _textSecondary),
               const SizedBox(width: 4),
               Text(
-                _timeLeft != null ? 'In $_timeLeft minutes • ${_distanceLeft?.toStringAsFixed(1) ?? "..."} km away' : 'Calculating...',
+                _timeLeft != null
+                    ? 'In $_timeLeft minutes • ${_distanceLeft?.toStringAsFixed(1) ?? "..."} km away'
+                    : 'Calculating...',
                 style: GoogleFonts.inter(fontSize: 11, color: _textSecondary),
               ),
             ],
@@ -1109,11 +1339,13 @@ class _StudentTransportState extends ConsumerState<StudentTransport> {
             const SizedBox(height: 4),
             Row(
               children: [
-                const Icon(Icons.gps_fixed_rounded, size: 12, color: Color(0xFF0EA5E9)),
+                const Icon(Icons.gps_fixed_rounded,
+                    size: 12, color: Color(0xFF0EA5E9)),
                 const SizedBox(width: 4),
                 Text(
                   'Your GPS: ${_userLocation!.latitude.toStringAsFixed(4)}, ${_userLocation!.longitude.toStringAsFixed(4)}',
-                  style: GoogleFonts.inter(fontSize: 10, color: const Color(0xFF0EA5E9)),
+                  style: GoogleFonts.inter(
+                      fontSize: 10, color: const Color(0xFF0EA5E9)),
                 ),
               ],
             ),
@@ -1128,9 +1360,8 @@ class _StudentTransportState extends ConsumerState<StudentTransport> {
     final distanceLeftText = _distanceLeft != null
         ? '${_distanceLeft!.toStringAsFixed(1)} km'
         : 'Calculating...';
-    final timeLeftText = _timeLeft != null
-        ? '$_timeLeft min'
-        : 'Calculating...';
+    final timeLeftText =
+        _timeLeft != null ? '$_timeLeft min' : 'Calculating...';
 
     // Progress bar calculations using OSRM data
     final double distLeft = _distanceLeft ?? 0;
@@ -1151,11 +1382,14 @@ class _StudentTransportState extends ConsumerState<StudentTransport> {
     String nextStopTimeText = '';
     if (_stopOSRMData.isNotEmpty && _transportRoute != null) {
       // Find next stop that hasn't been passed (first stop with >0 leg_duration)
-      for (int i = 0; i < min(_stopOSRMData.length, _transportRoute!.stops.length); i++) {
+      for (int i = 0;
+          i < min(_stopOSRMData.length, _transportRoute!.stops.length);
+          i++) {
         final dur = _stopOSRMData[i]['cumulative_duration_min'] as int? ?? 0;
         if (dur > 0) {
           nextStopName = _transportRoute!.stops[i].stopName;
-          nextStopDistText = '${(_stopOSRMData[i]['cumulative_distance_km'] as double? ?? 0).toStringAsFixed(1)} km away';
+          nextStopDistText =
+              '${(_stopOSRMData[i]['cumulative_distance_km'] as double? ?? 0).toStringAsFixed(1)} km away';
           nextStopTimeText = '$dur min';
           break;
         }
@@ -1176,8 +1410,16 @@ class _StudentTransportState extends ConsumerState<StudentTransport> {
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Text('Distance to Your Stop', style: GoogleFonts.inter(fontSize: 12, color: _textSecondary, fontWeight: FontWeight.w500)),
-              Text(distanceLeftText, style: GoogleFonts.inter(fontSize: 12, fontWeight: FontWeight.bold, color: _textPrimary)),
+              Text('Distance to Your Stop',
+                  style: GoogleFonts.inter(
+                      fontSize: 12,
+                      color: _textSecondary,
+                      fontWeight: FontWeight.w500)),
+              Text(distanceLeftText,
+                  style: GoogleFonts.inter(
+                      fontSize: 12,
+                      fontWeight: FontWeight.bold,
+                      color: _textPrimary)),
             ],
           ),
           const SizedBox(height: 6),
@@ -1196,8 +1438,16 @@ class _StudentTransportState extends ConsumerState<StudentTransport> {
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Text('Time to Your Stop', style: GoogleFonts.inter(fontSize: 12, color: _textSecondary, fontWeight: FontWeight.w500)),
-              Text(timeLeftText, style: GoogleFonts.inter(fontSize: 12, fontWeight: FontWeight.bold, color: _success)),
+              Text('Time to Your Stop',
+                  style: GoogleFonts.inter(
+                      fontSize: 12,
+                      color: _textSecondary,
+                      fontWeight: FontWeight.w500)),
+              Text(timeLeftText,
+                  style: GoogleFonts.inter(
+                      fontSize: 12,
+                      fontWeight: FontWeight.bold,
+                      color: _success)),
             ],
           ),
           const SizedBox(height: 6),
@@ -1225,18 +1475,28 @@ class _StudentTransportState extends ConsumerState<StudentTransport> {
                 children: [
                   Container(
                     padding: const EdgeInsets.all(8),
-                    decoration: const BoxDecoration(color: Color(0xFFEEF2FF), shape: BoxShape.circle),
-                    child: const Icon(Icons.location_on_rounded, color: _primary, size: 16),
+                    decoration: const BoxDecoration(
+                        color: Color(0xFFEEF2FF), shape: BoxShape.circle),
+                    child: const Icon(Icons.location_on_rounded,
+                        color: _primary, size: 16),
                   ),
                   const SizedBox(width: 10),
                   Expanded(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text('Next Stop', style: GoogleFonts.inter(fontSize: 9, color: _textSecondary)),
-                        Text(nextStopName, style: GoogleFonts.inter(fontSize: 12, fontWeight: FontWeight.bold, color: _textPrimary)),
+                        Text('Next Stop',
+                            style: GoogleFonts.inter(
+                                fontSize: 9, color: _textSecondary)),
+                        Text(nextStopName,
+                            style: GoogleFonts.inter(
+                                fontSize: 12,
+                                fontWeight: FontWeight.bold,
+                                color: _textPrimary)),
                         if (nextStopDistText.isNotEmpty)
-                          Text('$nextStopDistText • $nextStopTimeText', style: GoogleFonts.inter(fontSize: 10, color: _textSecondary)),
+                          Text('$nextStopDistText • $nextStopTimeText',
+                              style: GoogleFonts.inter(
+                                  fontSize: 10, color: _textSecondary)),
                       ],
                     ),
                   ),
@@ -1246,7 +1506,9 @@ class _StudentTransportState extends ConsumerState<StudentTransport> {
           const SizedBox(height: 12),
           OutlinedButton.icon(
             icon: const Icon(Icons.map_rounded, size: 14),
-            label: Text('View Full Route on Map', style: GoogleFonts.inter(fontSize: 11, fontWeight: FontWeight.bold)),
+            label: Text('View Full Route on Map',
+                style: GoogleFonts.inter(
+                    fontSize: 11, fontWeight: FontWeight.bold)),
             onPressed: () {
               setState(() => _showFullRoute = true);
               Future.delayed(const Duration(milliseconds: 100), _fitFullRoute);
@@ -1255,7 +1517,8 @@ class _StudentTransportState extends ConsumerState<StudentTransport> {
               foregroundColor: _primary,
               side: const BorderSide(color: _primary),
               padding: const EdgeInsets.symmetric(vertical: 12),
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+              shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(10)),
             ),
           ),
         ],
@@ -1279,9 +1542,8 @@ class _StudentTransportState extends ConsumerState<StudentTransport> {
         ? '${_distanceLeft!.toStringAsFixed(1)} km'
         : 'Calculating...';
 
-    final estimatedTimeText = _timeLeft != null
-        ? '$_timeLeft min'
-        : 'Calculating...';
+    final estimatedTimeText =
+        _timeLeft != null ? '$_timeLeft min' : 'Calculating...';
 
     return Container(
       padding: const EdgeInsets.all(16),
@@ -1297,7 +1559,11 @@ class _StudentTransportState extends ConsumerState<StudentTransport> {
             children: [
               const Icon(Icons.home_work_rounded, color: _primary, size: 18),
               const SizedBox(width: 8),
-              Text('My Stop', style: GoogleFonts.inter(fontSize: 13, fontWeight: FontWeight.bold, color: _textPrimary)),
+              Text('My Stop',
+                  style: GoogleFonts.inter(
+                      fontSize: 13,
+                      fontWeight: FontWeight.bold,
+                      color: _textPrimary)),
             ],
           ),
           const SizedBox(height: 14),
@@ -1308,16 +1574,28 @@ class _StudentTransportState extends ConsumerState<StudentTransport> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(stopName, style: GoogleFonts.inter(fontSize: 14, fontWeight: FontWeight.bold, color: _textPrimary)),
+                    Text(stopName,
+                        style: GoogleFonts.inter(
+                            fontSize: 14,
+                            fontWeight: FontWeight.bold,
+                            color: _textPrimary)),
                     const SizedBox(height: 2),
-                    Text('Scheduled Pickup: $pickupTime', style: GoogleFonts.inter(fontSize: 11, color: _textSecondary)),
+                    Text('Scheduled Pickup: $pickupTime',
+                        style: GoogleFonts.inter(
+                            fontSize: 11, color: _textSecondary)),
                   ],
                 ),
               ),
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                decoration: BoxDecoration(color: const Color(0xFFEEF2FF), borderRadius: BorderRadius.circular(6)),
-                child: Text('Stop #$order', style: GoogleFonts.inter(color: _primary, fontSize: 10, fontWeight: FontWeight.bold)),
+                decoration: BoxDecoration(
+                    color: const Color(0xFFEEF2FF),
+                    borderRadius: BorderRadius.circular(6)),
+                child: Text('Stop #$order',
+                    style: GoogleFonts.inter(
+                        color: _primary,
+                        fontSize: 10,
+                        fontWeight: FontWeight.bold)),
               ),
             ],
           ),
@@ -1330,9 +1608,15 @@ class _StudentTransportState extends ConsumerState<StudentTransport> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text('Bus Distance', style: GoogleFonts.inter(fontSize: 9, color: _textSecondary)),
+                    Text('Bus Distance',
+                        style: GoogleFonts.inter(
+                            fontSize: 9, color: _textSecondary)),
                     const SizedBox(height: 2),
-                    Text(distanceToStopText, style: GoogleFonts.inter(fontSize: 12, fontWeight: FontWeight.bold, color: _textPrimary)),
+                    Text(distanceToStopText,
+                        style: GoogleFonts.inter(
+                            fontSize: 12,
+                            fontWeight: FontWeight.bold,
+                            color: _textPrimary)),
                   ],
                 ),
               ),
@@ -1340,9 +1624,15 @@ class _StudentTransportState extends ConsumerState<StudentTransport> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text('ETA (OSRM)', style: GoogleFonts.inter(fontSize: 9, color: _textSecondary)),
+                    Text('ETA (OSRM)',
+                        style: GoogleFonts.inter(
+                            fontSize: 9, color: _textSecondary)),
                     const SizedBox(height: 2),
-                    Text(estimatedTimeText, style: GoogleFonts.inter(fontSize: 12, fontWeight: FontWeight.bold, color: _success)),
+                    Text(estimatedTimeText,
+                        style: GoogleFonts.inter(
+                            fontSize: 12,
+                            fontWeight: FontWeight.bold,
+                            color: _success)),
                   ],
                 ),
               ),
@@ -1350,9 +1640,15 @@ class _StudentTransportState extends ConsumerState<StudentTransport> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text('Arrival', style: GoogleFonts.inter(fontSize: 9, color: _textSecondary)),
+                    Text('Arrival',
+                        style: GoogleFonts.inter(
+                            fontSize: 9, color: _textSecondary)),
                     const SizedBox(height: 2),
-                    Text(_getEstimatedArrival(), style: GoogleFonts.inter(fontSize: 12, fontWeight: FontWeight.bold, color: _primary)),
+                    Text(_getEstimatedArrival(),
+                        style: GoogleFonts.inter(
+                            fontSize: 12,
+                            fontWeight: FontWeight.bold,
+                            color: _primary)),
                   ],
                 ),
               ),
@@ -1397,7 +1693,9 @@ class _StudentTransportState extends ConsumerState<StudentTransport> {
                       // Use OSRM-calculated ETA for this stop
                       final osrmEta = _getStopETA(i);
                       final osrmDist = _getStopLegDistance(i);
-                      final displayTime = osrmEta.isNotEmpty ? osrmEta : (stop.arrivalTime ?? '');
+                      final displayTime = osrmEta.isNotEmpty
+                          ? osrmEta
+                          : (stop.arrivalTime ?? '');
 
                       stepWidgets.add(
                         _buildStepItem(
@@ -1428,7 +1726,9 @@ class _StudentTransportState extends ConsumerState<StudentTransport> {
     );
   }
 
-  Widget _buildStepItem(String title, String time, String distance, bool isCompleted, int order, {bool isActive = false}) {
+  Widget _buildStepItem(
+      String title, String time, String distance, bool isCompleted, int order,
+      {bool isActive = false}) {
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: [
@@ -1443,7 +1743,12 @@ class _StudentTransportState extends ConsumerState<StudentTransport> {
                     ? _primary
                     : const Color(0xFFF1F5F9),
             border: isActive ? Border.all(color: Colors.white, width: 2) : null,
-            boxShadow: isActive ? [BoxShadow(color: _primary.withValues(alpha: 0.4), blurRadius: 6)] : null,
+            boxShadow: isActive
+                ? [
+                    BoxShadow(
+                        color: _primary.withValues(alpha: 0.4), blurRadius: 6)
+                  ]
+                : null,
           ),
           child: Center(
             child: isCompleted
@@ -1469,9 +1774,12 @@ class _StudentTransportState extends ConsumerState<StudentTransport> {
           ),
         ),
         const SizedBox(height: 2),
-        Text(time, style: GoogleFonts.inter(fontSize: 8, color: _success, fontWeight: FontWeight.w600)),
+        Text(time,
+            style: GoogleFonts.inter(
+                fontSize: 8, color: _success, fontWeight: FontWeight.w600)),
         if (distance.isNotEmpty)
-          Text(distance, style: GoogleFonts.inter(fontSize: 7, color: _textSecondary)),
+          Text(distance,
+              style: GoogleFonts.inter(fontSize: 7, color: _textSecondary)),
       ],
     );
   }
@@ -1510,20 +1818,29 @@ class _StudentTransportState extends ConsumerState<StudentTransport> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Text('Route Overview (OSRM)', style: GoogleFonts.inter(fontSize: 12, fontWeight: FontWeight.bold, color: _textPrimary)),
+          Text('Route Overview (OSRM)',
+              style: GoogleFonts.inter(
+                  fontSize: 12,
+                  fontWeight: FontWeight.bold,
+                  color: _textPrimary)),
           const SizedBox(height: 14),
-          _buildRouteOverviewItem(Icons.straighten_rounded, 'Total Route Distance', distanceStr),
+          _buildRouteOverviewItem(
+              Icons.straighten_rounded, 'Total Route Distance', distanceStr),
           const SizedBox(height: 12),
-          _buildRouteOverviewItem(Icons.alt_route_rounded, 'Total Stops', totalStops),
+          _buildRouteOverviewItem(
+              Icons.alt_route_rounded, 'Total Stops', totalStops),
           const SizedBox(height: 12),
-          _buildRouteOverviewItem(Icons.av_timer_rounded, 'Total Travel Time', totalDuration),
+          _buildRouteOverviewItem(
+              Icons.av_timer_rounded, 'Total Travel Time', totalDuration),
           if (_distanceLeft != null) ...[
             const SizedBox(height: 12),
-            _buildRouteOverviewItem(Icons.near_me_rounded, 'Bus → Your Stop', '${_distanceLeft!.toStringAsFixed(1)} km'),
+            _buildRouteOverviewItem(Icons.near_me_rounded, 'Bus → Your Stop',
+                '${_distanceLeft!.toStringAsFixed(1)} km'),
           ],
           if (_timeLeft != null) ...[
             const SizedBox(height: 12),
-            _buildRouteOverviewItem(Icons.timer_rounded, 'ETA to Your Stop', '$_timeLeft min'),
+            _buildRouteOverviewItem(
+                Icons.timer_rounded, 'ETA to Your Stop', '$_timeLeft min'),
           ],
           const SizedBox(height: 14),
           OutlinedButton(
@@ -1535,9 +1852,12 @@ class _StudentTransportState extends ConsumerState<StudentTransport> {
               foregroundColor: _primary,
               side: const BorderSide(color: _primary),
               padding: const EdgeInsets.symmetric(vertical: 12),
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+              shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(10)),
             ),
-            child: Text('Show Full Route on Map →', style: GoogleFonts.inter(fontSize: 11, fontWeight: FontWeight.bold)),
+            child: Text('Show Full Route on Map →',
+                style: GoogleFonts.inter(
+                    fontSize: 11, fontWeight: FontWeight.bold)),
           ),
         ],
       ),
@@ -1549,9 +1869,14 @@ class _StudentTransportState extends ConsumerState<StudentTransport> {
       children: [
         Icon(icon, size: 16, color: _textSecondary),
         const SizedBox(width: 10),
-        Text(label, style: GoogleFonts.inter(fontSize: 11, color: _textSecondary)),
+        Text(label,
+            style: GoogleFonts.inter(fontSize: 11, color: _textSecondary)),
         const Spacer(),
-        Text(value, style: GoogleFonts.inter(fontSize: 11, fontWeight: FontWeight.bold, color: _textPrimary)),
+        Text(value,
+            style: GoogleFonts.inter(
+                fontSize: 11,
+                fontWeight: FontWeight.bold,
+                color: _textPrimary)),
       ],
     );
   }
@@ -1572,9 +1897,14 @@ class _StudentTransportState extends ConsumerState<StudentTransport> {
         children: [
           Row(
             children: [
-              const Icon(Icons.notifications_active_outlined, color: _primary, size: 18),
+              const Icon(Icons.notifications_active_outlined,
+                  color: _primary, size: 18),
               const SizedBox(width: 8),
-              Text('Live Updates', style: GoogleFonts.inter(fontSize: 12, fontWeight: FontWeight.bold, color: _textPrimary)),
+              Text('Live Updates',
+                  style: GoogleFonts.inter(
+                      fontSize: 12,
+                      fontWeight: FontWeight.bold,
+                      color: _textPrimary)),
             ],
           ),
           const SizedBox(height: 14),
@@ -1600,7 +1930,11 @@ class _StudentTransportState extends ConsumerState<StudentTransport> {
           const SizedBox(height: 14),
           TextButton(
             onPressed: _loadAll,
-            child: Text('Refresh All Data →', style: GoogleFonts.inter(fontSize: 11, fontWeight: FontWeight.bold, color: _primary)),
+            child: Text('Refresh All Data →',
+                style: GoogleFonts.inter(
+                    fontSize: 11,
+                    fontWeight: FontWeight.bold,
+                    color: _primary)),
           ),
         ],
       ),
@@ -1611,10 +1945,15 @@ class _StudentTransportState extends ConsumerState<StudentTransport> {
     return Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(time, style: GoogleFonts.inter(fontSize: 10, fontWeight: FontWeight.bold, color: _textSecondary)),
+        Text(time,
+            style: GoogleFonts.inter(
+                fontSize: 10,
+                fontWeight: FontWeight.bold,
+                color: _textSecondary)),
         const SizedBox(width: 14),
         Expanded(
-          child: Text(message, style: GoogleFonts.inter(fontSize: 11, color: _textPrimary)),
+          child: Text(message,
+              style: GoogleFonts.inter(fontSize: 11, color: _textPrimary)),
         ),
       ],
     );
@@ -1636,7 +1975,11 @@ class _StudentTransportState extends ConsumerState<StudentTransport> {
             children: [
               const Icon(Icons.shield_outlined, color: _success, size: 18),
               const SizedBox(width: 8),
-              Text('Safety First', style: GoogleFonts.inter(fontSize: 12, fontWeight: FontWeight.bold, color: _textPrimary)),
+              Text('Safety First',
+                  style: GoogleFonts.inter(
+                      fontSize: 12,
+                      fontWeight: FontWeight.bold,
+                      color: _textPrimary)),
             ],
           ),
           const SizedBox(height: 12),
@@ -1675,7 +2018,8 @@ class _StudentTransportState extends ConsumerState<StudentTransport> {
           const Icon(Icons.check_circle_outline, size: 12, color: _success),
           const SizedBox(width: 8),
           Expanded(
-            child: Text(text, style: GoogleFonts.inter(fontSize: 10, color: _textPrimary)),
+            child: Text(text,
+                style: GoogleFonts.inter(fontSize: 10, color: _textPrimary)),
           ),
         ],
       ),
@@ -1694,40 +2038,129 @@ class _StudentTransportState extends ConsumerState<StudentTransport> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Text('Need Help?', style: GoogleFonts.inter(fontSize: 12, fontWeight: FontWeight.bold, color: _textPrimary)),
+          Text('Need Help?',
+              style: GoogleFonts.inter(
+                  fontSize: 12,
+                  fontWeight: FontWeight.bold,
+                  color: _textPrimary)),
           const SizedBox(height: 4),
-          Text('Contact Transport Incharge', style: GoogleFonts.inter(fontSize: 10, color: _textSecondary)),
+          Text('Contact Transport Incharge',
+              style: GoogleFonts.inter(fontSize: 10, color: _textSecondary)),
           const SizedBox(height: 12),
-          ElevatedButton.icon(
-            icon: const Icon(Icons.phone, size: 14, color: Colors.white),
-            label: Text('0120-4567890', style: GoogleFonts.inter(fontSize: 12, fontWeight: FontWeight.bold, color: Colors.white)),
-            onPressed: () => launchUrl(Uri.parse('tel:0120-4567890')),
-            style: ElevatedButton.styleFrom(
-              backgroundColor: _primary,
-              foregroundColor: Colors.white,
-              padding: const EdgeInsets.symmetric(vertical: 12),
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+          if ((_transportRoute?.driverPhone ?? '').isNotEmpty)
+            ElevatedButton.icon(
+              icon: const Icon(Icons.phone, size: 14, color: Colors.white),
+              label: Text('Call Driver (${_transportRoute!.driverPhone})',
+                  style: GoogleFonts.inter(
+                      fontSize: 12,
+                      fontWeight: FontWeight.bold,
+                      color: Colors.white)),
+              onPressed: () =>
+                  launchUrl(Uri.parse('tel:${_transportRoute!.driverPhone}')),
+              style: ElevatedButton.styleFrom(
+                backgroundColor: _primary,
+                foregroundColor: Colors.white,
+                padding: const EdgeInsets.symmetric(vertical: 12),
+                shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(10)),
+              ),
             ),
-          ),
           const SizedBox(height: 10),
           OutlinedButton.icon(
             icon: const Icon(Icons.error_outline_rounded, size: 14),
-            label: Text('Raise an Issue', style: GoogleFonts.inter(fontSize: 11, fontWeight: FontWeight.bold)),
-            onPressed: () {
-              ScaffoldMessenger.of(context).showSnackBar(
-                const SnackBar(content: Text('Issue raised successfully. Transport desk will contact you.')),
-              );
-            },
+            label: Text('Raise an Issue',
+                style: GoogleFonts.inter(
+                    fontSize: 11, fontWeight: FontWeight.bold)),
+            onPressed: _showRaiseIssueDialog,
             style: OutlinedButton.styleFrom(
               foregroundColor: const Color(0xFFDC2626),
               side: const BorderSide(color: Color(0xFFFCA5A5)),
               padding: const EdgeInsets.symmetric(vertical: 12),
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+              shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(10)),
             ),
           ),
         ],
       ),
     );
+  }
+
+  void _showRaiseIssueDialog() {
+    final msgCtrl = TextEditingController();
+    String category = 'Bus Delay';
+    showDialog(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setDlgState) => AlertDialog(
+          title: Text('Report Transport Issue',
+              style: GoogleFonts.inter(fontWeight: FontWeight.bold)),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              DropdownButtonFormField<String>(
+                initialValue: category,
+                decoration: const InputDecoration(
+                    labelText: 'Issue Type', border: OutlineInputBorder()),
+                items: const [
+                  DropdownMenuItem(
+                      value: 'Bus Delay', child: Text('Bus Delay')),
+                  DropdownMenuItem(
+                      value: 'Missed Stop', child: Text('Missed Stop')),
+                  DropdownMenuItem(
+                      value: 'Driver / Attendant',
+                      child: Text('Driver / Attendant Behavior')),
+                  DropdownMenuItem(value: 'Other', child: Text('Other')),
+                ],
+                onChanged: (v) =>
+                    setDlgState(() => category = v ?? 'Bus Delay'),
+              ),
+              const SizedBox(height: 12),
+              TextField(
+                controller: msgCtrl,
+                maxLines: 3,
+                decoration: const InputDecoration(
+                  labelText: 'Describe the issue',
+                  border: OutlineInputBorder(),
+                ),
+              ),
+            ],
+          ),
+          actions: [
+            TextButton(
+                onPressed: () => Navigator.pop(ctx),
+                child: const Text('Cancel')),
+            ElevatedButton(
+              onPressed: () async {
+                if (msgCtrl.text.trim().isEmpty) return;
+                Navigator.pop(ctx);
+                try {
+                  await _apiService.submitTransportIssue(
+                    routeId: _transportRoute?.id,
+                    title: 'Student Issue: $category',
+                    message: msgCtrl.text.trim(),
+                  );
+                  if (mounted) {
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      const SnackBar(
+                          content: Text('Issue sent to Transport Admin Desk.')),
+                    );
+                  }
+                } catch (e) {
+                  if (mounted) {
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      SnackBar(
+                          backgroundColor: Colors.red,
+                          content: Text('Failed to submit issue: $e')),
+                    );
+                  }
+                }
+              },
+              child: const Text('Submit'),
+            ),
+          ],
+        ),
+      ),
+    ).then((_) => msgCtrl.dispose());
   }
 }
 
@@ -1738,7 +2171,8 @@ class PulsingDot extends StatefulWidget {
   State<PulsingDot> createState() => _PulsingDotState();
 }
 
-class _PulsingDotState extends State<PulsingDot> with SingleTickerProviderStateMixin {
+class _PulsingDotState extends State<PulsingDot>
+    with SingleTickerProviderStateMixin {
   late AnimationController _controller;
 
   @override

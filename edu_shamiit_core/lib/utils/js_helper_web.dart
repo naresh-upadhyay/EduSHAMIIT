@@ -25,6 +25,34 @@ void jsAlert(String message) {
   }
 }
 
+void unlockWebAudio() {
+  try {
+    js.context.callMethod('eval', [
+      '''
+      (function() {
+        const AudioContext = window.AudioContext || window.webkitAudioContext;
+        if (!AudioContext) return;
+        const ctx = window._eduAudioCtx || (window._eduAudioCtx = new AudioContext());
+        const unlock = function() {
+          if (ctx.state === 'suspended') {
+            ctx.resume().catch(function(){});
+          }
+        };
+        unlock();
+        if (!window._eduAudioUnlockedHooked) {
+          window._eduAudioUnlockedHooked = true;
+          ['pointerdown', 'mousedown', 'keydown', 'touchstart', 'click'].forEach(function(evt) {
+            window.addEventListener(evt, unlock, { capture: true, passive: true });
+          });
+        }
+      })();
+      '''
+    ]);
+  } catch (e) {
+    debugPrint('[JSHelper] Error unlocking web audio: $e');
+  }
+}
+
 void startWebRingtone() {
   try {
     js.context.callMethod('eval', [
@@ -32,51 +60,70 @@ void startWebRingtone() {
       if (!window.ringingSynth) {
         const AudioContext = window.AudioContext || window.webkitAudioContext;
         if (AudioContext) {
-          const ctx = new AudioContext();
+          const ctx = window._eduAudioCtx || (window._eduAudioCtx = new AudioContext());
           let isPlaying = false;
           let timer = null;
-          
+
+          const unlockAudio = function() {
+            if (ctx.state === 'suspended') {
+              ctx.resume().catch(function(){});
+            }
+          };
+          if (!window._eduAudioUnlockedHooked) {
+            window._eduAudioUnlockedHooked = true;
+            ['pointerdown', 'mousedown', 'keydown', 'touchstart', 'click'].forEach(function(evt) {
+              window.addEventListener(evt, unlockAudio, { capture: true, passive: true });
+            });
+          }
+
+          function chimeOnce(offsetSec) {
+            if (!isPlaying) return;
+            const now = ctx.currentTime + offsetSec;
+            const osc1 = ctx.createOscillator();
+            const osc2 = ctx.createOscillator();
+            const gain = ctx.createGain();
+            osc1.type = 'sine';
+            osc1.frequency.setValueAtTime(783.99, now);
+            osc2.type = 'triangle';
+            osc2.frequency.setValueAtTime(1046.5, now);
+
+            gain.gain.setValueAtTime(0.001, now);
+            gain.gain.exponentialRampToValueAtTime(0.24, now + 0.03);
+            gain.gain.exponentialRampToValueAtTime(0.001, now + 0.42);
+
+            osc1.connect(gain);
+            osc2.connect(gain);
+            gain.connect(ctx.destination);
+            osc1.start(now);
+            osc2.start(now);
+            osc1.stop(now + 0.45);
+            osc2.stop(now + 0.45);
+          }
+
           window.ringingSynth = {
             start: function() {
               if (isPlaying) return;
               isPlaying = true;
-              if (ctx.state === 'suspended') {
-                ctx.resume();
-              }
-              
+              unlockAudio();
+
               function playRing() {
                 if (!isPlaying) return;
-                
-                const osc1 = ctx.createOscillator();
-                const osc2 = ctx.createOscillator();
-                const gain = ctx.createGain();
-                
-                osc1.type = 'sine';
-                osc1.frequency.value = 400;
-                
-                osc2.type = 'sine';
-                osc2.frequency.value = 450;
-                
-                gain.gain.setValueAtTime(0, ctx.currentTime);
-                gain.gain.linearRampToValueAtTime(0.15, ctx.currentTime + 0.1);
-                gain.gain.setValueAtTime(0.15, ctx.currentTime + 1.8);
-                gain.gain.linearRampToValueAtTime(0, ctx.currentTime + 2.0);
-                
-                osc1.connect(gain);
-                osc2.connect(gain);
-                gain.connect(ctx.destination);
-                
-                osc1.start();
-                osc2.start();
-                
-                osc1.stop(ctx.currentTime + 2.0);
-                osc2.stop(ctx.currentTime + 2.0);
-                
-                timer = setTimeout(() => {
+                if (ctx.state === 'suspended') {
+                  ctx.resume().then(function() {
+                    if (isPlaying) {
+                      chimeOnce(0.0);
+                      chimeOnce(0.48);
+                    }
+                  }).catch(function(){});
+                } else {
+                  chimeOnce(0.0);
+                  chimeOnce(0.48);
+                }
+                timer = setTimeout(function() {
                   if (isPlaying) playRing();
-                }, 3000);
+                }, 2400);
               }
-              
+
               playRing();
             },
             stop: function() {

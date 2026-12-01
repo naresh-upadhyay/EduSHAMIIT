@@ -18,7 +18,7 @@ class LmsPlayerBottomTabs extends StatefulWidget {
   final ValueChanged<int> onTabChanged;
   final VoidCallback onRefreshNotes;
   final VoidCallback onRefreshDiscussions;
-  final VoidCallback onJumpToTimestamp;
+  final ValueChanged<int> onJumpToTimestamp;
 
   const LmsPlayerBottomTabs({
     super.key,
@@ -370,7 +370,7 @@ class _LmsPlayerBottomTabsState extends State<LmsPlayerBottomTabs> {
                         Expanded(child: Text(n['title']?.toString() ?? 'Note', style: TextStyle(color: p.text, fontWeight: FontWeight.w700))),
                         if (ts != null)
                           TextButton(
-                            onPressed: widget.onJumpToTimestamp,
+                            onPressed: () => widget.onJumpToTimestamp(ts.toInt()),
                             child: Text('@ ${LmsPalette.formatSecondsClock(ts.toInt())}'),
                           ),
                         IconButton(icon: const Icon(Icons.edit_outlined, size: 17), onPressed: () => _showAddOrEditNoteDialog(existing: n)),

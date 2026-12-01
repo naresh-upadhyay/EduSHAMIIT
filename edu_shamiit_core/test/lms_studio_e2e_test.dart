@@ -398,4 +398,62 @@ def discriminant(a, b, c):
     tester.view.resetPhysicalSize();
     tester.view.resetDevicePixelRatio();
   });
+
+  testWidgets('Premium Create Lesson Modal renders all 7 single-row content types, Video Settings, Thumbnail & Learning Settings without overflow', (tester) async {
+    for (final b in [Brightness.light, Brightness.dark]) {
+      for (final sz in [const Size(1366, 850), const Size(900, 800), const Size(390, 844)]) {
+        tester.view.physicalSize = sz;
+        tester.view.devicePixelRatio = 1.0;
+
+        late BuildContext hostCtx;
+        await tester.pumpWidget(
+          MaterialApp(
+            theme: ThemeData(brightness: b, useMaterial3: true),
+            home: Scaffold(
+              body: Builder(
+                builder: (ctx) {
+                  hostCtx = ctx;
+                  return const SizedBox.shrink();
+                },
+              ),
+            ),
+          ),
+        );
+
+        showStudioLessonModal(
+          hostCtx,
+          courseId: 'c-1',
+          chapterId: 'ch-1',
+          chapterTitle: 'Module 1: Introduction',
+          filters: sampleFilters,
+          siblingLessons: const [
+            {'id': 'l-prev', 'title': '1. Intro Lesson'},
+          ],
+          existingLesson: {
+            'id': 'l-cur',
+            'title': 'Respiratory Disorders: Causes and Types',
+            'lesson_type': 'video',
+            'media_url': '/uploads/video.mp4',
+            'duration_minutes': 12,
+          },
+        );
+        await tester.pumpAndSettle();
+
+        for (final label in ['Video', 'Text', 'PDF', 'Audio', 'Presentation', 'Interactive', 'Quiz']) {
+          expect(find.text(label), findsWidgets);
+        }
+        expect(find.text('Video Settings'), findsOneWidget);
+        expect(find.text('Thumbnail (Optional)'), findsOneWidget);
+        expect(find.text('Uploaded'), findsOneWidget);
+        expect(find.text('Learning Settings'), findsOneWidget);
+        expect(find.text('Additional Options'), findsOneWidget);
+
+        await tester.tap(find.text('Cancel'));
+        await tester.pumpAndSettle();
+        expect(tester.takeException(), isNull);
+      }
+    }
+    tester.view.resetPhysicalSize();
+    tester.view.resetDevicePixelRatio();
+  });
 }

@@ -195,10 +195,14 @@ def test_studio_03_full_authoring_qb_quiz_publish_versioning_and_progress_safety
         )
         assert q_les.status_code == 200
 
-        # 6. Review -> Approve -> Publish & Verify Version Snapshot + Enrol Student + Preserve Progress
+        # 6. Review -> Maker-Checker Approve -> Publish & Verify Version Snapshot + Enrol Student + Preserve Progress
         assert client.post(f"/api/lms/studio/courses/{cid}/lifecycle/submit_review").status_code == 200
+        # Maker-checker security: authoring teacher cannot self-approve their own course
+        assert client.post(f"/api/lms/studio/courses/{cid}/lifecycle/approve_course").status_code == 403
+        _set_actor(ADMIN_1, "admin", SCHOOL_1)
         assert client.post(f"/api/lms/studio/courses/{cid}/lifecycle/approve_course").status_code == 200
         assert client.post(f"/api/lms/studio/courses/{cid}/lifecycle/publish_course").status_code == 200
+        _set_actor(TEACHER_1, "teacher", SCHOOL_1)
 
         ws = client.get(f"/api/lms/studio/courses/{cid}/workspace").json()["data"]
         assert ws["course"]["publication_status"] == "published"
@@ -371,6 +375,10 @@ def test_studio_05_subjects_only_fk_and_quiz_subjective_proportional_xp_lock():
         )
         assert les_r.status_code == 200, les_r.text
         tid = les_r.json()["data"]["topic_id"]
+
+        # Publish course so enrolled/eligible students can open its lessons
+        _set_actor(ADMIN_1, "admin", SCHOOL_1)
+        assert client.post(f"/api/lms/studio/courses/{cid}/lifecycle/publish_course").status_code == 200
 
         # Student loads quiz BEFORE submitting: answers & explanations MUST be hidden & unlocked
         _set_actor(STUDENT_A, "student", SCHOOL_1)

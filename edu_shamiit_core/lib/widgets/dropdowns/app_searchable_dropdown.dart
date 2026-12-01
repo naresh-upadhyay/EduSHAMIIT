@@ -309,6 +309,11 @@ class _AppSearchableDropdownState<T> extends State<AppSearchableDropdown<T>> {
       top = targetOffset.dy + targetSize.height + 4;
     }
 
+    final theme = Theme.of(context);
+    final popupColor = widget.dropdownColor ??
+        (theme.brightness == Brightness.dark ? const Color(0xFF0F172A) : Colors.white);
+    final popupIsDark = ThemeData.estimateBrightnessForColor(popupColor) == Brightness.dark;
+
     showDialog<_DropdownMenuResult<T>>(
       context: context,
       barrierColor: Colors.transparent,
@@ -338,6 +343,9 @@ class _AppSearchableDropdownState<T> extends State<AppSearchableDropdown<T>> {
                 itemIcons: widget.itemIcons,
                 itemColors: widget.itemColors,
                 allowClear: widget.allowClear,
+                isDark: popupIsDark,
+                surfaceColor: popupColor,
+                accentColor: theme.colorScheme.primary,
                 onSelected: (val) {
                   Navigator.of(dialogCtx).pop(_DropdownMenuResult<T>(val));
                 },
@@ -355,7 +363,9 @@ class _AppSearchableDropdownState<T> extends State<AppSearchableDropdown<T>> {
 
   @override
   Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final theme = Theme.of(context);
+    final accent = theme.colorScheme.primary;
+    final isDark = theme.brightness == Brightness.dark;
 
     Widget? customSelectedWidget;
     if (widget.selectedItemBuilder != null &&
@@ -382,19 +392,19 @@ class _AppSearchableDropdownState<T> extends State<AppSearchableDropdown<T>> {
     final borderColor = isBorderless
         ? Colors.transparent
         : (isNonDefault
-            ? (isDark ? const Color(0xFF3B82F6) : const Color(0xFF2563EB))
+            ? accent
             : (isDark ? const Color(0xFF1E293B) : const Color(0xFFCBD5E1)));
 
     final bgColor = isBorderless
         ? Colors.transparent
         : (isNonDefault
-            ? (isDark ? const Color(0xFF1E293B) : const Color(0xFFEFF6FF))
+            ? accent.withValues(alpha: isDark ? 0.16 : 0.08)
             : (isDark ? const Color(0xFF0F172A) : Colors.white));
 
     final textColor = widget.style?.color ??
         (isNonDefault
-            ? (isDark ? const Color(0xFF60A5FA) : const Color(0xFF1D4ED8))
-            : (isDark ? Colors.white : const Color(0xFF1E293B)));
+            ? accent
+            : (isDark ? const Color(0xFFF8FAFC) : const Color(0xFF1E293B)));
 
     final labelColor = widget.iconEnabledColor ?? (isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B));
     final chevronSize = widget.iconSize ?? (widget.compact ? 16.0 : 18.0);
@@ -458,7 +468,7 @@ class _AppSearchableDropdownState<T> extends State<AppSearchableDropdown<T>> {
                       Icon(
                         widget.icon as IconData,
                         size: widget.compact ? 14 : 16,
-                        color: isNonDefault ? const Color(0xFF3B82F6) : labelColor,
+                        color: isNonDefault ? accent : labelColor,
                       ),
                       const SizedBox(width: 6),
                     ] else if (widget.icon is Widget) ...[
@@ -508,6 +518,9 @@ class _DropdownMenuPopover<T> extends StatefulWidget {
   final Map<T, IconData>? itemIcons;
   final Map<T, Color>? itemColors;
   final bool allowClear;
+  final bool isDark;
+  final Color surfaceColor;
+  final Color accentColor;
   final ValueChanged<T?> onSelected;
 
   const _DropdownMenuPopover({
@@ -522,6 +535,9 @@ class _DropdownMenuPopover<T> extends StatefulWidget {
     this.itemIcons,
     this.itemColors,
     this.allowClear = false,
+    required this.isDark,
+    required this.surfaceColor,
+    required this.accentColor,
     required this.onSelected,
   });
 
@@ -579,10 +595,11 @@ class _DropdownMenuPopoverState<T> extends State<_DropdownMenuPopover<T>> {
 
   @override
   Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final isDark = widget.isDark;
+    final accent = widget.accentColor;
     final filtered = _filteredItems;
 
-    final bgCardColor = isDark ? const Color(0xFF0F172A) : Colors.white;
+    final bgCardColor = widget.surfaceColor;
     final borderColor = isDark ? const Color(0xFF334155) : const Color(0xFFCBD5E1);
     final textColor = isDark ? const Color(0xFFF8FAFC) : const Color(0xFF0F172A);
     final secondaryTextColor =
@@ -718,9 +735,7 @@ class _DropdownMenuPopoverState<T> extends State<_DropdownMenuPopover<T>> {
                         style: TextStyle(
                           fontSize: 10,
                           fontWeight: FontWeight.w600,
-                          color: isDark
-                              ? const Color(0xFF60A5FA)
-                              : const Color(0xFF2563EB),
+                          color: accent,
                         ),
                       ),
                     ),
@@ -763,9 +778,7 @@ class _DropdownMenuPopoverState<T> extends State<_DropdownMenuPopover<T>> {
                             widget.itemIcons?[item];
                         final iconColor = widget.itemIconColor?.call(item) ??
                             widget.itemColors?[item] ??
-                            (isDark
-                                ? const Color(0xFF60A5FA)
-                                : const Color(0xFF2563EB));
+                            accent;
 
                         return InkWell(
                           onTap: () => widget.onSelected(item),
@@ -779,10 +792,7 @@ class _DropdownMenuPopoverState<T> extends State<_DropdownMenuPopover<T>> {
                             margin: const EdgeInsets.symmetric(vertical: 1.5),
                             decoration: BoxDecoration(
                               color: isSelected
-                                  ? (isDark
-                                      ? const Color(0xFF1E3A8A)
-                                          .withValues(alpha: 0.35)
-                                      : const Color(0xFFEFF6FF))
+                                  ? accent.withValues(alpha: isDark ? 0.24 : 0.1)
                                   : Colors.transparent,
                               borderRadius: BorderRadius.circular(6),
                             ),
@@ -805,11 +815,7 @@ class _DropdownMenuPopoverState<T> extends State<_DropdownMenuPopover<T>> {
                                           fontWeight: isSelected
                                               ? FontWeight.w600
                                               : FontWeight.normal,
-                                          color: isSelected
-                                              ? (isDark
-                                                  ? const Color(0xFF93C5FD)
-                                                  : const Color(0xFF1D4ED8))
-                                              : textColor,
+                                          color: isSelected ? accent : textColor,
                                         ),
                                       ),
                                       if (subtitle != null &&
@@ -830,9 +836,7 @@ class _DropdownMenuPopoverState<T> extends State<_DropdownMenuPopover<T>> {
                                   Icon(
                                     Icons.check_rounded,
                                     size: 16,
-                                    color: isDark
-                                        ? const Color(0xFF60A5FA)
-                                        : const Color(0xFF2563EB),
+                                    color: accent,
                                   ),
                               ],
                             ),

@@ -47,6 +47,7 @@ class _LmsCourseDetailScreenState extends State<LmsCourseDetailScreen> {
   int _bottomTab = 0;
 
   WebSocketChannel? _wsChannel;
+  final ValueNotifier<int?> _seekVideoSec = ValueNotifier<int?>(null);
 
   @override
   void initState() {
@@ -55,9 +56,11 @@ class _LmsCourseDetailScreenState extends State<LmsCourseDetailScreen> {
     _connectWebSocket();
   }
 
-  void _connectWebSocket() {
+  Future<void> _connectWebSocket() async {
     try {
-      _wsChannel = WebSocketChannel.connect(Uri.parse(LmsApiService.courseWebSocketUrl(widget.courseId)));
+      final wsUrl = await LmsApiService.courseWebSocketUrlAsync(widget.courseId);
+      if (!mounted) return;
+      _wsChannel = WebSocketChannel.connect(Uri.parse(wsUrl));
       _wsChannel!.stream.listen((msg) {
         try {
           final decoded = json.decode(msg.toString());
@@ -72,6 +75,7 @@ class _LmsCourseDetailScreenState extends State<LmsCourseDetailScreen> {
   @override
   void dispose() {
     _wsChannel?.sink.close();
+    _seekVideoSec.dispose();
     super.dispose();
   }
 
@@ -218,88 +222,160 @@ class _LmsCourseDetailScreenState extends State<LmsCourseDetailScreen> {
   Future<void> _openRatingDialog() async {
     double rating = ((_course['my_rating'] as num?)?.toDouble() ?? 5.0).clamp(1.0, 5.0);
     final revCtrl = TextEditingController();
-    await showDialog(
-      context: context,
-      builder: (ctx) => StatefulBuilder(
-        builder: (c, setSt) => AlertDialog(
-          title: const Text('Rate This Course'),
-          content: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Row(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: List.generate(5, (i) {
-                  final star = i + 1;
-                  return IconButton(
-                    onPressed: () => setSt(() => rating = star.toDouble()),
-                    icon: Icon(star <= rating ? Icons.star_rounded : Icons.star_border_rounded, color: const Color(0xFFF59E0B), size: 30),
-                  );
-                }),
+    try {
+      await showDialog(
+        context: context,
+        builder: (ctx) => StatefulBuilder(
+          builder: (c, setSt) => AlertDialog(
+            title: const Text('Rate This Course'),
+            content: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: List.generate(5, (i) {
+                    final star = i + 1;
+                    return IconButton(
+                      onPressed: () => setSt(() => rating = star.toDouble()),
+                      icon: Icon(star <= rating ? Icons.star_rounded : Icons.star_border_rounded, color: const Color(0xFFF59E0B), size: 30),
+                    );
+                  }),
+                ),
+                TextField(controller: revCtrl, maxLines: 2, decoration: const InputDecoration(labelText: 'Optional feedback', border: OutlineInputBorder())),
+              ],
+            ),
+            actions: [
+              TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
+              ElevatedButton(
+                onPressed: () async {
+                  try {
+                    await _api.rateCourse(widget.courseId, rating, review: revCtrl.text.trim());
+                    if (ctx.mounted) Navigator.pop(ctx);
+                    _loadCourse(targetTopicId: _activeTopicId);
+                  } catch (e) {
+                    if (mounted) {
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        SnackBar(content: Text(e.toString().replaceFirst('Exception: ', ''))),
+                      );
+                    }
+                  }
+                },
+                child: const Text('Submit Rating'),
               ),
-              TextField(controller: revCtrl, maxLines: 2, decoration: const InputDecoration(labelText: 'Optional feedback', border: OutlineInputBorder())),
             ],
           ),
-          actions: [
-            TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
-            ElevatedButton(
-              onPressed: () async {
-                await _api.rateCourse(widget.courseId, rating, review: revCtrl.text.trim());
-                if (ctx.mounted) Navigator.pop(ctx);
-                _loadCourse(targetTopicId: _activeTopicId);
-              },
-              child: const Text('Submit Rating'),
-            ),
-          ],
         ),
-      ),
-    );
+      );
+    } finally {
+      revCtrl.dispose();
+    }
   }
 
   Future<void> _openReportIssueDialog() async {
     final descCtrl = TextEditingController();
     String issueType = 'content_error';
-    await showDialog(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('Report Lesson / Video Issue'),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            AppSearchableDropdownFormField<String>.fromMenuItems(
-              key: ValueKey('iss_$issueType'),
-              initialValue: issueType,
-              isDense: true,
-              decoration: const InputDecoration(labelText: 'Issue Type', border: OutlineInputBorder()),
-              items: const [
-                DropdownMenuItem(value: 'video_playback', child: Text('Video / Audio Playback Problem')),
-                DropdownMenuItem(value: 'content_error', child: Text('Content / Explanation Error')),
-                DropdownMenuItem(value: 'missing_resource', child: Text('Missing Resource or Diagram')),
+    try {
+      await showDialog(
+        context: context,
+        builder: (ctx) => StatefulBuilder(
+          builder: (c, setSt) => AlertDialog(
+            title: const Text('Report Lesson / Video Issue'),
+            content: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                AppSearchableDropdownFormField<String>.fromMenuItems(
+                  key: ValueKey('iss_$issueType'),
+                  initialValue: issueType,
+                  isDense: true,
+                  decoration: const InputDecoration(labelText: 'Issue Type', border: OutlineInputBorder()),
+                  items: const [
+                    DropdownMenuItem(value: 'video_playback', child: Text('Video / Audio Playback Problem')),
+                    DropdownMenuItem(value: 'content_error', child: Text('Content / Explanation Error')),
+                    DropdownMenuItem(value: 'missing_resource', child: Text('Missing Resource or Diagram')),
+                  ],
+                  onChanged: (v) => setSt(() => issueType = v ?? 'content_error'),
+                ),
+                const SizedBox(height: 10),
+                TextField(controller: descCtrl, maxLines: 3, decoration: const InputDecoration(labelText: 'Describe issue...', border: OutlineInputBorder())),
               ],
-              onChanged: (v) => issueType = v ?? 'content_error',
             ),
-            const SizedBox(height: 10),
-            TextField(controller: descCtrl, maxLines: 3, decoration: const InputDecoration(labelText: 'Describe issue...', border: OutlineInputBorder())),
+            actions: [
+              TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
+              ElevatedButton(
+                onPressed: () async {
+                  if (descCtrl.text.trim().isEmpty) return;
+                  try {
+                    await _api.reportIssue(
+                      courseId: widget.courseId,
+                      topicId: _activeTopicId,
+                      issueType: issueType,
+                      description: descCtrl.text.trim(),
+                    );
+                    if (ctx.mounted) Navigator.pop(ctx);
+                    if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Issue reported to faculty')));
+                  } catch (e) {
+                    if (mounted) {
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        SnackBar(content: Text(e.toString().replaceFirst('Exception: ', ''))),
+                      );
+                    }
+                  }
+                },
+                child: const Text('Submit Report'),
+              ),
+            ],
+          ),
+        ),
+      );
+    } finally {
+      descCtrl.dispose();
+    }
+  }
+
+  Future<void> _openTimestampNoteDialog(Map<String, dynamic> lesson, int sec) async {
+    final titleCtrl = TextEditingController(text: 'Note @ ${LmsPalette.formatSecondsClock(sec)}');
+    final bodyCtrl = TextEditingController();
+    try {
+      final ok = await showDialog<bool>(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          title: Text('Add Video Note @ ${LmsPalette.formatSecondsClock(sec)}'),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              TextField(controller: titleCtrl, decoration: const InputDecoration(labelText: 'Note Title', border: OutlineInputBorder())),
+              const SizedBox(height: 10),
+              TextField(controller: bodyCtrl, maxLines: 3, decoration: const InputDecoration(labelText: 'Your note...', border: OutlineInputBorder())),
+            ],
+          ),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
+            ElevatedButton(
+              onPressed: () => Navigator.pop(ctx, true),
+              child: const Text('Save Note'),
+            ),
           ],
         ),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
-          ElevatedButton(
-            onPressed: () async {
-              if (descCtrl.text.trim().isEmpty) return;
-              await _api.reportIssue(
-                courseId: widget.courseId,
-                topicId: _activeTopicId,
-                issueType: issueType,
-                description: descCtrl.text.trim(),
-              );
-              if (ctx.mounted) Navigator.pop(ctx);
-              if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Issue reported to faculty')));
-            },
-            child: const Text('Submit Report'),
-          ),
-        ],
-      ),
-    );
+      );
+      if (ok == true) {
+        await _api.createNote(
+          courseId: widget.courseId,
+          topicId: lesson['id']?.toString(),
+          title: titleCtrl.text.trim().isEmpty ? 'Video Note @ ${LmsPalette.formatSecondsClock(sec)}' : titleCtrl.text.trim(),
+          noteText: bodyCtrl.text.trim().isEmpty ? 'Note at ${LmsPalette.formatSecondsClock(sec)}' : bodyCtrl.text.trim(),
+          videoTimestampSec: sec,
+        );
+        await _refreshNotes();
+        if (mounted) setState(() => _bottomTab = 1);
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.toString().replaceFirst('Exception: ', ''))));
+      }
+    } finally {
+      titleCtrl.dispose();
+      bodyCtrl.dispose();
+    }
   }
 
   @override
@@ -379,17 +455,8 @@ class _LmsCourseDetailScreenState extends State<LmsCourseDetailScreen> {
                     await _api.toggleBookmark(itemId: lesson['id'].toString(), itemType: 'lms_lesson', title: lesson['title']?.toString());
                     _loadLesson(lesson['id'].toString());
                   },
-                  onAddTimestampNote: (sec) async {
-                    await _api.createNote(
-                      courseId: widget.courseId,
-                      topicId: lesson['id']?.toString(),
-                      title: 'Video Note @ ${LmsPalette.formatSecondsClock(sec)}',
-                      noteText: 'Key concept observed in ${lesson['title']}',
-                      videoTimestampSec: sec,
-                    );
-                    await _refreshNotes();
-                    setState(() => _bottomTab = 1);
-                  },
+                  onAddTimestampNote: (sec) => _openTimestampNoteDialog(lesson, sec),
+                  seekTrigger: _seekVideoSec,
                   onReportIssue: _openReportIssueDialog,
                   onPrevious: prevId != null ? () => _loadLesson(prevId) : null,
                   onNext: nextId != null ? () => _loadLesson(nextId) : null,
@@ -447,8 +514,11 @@ class _LmsCourseDetailScreenState extends State<LmsCourseDetailScreen> {
                   onTabChanged: (t) => setState(() => _bottomTab = t),
                   onRefreshNotes: _refreshNotes,
                   onRefreshDiscussions: _refreshDiscussions,
-                  onJumpToTimestamp: () {
-                    ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Jumped to saved note timestamp')));
+                  onJumpToTimestamp: (sec) {
+                    _seekVideoSec.value = sec;
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      SnackBar(content: Text('Seeking to ${LmsPalette.formatSecondsClock(sec)}')),
+                    );
                   },
                 ),
             ],
@@ -572,12 +642,15 @@ class _LmsCourseDetailScreenState extends State<LmsCourseDetailScreen> {
                       Container(
                         padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                         decoration: BoxDecoration(color: p.levelBg(diff), borderRadius: BorderRadius.circular(6)),
-                        child: Text('${diff[0].toUpperCase()}${diff.substring(1)}', style: TextStyle(color: p.levelFg(diff), fontSize: 11.5, fontWeight: FontWeight.w700)),
+                        child: Text(
+                          diff.isEmpty ? 'Basic' : '${diff[0].toUpperCase()}${diff.substring(1)}',
+                          style: TextStyle(color: p.levelFg(diff), fontSize: 11.5, fontWeight: FontWeight.w700),
+                        ),
                       ),
                       Text('${_course['total_lessons'] ?? 0} Lessons', style: TextStyle(color: p.textMuted, fontSize: 12, fontWeight: FontWeight.w600)),
                       Text(LmsPalette.formatMinutes((_course['estimated_duration_minutes'] as num?)?.toInt() ?? 60), style: TextStyle(color: p.textMuted, fontSize: 12, fontWeight: FontWeight.w600)),
                       InkWell(
-                        onTap: _openRatingDialog,
+                        onTap: _course['enable_ratings'] == false ? null : _openRatingDialog,
                         child: Row(
                           mainAxisSize: MainAxisSize.min,
                           children: [
@@ -596,12 +669,14 @@ class _LmsCourseDetailScreenState extends State<LmsCourseDetailScreen> {
           Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              OutlinedButton.icon(
-                onPressed: _toggleCourseBookmark,
-                icon: Icon(bookmarked ? Icons.bookmark_rounded : Icons.bookmark_outline_rounded, size: 17, color: bookmarked ? p.xpGold : null),
-                label: Text(bookmarked ? 'Bookmarked' : 'Add to Bookmark'),
-              ),
-              const SizedBox(width: 8),
+              if (_course['allow_bookmarks'] != false) ...[
+                OutlinedButton.icon(
+                  onPressed: _toggleCourseBookmark,
+                  icon: Icon(bookmarked ? Icons.bookmark_rounded : Icons.bookmark_outline_rounded, size: 17, color: bookmarked ? p.xpGold : null),
+                  label: Text(bookmarked ? 'Bookmarked' : 'Add to Bookmark'),
+                ),
+                const SizedBox(width: 8),
+              ],
               IconButton(
                 onPressed: _shareCourse,
                 style: IconButton.styleFrom(side: BorderSide(color: p.border)),

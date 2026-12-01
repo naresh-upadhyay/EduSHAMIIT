@@ -10,10 +10,11 @@ from __future__ import annotations
 
 import io
 import json
+import logging
 import os
 import re
 import uuid
-from typing import Any, Dict, List, Optional, Set
+from typing import Any, Dict, List, Optional, Set, Union
 
 from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, Response, UploadFile, WebSocket, WebSocketDisconnect
 from fastapi.responses import FileResponse, RedirectResponse
@@ -22,6 +23,7 @@ from pydantic import BaseModel, Field
 from app.middleware.auth import get_current_user, require_school_id
 from app.services.badge_rules import evaluate_and_update_student_badges
 from app.services.bulk_spreadsheet import build_csv_bytes, build_xlsx_bytes, parse_tabular_bytes
+from app.services.exam_monitoring_ws import authenticate_ws_jwt
 from app.services.exam_review_service import evaluate_question_response
 from app.services.lms_media_service import (
     generate_lms_audio_wav,
@@ -30,7 +32,22 @@ from app.services.lms_media_service import (
 )
 from app.services.xp_engine import award_xp_event, exec_sql
 
+logger = logging.getLogger("edushamiit.lms")
 router = APIRouter()
+
+_LMS_TEACHING_ROLES: Set[str] = {
+    "super_admin",
+    "admin",
+    "principal",
+    "vice_principal",
+    "academic_coordinator",
+    "coordinator",
+    "reviewer",
+    "hod",
+    "teacher",
+    "instructor",
+    "faculty",
+}
 
 
 # ---------------------------------------------------------------------------
@@ -61,16 +78,54 @@ lms_realtime_hub = _LmsRealtimeHub()
 
 
 async def handle_lms_ws(websocket: WebSocket, course_id: str) -> None:
-    await lms_realtime_hub.connect(course_id, websocket)
+    try:
+        cid = str(uuid.UUID(str(course_id).strip()))
+    except Exception:
+        await websocket.close(code=4404, reason="Invalid course ID")
+        return
+
+    user = authenticate_ws_jwt(websocket)
+    if not user:
+        await websocket.close(code=4401, reason="Unauthorized")
+        return
+
+    token_school = str(user.get("school_id") or "").strip()
+    req_school = str(websocket.query_params.get("school_id") or token_school).strip()
+    user_role = str(user.get("role") or "student").lower()
+    if not req_school or (
+        token_school
+        and req_school != token_school
+        and user_role not in ("super_admin", "superadmin", "platform_admin")
+    ):
+        await websocket.close(code=4403, reason="Forbidden school context")
+        return
+    school_id = req_school
+
+    try:
+        rows = await exec_sql(
+            "SELECT public.fn_lms_can_student_access_course(%s::uuid, %s::uuid, %s::uuid, %s) AS ok;",
+            (school_id, cid, str(user["id"]), str(user.get("role") or "student")),
+        )
+        allowed = bool(rows and rows[0].get("ok"))
+    except Exception as exc:
+        logger.warning("LMS WS access check failed: %s", exc)
+        allowed = False
+
+    if not allowed:
+        await websocket.close(code=4403, reason="Forbidden")
+        return
+
+    room_id = f"{school_id}:{cid}"
+    await lms_realtime_hub.connect(room_id, websocket)
     try:
         while True:
             msg = await websocket.receive_text()
             if msg == "ping":
                 await websocket.send_text("pong")
     except WebSocketDisconnect:
-        lms_realtime_hub.disconnect(course_id, websocket)
+        lms_realtime_hub.disconnect(room_id, websocket)
     except Exception:
-        lms_realtime_hub.disconnect(course_id, websocket)
+        lms_realtime_hub.disconnect(room_id, websocket)
 
 
 # ---------------------------------------------------------------------------
@@ -93,8 +148,8 @@ def _require_uuid(val: str, field: str = "ID") -> str:
 
 
 def _is_staff(user: Dict[str, Any]) -> bool:
-    role = str(user.get("role") or "student").lower()
-    return role not in ("student", "parent", "candidate", "guest", "applicant")
+    role = str(user.get("role") or "student").strip().lower()
+    return role in _LMS_TEACHING_ROLES
 
 
 async def _call_proc(sql: str, params: tuple = ()) -> Any:
@@ -127,30 +182,43 @@ async def _call_proc(sql: str, params: tuple = ()) -> Any:
 
 async def _push_notification(
     school_id: str,
-    user_id: str,
+    user_id: Union[str, List[str], Set[str]],
     title: str,
     message: str,
     ref_id: Optional[str] = None,
     ref_type: str = "lms",
+    actor_id: Optional[str] = None,
 ) -> None:
+    """Deliver notification(s) to one or more users cleanly via DB stored procedure."""
+    if isinstance(user_id, (list, tuple, set)):
+        raw_ids = [str(x).strip() for x in user_id if x]
+    else:
+        raw_ids = [str(user_id).strip()] if user_id else []
+
+    valid_ids: List[str] = []
+    for cand in raw_ids:
+        try:
+            valid_ids.append(str(uuid.UUID(cand)))
+        except Exception:
+            continue
+    if not valid_ids:
+        return
+
+    ref_uuid: Optional[str] = None
+    if ref_id:
+        try:
+            ref_uuid = str(uuid.UUID(str(ref_id).strip()))
+        except Exception:
+            ref_uuid = None
+
     try:
         await exec_sql(
-            "SELECT public.fn_lms_notify_user(%s::uuid, %s::uuid, %s, %s, %s::uuid, %s);",
-            (school_id, user_id, title, message, ref_id, ref_type),
+            "SELECT public.fn_lms_notify_batch(%s::uuid, %s::uuid, %s::uuid[], %s, %s, %s::uuid, %s);",
+            (school_id, actor_id or valid_ids[0], valid_ids, title, message, ref_uuid, ref_type),
             fetch=False,
         )
-    except Exception:
-        try:
-            await exec_sql(
-                """
-                INSERT INTO public.notifications (id, school_id, user_id, title, body, message, type, category, reference_id, reference_type, is_read, priority)
-                VALUES (%s::uuid, %s::uuid, %s::uuid, %s, %s, %s, 'info', 'LMS', %s::uuid, %s, FALSE, 'normal');
-                """,
-                (str(uuid.uuid4()), school_id, user_id, title, message, message, ref_id, ref_type),
-                fetch=False,
-            )
-        except Exception:
-            pass
+    except Exception as exc:
+        logger.warning("LMS notification delivery skipped (%s): %s", ref_type, exc)
 
 
 # ---------------------------------------------------------------------------
@@ -325,25 +393,17 @@ async def save_lms_lesson_progress(
                 awarded_by=uid,
             )
             xp_awards.append(award_res or {})
-        except Exception:
-            pass
+        except Exception as exc:
+            logger.warning("LMS lesson XP award failed (topic=%s, user=%s): %s", tid, uid, exc)
 
     if res.get("completed"):
         try:
-            await evaluate_and_update_student_badges(school_id, uid)
-        except Exception:
-            pass
-        await lms_realtime_hub.broadcast(
-            cid,
-            {
-                "type": "progress_updated",
-                "course_id": cid,
-                "topic_id": tid,
-                "user_id": uid,
-                "course_progress": res.get("course_progress"),
-                "xp_awarded": len(xp_awards) > 0,
-            },
-        )
+            await exec_sql(
+                "SELECT public.fn_evaluate_and_update_student_badges(%s::uuid, %s::uuid);",
+                (school_id, uid),
+            )
+        except Exception as exc:
+            logger.warning("LMS badge evaluation failed (user=%s): %s", uid, exc)
 
     res["xp_awards"] = xp_awards
     return {"success": True, "data": res}
@@ -380,11 +440,59 @@ _STOPWORDS = {
 }
 
 
-def _evaluate_lms_quiz_question(q: Dict[str, Any], ans: Any) -> Dict[str, Any]:
-    """Evaluate MCQ/TF/Numerical/Fill-blank/Multi-select & Subjective responses for LMS quizzes."""
-    ev = evaluate_question_response(q, ans)
+def _parse_match_pairs(val: Any) -> Dict[str, str]:
+    if isinstance(val, dict):
+        return {str(k).strip().lower(): str(v).strip().lower() for k, v in val.items() if str(k).strip()}
+    if isinstance(val, str):
+        s = val.strip()
+        if s.startswith("{"):
+            try:
+                parsed = json.loads(s)
+                if isinstance(parsed, dict):
+                    return {str(k).strip().lower(): str(v).strip().lower() for k, v in parsed.items() if str(k).strip()}
+            except Exception:
+                pass
+        out: Dict[str, str] = {}
+        for part in re.split(r"[;\n]+", s):
+            if "=" in part:
+                k, v = part.split("=", 1)
+                if k.strip():
+                    out[k.strip().lower()] = v.strip().lower()
+        return out
+    return {}
+
+
+def _evaluate_lms_quiz_question(
+    q: Dict[str, Any],
+    ans: Any,
+    negative_marking_enabled: bool = False,
+) -> Dict[str, Any]:
+    """Evaluate MCQ/TF/Numerical/Fill-blank/Multi-select/Match & Subjective responses for LMS quizzes."""
     q_type = str(q.get("question_type") or "mcq").lower().strip()
     max_marks = float(q.get("marks") or 1.0)
+    neg_marks = max(0.0, float(q.get("negative_marks") or 0.0)) if negative_marking_enabled else 0.0
+
+    if q_type in ("match_following", "matching", "match_the_following"):
+        u_map = _parse_match_pairs(ans)
+        c_map = _parse_match_pairs(q.get("correct_answer") or q.get("model_answer"))
+        if not c_map and isinstance(q.get("options"), list):
+            c_map = {
+                str(o.get("left") or "").strip().lower(): str(o.get("right") or "").strip().lower()
+                for o in q["options"]
+                if isinstance(o, dict) and str(o.get("left") or "").strip()
+            }
+        if not u_map:
+            return {"status": "skipped", "marks_obtained": 0.0, "is_correct": False}
+        if c_map:
+            matched = sum(1 for k, v in c_map.items() if u_map.get(k, "") == v)
+            total_p = len(c_map)
+            if matched == total_p:
+                return {"status": "correct", "marks_obtained": round(max_marks, 2), "is_correct": True}
+            if matched > 0:
+                return {"status": "partial", "marks_obtained": round(max_marks * (matched / total_p), 2), "is_correct": False}
+            return {"status": "incorrect", "marks_obtained": round(-neg_marks, 2) if neg_marks > 0 else 0.0, "is_correct": False}
+
+    ev = evaluate_question_response(q, ans)
     ans_str = str(ans).strip() if ans is not None else ""
     canonical_correct = str(q.get("correct_answer") or q.get("model_answer") or "").strip()
 
@@ -396,11 +504,11 @@ def _evaluate_lms_quiz_question(q: Dict[str, Any], ans: Any) -> Dict[str, Any]:
         if canonical_correct:
             ref_tokens = [
                 t for t in re.findall(r"[a-z0-9]+", canonical_correct.lower())
-                if len(t) > 2 and t not in _STOPWORDS
+                if len(t) >= 2 and t not in _STOPWORDS
             ]
             ans_tokens = set(re.findall(r"[a-z0-9]+", ans_str.lower()))
             if ans_str.lower() == canonical_correct.lower() or (
-                canonical_correct.lower() in ans_str.lower() and len(canonical_correct) >= 4
+                canonical_correct.lower() in ans_str.lower() and len(canonical_correct) >= 3
             ):
                 ev = {**ev, "status": "correct", "marks_obtained": round(max_marks, 2), "is_correct": True}
             elif ref_tokens:
@@ -418,7 +526,6 @@ def _evaluate_lms_quiz_question(q: Dict[str, Any], ans: Any) -> Dict[str, Any]:
                 else:
                     ev = {**ev, "status": "incorrect", "marks_obtained": 0.0, "is_correct": False}
             else:
-                # Very short keyword answer without longer words
                 ok = canonical_correct.lower() in ans_str.lower()
                 ev = {
                     **ev,
@@ -426,15 +533,17 @@ def _evaluate_lms_quiz_question(q: Dict[str, Any], ans: Any) -> Dict[str, Any]:
                     "marks_obtained": round(max_marks, 2) if ok else 0.0,
                     "is_correct": ok,
                 }
-        elif len(ans_str) >= 15:
+        else:
             ev = {
                 **ev,
-                "status": "partial",
-                "marks_obtained": round(max_marks * 0.5, 2),
+                "status": "pending_review",
+                "marks_obtained": 0.0,
                 "is_correct": False,
+                "pending_manual_review": True,
             }
-        else:
-            ev = {**ev, "status": "incorrect", "marks_obtained": 0.0, "is_correct": False}
+
+    if neg_marks > 0 and str(ev.get("status") or "").lower() == "incorrect":
+        ev = {**ev, "marks_obtained": round(-neg_marks, 2)}
     return ev
 
 
@@ -450,41 +559,39 @@ async def submit_lms_topic_quiz(
     tid = _require_uuid(topic_id, "Lesson")
     uid = str(user["id"])
 
-    bundle = await _call_proc(
-        "SELECT public.fn_lms_get_topic_quiz_bundle(%s::uuid, %s::uuid, %s::uuid, %s::uuid) AS res;",
+    # Atomic advisory-locked grading payload retrieval (enforces course/lesson lock, visibility & max_attempts)
+    grading = await _call_proc(
+        "SELECT public.fn_lms_get_quiz_grading_payload(%s::uuid, %s::uuid, %s::uuid, %s::uuid) AS res;",
         (school_id, cid, tid, uid),
     )
-    if bundle.get("is_locked") or bundle.get("latest_submission"):
-        raise HTTPException(
-            status_code=409,
-            detail="Quiz has already been submitted and locked. Review your answers and explanations below.",
-        )
 
-    exam_info = bundle.get("exam") or {}
+    exam_info = grading.get("exam") or {}
     exam_id = str(exam_info.get("id") or "")
     if not exam_id:
         raise HTTPException(status_code=404, detail="Quiz exam not linked")
 
-    # Fetch authoritative answer key via DB (same evaluation engine used by exams & post-exam review)
-    q_rows = await exec_sql(
-        """
-        SELECT id, question_text, question_type, options, correct_answer, model_answer, marks, negative_marks, explanation
-        FROM public.exam_questions WHERE exam_id = %s::uuid ORDER BY order_number ASC;
-        """,
-        (exam_id,),
-    )
+    q_rows = grading.get("questions") or []
+    neg_enabled = bool(exam_info.get("negative_marking"))
+    show_answers = bool(exam_info.get("show_correct_answers", True))
+    show_expl = bool(exam_info.get("show_explanations", True))
+    attempts_before = int(exam_info.get("attempts_used") or 0)
+    max_attempts = max(1, int(exam_info.get("max_attempts") or 1))
+    attempts_used = attempts_before + 1
+    is_locked = _is_staff(user) is False and (attempts_used >= max_attempts or max_attempts == 1)
+    can_retry = _is_staff(user) or (not is_locked and attempts_used < max_attempts)
 
     obtained = 0.0
     total_marks = 0.0
     correct_cnt = 0
     incorrect_cnt = 0
     unanswered_cnt = 0
+    pending_review_cnt = 0
     per_question: List[Dict[str, Any]] = []
 
     for q in q_rows:
         qid = str(q["id"])
         ans = payload.answers.get(qid)
-        ev = _evaluate_lms_quiz_question(q, ans)
+        ev = _evaluate_lms_quiz_question(q, ans, negative_marking_enabled=neg_enabled)
         pts = float(ev.get("marks_obtained") if ev.get("marks_obtained") is not None else ev.get("marks_awarded") or 0.0)
         st = str(ev.get("status") or "skipped")
         max_q_marks = float(q.get("marks") or 1)
@@ -494,10 +601,12 @@ async def submit_lms_topic_quiz(
             correct_cnt += 1
         elif st in ("unanswered", "skipped"):
             unanswered_cnt += 1
+        elif st == "pending_review":
+            pending_review_cnt += 1
         else:
             incorrect_cnt += 1
         canonical_correct = str(q.get("correct_answer") or q.get("model_answer") or "").strip()
-        per_question.append({
+        q_entry: Dict[str, Any] = {
             "question_id": qid,
             "question_text": q.get("question_text"),
             "question_type": q.get("question_type"),
@@ -505,17 +614,23 @@ async def submit_lms_topic_quiz(
             "status": st,
             "marks_awarded": round(pts, 2),
             "max_marks": max_q_marks,
-            "correct_answer": canonical_correct,
-            "model_answer": q.get("model_answer") or canonical_correct,
-            "explanation": q.get("explanation") or "",
-        })
+            "negative_marks": float(q.get("negative_marks") or 0) if neg_enabled else 0.0,
+            "pending_manual_review": bool(ev.get("pending_manual_review")),
+        }
+        if show_answers or _is_staff(user):
+            q_entry["correct_answer"] = canonical_correct
+            q_entry["model_answer"] = q.get("model_answer") or canonical_correct
+        if show_expl or _is_staff(user):
+            q_entry["explanation"] = q.get("explanation") or ""
+        per_question.append(q_entry)
 
-    pct = round((obtained * 100.0 / total_marks), 2) if total_marks > 0 else 0.0
+    pct = round((max(0.0, obtained) * 100.0 / total_marks), 2) if total_marks > 0 else 0.0
     passing_marks = float(exam_info.get("passing_marks") or 0)
     passed = obtained >= passing_marks
 
-    max_quiz_xp = int(exam_info.get("xp_reward") or 150)
-    prop_xp = int(round(max_quiz_xp * (max(0.0, obtained) / total_marks))) if total_marks > 0 else 0
+    topic_info = grading.get("topic") or {}
+    max_quiz_xp = int(exam_info.get("xp_reward") or topic_info.get("xp_reward") or 150)
+    prop_xp = int(round(max_quiz_xp * (max(0.0, obtained) / total_marks))) if (total_marks > 0 and topic_info.get("award_xp", True)) else 0
     prop_xp = max(0, min(max_quiz_xp, prop_xp))
 
     eval_details = {
@@ -523,16 +638,20 @@ async def submit_lms_topic_quiz(
         "correct_count": correct_cnt,
         "incorrect_count": incorrect_cnt,
         "unanswered_count": unanswered_cnt,
+        "pending_manual_review_count": pending_review_cnt,
+        "negative_marking": neg_enabled,
         "total_marks": round(total_marks, 2),
         "percentage": pct,
         "xp_earned": prop_xp,
         "max_xp": max_quiz_xp,
-        "is_locked": True,
+        "attempt_number": attempts_used,
+        "max_attempts": max_attempts,
+        "is_locked": is_locked,
         "per_question": per_question,
     }
 
-    sub_rows = await exec_sql(
-        "SELECT public.fn_lms_record_quiz_submission(%s::uuid, %s::uuid, %s::uuid, %s::jsonb, %s, %s, %s::jsonb) AS id;",
+    sub_res = await _call_proc(
+        "SELECT public.fn_lms_record_quiz_submission(%s::uuid, %s::uuid, %s::uuid, %s::jsonb, %s, %s, %s::jsonb) AS res;",
         (
             school_id,
             exam_id,
@@ -543,12 +662,12 @@ async def submit_lms_topic_quiz(
             json.dumps(eval_details),
         ),
     )
-    sub_id = str(sub_rows[0]["id"]) if sub_rows else str(uuid.uuid4())
+    sub_id = str(sub_res) if isinstance(sub_res, str) else str(uuid.uuid4())
 
-    # Mark LMS topic complete cleanly through server proc & award proportional XP idempotently
+    # Only mark quiz lesson complete when the student actually PASSES!
     prog_res = await _call_proc(
-        "SELECT public.fn_lms_save_lesson_progress(%s::uuid, %s::uuid, %s::uuid, %s::uuid, 0, 0, 0, 100, %s, TRUE) AS res;",
-        (school_id, uid, cid, tid, min(300, max(0, payload.time_taken_seconds))),
+        "SELECT public.fn_lms_save_lesson_progress(%s::uuid, %s::uuid, %s::uuid, %s::uuid, 0, 0, 0, %s, %s, %s) AS res;",
+        (school_id, uid, cid, tid, 100 if passed else 50, min(300, max(0, payload.time_taken_seconds)), passed),
     )
 
     xp_awards = []
@@ -566,12 +685,11 @@ async def submit_lms_topic_quiz(
                     description=f"Quiz Score XP ({correct_cnt}/{len(q_rows)} correct): {exam_info.get('title', '')}",
                 )
             )
-        except Exception:
-            pass
+        except Exception as exc:
+            logger.warning("LMS quiz XP award failed (topic=%s, user=%s): %s", tid, uid, exc)
 
     for req in prog_res.get("award_requests") or []:
         rule = str(req.get("rule_code") or "")
-        # Only forward non-lesson-quiz rewards (e.g. LMS_COURSE_COMPLETE) so quiz XP uses exact proportional score
         if rule in ("LMS_COURSE_COMPLETE", "LMS_CHAPTER_COMPLETE"):
             try:
                 xp_awards.append(
@@ -586,8 +704,8 @@ async def submit_lms_topic_quiz(
                         description=req.get("description") or f"Completed: {exam_info.get('title', '')}",
                     )
                 )
-            except Exception:
-                pass
+            except Exception as exc:
+                logger.warning("LMS course bonus XP failed (%s): %s", rule, exc)
 
     return {
         "success": True,
@@ -598,12 +716,17 @@ async def submit_lms_topic_quiz(
             "total_marks": round(total_marks, 2),
             "percentage": pct,
             "passed": passed,
-            "is_locked": True,
+            "is_locked": is_locked,
+            "can_retry": can_retry,
+            "attempts_used": attempts_used,
+            "max_attempts": max_attempts,
             "xp_earned": prop_xp,
             "max_xp": max_quiz_xp,
             "correct_count": correct_cnt,
             "incorrect_count": incorrect_cnt,
             "unanswered_count": unanswered_cnt,
+            "pending_manual_review_count": pending_review_cnt,
+            "show_correct_answers": show_answers,
             "per_question": per_question,
             "course_progress": prog_res.get("course_progress"),
             "xp_awards": xp_awards,
@@ -808,7 +931,10 @@ async def create_lms_discussion(
             cid,
             "lms_qa",
         )
-    await lms_realtime_hub.broadcast(cid, {"type": "discussion_created", "course_id": cid, "post_kind": payload.post_kind})
+    await lms_realtime_hub.broadcast(
+        f"{school_id}:{cid}",
+        {"type": "discussion_created", "course_id": cid, "post_kind": payload.post_kind},
+    )
     return {"success": True, "data": data}
 
 
@@ -1149,14 +1275,16 @@ async def create_lms_teacher_assignment(
         (school_id, str(user["id"]), str(user.get("role") or "student"), json.dumps(payload)),
     )
     title = str(payload.get("title") or "New Learning Assignment")
-    for sid in data.get("notify_student_ids") or []:
+    recips = [str(sid) for sid in (data.get("notify_student_ids") or []) if sid]
+    if recips:
         await _push_notification(
             school_id,
-            str(sid),
+            recips,
             "New Teacher Learning Assignment",
             f"{title} has been assigned to your class.",
             data.get("assignment_id"),
             "lms_assignment",
+            actor_id=str(user["id"]),
         )
     return {"success": True, "data": data}
 
@@ -1359,14 +1487,16 @@ async def run_lms_studio_course_lifecycle(
         (school_id, str(user["id"]), str(user.get("role") or "teacher"), action, json.dumps(body)),
     )
     if action == "publish_course":
-        for sid in data.get("notify_student_ids") or []:
+        recips = [str(sid) for sid in (data.get("notify_student_ids") or []) if sid]
+        if recips:
             await _push_notification(
                 school_id,
-                str(sid),
+                recips,
                 "New LMS Course Published",
                 "A new course has been published for your class in LMS.",
                 cid,
                 "lms_course",
+                actor_id=str(user["id"]),
             )
     return {"success": True, "data": data}
 
@@ -1429,23 +1559,26 @@ async def import_lms_enrolments_spreadsheet(
     if not rows:
         raise HTTPException(status_code=400, detail="Uploaded spreadsheet contains no rows.")
 
-    stu_rows = await exec_sql(
-        """
-        SELECT pr.id::TEXT AS id, LOWER(TRIM(COALESCE(pr.admission_number, ''))) AS adm, LOWER(TRIM(COALESCE(pr.email, ''))) AS email, LOWER(TRIM(pr.full_name)) AS name
-        FROM public.profiles pr
-        WHERE pr.school_id = %s::uuid AND LOWER(COALESCE(pr.role, '')) = 'student';
-        """,
-        (school_id,),
+    emails: List[str] = []
+    adms: List[str] = []
+    # Also fetch school student directory & existing course enrolments via SP for exact row-by-row diagnostics
+    stu_data = await _call_proc(
+        "SELECT public.fn_lms_studio_enrolments_ops(%s::uuid, %s::uuid, %s, 'list_students', %s::jsonb) AS res;",
+        (school_id, str(user["id"]), str(user.get("role") or "teacher"), json.dumps({"limit": 10000})),
     )
-    by_adm = {r["adm"]: r["id"] for r in stu_rows if r["adm"]}
-    by_email = {r["email"]: r["id"] for r in stu_rows if r["email"]}
-    by_name = {r["name"]: r["id"] for r in stu_rows if r["name"]}
-
-    existing_rows = await exec_sql(
-        "SELECT student_id::TEXT AS sid FROM public.lms_course_enrollments WHERE course_id = %s::uuid AND school_id = %s::uuid AND deleted_at IS NULL;",
-        (cid, school_id),
+    existing_data = await _call_proc(
+        "SELECT public.fn_lms_export_records(%s::uuid, %s::uuid, %s, 'enrolments', %s::jsonb) AS res;",
+        (school_id, str(user["id"]), str(user.get("role") or "teacher"), json.dumps({"course_id": cid})),
     )
-    already = {r["sid"] for r in existing_rows}
+    stu_rows = stu_data.get("students") or []
+    by_adm = {str(r.get("admission_number") or "").strip().lower(): str(r["id"]) for r in stu_rows if r.get("admission_number")}
+    by_name = {str(r.get("full_name") or "").strip().lower(): str(r["id"]) for r in stu_rows if r.get("full_name")}
+    already = {
+        k
+        for r in (existing_data.get("rows") or [])
+        for k in (str(r.get("admission_number") or "").strip().lower(), str(r.get("email") or "").strip().lower())
+        if k
+    }
 
     matched_ids: List[str] = []
     duplicate_rows: List[Dict[str, Any]] = []
@@ -1456,17 +1589,28 @@ async def import_lms_enrolments_spreadsheet(
         adm = str(r.get("admission_number") or r.get("admission no") or r.get("adm_no") or "").strip().lower()
         email = str(r.get("email") or "").strip().lower()
         name = str(r.get("student_name") or r.get("full_name") or r.get("name") or "").strip().lower()
-        sid = by_adm.get(adm) or by_email.get(email) or by_name.get(name)
-        if not sid:
-            failed_rows.append({"row": idx, "identifier": adm or email or name or "(blank)", "reason": "Student not found in school"})
+        if email:
+            emails.append(email)
+        if adm:
+            adms.append(adm)
+        sid = by_adm.get(adm) or by_name.get(name)
+        if not sid and not email:
+            failed_rows.append({"row": idx, "identifier": adm or name or "(blank)", "reason": "Student not found in school"})
             continue
-        if sid in already or sid in seen_in_file:
+        if (adm and adm in already) or (email and email in already) or (sid and sid in seen_in_file):
             duplicate_rows.append({"row": idx, "student_id": sid, "identifier": adm or email or name, "reason": "Already enrolled"})
             continue
-        seen_in_file.add(sid)
-        matched_ids.append(sid)
+        if sid:
+            seen_in_file.add(sid)
+            matched_ids.append(sid)
 
     enrolled_count = 0
+    if emails or adms:
+        sp_match = await _call_proc(
+            "SELECT public.fn_lms_match_bulk_enrolments(%s::uuid, %s::uuid, %s, %s::uuid, %s::text[], %s::text[]) AS res;",
+            (school_id, str(user["id"]), str(user.get("role") or "teacher"), cid, emails, adms),
+        )
+        enrolled_count += int(sp_match.get("enrolled_count") or 0)
     if matched_ids:
         res = await _call_proc(
             "SELECT public.fn_lms_studio_enrolments_ops(%s::uuid, %s::uuid, %s, 'enroll_students', %s::jsonb) AS res;",
@@ -1477,7 +1621,7 @@ async def import_lms_enrolments_spreadsheet(
                 json.dumps({"course_id": cid, "student_ids": matched_ids, "enrollment_source": "bulk_import", "enrollment_type": "bulk_import"}),
             ),
         )
-        enrolled_count = int(res.get("enrolled_count") or len(matched_ids))
+        enrolled_count = max(enrolled_count, int(res.get("enrolled_count") or len(matched_ids)))
 
     return {
         "success": True,
@@ -1502,21 +1646,24 @@ async def export_lms_enrolments(
 ):
     _require_staff(user)
     data = await _call_proc(
-        "SELECT public.fn_lms_studio_enrolments_ops(%s::uuid, %s::uuid, %s, 'list', %s::jsonb) AS res;",
+        "SELECT public.fn_lms_export_records(%s::uuid, %s::uuid, %s, 'enrolments', %s::jsonb) AS res;",
         (
             school_id,
             str(user["id"]),
             str(user.get("role") or "teacher"),
-            json.dumps({"course_id": _uuid_or_none(course_id, "Course"), "status": status, "page": 1, "page_size": 100}),
+            json.dumps({"course_id": _uuid_or_none(course_id, "Course"), "status": status}),
         ),
     )
-    items = data.get("enrolments") or []
-    headers = ["Student Name", "Admission No", "Course", "Subject", "Class", "Section", "Enrolment Type", "Progress %", "Status", "Enrolled On"]
+    items = data.get("rows") or []
+    if status:
+        st_l = status.strip().lower()
+        items = [it for it in items if str(it.get("status") or "").lower() == st_l]
+    headers = ["Student Name", "Admission No", "Email", "Course", "Class", "Section", "Source", "Progress %", "Status", "Enrolled On"]
     rows = [
         [
-            it.get("student_name", ""), it.get("admission_number", ""), it.get("course_title", ""),
-            it.get("subject_name", ""), it.get("class_name", ""), it.get("section_name", ""),
-            it.get("enrollment_type", ""), it.get("completion_pct", 0), it.get("status", ""),
+            it.get("student_name", ""), it.get("admission_number", ""), it.get("email", ""),
+            it.get("course_title", ""), it.get("class_name", ""), it.get("section_name", ""),
+            it.get("enrollment_source", ""), it.get("completion_pct", 0), it.get("status", ""),
             str(it.get("enrolled_at", ""))[:19],
         ]
         for it in items
@@ -1616,26 +1763,33 @@ async def run_lms_studio_xp_and_settings(
 
 
 @router.get("/media/{doc_id}")
-async def stream_lms_uploaded_media(doc_id: str):
-    """Stream LMS-uploaded image/media asset from Document Vault for inline <img> / player rendering."""
+async def stream_lms_uploaded_media(
+    doc_id: str,
+    user: Dict[str, Any] = Depends(get_current_user),
+    school_id: str = Depends(require_school_id),
+):
+    """Stream LMS-uploaded image/media asset from Document Vault with tenant & enrollment authorization."""
     did = _require_uuid(doc_id, "Media")
-    rows = await exec_sql(
-        "SELECT id, title, file_name, mime_type, storage_path, file_url, category FROM public.user_documents WHERE id = %s::uuid LIMIT 1;",
-        (did,),
+    doc = await _call_proc(
+        "SELECT public.fn_lms_get_media_doc(%s::uuid, %s::uuid, %s, %s::uuid) AS res;",
+        (school_id, str(user["id"]), str(user.get("role") or "student"), did),
     )
-    if not rows:
-        raise HTTPException(status_code=404, detail="Media document not found")
-    doc = rows[0]
     mime = str(doc.get("mime_type") or "application/octet-stream")
-    cat = str(doc.get("category") or "").lower()
-    if not (mime.startswith("image/") or mime.startswith("video/") or mime.startswith("audio/") or "lms" in cat):
-        raise HTTPException(status_code=403, detail="Unauthorized media scope")
+    fname = os.path.basename(str(doc.get("file_name") or "file"))
+    sec_headers: Dict[str, str] = {
+        "X-Content-Type-Options": "nosniff",
+        "Content-Security-Policy": "sandbox",
+        "Cache-Control": "private, max-age=300",
+    }
+    if any(k in mime.lower() for k in ("svg", "html", "xml", "javascript")):
+        sec_headers["Content-Disposition"] = f'attachment; filename="{fname}"'
 
-    storage_path = doc.get("storage_path")
+    storage_path = str(doc.get("storage_path") or "").strip()
     if storage_path:
-        local_path = os.path.join(os.getcwd(), storage_path)
-        if os.path.exists(local_path):
-            return FileResponse(local_path, media_type=mime)
+        base_dir = os.path.abspath(os.path.join(os.getcwd(), "assets", "documents"))
+        local_path = os.path.abspath(os.path.join(os.getcwd(), storage_path))
+        if local_path.startswith(base_dir) and os.path.exists(local_path):
+            return FileResponse(local_path, media_type=mime, headers=sec_headers)
 
     file_url = str(doc.get("file_url") or "")
     if file_url.startswith("http"):
@@ -1655,7 +1809,7 @@ async def run_lms_work_assignments_op(
     school_id: str = Depends(require_school_id),
 ):
     body = dict(payload or {})
-    if action.lower() not in ("list", "detail"):
+    if action.lower() not in ("list", "detail", "submit_assignment"):
         _require_staff(user)
 
     data = await _call_proc(
@@ -1679,8 +1833,8 @@ async def run_lms_work_assignments_op(
                     idempotency_key=f"lms:work_asgn:{sid}:{wid}",
                     description=f"Assignment Evaluated: +{xp_amt} XP",
                 )
-            except Exception:
-                pass
+            except Exception as exc:
+                logger.warning("LMS assignment XP award failed: %s", exc)
         await _push_notification(
             school_id,
             [sid],
@@ -1688,12 +1842,10 @@ async def run_lms_work_assignments_op(
             f"Your assignment submission was evaluated ({body.get('marks_obtained', '')} marks).",
             ref_id=wid or None,
             ref_type="lms_assignment",
+            actor_id=str(user["id"]),
         )
     elif action.lower() == "save" and body.get("notify_students") and str(body.get("publication_status", "published")).lower() == "published":
         wid = str(data.get("work_item_id") or data.get("assignment_id") or "")
-        # Notify targeted students
-        cid = body.get("class_id")
-        sec_id = body.get("section_id")
         if body.get("target_student_ids"):
             await _push_notification(
                 school_id,
@@ -1702,25 +1854,22 @@ async def run_lms_work_assignments_op(
                 "A new learning assignment has been assigned to you.",
                 ref_id=wid or None,
                 ref_type="lms_assignment",
+                actor_id=str(user["id"]),
             )
-        elif cid:
-            stu_rows = await exec_sql(
-                """
-                SELECT DISTINCT student_id::TEXT AS sid FROM public.student_class_assignments
-                WHERE school_id = %s::uuid AND class_id = %s::uuid
-                  AND (%s::uuid IS NULL OR section_id = %s::uuid)
-                  AND UPPER(COALESCE(status, 'ACTIVE')) = 'ACTIVE'
-                LIMIT 200;
-                """,
-                (school_id, cid, sec_id, sec_id),
+        elif wid:
+            detail_res = await _call_proc(
+                "SELECT public.fn_lms_work_assignments_ops(%s::uuid, %s::uuid, %s, 'detail', %s::jsonb) AS res;",
+                (school_id, str(user["id"]), str(user.get("role") or "teacher"), json.dumps({"work_item_id": wid})),
             )
+            roster_ids = [str(r["student_id"]) for r in (detail_res.get("submissions") or []) if r.get("student_id")]
             await _push_notification(
                 school_id,
-                [r["sid"] for r in stu_rows],
+                roster_ids,
                 f"New Assignment: {body.get('title', 'LMS Assignment')}",
                 "A new learning assignment has been published for your class.",
                 ref_id=wid or None,
                 ref_type="lms_assignment",
+                actor_id=str(user["id"]),
             )
 
     return {"success": True, "data": data}
@@ -1750,14 +1899,20 @@ async def export_lms_enterprise_report(
     school_id: str = Depends(require_school_id),
 ):
     _require_staff(user)
-    req_body = dict(payload or {})
-    req_body["page"] = 1
-    req_body["page_size"] = 100
-    data = await _call_proc(
-        "SELECT public.fn_lms_reports_overview(%s::uuid, %s::uuid, %s, %s, %s::jsonb) AS res;",
-        (school_id, str(user["id"]), str(user.get("role") or "teacher"), report_kind, json.dumps(req_body)),
-    )
-    rows = data.get("rows") or data.get("modules") or []
+    rows: List[Dict[str, Any]] = []
+    page_num = 1
+    while page_num <= 50:
+        req_body = {**(payload or {}), "page": page_num, "page_size": 100}
+        data = await _call_proc(
+            "SELECT public.fn_lms_reports_overview(%s::uuid, %s::uuid, %s, %s, %s::jsonb) AS res;",
+            (school_id, str(user["id"]), str(user.get("role") or "teacher"), report_kind, json.dumps(req_body)),
+        )
+        batch = data.get("rows") or data.get("modules") or []
+        rows.extend(batch)
+        total_pages = int(data.get("total_pages") or 1)
+        if page_num >= total_pages or len(batch) < 100:
+            break
+        page_num += 1
     if not rows:
         headers = ["Report", "Message"]
         table_rows = [[report_kind, "No records matched the selected filters"]]
@@ -1846,26 +2001,17 @@ async def download_lms_certificate_pdf(
     school_id: str = Depends(require_school_id),
 ):
     cid = _require_uuid(cert_id, "Certificate")
-    rows = await exec_sql(
-        """
-        SELECT lc.*, pr.full_name AS student_name, COALESCE(pr.admission_number, '') AS admission_number,
-               c.title AS course_title, sch.name AS school_name
-        FROM public.lms_certificates lc
-        JOIN public.profiles pr ON pr.id = lc.student_id
-        JOIN public.courses c ON c.id = lc.course_id
-        JOIN public.schools sch ON sch.id = lc.school_id
-        WHERE lc.id = %s::uuid AND lc.school_id = %s::uuid AND lc.deleted_at IS NULL
-        LIMIT 1;
-        """,
-        (cid, school_id),
+    cert = await _call_proc(
+        "SELECT public.fn_lms_get_certificate_pdf_data(%s::uuid, %s::uuid, %s, %s::uuid) AS res;",
+        (school_id, str(user["id"]), str(user.get("role") or "student"), cid),
     )
-    if not rows:
-        raise HTTPException(status_code=404, detail="Certificate not found")
-    cert = rows[0]
     if str(cert.get("status")) == "revoked":
         raise HTTPException(status_code=400, detail="This certificate has been revoked and cannot be issued.")
 
-    await exec_sql("UPDATE public.lms_certificates SET download_count = download_count + 1 WHERE id = %s::uuid;", (cid,), fetch=False)
+    await _call_proc(
+        "SELECT public.fn_lms_certificates_ops(%s::uuid, %s::uuid, %s, 'increment_download', %s::jsonb) AS res;",
+        (school_id, str(user["id"]), str(user.get("role") or "student"), json.dumps({"certificate_id": cid})),
+    )
 
     from reportlab.lib import colors as rl_colors
     from reportlab.lib.pagesizes import landscape, A4
@@ -1935,7 +2081,10 @@ async def download_lms_certificate_pdf(
 #    Question Bank & Paper/Quiz Builder Endpoints
 # ---------------------------------------------------------------------------
 
-_BLOCKED_UPLOAD_EXTS = {"exe", "bat", "cmd", "sh", "ps1", "msi", "vbs", "dll", "scr", "com", "pif"}
+_BLOCKED_UPLOAD_EXTS = {
+    "exe", "bat", "cmd", "sh", "ps1", "msi", "vbs", "dll", "scr", "com", "pif",
+    "html", "htm", "svg", "svgz", "js", "mjs", "xml", "xhtml", "swf", "jsp", "asp", "aspx", "php", "cgi", "pl",
+}
 
 
 def _infer_lms_resource_type(ext: str, mime: str) -> str:
@@ -1945,13 +2094,13 @@ def _infer_lms_resource_type(ext: str, mime: str) -> str:
         return "video"
     if e in ("mp3", "wav", "m4a", "ogg", "aac", "flac") or m.startswith("audio/"):
         return "audio"
-    if e in ("png", "jpg", "jpeg", "gif", "webp", "svg") or m.startswith("image/"):
+    if e in ("png", "jpg", "jpeg", "gif", "webp") or (m.startswith("image/") and "svg" not in m):
         return "image"
     if e in ("ppt", "pptx", "odp", "key"):
         return "presentation"
     if e in ("zip", "h5p", "scorm"):
         return "scorm_xapi" if "scorm" in e else "interactive"
-    if e in ("html", "htm", "json"):
+    if e == "json":
         return "interactive"
     return "document"
 
@@ -1979,61 +2128,81 @@ async def upload_lms_content_library_file(
     user: Dict[str, Any] = Depends(get_current_user),
     school_id: str = Depends(require_school_id),
 ):
-    """Validates, SHA-256 deduplicates, stores in Document Vault, and registers or versions an LMS Content Library asset."""
+    """Validates, streams chunks to disk, SHA-256 deduplicates, stores in Document Vault & Content Library."""
     _require_staff(user)
     import hashlib
     import mimetypes
-
-    raw_bytes = await file.read()
-    if not raw_bytes:
-        raise HTTPException(status_code=400, detail="Uploaded file cannot be empty.")
-    if len(raw_bytes) > 524288000:
-        raise HTTPException(status_code=413, detail="Uploaded file exceeds 500 MB institutional limit.")
 
     orig_name = os.path.basename(file.filename or "resource.bin")
     ext = orig_name.rsplit(".", 1)[-1].lower() if "." in orig_name else "bin"
     if ext in _BLOCKED_UPLOAD_EXTS:
         raise HTTPException(status_code=400, detail=f"File extension '.{ext}' is blocked by security policy.")
 
-    checksum = hashlib.sha256(raw_bytes).hexdigest()
-    mime = file.content_type or mimetypes.guess_type(orig_name)[0] or "application/octet-stream"
-    inferred_type = (resource_type or "").strip().lower() or _infer_lms_resource_type(ext, mime)
-
-    # Save physical file into existing Document Vault directory + user_documents table
     doc_id = str(uuid.uuid4())
     storage_dir = os.path.join("assets", "documents", school_id)
     os.makedirs(storage_dir, exist_ok=True)
     storage_path = os.path.join(storage_dir, f"{doc_id}.{ext}")
-    with open(storage_path, "wb") as fh:
-        fh.write(raw_bytes)
 
+    hasher = hashlib.sha256()
+    total_size = 0
+    max_bytes = 524288000  # 500 MB
+    try:
+        with open(storage_path, "wb") as fh:
+            while True:
+                chunk = await file.read(1024 * 1024)
+                if not chunk:
+                    break
+                total_size += len(chunk)
+                if total_size > max_bytes:
+                    fh.close()
+                    if os.path.exists(storage_path):
+                        os.remove(storage_path)
+                    raise HTTPException(status_code=413, detail="Uploaded file exceeds 500 MB institutional limit.")
+                hasher.update(chunk)
+                fh.write(chunk)
+    except HTTPException:
+        raise
+    except Exception as exc:
+        if os.path.exists(storage_path):
+            os.remove(storage_path)
+        raise HTTPException(status_code=500, detail=f"Failed to stream upload: {exc}")
+
+    if total_size == 0:
+        if os.path.exists(storage_path):
+            os.remove(storage_path)
+        raise HTTPException(status_code=400, detail="Uploaded file cannot be empty.")
+
+    checksum = hasher.hexdigest()
+    mime = file.content_type or mimetypes.guess_type(orig_name)[0] or "application/octet-stream"
+    inferred_type = (resource_type or "").strip().lower() or _infer_lms_resource_type(ext, mime)
     file_url = f"/api/lms/media/{doc_id}"
     resolved_title = (title or "").strip() or orig_name
 
     try:
-        await exec_sql(
-            """
-            INSERT INTO public.user_documents (
-                id, school_id, owner_id, created_by, title, description, file_name,
-                file_type, mime_type, file_size, file_url, storage_path,
-                category, access_type, version_number, module_key, entity_type
-            )
-            VALUES (
-                %s::uuid, %s, %s::uuid, %s::uuid, %s, %s, %s,
-                %s, %s, %s, %s, %s,
-                'academic', %s, 1, 'lms', 'lms_resource'
-            )
-            ON CONFLICT DO NOTHING;
-            """,
+        await _call_proc(
+            "SELECT public.fn_lms_register_media_doc(%s::uuid, %s::uuid, %s, %s::jsonb) AS res;",
             (
-                doc_id, school_id, str(user["id"]), str(user["id"]), resolved_title, description or "",
-                orig_name, inferred_type, mime, len(raw_bytes), file_url, storage_path,
-                visibility or "shared",
+                school_id,
+                str(user["id"]),
+                str(user.get("role") or "teacher"),
+                json.dumps({
+                    "document_id": doc_id,
+                    "title": resolved_title,
+                    "description": description or "",
+                    "file_name": orig_name,
+                    "resource_type": inferred_type,
+                    "mime_type": mime,
+                    "file_size_bytes": total_size,
+                    "file_url": file_url,
+                    "storage_path": storage_path,
+                    "visibility": visibility or "shared",
+                    "entity_type": "lms_resource",
+                    "register_library": False,
+                }),
             ),
-            fetch=False,
         )
-    except Exception:
-        # Cleanly degrade without broken FK if document vault insert is unavailable
+    except Exception as exc:
+        logger.warning("LMS Document Vault registration fallback: %s", exc)
         doc_id = None
         file_url = f"/assets/documents/{school_id}/{os.path.basename(storage_path)}"
 
@@ -2049,7 +2218,7 @@ async def upload_lms_content_library_file(
                     "document_id": doc_id,
                     "file_url": file_url,
                     "file_name": orig_name,
-                    "file_size_bytes": len(raw_bytes),
+                    "file_size_bytes": total_size,
                     "checksum_sha256": checksum,
                     "notes": notes or "Replaced file",
                 }),
@@ -2074,7 +2243,7 @@ async def upload_lms_content_library_file(
                 "document_id": doc_id,
                 "file_url": file_url,
                 "file_name": orig_name,
-                "file_size_bytes": len(raw_bytes),
+                "file_size_bytes": total_size,
                 "mime_type": mime,
                 "checksum_sha256": checksum,
                 "tags": tags_list,
@@ -2097,12 +2266,20 @@ async def export_lms_content_library_metadata(
     school_id: str = Depends(require_school_id),
 ):
     _require_staff(user)
-    body = {**(payload or {}), "page": 1, "page_size": 100}
-    data = await _call_proc(
-        "SELECT public.fn_lms_content_library_ops(%s::uuid, %s::uuid, %s, 'overview', %s::jsonb) AS res;",
-        (school_id, str(user["id"]), str(user.get("role") or "teacher"), json.dumps(body)),
-    )
-    items = data.get("items") or []
+    items: List[Dict[str, Any]] = []
+    page_num = 1
+    while page_num <= 50:
+        body = {**(payload or {}), "page": page_num, "page_size": 100}
+        data = await _call_proc(
+            "SELECT public.fn_lms_content_library_ops(%s::uuid, %s::uuid, %s, 'overview', %s::jsonb) AS res;",
+            (school_id, str(user["id"]), str(user.get("role") or "teacher"), json.dumps(body)),
+        )
+        batch = data.get("items") or []
+        items.extend(batch)
+        total = int(data.get("total") or len(items))
+        if len(items) >= total or len(batch) < 100:
+            break
+        page_num += 1
     headers = ["Title", "Type", "Category", "Subject", "File Name", "Size Bytes", "Usage Count", "Status", "Review Status", "Uploaded By", "Created On"]
     rows = [
         [
@@ -2170,32 +2347,57 @@ async def export_lms_content_health_report(
             headers={"Content-Disposition": 'attachment; filename="lms_content_health_report.xlsx"'},
         )
     if format.lower() == "pdf":
+        from xml.sax.saxutils import escape as xml_escape
+        from reportlab.lib import colors as rl_colors
         from reportlab.lib.pagesizes import A4
-        from reportlab.pdfgen import canvas as rl_canvas
+        from reportlab.lib.styles import ParagraphStyle, getSampleStyleSheet
+        from reportlab.platypus import Paragraph, SimpleDocTemplate, Spacer, Table, TableStyle
+
         buf = io.BytesIO()
-        w, h = A4
-        cv = rl_canvas.Canvas(buf, pagesize=A4)
-        cv.setFont("Helvetica-Bold", 16)
-        cv.drawString(40, h - 50, "EduSHAMIIT LMS Content Health & Quality Report")
+        doc = SimpleDocTemplate(buf, pagesize=A4, leftMargin=32, rightMargin=32, topMargin=36, bottomMargin=36)
+        styles = getSampleStyleSheet()
+        body_style = ParagraphStyle("HealthBody", parent=styles["Normal"], fontSize=8.5, leading=11)
+        head_style = ParagraphStyle("HealthHead", parent=styles["Normal"], fontName="Helvetica-Bold", fontSize=8.5, leading=11)
         kpis = data.get("kpis") or {}
-        cv.setFont("Helvetica", 11)
-        cv.drawString(
-            40, h - 74,
-            f"Health Score: {kpis.get('health_score', 100)}%   |   Critical: {kpis.get('critical_issues', 0)}   |   Warnings: {kpis.get('warnings', 0)}   |   Resolved: {kpis.get('resolved_issues', 0)}",
-        )
-        y = h - 110
-        cv.setFont("Helvetica-Bold", 10)
-        cv.drawString(40, y, "Detected Issues:")
-        y -= 18
-        cv.setFont("Helvetica", 9)
-        for it in issues[:32]:
-            if y < 60:
-                cv.showPage()
-                y = h - 50
-            line = f"[{str(it.get('severity', '')).upper()}] {it.get('issue_title', '')} — {it.get('entity_title', '')} ({it.get('course_title', '-')})"
-            cv.drawString(44, y, line[:98])
-            y -= 14
-        cv.save()
+        story = [
+            Paragraph("EduSHAMIIT LMS Content Health & Quality Report", styles["Heading1"]),
+            Paragraph(
+                f"Health Score: {kpis.get('health_score', 100)}% &nbsp;|&nbsp; Critical: {kpis.get('critical_issues', 0)} &nbsp;|&nbsp; Warnings: {kpis.get('warnings', 0)} &nbsp;|&nbsp; Resolved: {kpis.get('resolved_issues', 0)}",
+                styles["Normal"],
+            ),
+            Spacer(1, 14),
+        ]
+        table_data = [[
+            Paragraph("Severity", head_style),
+            Paragraph("Issue & Action", head_style),
+            Paragraph("Entity / Course", head_style),
+            Paragraph("Status", head_style),
+        ]]
+        for it in issues:
+            sev = xml_escape(str(it.get("severity") or "").upper())
+            ttl = xml_escape(str(it.get("issue_title") or ""))
+            act = xml_escape(str(it.get("recommended_action") or ""))
+            ent = xml_escape(str(it.get("entity_title") or ""))
+            crs = xml_escape(str(it.get("course_title") or "-"))
+            st_lbl = xml_escape(str(it.get("status") or "open").replace("_", " ").upper())
+            table_data.append([
+                Paragraph(sev, body_style),
+                Paragraph(f"<b>{ttl}</b><br/>{act}", body_style),
+                Paragraph(f"{ent}<br/><font color='#64748B'>{crs}</font>", body_style),
+                Paragraph(st_lbl, body_style),
+            ])
+        if len(table_data) == 1:
+            table_data.append([Paragraph("-", body_style), Paragraph("No health issues detected.", body_style), Paragraph("-", body_style), Paragraph("OK", body_style)])
+        tbl = Table(table_data, colWidths=[64, 220, 175, 68], repeatRows=1)
+        tbl.setStyle(TableStyle([
+            ("BACKGROUND", (0, 0), (-1, 0), rl_colors.HexColor("#EFF6FF")),
+            ("GRID", (0, 0), (-1, -1), 0.4, rl_colors.HexColor("#CBD5E1")),
+            ("VALIGN", (0, 0), (-1, -1), "TOP"),
+            ("TOPPADDING", (0, 0), (-1, -1), 5),
+            ("BOTTOMPADDING", (0, 0), (-1, -1), 5),
+        ]))
+        story.append(tbl)
+        doc.build(story)
         buf.seek(0)
         return Response(
             content=buf.getvalue(),
@@ -2233,7 +2435,7 @@ async def import_lms_question_bank(
     user: Dict[str, Any] = Depends(get_current_user),
     school_id: str = Depends(require_school_id),
 ):
-    """Parses CSV/XLSX Question Bank file, previews or commits validated questions with duplicate detection."""
+    """Parses CSV/XLSX Question Bank file, previews or commits validated questions via SP batch import."""
     _require_staff(user)
     raw_bytes = await file.read()
     _, rows = parse_tabular_bytes(raw_bytes, file.filename or "questions.csv")
@@ -2243,11 +2445,15 @@ async def import_lms_question_bank(
     cid = _uuid_or_none(course_id, "Course")
     sid = _uuid_or_none(subject_id, "Subject")
 
-    existing_rows = await exec_sql(
-        "SELECT LOWER(TRIM(question_text)) AS qt FROM public.question_bank WHERE school_id = %s::uuid AND deleted_at IS NULL;",
-        (school_id,),
+    existing_data = await _call_proc(
+        "SELECT public.fn_lms_export_records(%s::uuid, %s::uuid, %s, 'question_bank', %s::jsonb) AS res;",
+        (school_id, str(user["id"]), str(user.get("role") or "teacher"), json.dumps({})),
     )
-    existing_set = {r["qt"] for r in existing_rows if r.get("qt")}
+    existing_set = {
+        str(r.get("question_text") or "").strip().lower()
+        for r in (existing_data.get("rows") or [])
+        if str(r.get("question_text") or "").strip()
+    }
     seen_in_file: Set[str] = set()
 
     preview_rows: List[Dict[str, Any]] = []
@@ -2311,22 +2517,19 @@ async def import_lms_question_bank(
             },
         }
 
-    imported = 0
-    for item in valid_rows:
-        await _call_proc(
-            "SELECT public.fn_lms_studio_qb_ops(%s::uuid, %s::uuid, %s, 'save_question', %s::jsonb) AS res;",
-            (school_id, str(user["id"]), str(user.get("role") or "teacher"), json.dumps(item)),
-        )
-        imported += 1
+    batch_res = await _call_proc(
+        "SELECT public.fn_lms_import_qb_batch(%s::uuid, %s::uuid, %s, %s::jsonb) AS res;",
+        (school_id, str(user["id"]), str(user.get("role") or "teacher"), json.dumps({"questions": valid_rows})),
+    )
 
     return {
         "success": True,
         "data": {
             "total_rows": len(rows),
-            "imported_count": imported,
+            "imported_count": int(batch_res.get("inserted_count") or 0),
             "duplicate_count": len(duplicate_rows),
-            "failed_count": len(failed_rows),
-            "failed_rows": failed_rows[:50],
+            "failed_count": len(failed_rows) + int(batch_res.get("skipped_count") or 0),
+            "failed_rows": (failed_rows + (batch_res.get("errors") or []))[:50],
             "duplicate_rows": duplicate_rows[:50],
         },
     }
@@ -2341,12 +2544,20 @@ async def export_lms_question_bank(
     school_id: str = Depends(require_school_id),
 ):
     _require_staff(user)
-    body = {**(payload or {}), "page": 1, "page_size": 100}
-    data = await _call_proc(
-        "SELECT public.fn_lms_studio_qb_ops(%s::uuid, %s::uuid, %s, 'overview', %s::jsonb) AS res;",
-        (school_id, str(user["id"]), str(user.get("role") or "teacher"), json.dumps(body)),
-    )
-    items = data.get("items") or []
+    items: List[Dict[str, Any]] = []
+    page_num = 1
+    while page_num <= 50:
+        body = {**(payload or {}), "page": page_num, "page_size": 100}
+        data = await _call_proc(
+            "SELECT public.fn_lms_studio_qb_ops(%s::uuid, %s::uuid, %s, 'overview', %s::jsonb) AS res;",
+            (school_id, str(user["id"]), str(user.get("role") or "teacher"), json.dumps(body)),
+        )
+        batch = data.get("items") or []
+        items.extend(batch)
+        total = int(data.get("total") or len(items))
+        if len(items) >= total or len(batch) < 100:
+            break
+        page_num += 1
     headers = ["Code", "Question", "Type", "Difficulty", "Subject", "Course", "Module", "Marks", "Status", "Usage"]
     if include_answers:
         headers.extend(["Correct Answer", "Explanation"])
@@ -2408,21 +2619,30 @@ async def download_lms_paper_pdf(
     questions = detail.get("questions") or []
     is_answer_key = copy_type.lower() == "answer_key"
 
+    from xml.sax.saxutils import escape as xml_escape
     from reportlab.lib.pagesizes import A4
-    from reportlab.pdfgen import canvas as rl_canvas
+    from reportlab.lib.styles import ParagraphStyle, getSampleStyleSheet
+    from reportlab.platypus import Paragraph, SimpleDocTemplate, Spacer
 
     buf = io.BytesIO()
-    w, h = A4
-    cv = rl_canvas.Canvas(buf, pagesize=A4)
-    cv.setFont("Helvetica-Bold", 16)
-    cv.drawCentredString(w / 2, h - 46, str(exam.get("title") or "Question Paper"))
-    cv.setFont("Helvetica", 10.5)
+    doc = SimpleDocTemplate(buf, pagesize=A4, leftMargin=36, rightMargin=36, topMargin=38, bottomMargin=38)
+    styles = getSampleStyleSheet()
+    title_style = ParagraphStyle("PaperTitle", parent=styles["Heading1"], alignment=1)
+    sub_style = ParagraphStyle("PaperSub", parent=styles["Normal"], alignment=1, fontSize=10)
+    sec_style = ParagraphStyle("PaperSec", parent=styles["Heading2"], fontSize=12, spaceBefore=10, spaceAfter=4)
+    q_style = ParagraphStyle("PaperQ", parent=styles["Normal"], fontName="Helvetica-Bold", fontSize=10, leading=13, spaceBefore=6)
+    opt_style = ParagraphStyle("PaperOpt", parent=styles["Normal"], fontSize=9.5, leading=12.5, leftIndent=18)
+    ans_style = ParagraphStyle("PaperAns", parent=styles["Normal"], fontName="Helvetica-Oblique", fontSize=9.5, leading=12.5, leftIndent=18, textColor="#1E40AF")
+
     mode_lbl = "TEACHER ANSWER KEY & MARKING SCHEME" if is_answer_key else "STUDENT QUESTION PAPER"
-    cv.drawCentredString(
-        w / 2, h - 66,
-        f"{mode_lbl}   |   Duration: {exam.get('duration_minutes', 60)} mins   |   Max Marks: {exam.get('total_marks', 100)}",
-    )
-    y = h - 98
+    story = [
+        Paragraph(xml_escape(str(exam.get("title") or "Question Paper")), title_style),
+        Paragraph(
+            f"{mode_lbl} &nbsp;|&nbsp; Duration: {exam.get('duration_minutes', 60)} mins &nbsp;|&nbsp; Max Marks: {exam.get('total_marks', 100)}",
+            sub_style,
+        ),
+        Spacer(1, 14),
+    ]
     sec_map = {str(s.get("id")): s for s in sections}
     printed_secs: Set[str] = set()
 
@@ -2430,32 +2650,29 @@ async def download_lms_paper_pdf(
         sid = str(q.get("section_id") or "")
         if sid and sid not in printed_secs and sid in sec_map:
             printed_secs.add(sid)
-            if y < 90:
-                cv.showPage()
-                y = h - 50
-            cv.setFont("Helvetica-Bold", 11.5)
-            cv.drawString(42, y, f"{sec_map[sid].get('name', 'Section')} ({sec_map[sid].get('max_marks', '')} marks)")
-            y -= 18
+            story.append(Paragraph(
+                f"{xml_escape(str(sec_map[sid].get('name', 'Section')))} ({sec_map[sid].get('max_marks', '')} marks)",
+                sec_style,
+            ))
 
-        if y < 85:
-            cv.showPage()
-            y = h - 50
-        cv.setFont("Helvetica-Bold", 10)
-        cv.drawString(44, y, f"Q{idx}. ({q.get('marks', 1)} marks) {str(q.get('question_text') or '')[:92]}")
-        y -= 14
+        story.append(Paragraph(
+            f"Q{idx}. ({q.get('marks', 1)} marks) {xml_escape(str(q.get('question_text') or ''))}",
+            q_style,
+        ))
         opts = q.get("options") or []
         if isinstance(opts, list) and opts:
-            cv.setFont("Helvetica", 9.5)
-            for oi, opt in enumerate(opts[:6]):
-                cv.drawString(60, y, f"{chr(65 + oi)}) {str(opt)[:84]}")
-                y -= 13
+            for oi, opt in enumerate(opts):
+                story.append(Paragraph(f"{chr(65 + oi)}) {xml_escape(str(opt))}", opt_style))
         if is_answer_key:
-            cv.setFont("Helvetica-Oblique", 9.5)
-            cv.drawString(60, y, f"Answer: {q.get('correct_answer') or '-'}  |  {str(q.get('explanation') or '')[:70]}")
-            y -= 15
-        y -= 6
+            ans_txt = xml_escape(str(q.get("correct_answer") or q.get("model_answer") or "-"))
+            expl_txt = xml_escape(str(q.get("explanation") or ""))
+            story.append(Paragraph(
+                f"Answer: {ans_txt}" + (f" &nbsp;|&nbsp; {expl_txt}" if expl_txt else ""),
+                ans_style,
+            ))
+        story.append(Spacer(1, 4))
 
-    cv.save()
+    doc.build(story)
     buf.seek(0)
     fname = f"paper_{eid[:8]}_{'answer_key' if is_answer_key else 'student'}.pdf"
     return Response(
@@ -2478,34 +2695,38 @@ async def run_lms_studio_paper_builder(
         "SELECT public.fn_lms_studio_paper_builder_ops(%s::uuid, %s::uuid, %s, %s, %s::jsonb) AS res;",
         (school_id, str(user["id"]), str(user.get("role") or "teacher"), action, json.dumps(body)),
     )
-    # Push notification when assessment is published/scheduled to enrolled or targeted students
     is_publish_ev = action.lower() in ("publish", "schedule") or (
         action.lower() == "save_full_assessment" and str(body.get("publish_mode") or "").lower() in ("publish", "schedule")
     )
     eid = data.get("exam_id") or body.get("exam_id")
     if is_publish_ev and eid:
         try:
-            enr_rows = await exec_sql(
-                """
-                SELECT DISTINCT en.student_id::TEXT AS sid
-                FROM public.lms_course_enrollments en
-                JOIN public.exams e ON e.id = %s::uuid
-                WHERE en.school_id = %s::uuid AND en.deleted_at IS NULL
-                  AND (e.course_id IS NULL OR en.course_id = e.course_id)
-                LIMIT 200;
-                """,
-                (str(eid), school_id),
+            detail_res = await _call_proc(
+                "SELECT public.fn_lms_studio_paper_builder_ops(%s::uuid, %s::uuid, %s, 'get_detail', %s::jsonb) AS res;",
+                (school_id, str(user["id"]), str(user.get("role") or "teacher"), json.dumps({"exam_id": str(eid)})),
             )
-            title = str(body.get("title") or "New LMS Quiz / Paper Published")
-            for row in enr_rows:
+            course_id = (detail_res.get("exam") or {}).get("course_id") or body.get("course_id")
+            enr_res = await _call_proc(
+                "SELECT public.fn_lms_export_records(%s::uuid, %s::uuid, %s, 'enrolments', %s::jsonb) AS res;",
+                (school_id, str(user["id"]), str(user.get("role") or "teacher"), json.dumps({"course_id": course_id} if course_id else {})),
+            )
+            # fn_lms_export_records returns student metadata; fetch enrolled student_ids via studio_enrolments_ops
+            enr_page = await _call_proc(
+                "SELECT public.fn_lms_studio_enrolments_ops(%s::uuid, %s::uuid, %s, 'list', %s::jsonb) AS res;",
+                (school_id, str(user["id"]), str(user.get("role") or "teacher"), json.dumps({"course_id": course_id, "page": 1, "page_size": 100})),
+            )
+            sids = [str(r["student_id"]) for r in (enr_page.get("enrolments") or []) if r.get("student_id")]
+            title = str(body.get("title") or (detail_res.get("exam") or {}).get("title") or "New LMS Quiz / Paper Published")
+            if sids:
                 await _push_notification(
                     school_id,
-                    str(row["sid"]),
+                    sids,
                     "New Assessment Available",
                     f"{title} is now open for attempt.",
                     ref_id=str(eid),
                     ref_type="lms_assessment",
+                    actor_id=str(user["id"]),
                 )
-        except Exception:
-            pass
+        except Exception as exc:
+            logger.warning("LMS assessment publish notification skipped: %s", exc)
     return {"success": True, "data": data}

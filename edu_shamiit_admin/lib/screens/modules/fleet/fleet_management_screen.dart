@@ -2,23 +2,25 @@ import 'dart:async';
 import 'dart:math';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:intl/intl.dart';
-import 'package:image_picker/image_picker.dart';
+import 'package:file_picker/file_picker.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:flutter_map_cancellable_tile_provider/flutter_map_cancellable_tile_provider.dart';
 import 'package:latlong2/latlong.dart' hide Path;
 import 'package:edu_shamiit_core/edu_shamiit_core.dart';
+import 'package:edu_shamiit_core/utils/tab_url_sync.dart';
 import 'package:flutter/foundation.dart' show kIsWeb;
-import 'dart:html' as html;
 
 class FleetManagementScreen extends ConsumerStatefulWidget {
   final int initialTab;
   const FleetManagementScreen({super.key, this.initialTab = 0});
 
   @override
-  ConsumerState<FleetManagementScreen> createState() => _FleetManagementScreenState();
+  ConsumerState<FleetManagementScreen> createState() =>
+      _FleetManagementScreenState();
 }
 
 class _FleetManagementScreenState extends ConsumerState<FleetManagementScreen>
@@ -32,24 +34,32 @@ class _FleetManagementScreenState extends ConsumerState<FleetManagementScreen>
   List<dynamic> _categories = [];
   List<dynamic> _documents = [];
   List<dynamic> _drivers = [];
+  Map<String, dynamic> _overviewStats = {};
+  List<dynamic> _fuelLogs = [];
+  List<dynamic> _fleetAlerts = [];
 
   // Selected vehicle & category for details panel
   dynamic _selectedVehicle;
   dynamic _selectedCategory;
-  int _selectedDetailTab = 0; // 0: Overview, 1: Details, 2: Documents, 3: Maintenance, 4: GPS
+  int _selectedDetailTab =
+      0; // 0: Overview, 1: Details, 2: Documents, 3: Maintenance, 4: GPS
   List<dynamic> _vehicleMaintenance = [];
   bool _loadingVehicleDetails = false;
 
-  Future<void> _fetchVehicleDetailData(dynamic vehicle, {bool silent = false}) async {
+  Future<void> _fetchVehicleDetailData(dynamic vehicle,
+      {bool silent = false}) async {
     if (vehicle == null) return;
     final vId = vehicle['id']?.toString();
     if (vId == null) return;
 
     if (!silent && mounted) setState(() => _loadingVehicleDetails = true);
     try {
-      final docsRes = await ApiService().get('/transport/documents?vehicle_id=$vId', useCache: false);
-      final maintRes = await ApiService().get('/transport/maintenance?vehicle_id=$vId', useCache: false);
-      final gpsRes = await ApiService().get('/transport/gps-devices?vehicle_id=$vId', useCache: false);
+      final docsRes = await ApiService()
+          .get('/transport/documents?vehicle_id=$vId', useCache: false);
+      final maintRes = await ApiService()
+          .get('/transport/maintenance?vehicle_id=$vId', useCache: false);
+      final gpsRes = await ApiService()
+          .get('/transport/gps-devices?vehicle_id=$vId', useCache: false);
 
       if (mounted) {
         setState(() {
@@ -97,7 +107,8 @@ class _FleetManagementScreenState extends ConsumerState<FleetManagementScreen>
   int _pageSize = 10;
 
   // Filters & Pagination for Categories
-  final TextEditingController _categorySearchController = TextEditingController();
+  final TextEditingController _categorySearchController =
+      TextEditingController();
   String _categorySearchQuery = '';
   String _categoryStatusFilter = 'All';
   String _categoryFuelFilter = 'All';
@@ -127,8 +138,10 @@ class _FleetManagementScreenState extends ConsumerState<FleetManagementScreen>
   Color get _cardBg => _isDark ? const Color(0xFF1E293B) : Colors.white;
   Color get _border => _isDark ? Colors.white10 : const Color(0xFFE2E8F0);
   Color get _textPrimary => _isDark ? Colors.white : const Color(0xFF0F172A);
-  Color get _textSecondary => _isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B);
-  Color get _inputBg => _isDark ? const Color(0xFF0F172A) : const Color(0xFFF1F5F9);
+  Color get _textSecondary =>
+      _isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B);
+  Color get _inputBg =>
+      _isDark ? const Color(0xFF0F172A) : const Color(0xFFF1F5F9);
 
   final Set<int> _loadedTabs = {};
 
@@ -153,8 +166,8 @@ class _FleetManagementScreenState extends ConsumerState<FleetManagementScreen>
         if (kIsWeb) {
           Future.microtask(() {
             try {
-              html.window.history.replaceState(null, '', '/admin/fleet?tab=$idx');
-              html.window.dispatchEvent(html.CustomEvent('tab_changed'));
+              updateTabUrl('/admin/fleet?tab=$idx', idx);
+              dispatchTabChanged();
             } catch (_) {}
           });
         }
@@ -162,23 +175,60 @@ class _FleetManagementScreenState extends ConsumerState<FleetManagementScreen>
       }
     });
     _searchController.addListener(() {
-      setState(() => _searchQuery = _searchController.text);
+      setState(() {
+        _searchQuery = _searchController.text;
+        _currentPage = 1;
+      });
     });
     _categorySearchController.addListener(() {
-      setState(() => _categorySearchQuery = _categorySearchController.text);
+      setState(() {
+        _categorySearchQuery = _categorySearchController.text;
+        _categoryCurrentPage = 1;
+      });
     });
     _docSearchController.addListener(() {
-      setState(() => _docSearchQuery = _docSearchController.text);
+      setState(() {
+        _docSearchQuery = _docSearchController.text;
+        _docCurrentPage = 1;
+      });
     });
     _loadInitialData(initIdx);
   }
 
+  Future<void> _loadOverviewStats() async {
+    try {
+      final results = await Future.wait([
+        ApiService().get('/transport/fleet/overview-stats', useCache: false),
+        ApiService().get('/transport/fuel-logs?page_size=50', useCache: false),
+        ApiService().get('/transport/alerts?is_resolved=false&page_size=10',
+            useCache: false),
+      ]);
+      if (!mounted) return;
+      setState(() {
+        if (results[0]['success'] == true && results[0]['data'] is Map) {
+          _overviewStats = Map<String, dynamic>.from(results[0]['data'] as Map);
+        }
+        if (results[1]['data'] is List) {
+          _fuelLogs = List<dynamic>.from(results[1]['data'] as List);
+        }
+        final alertsRaw = results[2]['data'];
+        if (alertsRaw is Map && alertsRaw['alerts'] is List) {
+          _fleetAlerts = List<dynamic>.from(alertsRaw['alerts'] as List);
+        } else if (alertsRaw is List) {
+          _fleetAlerts = List<dynamic>.from(alertsRaw);
+        }
+      });
+    } catch (_) {}
+  }
+
   Future<void> _loadInitialData(int tabIndex) async {
     try {
-      await _loadTabIfNeeded(tabIndex, forceReload: true);
-      if (tabIndex != 2 && !_loadedTabs.contains(2)) {
-        await _loadTabIfNeeded(2);
-      }
+      await Future.wait([
+        _loadTabIfNeeded(tabIndex, forceReload: true),
+        if (tabIndex != 2 && !_loadedTabs.contains(2)) _loadTabIfNeeded(2),
+        if (tabIndex != 3 && !_loadedTabs.contains(3)) _loadTabIfNeeded(3),
+        _loadOverviewStats(),
+      ]);
     } finally {
       if (mounted) {
         setState(() => _isInitialLoading = false);
@@ -215,13 +265,16 @@ class _FleetManagementScreenState extends ConsumerState<FleetManagementScreen>
   // ═══════════════════ Data Fetching ═══════════════════
   Future<void> _loadAll({bool showLoading = false}) async {
     _loadedTabs.clear();
-    await _loadTabIfNeeded(_tabController.index, forceReload: true);
-    if (_tabController.index != 2) {
-      await _loadTabIfNeeded(2, forceReload: true);
-    }
+    await Future.wait([
+      _loadTabIfNeeded(_tabController.index, forceReload: true),
+      if (_tabController.index != 2) _loadTabIfNeeded(2, forceReload: true),
+      if (_tabController.index != 3) _loadTabIfNeeded(3, forceReload: true),
+      _loadOverviewStats(),
+    ]);
   }
 
-  Future<void> _loadTabIfNeeded(int tabIndex, {bool forceReload = false}) async {
+  Future<void> _loadTabIfNeeded(int tabIndex,
+      {bool forceReload = false}) async {
     if (!mounted) return;
     if (!forceReload && _loadedTabs.contains(tabIndex)) return;
 
@@ -229,7 +282,8 @@ class _FleetManagementScreenState extends ConsumerState<FleetManagementScreen>
       switch (tabIndex) {
         case 0: // Overview
         case 1: // Vehicles
-          final res = await ApiService().get('/transport/vehicles?page_size=100', useCache: false);
+          final res = await ApiService()
+              .get('/transport/vehicles?page_size=100', useCache: false);
           final raw = res['data'];
           if (raw is Map && raw['vehicles'] is List) {
             _vehicles = raw['vehicles'] as List;
@@ -239,17 +293,20 @@ class _FleetManagementScreenState extends ConsumerState<FleetManagementScreen>
             _vehicles = [];
           }
           try {
-            final catRes = await ApiService().get('/transport/categories', useCache: false);
+            final catRes = await ApiService()
+                .get('/transport/categories', useCache: false);
             final catRaw = catRes['data'];
             _categories = (catRaw is List) ? catRaw : [];
           } catch (_) {}
           try {
-            final docRes = await ApiService().get('/transport/documents', useCache: false);
+            final docRes =
+                await ApiService().get('/transport/documents', useCache: false);
             final docRaw = docRes['data'];
             _documents = (docRaw is List) ? docRaw : [];
           } catch (_) {}
           try {
-            final drvRes = await ApiService().get('/transport/drivers', useCache: false);
+            final drvRes =
+                await ApiService().get('/transport/drivers', useCache: false);
             final drvRaw = drvRes['data'];
             if (drvRaw is List) _drivers = drvRaw;
           } catch (_) {}
@@ -262,11 +319,13 @@ class _FleetManagementScreenState extends ConsumerState<FleetManagementScreen>
           }
           break;
         case 2: // Categories
-          final res = await ApiService().get('/transport/categories', useCache: false);
+          final res =
+              await ApiService().get('/transport/categories', useCache: false);
           final raw = res['data'];
           _categories = (raw is List) ? raw : [];
           try {
-            final vehRes = await ApiService().get('/transport/vehicles?page_size=100', useCache: false);
+            final vehRes = await ApiService()
+                .get('/transport/vehicles?page_size=100', useCache: false);
             final vehRaw = vehRes['data'];
             if (vehRaw is Map && vehRaw['vehicles'] is List) {
               _vehicles = vehRaw['vehicles'] as List;
@@ -283,7 +342,8 @@ class _FleetManagementScreenState extends ConsumerState<FleetManagementScreen>
           }
           break;
         case 3: // Documents
-          final res = await ApiService().get('/transport/documents', useCache: false);
+          final res =
+              await ApiService().get('/transport/documents', useCache: false);
           final raw = res['data'];
           _documents = (raw is List) ? raw : [];
           if (_documents.isNotEmpty) {
@@ -308,7 +368,8 @@ class _FleetManagementScreenState extends ConsumerState<FleetManagementScreen>
     for (var c in _categories) {
       if (c is Map) {
         final status = (c['status'] ?? 'Active').toString().toLowerCase();
-        if (status != 'active') continue; // Only active categories visible in dropdowns
+        if (status != 'active')
+          continue; // Only active categories visible in dropdowns
         final name = c['name']?.toString().trim();
         if (name != null && name.isNotEmpty && !list.contains(name)) {
           list.add(name);
@@ -316,7 +377,13 @@ class _FleetManagementScreenState extends ConsumerState<FleetManagementScreen>
       }
     }
     if (list.isEmpty) {
-      list.addAll(['AC Bus (52 Seater)', 'Non AC Bus (60 Seater)', 'Mini Bus (32 Seater)', 'Tempo Traveller (17 Seater)', 'Electric Bus (40 Seater)']);
+      list.addAll([
+        'AC Bus (52 Seater)',
+        'Non AC Bus (60 Seater)',
+        'Mini Bus (32 Seater)',
+        'Tempo Traveller (17 Seater)',
+        'Electric Bus (40 Seater)'
+      ]);
     }
     return list;
   }
@@ -338,14 +405,25 @@ class _FleetManagementScreenState extends ConsumerState<FleetManagementScreen>
     return _vehicles.where((v) {
       if (v == null || v is! Map) return false;
       final vCatId = v['category_id']?.toString();
-      final vCatCode = (v['category_code'] ?? v['category'])?.toString().toLowerCase().trim();
-      final vType = (v['vehicle_type'] ?? v['type'])?.toString().toLowerCase().trim();
+      final vCatCode = (v['category_code'] ?? v['category'])
+          ?.toString()
+          .toLowerCase()
+          .trim();
+      final vType =
+          (v['vehicle_type'] ?? v['type'])?.toString().toLowerCase().trim();
       final vCatName = v['category_name']?.toString().toLowerCase().trim();
 
       if (catId != null && catId.isNotEmpty && vCatId == catId) return true;
-      if (catCode != null && catCode.isNotEmpty && vCatCode == catCode) return true;
-      if (vType != null && vType.isNotEmpty && (catName != null && vType == catName || catCode != null && vType == catCode)) return true;
-      if (vCatName != null && vCatName.isNotEmpty && catName != null && vCatName == catName) return true;
+      if (catCode != null && catCode.isNotEmpty && vCatCode == catCode)
+        return true;
+      if (vType != null &&
+          vType.isNotEmpty &&
+          (catName != null && vType == catName ||
+              catCode != null && vType == catCode)) return true;
+      if (vCatName != null &&
+          vCatName.isNotEmpty &&
+          catName != null &&
+          vCatName == catName) return true;
 
       return false;
     }).length;
@@ -362,11 +440,9 @@ class _FleetManagementScreenState extends ConsumerState<FleetManagementScreen>
           liveStatus == 'on route' ||
           liveStatus == 'in_transit';
     } else if (f == 'at_school' || f == 'at school') {
-      return liveStatus == 'at_school' ||
-          liveStatus == 'at school';
+      return liveStatus == 'at_school' || liveStatus == 'at school';
     } else if (f == 'returning') {
-      return liveStatus == 'returning' ||
-          liveStatus == 'on_return';
+      return liveStatus == 'returning' || liveStatus == 'on_return';
     } else if (f == 'delayed') {
       return liveStatus == 'delayed';
     } else if (f == 'offline') {
@@ -393,77 +469,124 @@ class _FleetManagementScreenState extends ConsumerState<FleetManagementScreen>
   List<dynamic> get _filteredVehicles {
     return _vehicles.where((v) {
       final matchesSearch = _searchQuery.isEmpty ||
-          (v['registration_no'] ?? '').toString().toLowerCase().contains(_searchQuery.toLowerCase()) ||
-          (v['bus_number'] ?? '').toString().toLowerCase().contains(_searchQuery.toLowerCase()) ||
-          (v['driver_name'] ?? '').toString().toLowerCase().contains(_searchQuery.toLowerCase()) ||
-          (v['route_name'] ?? '').toString().toLowerCase().contains(_searchQuery.toLowerCase()) ||
-          (v['chassis_no'] ?? '').toString().toLowerCase().contains(_searchQuery.toLowerCase()) ||
-          (v['model'] ?? '').toString().toLowerCase().contains(_searchQuery.toLowerCase());
+          (v['registration_no'] ?? '')
+              .toString()
+              .toLowerCase()
+              .contains(_searchQuery.toLowerCase()) ||
+          (v['bus_number'] ?? '')
+              .toString()
+              .toLowerCase()
+              .contains(_searchQuery.toLowerCase()) ||
+          (v['driver_name'] ?? '')
+              .toString()
+              .toLowerCase()
+              .contains(_searchQuery.toLowerCase()) ||
+          (v['route_name'] ?? '')
+              .toString()
+              .toLowerCase()
+              .contains(_searchQuery.toLowerCase()) ||
+          (v['chassis_no'] ?? '')
+              .toString()
+              .toLowerCase()
+              .contains(_searchQuery.toLowerCase()) ||
+          (v['model'] ?? '')
+              .toString()
+              .toLowerCase()
+              .contains(_searchQuery.toLowerCase());
 
       final matchesStatus = _vehicleMatchesStatus(v, _statusFilter);
 
       final matchesCategory = _categoryFilter == 'All' ||
           v['category_id']?.toString() == _categoryFilter ||
-          (v['vehicle_type'] ?? '').toString().toLowerCase().trim() == _categoryFilter.toLowerCase().trim() ||
-          (v['category_name'] ?? '').toString().toLowerCase().trim() == _categoryFilter.toLowerCase().trim() ||
-          (v['category_code'] ?? '').toString().toLowerCase().trim() == _categoryFilter.toLowerCase().trim() ||
-          (v['category'] ?? '').toString().toLowerCase().trim() == _categoryFilter.toLowerCase().trim();
+          (v['vehicle_type'] ?? '').toString().toLowerCase().trim() ==
+              _categoryFilter.toLowerCase().trim() ||
+          (v['category_name'] ?? '').toString().toLowerCase().trim() ==
+              _categoryFilter.toLowerCase().trim() ||
+          (v['category_code'] ?? '').toString().toLowerCase().trim() ==
+              _categoryFilter.toLowerCase().trim() ||
+          (v['category'] ?? '').toString().toLowerCase().trim() ==
+              _categoryFilter.toLowerCase().trim();
 
       final matchesFuel = _fuelFilter == 'All' ||
-          (v['fuel_type'] ?? '').toString().toLowerCase() == _fuelFilter.toLowerCase();
+          (v['fuel_type'] ?? '').toString().toLowerCase() ==
+              _fuelFilter.toLowerCase();
 
       return matchesSearch && matchesStatus && matchesCategory && matchesFuel;
     }).toList();
   }
 
-
   List<dynamic> get _filteredCategories {
     return _categories.where((c) {
       final matchesSearch = _categorySearchQuery.isEmpty ||
-          (c['name'] ?? '').toLowerCase().contains(_categorySearchQuery.toLowerCase()) ||
-          (c['category_code'] ?? '').toLowerCase().contains(_categorySearchQuery.toLowerCase());
+          (c['name'] ?? '')
+              .toLowerCase()
+              .contains(_categorySearchQuery.toLowerCase()) ||
+          (c['category_code'] ?? '')
+              .toLowerCase()
+              .contains(_categorySearchQuery.toLowerCase());
 
       final matchesStatus = _categoryStatusFilter == 'All' ||
-          (c['status'] ?? '').toLowerCase() == _categoryStatusFilter.toLowerCase();
+          (c['status'] ?? '').toLowerCase() ==
+              _categoryStatusFilter.toLowerCase();
 
       final matchesFuel = _categoryFuelFilter == 'All' ||
-          (c['fuel_type'] ?? '').toLowerCase() == _categoryFuelFilter.toLowerCase();
+          (c['fuel_type'] ?? '').toLowerCase() ==
+              _categoryFuelFilter.toLowerCase();
 
       final matchesTransmission = _categoryTransmissionFilter == 'All' ||
-          (c['transmission'] ?? '').toLowerCase() == _categoryTransmissionFilter.toLowerCase();
+          (c['transmission'] ?? '').toLowerCase() ==
+              _categoryTransmissionFilter.toLowerCase();
 
-      return matchesSearch && matchesStatus && matchesFuel && matchesTransmission;
+      return matchesSearch &&
+          matchesStatus &&
+          matchesFuel &&
+          matchesTransmission;
     }).toList();
   }
 
   List<dynamic> get _filteredDocuments {
     return _documents.where((doc) {
       final matchesSearch = _docSearchQuery.isEmpty ||
-          (doc['document_name'] ?? '').toLowerCase().contains(_docSearchQuery.toLowerCase()) ||
-          (doc['document_type'] ?? '').toLowerCase().contains(_docSearchQuery.toLowerCase()) ||
-          (doc['document_no'] ?? '').toLowerCase().contains(_docSearchQuery.toLowerCase()) ||
-          (doc['remarks'] ?? '').toLowerCase().contains(_docSearchQuery.toLowerCase()) ||
-          (doc['provider'] ?? '').toLowerCase().contains(_docSearchQuery.toLowerCase());
+          (doc['document_name'] ?? '')
+              .toLowerCase()
+              .contains(_docSearchQuery.toLowerCase()) ||
+          (doc['document_type'] ?? '')
+              .toLowerCase()
+              .contains(_docSearchQuery.toLowerCase()) ||
+          (doc['document_no'] ?? '')
+              .toLowerCase()
+              .contains(_docSearchQuery.toLowerCase()) ||
+          (doc['remarks'] ?? '')
+              .toLowerCase()
+              .contains(_docSearchQuery.toLowerCase()) ||
+          (doc['provider'] ?? '')
+              .toLowerCase()
+              .contains(_docSearchQuery.toLowerCase());
 
       final matchesStatus = _docStatusFilter == 'All' ||
           (doc['status'] ?? '').toLowerCase() == _docStatusFilter.toLowerCase();
 
       final matchesType = _docTypeFilter == 'All' ||
-          (doc['document_type'] ?? '').toLowerCase() == _docTypeFilter.toLowerCase();
+          (doc['document_type'] ?? '').toLowerCase() ==
+              _docTypeFilter.toLowerCase();
 
       final matchesVehicle = _selectedVehicleFilter == 'All' ||
           doc['vehicle_id']?.toString() == _selectedVehicleFilter ||
           doc['vehicle_no']?.toString() == _selectedVehicleFilter ||
           doc['registration_no']?.toString() == _selectedVehicleFilter ||
           doc['bus_routes']?['id']?.toString() == _selectedVehicleFilter ||
-          doc['bus_routes']?['registration_no']?.toString() == _selectedVehicleFilter ||
-          doc['bus_routes']?['bus_number']?.toString() == _selectedVehicleFilter ||
+          doc['bus_routes']?['registration_no']?.toString() ==
+              _selectedVehicleFilter ||
+          doc['bus_routes']?['bus_number']?.toString() ==
+              _selectedVehicleFilter ||
           _vehicles.any((veh) =>
               veh['id']?.toString() == _selectedVehicleFilter &&
               (doc['vehicle_id']?.toString() == veh['id']?.toString() ||
-               doc['vehicle_id']?.toString() == veh['registration_no']?.toString() ||
-               doc['bus_routes']?['registration_no'] == veh['registration_no'] ||
-               doc['bus_routes']?['bus_number'] == veh['bus_number']));
+                  doc['vehicle_id']?.toString() ==
+                      veh['registration_no']?.toString() ||
+                  doc['bus_routes']?['registration_no'] ==
+                      veh['registration_no'] ||
+                  doc['bus_routes']?['bus_number'] == veh['bus_number']));
 
       return matchesSearch && matchesStatus && matchesType && matchesVehicle;
     }).toList();
@@ -505,7 +628,8 @@ class _FleetManagementScreenState extends ConsumerState<FleetManagementScreen>
   // ─────── HEADER ───────
   Widget _buildHeader() {
     String title = 'Overview';
-    String desc = 'Get a real-time overview of your entire fleet operations and performance.';
+    String desc =
+        'Get a real-time overview of your entire fleet operations and performance.';
     Widget actions = Container(
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
       decoration: BoxDecoration(
@@ -520,7 +644,8 @@ class _FleetManagementScreenState extends ConsumerState<FleetManagementScreen>
           const SizedBox(width: 8),
           Text(
             'Today, 26 May 2024',
-            style: GoogleFonts.inter(fontSize: 13, fontWeight: FontWeight.w600, color: _textPrimary),
+            style: GoogleFonts.inter(
+                fontSize: 13, fontWeight: FontWeight.w600, color: _textPrimary),
           ),
           const SizedBox(width: 4),
           Icon(Icons.keyboard_arrow_down, size: 16, color: _textSecondary),
@@ -541,7 +666,8 @@ class _FleetManagementScreenState extends ConsumerState<FleetManagementScreen>
                   context: context,
                   builder: (_) => BulkDataTransferDialog(
                     title: 'Fleet Vehicles — Bulk Upload & Export',
-                    subtitle: 'Download templates, import fleet vehicles, or export vehicle roster tagged to your institute.',
+                    subtitle:
+                        'Download templates, import fleet vehicles, or export vehicle roster tagged to your institute.',
                     icon: Icons.directions_bus_rounded,
                     accentColor: _accent,
                     entities: const [
@@ -555,10 +681,12 @@ class _FleetManagementScreenState extends ConsumerState<FleetManagementScreen>
                         exportBaseFileName: 'transport_vehicles_export',
                         extraFormFields: {'entity': 'vehicles'},
                         extraExportQuery: {'entity': 'vehicles'},
-                        sampleCsvText: 'Vehicle No,Bus Number,Registration No,Make Model,Year,Fuel Type,Seating Capacity,Chassis No,Engine No,Status\nKA01-EDU-1001,BUS-01,KA01AB1001,Tata Starbus Ultra,2024,Diesel,48,CHS1001,ENG1001,Active',
+                        sampleCsvText:
+                            'Vehicle No,Bus Number,Registration No,Make Model,Year,Fuel Type,Seating Capacity,Chassis No,Engine No,Status\nKA01-EDU-1001,BUS-01,KA01AB1001,Tata Starbus Ultra,2024,Diesel,48,CHS1001,ENG1001,Active',
                       ),
                     ],
-                    onImportSuccess: () => _loadTabIfNeeded(1, forceReload: true),
+                    onImportSuccess: () =>
+                        _loadTabIfNeeded(1, forceReload: true),
                   ),
                 );
               },
@@ -567,8 +695,10 @@ class _FleetManagementScreenState extends ConsumerState<FleetManagementScreen>
               style: OutlinedButton.styleFrom(
                 foregroundColor: _textPrimary,
                 side: BorderSide(color: _border),
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(8)),
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
               ),
             ),
             const SizedBox(width: 12),
@@ -581,7 +711,8 @@ class _FleetManagementScreenState extends ConsumerState<FleetManagementScreen>
               backgroundColor: _accent,
               foregroundColor: Colors.white,
               elevation: 0,
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+              shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(8)),
               padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
             ),
           ),
@@ -615,7 +746,8 @@ class _FleetManagementScreenState extends ConsumerState<FleetManagementScreen>
               backgroundColor: _accent,
               foregroundColor: Colors.white,
               elevation: 0,
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+              shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(8)),
               padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
             ),
           ),
@@ -630,12 +762,18 @@ class _FleetManagementScreenState extends ConsumerState<FleetManagementScreen>
             child: DropdownButtonHideUnderline(
               child: AppSearchableDropdown<String>.fromMenuItems(
                 value: _selectedVehicleFilter,
-                style: GoogleFonts.inter(fontSize: 13, fontWeight: FontWeight.w600, color: _textPrimary),
+                style: GoogleFonts.inter(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w600,
+                    color: _textPrimary),
                 items: [
-                  const DropdownMenuItem(value: 'All', child: Text('Select Vehicle: All')),
+                  const DropdownMenuItem(
+                      value: 'All', child: Text('Select Vehicle: All')),
                   ..._vehicles.map((v) {
-                    final reg = v['registration_no'] ?? v['bus_number'] ?? 'Vehicle';
-                    return DropdownMenuItem(value: v['id'].toString(), child: Text(reg));
+                    final reg =
+                        v['registration_no'] ?? v['bus_number'] ?? 'Vehicle';
+                    return DropdownMenuItem(
+                        value: v['id'].toString(), child: Text(reg));
                   }),
                 ],
                 onChanged: (val) {
@@ -665,20 +803,25 @@ class _FleetManagementScreenState extends ConsumerState<FleetManagementScreen>
               Text(
                 title,
                 style: GoogleFonts.inter(
-                    fontSize: 22, fontWeight: FontWeight.w700, color: _textPrimary),
+                    fontSize: 22,
+                    fontWeight: FontWeight.w700,
+                    color: _textPrimary),
               ),
               const SizedBox(height: 4),
               if (_tabController.index == 3) ...[
                 Row(
                   children: [
-                    Text('Fleet Management', style: GoogleFonts.inter(fontSize: 12, color: _textSecondary)),
+                    Text('Fleet Management',
+                        style: GoogleFonts.inter(
+                            fontSize: 12, color: _textSecondary)),
                     const SizedBox(width: 6),
                     Icon(Icons.chevron_right, size: 12, color: _textSecondary),
                     const SizedBox(width: 6),
-                    Text(
-                      'Vehicle Documents', 
-                      style: GoogleFonts.inter(fontSize: 12, color: const Color(0xFF1E293B), fontWeight: FontWeight.w500)
-                    ),
+                    Text('Vehicle Documents',
+                        style: GoogleFonts.inter(
+                            fontSize: 12,
+                            color: const Color(0xFF1E293B),
+                            fontWeight: FontWeight.w500)),
                   ],
                 ),
                 const SizedBox(height: 6),
@@ -720,8 +863,8 @@ class _FleetManagementScreenState extends ConsumerState<FleetManagementScreen>
             if (kIsWeb) {
               Future.microtask(() {
                 try {
-                  html.window.history.replaceState(null, '', '/admin/fleet?tab=$index');
-                  html.window.dispatchEvent(html.CustomEvent('tab_changed'));
+                  updateTabUrl('/admin/fleet?tab=$index', index);
+                  dispatchTabChanged();
                 } catch (_) {}
               });
             }
@@ -735,8 +878,10 @@ class _FleetManagementScreenState extends ConsumerState<FleetManagementScreen>
           indicatorColor: const Color(0xFF4F46E5),
           indicatorWeight: 2.5,
           indicatorSize: TabBarIndicatorSize.tab,
-          labelStyle: GoogleFonts.inter(fontSize: 13, fontWeight: FontWeight.w600),
-          unselectedLabelStyle: GoogleFonts.inter(fontSize: 13, fontWeight: FontWeight.w500),
+          labelStyle:
+              GoogleFonts.inter(fontSize: 13, fontWeight: FontWeight.w600),
+          unselectedLabelStyle:
+              GoogleFonts.inter(fontSize: 13, fontWeight: FontWeight.w500),
           tabs: [
             _buildTabItem(Icons.grid_view_outlined, 'Overview'),
             _buildTabItem(Icons.directions_bus_outlined, 'Vehicles'),
@@ -769,10 +914,18 @@ class _FleetManagementScreenState extends ConsumerState<FleetManagementScreen>
     return IndexedStack(
       index: activeIdx,
       children: [
-        _visitedTabs.contains(0) ? _buildOverviewTabContent() : const SizedBox.shrink(),
-        _visitedTabs.contains(1) ? _buildVehiclesTab(isDesktop) : const SizedBox.shrink(),
-        _visitedTabs.contains(2) ? _buildCategoriesTab(isDesktop) : const SizedBox.shrink(),
-        _visitedTabs.contains(3) ? _buildDocumentsTab() : const SizedBox.shrink(),
+        _visitedTabs.contains(0)
+            ? _buildOverviewTabContent()
+            : const SizedBox.shrink(),
+        _visitedTabs.contains(1)
+            ? _buildVehiclesTab(isDesktop)
+            : const SizedBox.shrink(),
+        _visitedTabs.contains(2)
+            ? _buildCategoriesTab(isDesktop)
+            : const SizedBox.shrink(),
+        _visitedTabs.contains(3)
+            ? _buildDocumentsTab()
+            : const SizedBox.shrink(),
       ],
     );
   }
@@ -864,24 +1017,69 @@ class _FleetManagementScreenState extends ConsumerState<FleetManagementScreen>
   }
 
   Widget _buildOverviewTopRowKPIs() {
-    final active = _vehicles.where((v) => v['live_status'] == 'on_route').length;
-    final maintenance = _vehicles.where((v) => v['live_status'] == 'idle').length;
-    final inactive = _vehicles.where((v) => v['live_status'] == 'offline').length;
+    final total = _vehicles.length;
+    final active = _vehicles
+        .where((v) =>
+            v['live_status'] == 'on_route' ||
+            v['live_status'] == 'at_school' ||
+            v['live_status'] == 'returning' ||
+            (v['status']?.toString().toLowerCase() == 'active'))
+        .length;
+    final maintenance = _vehicles
+        .where((v) =>
+            v['status']?.toString().toLowerCase() == 'in maintenance' ||
+            v['status']?.toString().toLowerCase() == 'maintenance')
+        .length;
+    final inactive = _vehicles
+        .where((v) =>
+            v['live_status'] == 'offline' ||
+            v['status']?.toString().toLowerCase() == 'inactive')
+        .length;
 
-    return Row(
-      children: [
-        Expanded(child: _buildOverviewKpiCard('Total Vehicles', '${_vehicles.length}', Colors.indigo, Icons.directions_bus, 'All Vehicles')),
-        const SizedBox(width: 12),
-        Expanded(child: _buildOverviewKpiCard('Active Vehicles', '$active', Colors.green, Icons.check_circle_outline, _pct(active, _vehicles.length))),
-        const SizedBox(width: 12),
-        Expanded(child: _buildOverviewKpiCard('Under Maintenance', '$maintenance', Colors.orange, Icons.build_outlined, _pct(maintenance, _vehicles.length))),
-        const SizedBox(width: 12),
-        Expanded(child: _buildOverviewKpiCard('Out of Service', '$inactive', Colors.red, Icons.bus_alert_outlined, _pct(inactive, _vehicles.length))),
-      ],
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final cards = [
+          _buildOverviewKpiCard('Total Vehicles', '$total', Colors.indigo,
+              Icons.directions_bus, 'All Vehicles',
+              onViewAll: () => _tabController.animateTo(1)),
+          _buildOverviewKpiCard('Active Vehicles', '$active', Colors.green,
+              Icons.check_circle_outline, _pct(active, total),
+              onViewAll: () => _tabController.animateTo(1)),
+          _buildOverviewKpiCard('Under Maintenance', '$maintenance',
+              Colors.orange, Icons.build_outlined, _pct(maintenance, total),
+              onViewAll: () => _tabController.animateTo(1)),
+          _buildOverviewKpiCard('Out of Service', '$inactive', Colors.red,
+              Icons.bus_alert_outlined, _pct(inactive, total),
+              onViewAll: () => _tabController.animateTo(1)),
+        ];
+        if (constraints.maxWidth < 760) {
+          return Wrap(
+            spacing: 12,
+            runSpacing: 12,
+            children: cards
+                .map((c) =>
+                    SizedBox(width: (constraints.maxWidth - 12) / 2, child: c))
+                .toList(),
+          );
+        }
+        return Row(
+          children: [
+            Expanded(child: cards[0]),
+            const SizedBox(width: 12),
+            Expanded(child: cards[1]),
+            const SizedBox(width: 12),
+            Expanded(child: cards[2]),
+            const SizedBox(width: 12),
+            Expanded(child: cards[3]),
+          ],
+        );
+      },
     );
   }
 
-  Widget _buildOverviewKpiCard(String label, String value, Color color, IconData icon, String sub) {
+  Widget _buildOverviewKpiCard(
+      String label, String value, Color color, IconData icon, String sub,
+      {VoidCallback? onViewAll}) {
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
@@ -903,14 +1101,22 @@ class _FleetManagementScreenState extends ConsumerState<FleetManagementScreen>
                 child: Icon(icon, color: color, size: 20),
               ),
               const Spacer(),
-              Text(
-                'View all',
-                style: GoogleFonts.inter(fontSize: 10, color: _blue, fontWeight: FontWeight.w600),
+              InkWell(
+                onTap: onViewAll,
+                child: Text(
+                  'View all',
+                  style: GoogleFonts.inter(
+                      fontSize: 10, color: _blue, fontWeight: FontWeight.w600),
+                ),
               ),
             ],
           ),
           const SizedBox(height: 12),
-          Text(value, style: GoogleFonts.inter(fontSize: 22, fontWeight: FontWeight.bold, color: _textPrimary)),
+          Text(value,
+              style: GoogleFonts.inter(
+                  fontSize: 22,
+                  fontWeight: FontWeight.bold,
+                  color: _textPrimary)),
           const SizedBox(height: 2),
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -927,7 +1133,8 @@ class _FleetManagementScreenState extends ConsumerState<FleetManagementScreen>
               Expanded(
                 child: Text(
                   sub,
-                  style: GoogleFonts.inter(fontSize: 10, color: color, fontWeight: FontWeight.w600),
+                  style: GoogleFonts.inter(
+                      fontSize: 10, color: color, fontWeight: FontWeight.w600),
                   overflow: TextOverflow.ellipsis,
                   maxLines: 1,
                   textAlign: TextAlign.end,
@@ -941,14 +1148,36 @@ class _FleetManagementScreenState extends ConsumerState<FleetManagementScreen>
   }
 
   Widget _buildFleetUtilizationCard() {
+    final total = _vehicles.length;
+    final inUse = _vehicles
+        .where((v) => ['on_route', 'at_school', 'returning', 'delayed']
+            .contains(v['live_status']))
+        .length;
+    final idle = _vehicles.where((v) => v['live_status'] == 'idle').length;
+    final maint = _vehicles
+        .where((v) => v['status']?.toString().toLowerCase() == 'in maintenance')
+        .length;
+    final outOfSvc = _vehicles
+        .where((v) => v['status']?.toString().toLowerCase() == 'inactive')
+        .length;
+    final utilRatio = total > 0 ? (inUse / total).clamp(0.0, 1.0) : 0.0;
+    final utilPctStr = total > 0 ? '${(utilRatio * 100).round()}%' : '0%';
+
     return Container(
       height: 290,
       padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(color: _cardBg, borderRadius: BorderRadius.circular(10), border: Border.all(color: _border)),
+      decoration: BoxDecoration(
+          color: _cardBg,
+          borderRadius: BorderRadius.circular(10),
+          border: Border.all(color: _border)),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text('Fleet Utilization', style: GoogleFonts.inter(fontSize: 14, fontWeight: FontWeight.bold, color: _textPrimary)),
+          Text('Fleet Utilization',
+              style: GoogleFonts.inter(
+                  fontSize: 14,
+                  fontWeight: FontWeight.bold,
+                  color: _textPrimary)),
           const SizedBox(height: 24),
           Expanded(
             child: Row(
@@ -959,15 +1188,21 @@ class _FleetManagementScreenState extends ConsumerState<FleetManagementScreen>
                       alignment: Alignment.center,
                       children: [
                         SizedBox(
-                          width: 120, height: 120,
+                          width: 120,
+                          height: 120,
                           child: CircularProgressIndicator(
-                            value: 0.75,
+                            value: utilRatio,
                             strokeWidth: 16,
-                            backgroundColor: _red.withValues(alpha: 0.2),
-                            valueColor: const AlwaysStoppedAnimation<Color>(_green),
+                            backgroundColor: _border,
+                            valueColor:
+                                const AlwaysStoppedAnimation<Color>(_green),
                           ),
                         ),
-                        Text('75%', style: GoogleFonts.inter(fontSize: 20, fontWeight: FontWeight.bold)),
+                        Text(utilPctStr,
+                            style: GoogleFonts.inter(
+                                fontSize: 20,
+                                fontWeight: FontWeight.bold,
+                                color: _textPrimary)),
                       ],
                     ),
                   ),
@@ -977,13 +1212,16 @@ class _FleetManagementScreenState extends ConsumerState<FleetManagementScreen>
                   mainAxisAlignment: MainAxisAlignment.center,
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    _legendRow('In Use', '42 (75%)', _green),
+                    _legendRow(
+                        'In Use', '$inUse (${_pct(inUse, total)})', _green),
                     const SizedBox(height: 8),
-                    _legendRow('Idle', '8 (14.29%)', _orange),
+                    _legendRow('Idle', '$idle (${_pct(idle, total)})', _orange),
                     const SizedBox(height: 8),
-                    _legendRow('Maintenance', '4 (7.14%)', _accent),
+                    _legendRow('Maintenance', '$maint (${_pct(maint, total)})',
+                        _accent),
                     const SizedBox(height: 8),
-                    _legendRow('Out of Service', '2 (3.57%)', _red),
+                    _legendRow('Out of Service',
+                        '$outOfSvc (${_pct(outOfSvc, total)})', _red),
                   ],
                 ),
               ],
@@ -997,13 +1235,21 @@ class _FleetManagementScreenState extends ConsumerState<FleetManagementScreen>
   Widget _legendRow(String label, String value, Color color) {
     return Row(
       children: [
-        Container(width: 8, height: 8, decoration: BoxDecoration(color: color, shape: BoxShape.circle)),
+        Container(
+            width: 8,
+            height: 8,
+            decoration: BoxDecoration(color: color, shape: BoxShape.circle)),
         const SizedBox(width: 8),
         Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(label, style: GoogleFonts.inter(fontSize: 10, color: _textSecondary)),
-            Text(value, style: GoogleFonts.inter(fontSize: 11, fontWeight: FontWeight.bold, color: _textPrimary)),
+            Text(label,
+                style: GoogleFonts.inter(fontSize: 10, color: _textSecondary)),
+            Text(value,
+                style: GoogleFonts.inter(
+                    fontSize: 11,
+                    fontWeight: FontWeight.bold,
+                    color: _textPrimary)),
           ],
         ),
       ],
@@ -1011,30 +1257,52 @@ class _FleetManagementScreenState extends ConsumerState<FleetManagementScreen>
   }
 
   Widget _buildVehicleStatusLineChartCard() {
+    final activity = (_overviewStats['daily_activity'] as List?) ?? [];
+    final ratios = activity
+        .map((d) => double.tryParse('${d['ratio'] ?? d['count'] ?? 0}') ?? 0.0)
+        .toList();
     return Container(
       height: 290,
       padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(color: _cardBg, borderRadius: BorderRadius.circular(10), border: Border.all(color: _border)),
+      decoration: BoxDecoration(
+          color: _cardBg,
+          borderRadius: BorderRadius.circular(10),
+          border: Border.all(color: _border)),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Text('Vehicles Status', style: GoogleFonts.inter(fontSize: 14, fontWeight: FontWeight.bold, color: _textPrimary)),
+              Text('Trip Activity Trend',
+                  style: GoogleFonts.inter(
+                      fontSize: 14,
+                      fontWeight: FontWeight.bold,
+                      color: _textPrimary)),
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                decoration: BoxDecoration(border: Border.all(color: _border), borderRadius: BorderRadius.circular(6)),
-                child: Text('Last 7 Days', style: GoogleFonts.inter(fontSize: 11, color: _textSecondary)),
+                decoration: BoxDecoration(
+                    border: Border.all(color: _border),
+                    borderRadius: BorderRadius.circular(6)),
+                child: Text('Last 7 Days',
+                    style:
+                        GoogleFonts.inter(fontSize: 11, color: _textSecondary)),
               ),
             ],
           ),
           const SizedBox(height: 20),
           Expanded(
-            child: CustomPaint(
-              painter: _LineChartPainter(),
-              child: Container(),
-            ),
+            child: ratios.isEmpty
+                ? Center(
+                    child: Text('No trip activity recorded in the last 7 days.',
+                        style: GoogleFonts.inter(
+                            fontSize: 12, color: _textSecondary)),
+                  )
+                : CustomPaint(
+                    painter:
+                        _LineChartPainter(values: ratios, gridColor: _border),
+                    child: Container(),
+                  ),
           ),
         ],
       ),
@@ -1042,24 +1310,70 @@ class _FleetManagementScreenState extends ConsumerState<FleetManagementScreen>
   }
 
   Widget _buildAlertsNotificationsCard() {
+    final expiringDocs = _documents.where((d) {
+      final s = (d['status'] ?? '').toString().toLowerCase();
+      return s == 'expired' || s == 'expiring soon';
+    }).length;
+    final maintSummary = (_overviewStats['maintenance_summary'] as Map?) ?? {};
+    final dueMaint = int.tryParse('${maintSummary['pending'] ?? 0}') ?? 0;
+
+    final List<Widget> items = [];
+    for (final a in _fleetAlerts.take(3)) {
+      final sev = (a['severity'] ?? 'info').toString().toLowerCase();
+      items.add(_alertItem(
+        a['title']?.toString() ?? 'Alert',
+        a['message']?.toString() ?? '',
+        _fmtShortAgo(a['created_at']?.toString()),
+        sev == 'critical' ? _red : (sev == 'warning' ? _orange : _blue),
+        Icons.warning_amber,
+      ));
+    }
+    if (expiringDocs > 0) {
+      items.add(_alertItem(
+          '$expiringDocs document(s) expired / expiring',
+          'Check Vehicle Documents tab',
+          'Compliance',
+          _red,
+          Icons.description));
+    }
+    if (dueMaint > 0) {
+      items.add(_alertItem('$dueMaint maintenance record(s) pending',
+          'Schedule service inspection', 'Service', _blue, Icons.build));
+    }
+
     return Container(
       height: 290,
       padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(color: _cardBg, borderRadius: BorderRadius.circular(10), border: Border.all(color: _border)),
+      decoration: BoxDecoration(
+          color: _cardBg,
+          borderRadius: BorderRadius.circular(10),
+          border: Border.all(color: _border)),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text('Alerts & Notifications', style: GoogleFonts.inter(fontSize: 14, fontWeight: FontWeight.bold, color: _textPrimary)),
+          Text('Alerts & Notifications',
+              style: GoogleFonts.inter(
+                  fontSize: 14,
+                  fontWeight: FontWeight.bold,
+                  color: _textPrimary)),
           const SizedBox(height: 12),
-          _alertItem('3 vehicles insurance expired', 'Renewal required', '30 mins ago', _red, Icons.warning_amber),
-          _alertItem('2 vehicles fitness certificate expired', 'Update fitness certificate', '1 hour ago', _orange, Icons.description),
-          _alertItem('4 vehicles are due for maintenance', 'Check maintenance schedule', '2 hours ago', _blue, Icons.build),
-          _alertItem('1 GPS device offline', 'Device not reporting', '3 hours ago', _gray, Icons.wifi_off),
+          if (items.isEmpty)
+            Expanded(
+              child: Center(
+                child: Text('All vehicles and compliance docs are up to date.',
+                    style:
+                        GoogleFonts.inter(fontSize: 12, color: _textSecondary)),
+              ),
+            )
+          else
+            ...items.take(4),
           const Spacer(),
           Center(
             child: TextButton(
-              onPressed: () {},
-              child: Text('View all alerts', style: GoogleFonts.inter(fontSize: 12, color: _blue, fontWeight: FontWeight.bold)),
+              onPressed: () => context.go('/admin/alerts-notifications'),
+              child: Text('View all alerts',
+                  style: GoogleFonts.inter(
+                      fontSize: 12, color: _blue, fontWeight: FontWeight.bold)),
             ),
           ),
         ],
@@ -1067,7 +1381,18 @@ class _FleetManagementScreenState extends ConsumerState<FleetManagementScreen>
     );
   }
 
-  Widget _alertItem(String title, String sub, String time, Color color, IconData icon) {
+  String _fmtShortAgo(String? iso) {
+    if (iso == null) return '';
+    final dt = DateTime.tryParse(iso);
+    if (dt == null) return '';
+    final diff = DateTime.now().difference(dt.toLocal());
+    if (diff.inMinutes < 60) return '${max(1, diff.inMinutes)}m ago';
+    if (diff.inHours < 24) return '${diff.inHours}h ago';
+    return '${diff.inDays}d ago';
+  }
+
+  Widget _alertItem(
+      String title, String sub, String time, Color color, IconData icon) {
     return Padding(
       padding: const EdgeInsets.only(bottom: 8.0),
       child: Row(
@@ -1078,30 +1403,55 @@ class _FleetManagementScreenState extends ConsumerState<FleetManagementScreen>
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(title, style: GoogleFonts.inter(fontSize: 11, fontWeight: FontWeight.bold, color: _textPrimary), overflow: TextOverflow.ellipsis),
-                Text(sub, style: GoogleFonts.inter(fontSize: 10, color: _textSecondary)),
+                Text(title,
+                    style: GoogleFonts.inter(
+                        fontSize: 11,
+                        fontWeight: FontWeight.bold,
+                        color: _textPrimary),
+                    overflow: TextOverflow.ellipsis),
+                Text(sub,
+                    style:
+                        GoogleFonts.inter(fontSize: 10, color: _textSecondary),
+                    overflow: TextOverflow.ellipsis),
               ],
             ),
           ),
-          Text(time, style: GoogleFonts.inter(fontSize: 9, color: _textSecondary)),
+          Text(time,
+              style: GoogleFonts.inter(fontSize: 9, color: _textSecondary)),
         ],
       ),
     );
   }
 
   Widget _buildFuelSummaryCard() {
+    final fuelMap = (_overviewStats['fuel_summary'] as Map?) ?? {};
+    final totalL = double.tryParse('${fuelMap['total_liters'] ?? 0}') ?? 0.0;
+    final dieselL = double.tryParse('${fuelMap['diesel_liters'] ?? 0}') ?? 0.0;
+    final petrolL = double.tryParse('${fuelMap['petrol_liters'] ?? 0}') ?? 0.0;
+    final cngL = double.tryParse('${fuelMap['cng_liters'] ?? 0}') ?? 0.0;
+    final dieselRatio = totalL > 0 ? (dieselL / totalL).clamp(0.0, 1.0) : 0.0;
+
     return Container(
       height: 290,
       padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(color: _cardBg, borderRadius: BorderRadius.circular(10), border: Border.all(color: _border)),
+      decoration: BoxDecoration(
+          color: _cardBg,
+          borderRadius: BorderRadius.circular(10),
+          border: Border.all(color: _border)),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Text('Fuel Summary', style: GoogleFonts.inter(fontSize: 14, fontWeight: FontWeight.bold, color: _textPrimary)),
-              Text('This Month', style: GoogleFonts.inter(fontSize: 11, color: _textSecondary)),
+              Text('Fuel Summary',
+                  style: GoogleFonts.inter(
+                      fontSize: 14,
+                      fontWeight: FontWeight.bold,
+                      color: _textPrimary)),
+              Text('This Month',
+                  style:
+                      GoogleFonts.inter(fontSize: 11, color: _textSecondary)),
             ],
           ),
           const SizedBox(height: 20),
@@ -1114,19 +1464,27 @@ class _FleetManagementScreenState extends ConsumerState<FleetManagementScreen>
                       alignment: Alignment.center,
                       children: [
                         SizedBox(
-                          width: 120, height: 120,
+                          width: 120,
+                          height: 120,
                           child: CircularProgressIndicator(
-                            value: 0.81,
+                            value: dieselRatio,
                             strokeWidth: 16,
-                            backgroundColor: _blue.withValues(alpha: 0.2),
-                            valueColor: const AlwaysStoppedAnimation<Color>(_green),
+                            backgroundColor: _border,
+                            valueColor:
+                                const AlwaysStoppedAnimation<Color>(_green),
                           ),
                         ),
                         Column(
                           mainAxisAlignment: MainAxisAlignment.center,
                           children: [
-                            Text('3,240 L', style: GoogleFonts.inter(fontSize: 16, fontWeight: FontWeight.bold)),
-                            Text('Total Fuel', style: GoogleFonts.inter(fontSize: 9, color: _textSecondary)),
+                            Text('${totalL.toStringAsFixed(1)} L',
+                                style: GoogleFonts.inter(
+                                    fontSize: 16,
+                                    fontWeight: FontWeight.bold,
+                                    color: _textPrimary)),
+                            Text('Total Fuel',
+                                style: GoogleFonts.inter(
+                                    fontSize: 9, color: _textSecondary)),
                           ],
                         ),
                       ],
@@ -1138,11 +1496,13 @@ class _FleetManagementScreenState extends ConsumerState<FleetManagementScreen>
                   mainAxisAlignment: MainAxisAlignment.center,
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    _legendRow('Diesel', '2,650 L (81.79%)', _green),
+                    _legendRow(
+                        'Diesel', '${dieselL.toStringAsFixed(1)} L', _green),
                     const SizedBox(height: 8),
-                    _legendRow('Petrol', '450 L (13.89%)', _orange),
+                    _legendRow(
+                        'Petrol', '${petrolL.toStringAsFixed(1)} L', _orange),
                     const SizedBox(height: 8),
-                    _legendRow('CNG', '140 L (4.32%)', _blue),
+                    _legendRow('CNG', '${cngL.toStringAsFixed(1)} L', _blue),
                   ],
                 ),
               ],
@@ -1150,8 +1510,10 @@ class _FleetManagementScreenState extends ConsumerState<FleetManagementScreen>
           ),
           Center(
             child: TextButton(
-              onPressed: () {},
-              child: Text('View fuel report', style: GoogleFonts.inter(fontSize: 12, color: _blue, fontWeight: FontWeight.bold)),
+              onPressed: _showFuelLogsDialog,
+              child: Text('Manage Fuel Logs',
+                  style: GoogleFonts.inter(
+                      fontSize: 12, color: _blue, fontWeight: FontWeight.bold)),
             ),
           ),
         ],
@@ -1160,31 +1522,66 @@ class _FleetManagementScreenState extends ConsumerState<FleetManagementScreen>
   }
 
   Widget _buildTopVehiclesDistanceCard() {
+    final sorted = List<dynamic>.from(_vehicles)
+      ..sort((a, b) => ((int.tryParse('${b['odometer_km'] ?? 0}') ?? 0)
+          .compareTo(int.tryParse('${a['odometer_km'] ?? 0}') ?? 0)));
+    final top = sorted.take(5).toList();
+    final maxOdo = top.isNotEmpty
+        ? max(1, int.tryParse('${top.first['odometer_km'] ?? 0}') ?? 1)
+        : 1;
+
     return Container(
       height: 290,
       padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(color: _cardBg, borderRadius: BorderRadius.circular(10), border: Border.all(color: _border)),
+      decoration: BoxDecoration(
+          color: _cardBg,
+          borderRadius: BorderRadius.circular(10),
+          border: Border.all(color: _border)),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Text('Top Vehicles by Distance', style: GoogleFonts.inter(fontSize: 14, fontWeight: FontWeight.bold, color: _textPrimary)),
-              Text('This Month', style: GoogleFonts.inter(fontSize: 11, color: _textSecondary)),
+              Text('Top Vehicles by Odometer',
+                  style: GoogleFonts.inter(
+                      fontSize: 14,
+                      fontWeight: FontWeight.bold,
+                      color: _textPrimary)),
+              Text('Current Fleet',
+                  style:
+                      GoogleFonts.inter(fontSize: 11, color: _textSecondary)),
             ],
           ),
           const SizedBox(height: 12),
-          _topVehicleRow('1.', 'UP16 ET 1234', '2,350 km', 0.9),
-          _topVehicleRow('2.', 'UP16 ET 5678', '2,120 km', 0.8),
-          _topVehicleRow('3.', 'UP16 ET 9101', '1,980 km', 0.7),
-          _topVehicleRow('4.', 'UP16 ET 1122', '1,750 km', 0.6),
-          _topVehicleRow('5.', 'UP16 ET 3344', '1,420 km', 0.5),
+          if (top.isEmpty)
+            Expanded(
+              child: Center(
+                child: Text('No vehicle odometer data yet.',
+                    style:
+                        GoogleFonts.inter(fontSize: 12, color: _textSecondary)),
+              ),
+            )
+          else
+            ...List.generate(top.length, (i) {
+              final v = top[i];
+              final odo = int.tryParse('${v['odometer_km'] ?? 0}') ?? 0;
+              return _topVehicleRow(
+                '${i + 1}.',
+                v['vehicle_no']?.toString() ??
+                    v['registration_no']?.toString() ??
+                    'Bus',
+                '${NumberFormat('#,###').format(odo)} km',
+                (odo / maxOdo).clamp(0.0, 1.0),
+              );
+            }),
           const Spacer(),
           Center(
             child: TextButton(
-              onPressed: () {},
-              child: Text('View full report', style: GoogleFonts.inter(fontSize: 12, color: _blue, fontWeight: FontWeight.bold)),
+              onPressed: () => _tabController.animateTo(1),
+              child: Text('View all vehicles',
+                  style: GoogleFonts.inter(
+                      fontSize: 12, color: _blue, fontWeight: FontWeight.bold)),
             ),
           ),
         ],
@@ -1197,7 +1594,8 @@ class _FleetManagementScreenState extends ConsumerState<FleetManagementScreen>
       padding: const EdgeInsets.only(bottom: 6.0),
       child: Row(
         children: [
-          Text(index, style: GoogleFonts.inter(fontSize: 11, color: _textSecondary)),
+          Text(index,
+              style: GoogleFonts.inter(fontSize: 11, color: _textSecondary)),
           const SizedBox(width: 4),
           Expanded(
             child: Column(
@@ -1206,8 +1604,16 @@ class _FleetManagementScreenState extends ConsumerState<FleetManagementScreen>
                 Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
-                    Text(reg, style: GoogleFonts.inter(fontSize: 11, fontWeight: FontWeight.bold, color: _textPrimary)),
-                    Text(val, style: GoogleFonts.inter(fontSize: 10, fontWeight: FontWeight.bold, color: _textPrimary)),
+                    Text(reg,
+                        style: GoogleFonts.inter(
+                            fontSize: 11,
+                            fontWeight: FontWeight.bold,
+                            color: _textPrimary)),
+                    Text(val,
+                        style: GoogleFonts.inter(
+                            fontSize: 10,
+                            fontWeight: FontWeight.bold,
+                            color: _textPrimary)),
                   ],
                 ),
                 const SizedBox(height: 4),
@@ -1229,35 +1635,62 @@ class _FleetManagementScreenState extends ConsumerState<FleetManagementScreen>
   }
 
   Widget _buildMaintenanceOverviewCard() {
+    final ms = (_overviewStats['maintenance_summary'] as Map?) ?? {};
+    final total = int.tryParse('${ms['total'] ?? 0}') ?? 0;
+    final completed = int.tryParse('${ms['completed'] ?? 0}') ?? 0;
+    final inProg = int.tryParse('${ms['in_progress'] ?? 0}') ?? 0;
+    final pending = int.tryParse('${ms['pending'] ?? 0}') ?? 0;
+
     return Container(
       height: 180,
       padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(color: _cardBg, borderRadius: BorderRadius.circular(10), border: Border.all(color: _border)),
+      decoration: BoxDecoration(
+          color: _cardBg,
+          borderRadius: BorderRadius.circular(10),
+          border: Border.all(color: _border)),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Text('Maintenance Overview', style: GoogleFonts.inter(fontSize: 14, fontWeight: FontWeight.bold, color: _textPrimary)),
-              Text('This Month', style: GoogleFonts.inter(fontSize: 11, color: _textSecondary)),
+              Text('Maintenance Overview',
+                  style: GoogleFonts.inter(
+                      fontSize: 14,
+                      fontWeight: FontWeight.bold,
+                      color: _textPrimary)),
+              Text('All Records',
+                  style:
+                      GoogleFonts.inter(fontSize: 11, color: _textSecondary)),
             ],
           ),
           const SizedBox(height: 20),
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceAround,
             children: [
-              Expanded(child: _maintenanceStatItem('Total Maintenance', '12', _blue)),
-              Expanded(child: _maintenanceStatItem('Completed', '8 (66.67%)', _green)),
-              Expanded(child: _maintenanceStatItem('In Progress', '2 (16.67%)', _orange)),
-              Expanded(child: _maintenanceStatItem('Pending', '2 (16.67%)', _red)),
+              Expanded(child: _maintenanceStatItem('Total', '$total', _blue)),
+              Expanded(
+                  child:
+                      _maintenanceStatItem('Completed', '$completed', _green)),
+              Expanded(
+                  child:
+                      _maintenanceStatItem('In Progress', '$inProg', _orange)),
+              Expanded(
+                  child: _maintenanceStatItem('Pending', '$pending', _red)),
             ],
           ),
           const Spacer(),
           Center(
             child: TextButton(
-              onPressed: () {},
-              child: Text('View maintenance', style: GoogleFonts.inter(fontSize: 12, color: _blue, fontWeight: FontWeight.bold)),
+              onPressed: () {
+                _tabController.animateTo(1);
+                if (_selectedVehicle != null) {
+                  setState(() => _selectedDetailTab = 3);
+                }
+              },
+              child: Text('View maintenance',
+                  style: GoogleFonts.inter(
+                      fontSize: 12, color: _blue, fontWeight: FontWeight.bold)),
             ),
           ),
         ],
@@ -1271,47 +1704,81 @@ class _FleetManagementScreenState extends ConsumerState<FleetManagementScreen>
       children: [
         FittedBox(
           fit: BoxFit.scaleDown,
-          child: Text(value, style: GoogleFonts.inter(fontSize: 16, fontWeight: FontWeight.bold, color: color)),
+          child: Text(value,
+              style: GoogleFonts.inter(
+                  fontSize: 16, fontWeight: FontWeight.bold, color: color)),
         ),
         const SizedBox(height: 4),
         FittedBox(
           fit: BoxFit.scaleDown,
-          child: Text(label, style: GoogleFonts.inter(fontSize: 9, color: _textSecondary)),
+          child: Text(label,
+              style: GoogleFonts.inter(fontSize: 9, color: _textSecondary)),
         ),
       ],
     );
   }
 
   Widget _buildCostOverviewCard() {
+    final cs = (_overviewStats['cost_summary'] as Map?) ?? {};
+    final fuelCost = double.tryParse('${cs['fuel_cost'] ?? 0}') ?? 0.0;
+    final maintCost = double.tryParse('${cs['maintenance_cost'] ?? 0}') ?? 0.0;
+    final totalCost = fuelCost + maintCost;
+
     return Container(
       height: 180,
       padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(color: _cardBg, borderRadius: BorderRadius.circular(10), border: Border.all(color: _border)),
+      decoration: BoxDecoration(
+          color: _cardBg,
+          borderRadius: BorderRadius.circular(10),
+          border: Border.all(color: _border)),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Text('Cost Overview', style: GoogleFonts.inter(fontSize: 14, fontWeight: FontWeight.bold, color: _textPrimary)),
-              Text('This Month', style: GoogleFonts.inter(fontSize: 11, color: _textSecondary)),
+              Text('Cost Overview',
+                  style: GoogleFonts.inter(
+                      fontSize: 14,
+                      fontWeight: FontWeight.bold,
+                      color: _textPrimary)),
+              Text('This Month',
+                  style:
+                      GoogleFonts.inter(fontSize: 11, color: _textSecondary)),
             ],
           ),
           const SizedBox(height: 16),
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              _costOverviewItem('Total Cost', '₹ 2,48,560', _accent, '100%'),
-              _costOverviewItem('Fuel Cost', '₹ 1,62,450', _green, '65.29%'),
-              _costOverviewItem('Maintenance Cost', '₹ 54,120', _blue, '21.76%'),
-              _costOverviewItem('Other Cost', '₹ 32,000', _orange, '12.95%'),
+              _costOverviewItem(
+                  'Total Cost',
+                  '₹ ${NumberFormat('#,##0').format(totalCost)}',
+                  _accent,
+                  '100%'),
+              _costOverviewItem(
+                  'Fuel Cost',
+                  '₹ ${NumberFormat('#,##0').format(fuelCost)}',
+                  _green,
+                  totalCost > 0
+                      ? '${(fuelCost / totalCost * 100).round()}%'
+                      : '0%'),
+              _costOverviewItem(
+                  'Service Cost',
+                  '₹ ${NumberFormat('#,##0').format(maintCost)}',
+                  _blue,
+                  totalCost > 0
+                      ? '${(maintCost / totalCost * 100).round()}%'
+                      : '0%'),
             ],
           ),
           const Spacer(),
           Center(
             child: TextButton(
-              onPressed: () {},
-              child: Text('View detailed report', style: GoogleFonts.inter(fontSize: 12, color: _blue, fontWeight: FontWeight.bold)),
+              onPressed: _showFuelLogsDialog,
+              child: Text('View fuel & cost logs',
+                  style: GoogleFonts.inter(
+                      fontSize: 12, color: _blue, fontWeight: FontWeight.bold)),
             ),
           ),
         ],
@@ -1323,11 +1790,18 @@ class _FleetManagementScreenState extends ConsumerState<FleetManagementScreen>
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(label, style: GoogleFonts.inter(fontSize: 9, color: _textSecondary)),
+        Text(label,
+            style: GoogleFonts.inter(fontSize: 9, color: _textSecondary)),
         const SizedBox(height: 2),
-        Text(val, style: GoogleFonts.inter(fontSize: 12, fontWeight: FontWeight.bold, color: _textPrimary)),
+        Text(val,
+            style: GoogleFonts.inter(
+                fontSize: 12,
+                fontWeight: FontWeight.bold,
+                color: _textPrimary)),
         const SizedBox(height: 2),
-        Text(pct, style: GoogleFonts.inter(fontSize: 9, color: color, fontWeight: FontWeight.bold)),
+        Text(pct,
+            style: GoogleFonts.inter(
+                fontSize: 9, color: color, fontWeight: FontWeight.bold)),
       ],
     );
   }
@@ -1336,11 +1810,18 @@ class _FleetManagementScreenState extends ConsumerState<FleetManagementScreen>
     return Container(
       height: 180,
       padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(color: _cardBg, borderRadius: BorderRadius.circular(10), border: Border.all(color: _border)),
+      decoration: BoxDecoration(
+          color: _cardBg,
+          borderRadius: BorderRadius.circular(10),
+          border: Border.all(color: _border)),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text('Quick Actions', style: GoogleFonts.inter(fontSize: 14, fontWeight: FontWeight.bold, color: _textPrimary)),
+          Text('Quick Actions',
+              style: GoogleFonts.inter(
+                  fontSize: 14,
+                  fontWeight: FontWeight.bold,
+                  color: _textPrimary)),
           const SizedBox(height: 12),
           Expanded(
             child: Scrollbar(
@@ -1354,12 +1835,36 @@ class _FleetManagementScreenState extends ConsumerState<FleetManagementScreen>
                   childAspectRatio: 2.2,
                   physics: const NeverScrollableScrollPhysics(),
                   children: [
-                    _quickActionMiniItem('Add Vehicle', Icons.add_circle_outline, _accent, () => _showAddVehicleDialog()),
-                    _quickActionMiniItem('Add Category', Icons.category_outlined, _blue, () => _showAddCategoryDialog()),
-                    _quickActionMiniItem('Add Document', Icons.note_add_outlined, Colors.teal, () => _showAddDocumentDialog()),
-                    _quickActionMiniItem('Add Service', Icons.build_outlined, _orange, () => _showAddServiceRecordDialog(_selectedVehicle)),
-                    _quickActionMiniItem('Import Vehicles', Icons.file_upload_outlined, Colors.indigo, () {}),
-                    _quickActionMiniItem('View Reports', Icons.analytics_outlined, _accent, () {}),
+                    _quickActionMiniItem(
+                        'Add Vehicle',
+                        Icons.add_circle_outline,
+                        _accent,
+                        () => _showAddVehicleDialog()),
+                    _quickActionMiniItem(
+                        'Add Category',
+                        Icons.category_outlined,
+                        _blue,
+                        () => _showAddCategoryDialog()),
+                    _quickActionMiniItem(
+                        'Add Document',
+                        Icons.note_add_outlined,
+                        Colors.teal,
+                        () => _showAddDocumentDialog()),
+                    _quickActionMiniItem(
+                        'Add Service',
+                        Icons.build_outlined,
+                        _orange,
+                        () => _showAddServiceRecordDialog(_selectedVehicle)),
+                    _quickActionMiniItem(
+                        'Log Fuel',
+                        Icons.local_gas_station_outlined,
+                        Colors.indigo,
+                        _showFuelLogsDialog),
+                    _quickActionMiniItem(
+                        'View Reports',
+                        Icons.analytics_outlined,
+                        _accent,
+                        () => context.go('/admin/route-management?tab=3')),
                   ],
                 ),
               ),
@@ -1370,14 +1875,16 @@ class _FleetManagementScreenState extends ConsumerState<FleetManagementScreen>
     );
   }
 
-  Widget _quickActionMiniItem(String label, IconData icon, Color color, VoidCallback onTap) {
+  Widget _quickActionMiniItem(
+      String label, IconData icon, Color color, VoidCallback onTap) {
     return OutlinedButton.icon(
       onPressed: onTap,
       icon: Icon(icon, size: 13, color: color),
       label: Flexible(
         child: Text(
           label,
-          style: GoogleFonts.inter(fontSize: 10, color: _textPrimary, fontWeight: FontWeight.w600),
+          style: GoogleFonts.inter(
+              fontSize: 10, color: _textPrimary, fontWeight: FontWeight.w600),
           overflow: TextOverflow.ellipsis,
           maxLines: 1,
         ),
@@ -1392,6 +1899,21 @@ class _FleetManagementScreenState extends ConsumerState<FleetManagementScreen>
 
   // ═══════════════════ 2. VEHICLES TAB ═══════════════════
   Widget _buildVehiclesTab(bool isDesktop) {
+    if (!isDesktop) {
+      return Column(
+        children: [
+          _buildVehiclesTopKPIRow(),
+          const SizedBox(height: 20),
+          _buildVehiclesFilterBar(),
+          const SizedBox(height: 20),
+          _buildVehiclesTable(),
+          if (_selectedVehicle != null) ...[
+            const SizedBox(height: 20),
+            _buildDetailsPane(),
+          ],
+        ],
+      );
+    }
     return Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -1407,7 +1929,7 @@ class _FleetManagementScreenState extends ConsumerState<FleetManagementScreen>
             ],
           ),
         ),
-        if (isDesktop && _selectedVehicle != null) ...[
+        if (_selectedVehicle != null) ...[
           const SizedBox(width: 20),
           Expanded(
             flex: 2,
@@ -1420,10 +1942,18 @@ class _FleetManagementScreenState extends ConsumerState<FleetManagementScreen>
 
   Widget _buildVehiclesTopKPIRow() {
     final totalVehicles = _vehicles.length;
-    final active = _vehicles.where((v) => _vehicleMatchesStatus(v, 'On Route') || _vehicleMatchesStatus(v, 'Arrived')).length;
-    final maintenance = _vehicles.where((v) => _vehicleMatchesStatus(v, 'In Maintenance')).length;
-    final inactive = _vehicles.where((v) => _vehicleMatchesStatus(v, 'Offline')).length;
-    final totalSeats = _vehicles.fold<int>(0, (sum, v) => sum + (v['total_capacity'] as int? ?? 52));
+    final active = _vehicles
+        .where((v) =>
+            _vehicleMatchesStatus(v, 'On Route') ||
+            _vehicleMatchesStatus(v, 'Arrived'))
+        .length;
+    final maintenance = _vehicles
+        .where((v) => _vehicleMatchesStatus(v, 'In Maintenance'))
+        .length;
+    final inactive =
+        _vehicles.where((v) => _vehicleMatchesStatus(v, 'Offline')).length;
+    final totalSeats = _vehicles.fold<int>(
+        0, (sum, v) => sum + (v['total_capacity'] as int? ?? 52));
 
     return LayoutBuilder(
       builder: (context, constraints) {
@@ -1441,25 +1971,69 @@ class _FleetManagementScreenState extends ConsumerState<FleetManagementScreen>
         }
 
         final double totalSpacing = (cols - 1) * spacing;
-        final double cardWidth = ((width - totalSpacing) / cols).floorToDouble();
+        final double cardWidth =
+            ((width - totalSpacing) / cols).floorToDouble();
 
         return Wrap(
           spacing: spacing,
           runSpacing: spacing,
           children: [
-            SizedBox(width: cardWidth, child: _buildKpiCardMini('Total Vehicles', '$totalVehicles', Icons.directions_bus_rounded, const Color(0xFF4F46E5), '100% Fleet')),
-            SizedBox(width: cardWidth, child: _buildKpiCardMini('Active Vehicles', '$active', Icons.directions_bus_filled_rounded, const Color(0xFF10B981), _pct(active, totalVehicles))),
-            SizedBox(width: cardWidth, child: _buildKpiCardMini('In Maintenance', maintenance.toString().padLeft(2, '0'), Icons.build_circle_rounded, const Color(0xFFF59E0B), _pct(maintenance, totalVehicles))),
-            SizedBox(width: cardWidth, child: _buildKpiCardMini('Inactive Vehicles', inactive.toString().padLeft(2, '0'), Icons.bus_alert_rounded, const Color(0xFF64748B), _pct(inactive, totalVehicles))),
-            SizedBox(width: cardWidth, child: _buildKpiCardMini('Avg Utilization', '78.45%', Icons.speed_rounded, const Color(0xFF10B981), 'This Month')),
-            SizedBox(width: cardWidth, child: _buildKpiCardMini('Total Capacity', NumberFormat('#,###').format(totalSeats), Icons.airline_seat_recline_normal_rounded, const Color(0xFF8B5CF6), 'Seats Total')),
+            SizedBox(
+                width: cardWidth,
+                child: _buildKpiCardMini(
+                    'Total Vehicles',
+                    '$totalVehicles',
+                    Icons.directions_bus_rounded,
+                    const Color(0xFF4F46E5),
+                    '100% Fleet')),
+            SizedBox(
+                width: cardWidth,
+                child: _buildKpiCardMini(
+                    'Active Vehicles',
+                    '$active',
+                    Icons.directions_bus_filled_rounded,
+                    const Color(0xFF10B981),
+                    _pct(active, totalVehicles))),
+            SizedBox(
+                width: cardWidth,
+                child: _buildKpiCardMini(
+                    'In Maintenance',
+                    maintenance.toString().padLeft(2, '0'),
+                    Icons.build_circle_rounded,
+                    const Color(0xFFF59E0B),
+                    _pct(maintenance, totalVehicles))),
+            SizedBox(
+                width: cardWidth,
+                child: _buildKpiCardMini(
+                    'Inactive Vehicles',
+                    inactive.toString().padLeft(2, '0'),
+                    Icons.bus_alert_rounded,
+                    const Color(0xFF64748B),
+                    _pct(inactive, totalVehicles))),
+            SizedBox(
+                width: cardWidth,
+                child: _buildKpiCardMini(
+                    'Avg Utilization',
+                    '78.45%',
+                    Icons.speed_rounded,
+                    const Color(0xFF10B981),
+                    'This Month')),
+            SizedBox(
+                width: cardWidth,
+                child: _buildKpiCardMini(
+                    'Total Capacity',
+                    NumberFormat('#,###').format(totalSeats),
+                    Icons.airline_seat_recline_normal_rounded,
+                    const Color(0xFF8B5CF6),
+                    'Seats Total')),
           ],
         );
       },
     );
   }
 
-  Widget _buildKpiCardMini(String title, String value, IconData icon, Color color, String badgeText) {
+  Widget _buildKpiCardMini(String title, String value, IconData icon,
+      Color color, String badgeText) {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
       decoration: BoxDecoration(
@@ -1492,7 +2066,8 @@ class _FleetManagementScreenState extends ConsumerState<FleetManagementScreen>
               ),
               Flexible(
                 child: Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                   decoration: BoxDecoration(
                     color: color.withValues(alpha: 0.08),
                     borderRadius: BorderRadius.circular(12),
@@ -1564,8 +2139,10 @@ class _FleetManagementScreenState extends ConsumerState<FleetManagementScreen>
               style: GoogleFonts.inter(fontSize: 13, color: _textPrimary),
               decoration: InputDecoration(
                 hintText: 'Search bus number, registration no., driver...',
-                hintStyle: GoogleFonts.inter(fontSize: 12, color: _textSecondary),
-                prefixIcon: Icon(Icons.search_rounded, size: 18, color: _textSecondary),
+                hintStyle:
+                    GoogleFonts.inter(fontSize: 12, color: _textSecondary),
+                prefixIcon:
+                    Icon(Icons.search_rounded, size: 18, color: _textSecondary),
                 filled: true,
                 fillColor: _inputBg,
                 border: OutlineInputBorder(
@@ -1578,9 +2155,11 @@ class _FleetManagementScreenState extends ConsumerState<FleetManagementScreen>
                 ),
                 focusedBorder: OutlineInputBorder(
                   borderRadius: BorderRadius.circular(8),
-                  borderSide: const BorderSide(color: Color(0xFF4F46E5), width: 1.5),
+                  borderSide:
+                      const BorderSide(color: Color(0xFF4F46E5), width: 1.5),
                 ),
-                contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                contentPadding:
+                    const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
               ),
             ),
           );
@@ -1592,13 +2171,23 @@ class _FleetManagementScreenState extends ConsumerState<FleetManagementScreen>
           );
 
           final dropdowns = [
-            _buildDropdown('All Status', _statusFilter, ['All', 'On Route', 'Arrived', 'Returning', 'Delayed', 'Offline', 'In Maintenance'], (val) {
+            _buildDropdown('All Status', _statusFilter, [
+              'All',
+              'On Route',
+              'Arrived',
+              'Returning',
+              'Delayed',
+              'Offline',
+              'In Maintenance'
+            ], (val) {
               setState(() => _statusFilter = val ?? 'All');
             }, width: 140),
-            _buildDropdown('All Categories', _categoryFilter, ['All', ..._dynamicCategoryOptions], (val) {
+            _buildDropdown('All Categories', _categoryFilter,
+                ['All', ..._dynamicCategoryOptions], (val) {
               setState(() => _categoryFilter = val ?? 'All');
             }, width: 150),
-            _buildDropdown('All Fuel Types', _fuelFilter, ['All', 'Diesel', 'Petrol', 'CNG', 'Electric'], (val) {
+            _buildDropdown('All Fuel Types', _fuelFilter,
+                ['All', 'Diesel', 'Petrol', 'CNG', 'Electric'], (val) {
               setState(() => _fuelFilter = val ?? 'All');
             }, width: 140),
             SizedBox(
@@ -1616,13 +2205,20 @@ class _FleetManagementScreenState extends ConsumerState<FleetManagementScreen>
                 icon: const Icon(Icons.filter_list_rounded, size: 15),
                 label: const Text('Reset'),
                 style: ElevatedButton.styleFrom(
-                  backgroundColor: _isDark ? const Color(0xFF312E81) : const Color(0xFFEEF2FF),
-                  foregroundColor: _isDark ? const Color(0xFF818CF8) : const Color(0xFF4F46E5),
+                  backgroundColor: _isDark
+                      ? const Color(0xFF312E81)
+                      : const Color(0xFFEEF2FF),
+                  foregroundColor: _isDark
+                      ? const Color(0xFF818CF8)
+                      : const Color(0xFF4F46E5),
                   elevation: 0,
                   shadowColor: Colors.transparent,
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-                  textStyle: GoogleFonts.inter(fontSize: 12, fontWeight: FontWeight.w600),
+                  shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(8)),
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                  textStyle: GoogleFonts.inter(
+                      fontSize: 12, fontWeight: FontWeight.w600),
                 ),
               ),
             ),
@@ -1634,7 +2230,10 @@ class _FleetManagementScreenState extends ConsumerState<FleetManagementScreen>
               children: [
                 Expanded(child: searchWidget),
                 const SizedBox(width: 10),
-                ...dropdowns.expand((w) => [w, const SizedBox(width: 10)]).toList()..removeLast(),
+                ...dropdowns
+                    .expand((w) => [w, const SizedBox(width: 10)])
+                    .toList()
+                  ..removeLast(),
               ],
             );
           } else {
@@ -1659,7 +2258,9 @@ class _FleetManagementScreenState extends ConsumerState<FleetManagementScreen>
   Widget _buildVehiclesTable() {
     final list = _filteredVehicles;
     final total = list.length;
-    final start = (_currentPage - 1) * _pageSize;
+    final maxPage = max(1, (total / _pageSize).ceil());
+    final safePage = _currentPage.clamp(1, maxPage);
+    final start = (safePage - 1) * _pageSize;
     final paginated = list.skip(start).take(_pageSize).toList();
 
     return Container(
@@ -1687,108 +2288,129 @@ class _FleetManagementScreenState extends ConsumerState<FleetManagementScreen>
                 headingRowHeight: 46,
                 dataRowMinHeight: 56,
                 dataRowMaxHeight: 64,
-                headingRowColor: WidgetStateProperty.all(_isDark ? const Color(0xFF0F172A) : const Color(0xFFF8FAFC)),
+                headingRowColor: WidgetStateProperty.all(_isDark
+                    ? const Color(0xFF0F172A)
+                    : const Color(0xFFF8FAFC)),
                 showCheckboxColumn: false,
-              columns: const [
-                DataColumn(label: Text('Bus Number')),
-                DataColumn(label: Text('Registration No.')),
-                DataColumn(label: Text('Category')),
-                DataColumn(label: Text('Status')),
-                DataColumn(label: Text('Fuel')),
-                DataColumn(label: Text('Capacity')),
-                DataColumn(label: Text('Live Status')),
-                DataColumn(label: Text('Last Updated')),
-                DataColumn(label: Text('Actions')),
-              ],
-              rows: paginated.map((v) {
-                final isSel = _selectedVehicle?['id'] == v['id'];
-                return DataRow(
-                  selected: isSel,
-                  onSelectChanged: (_) {
-                    setState(() {
-                      _selectedVehicle = v;
-                    });
-                    _fetchVehicleDetailData(v);
-                  },
-                  cells: [
-                    DataCell(Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Container(
-                          width: 24,
-                          height: 24,
-                          decoration: BoxDecoration(color: _bg, borderRadius: BorderRadius.circular(4)),
-                          child: const Icon(Icons.directions_bus_filled_outlined, size: 14, color: _accent),
-                        ),
-                        const SizedBox(width: 8),
-                        Flexible(
-                          child: Text(
-                            v['bus_number'] ?? '—',
-                            style: GoogleFonts.inter(fontWeight: FontWeight.w600),
-                            overflow: TextOverflow.ellipsis,
+                columns: const [
+                  DataColumn(label: Text('Bus Number')),
+                  DataColumn(label: Text('Registration No.')),
+                  DataColumn(label: Text('Category')),
+                  DataColumn(label: Text('Status')),
+                  DataColumn(label: Text('Fuel')),
+                  DataColumn(label: Text('Capacity')),
+                  DataColumn(label: Text('Live Status')),
+                  DataColumn(label: Text('Last Updated')),
+                  DataColumn(label: Text('Actions')),
+                ],
+                rows: paginated.map((v) {
+                  final isSel = _selectedVehicle?['id'] == v['id'];
+                  return DataRow(
+                    selected: isSel,
+                    onSelectChanged: (_) {
+                      setState(() {
+                        _selectedVehicle = v;
+                      });
+                      _fetchVehicleDetailData(v);
+                    },
+                    cells: [
+                      DataCell(Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Container(
+                            width: 24,
+                            height: 24,
+                            decoration: BoxDecoration(
+                                color: _bg,
+                                borderRadius: BorderRadius.circular(4)),
+                            child: const Icon(
+                                Icons.directions_bus_filled_outlined,
+                                size: 14,
+                                color: _accent),
                           ),
-                        ),
-                      ],
-                    )),
-                    DataCell(Text(v['registration_no'] ?? '—')),
-                    DataCell(Column(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(v['vehicle_type'] ?? 'Bus', style: GoogleFonts.inter(fontWeight: FontWeight.w500)),
-                        Text('${v['total_capacity'] ?? 52} Seats', style: GoogleFonts.inter(fontSize: 10, color: _textSecondary)),
-                      ],
-                    )),
-                    DataCell(_buildStatusBadge(v['live_status'] ?? 'offline')),
-                    DataCell(_buildFuelIndicator(v['fuel_level_pct'])),
-                    DataCell(Text('${v['total_capacity'] ?? 52}')),
-                    DataCell(_buildSpeedBadge(v['speed_kmh'])),
-                    DataCell(Text(_formatRelativeTime(v['updated_at']))),
-                    DataCell(Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        IconButton(icon: const Icon(Icons.pin_drop_outlined, size: 16), onPressed: () {}),
-                        IconButton(icon: const Icon(Icons.edit_outlined, size: 16), onPressed: () => _showEditVehicleDialog(v)),
-                        PopupMenuButton<String>(
-                          icon: const Icon(Icons.more_vert, size: 16),
-                          tooltip: 'More actions',
-                          onSelected: (val) {
-                            if (val == 'edit') {
-                              _showEditVehicleDialog(v);
-                            } else if (val == 'delete') {
-                              _deleteVehicleDialog(v);
-                            }
-                          },
-                          itemBuilder: (ctx) => [
-                            PopupMenuItem(
-                              value: 'edit',
-                              child: Row(
-                                children: [
-                                  Icon(Icons.edit_outlined, size: 16, color: _textPrimary),
-                                  const SizedBox(width: 8),
-                                  const Text('Edit Vehicle'),
-                                ],
-                              ),
+                          const SizedBox(width: 8),
+                          Flexible(
+                            child: Text(
+                              v['bus_number'] ?? '—',
+                              style: GoogleFonts.inter(
+                                  fontWeight: FontWeight.w600),
+                              overflow: TextOverflow.ellipsis,
                             ),
-                            const PopupMenuItem(
-                              value: 'delete',
-                              child: Row(
-                                children: [
-                                  Icon(Icons.delete_outline, size: 16, color: _red),
-                                  SizedBox(width: 8),
-                                  Text('Delete Vehicle', style: TextStyle(color: _red)),
-                                ],
+                          ),
+                        ],
+                      )),
+                      DataCell(Text(v['registration_no'] ?? '—')),
+                      DataCell(Column(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(v['vehicle_type'] ?? 'Bus',
+                              style: GoogleFonts.inter(
+                                  fontWeight: FontWeight.w500)),
+                          Text('${v['total_capacity'] ?? 52} Seats',
+                              style: GoogleFonts.inter(
+                                  fontSize: 10, color: _textSecondary)),
+                        ],
+                      )),
+                      DataCell(
+                          _buildStatusBadge(v['live_status'] ?? 'offline')),
+                      DataCell(_buildFuelIndicator(v['fuel_level_pct'])),
+                      DataCell(Text('${v['total_capacity'] ?? 52}')),
+                      DataCell(_buildSpeedBadge(v['speed_kmh'])),
+                      DataCell(Text(_formatRelativeTime(v['updated_at']))),
+                      DataCell(Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          IconButton(
+                              icon:
+                                  const Icon(Icons.pin_drop_outlined, size: 16),
+                              onPressed: () {}),
+                          IconButton(
+                              icon: const Icon(Icons.edit_outlined, size: 16),
+                              onPressed: () => _showEditVehicleDialog(v)),
+                          PopupMenuButton<String>(
+                            icon: const Icon(Icons.more_vert, size: 16),
+                            tooltip: 'More actions',
+                            onSelected: (val) {
+                              if (val == 'edit') {
+                                _showEditVehicleDialog(v);
+                              } else if (val == 'delete') {
+                                _deleteVehicleDialog(v);
+                              }
+                            },
+                            itemBuilder: (ctx) => [
+                              PopupMenuItem(
+                                value: 'edit',
+                                child: Row(
+                                  children: [
+                                    Icon(Icons.edit_outlined,
+                                        size: 16, color: _textPrimary),
+                                    const SizedBox(width: 8),
+                                    const Text('Edit Vehicle'),
+                                  ],
+                                ),
                               ),
-                            ),
-                          ],
-                        ),
-                      ],
-                    )),
-                  ],
-                );
-              }).toList(),
+                              const PopupMenuItem(
+                                value: 'delete',
+                                child: Row(
+                                  children: [
+                                    Icon(Icons.delete_outline,
+                                        size: 16, color: _red),
+                                    SizedBox(width: 8),
+                                    Text('Delete Vehicle',
+                                        style: TextStyle(color: _red)),
+                                  ],
+                                ),
+                              ),
+                            ],
+                          ),
+                        ],
+                      )),
+                    ],
+                  );
+                }).toList(),
+              ),
             ),
-          ),
           ),
           const Divider(height: 1),
           _buildPaginationBar(total),
@@ -1798,7 +2420,8 @@ class _FleetManagementScreenState extends ConsumerState<FleetManagementScreen>
   }
 
   Widget _buildFuelIndicator(int? fuelPct) {
-    if (fuelPct == null) return Text('—', style: TextStyle(color: _textSecondary));
+    if (fuelPct == null)
+      return Text('—', style: TextStyle(color: _textSecondary));
     Color c = _green;
     if (fuelPct < 20) {
       c = _red;
@@ -1812,7 +2435,11 @@ class _FleetManagementScreenState extends ConsumerState<FleetManagementScreen>
         children: [
           Icon(Icons.battery_3_bar, color: c, size: 14),
           const SizedBox(width: 4),
-          Text('$fuelPct%', style: GoogleFonts.inter(fontSize: 12, fontWeight: FontWeight.w600, color: _textPrimary)),
+          Text('$fuelPct%',
+              style: GoogleFonts.inter(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w600,
+                  color: _textPrimary)),
         ],
       ),
     );
@@ -1823,16 +2450,24 @@ class _FleetManagementScreenState extends ConsumerState<FleetManagementScreen>
     if (speed == null || speed == 0) {
       badge = Container(
         padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-        decoration: BoxDecoration(color: _blue.withValues(alpha: 0.1), borderRadius: BorderRadius.circular(12)),
-        child: Text('0 km/h', style: GoogleFonts.inter(fontSize: 11, color: _blue, fontWeight: FontWeight.w600)),
+        decoration: BoxDecoration(
+            color: _blue.withValues(alpha: 0.1),
+            borderRadius: BorderRadius.circular(12)),
+        child: Text('0 km/h',
+            style: GoogleFonts.inter(
+                fontSize: 11, color: _blue, fontWeight: FontWeight.w600)),
       );
     } else {
       Color c = _green;
       if (speed > 50) c = _red;
       badge = Container(
         padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-        decoration: BoxDecoration(color: c.withValues(alpha: 0.1), borderRadius: BorderRadius.circular(12)),
-        child: Text('$speed km/h', style: GoogleFonts.inter(fontSize: 11, color: c, fontWeight: FontWeight.w600)),
+        decoration: BoxDecoration(
+            color: c.withValues(alpha: 0.1),
+            borderRadius: BorderRadius.circular(12)),
+        child: Text('$speed km/h',
+            style: GoogleFonts.inter(
+                fontSize: 11, color: c, fontWeight: FontWeight.w600)),
       );
     }
     return FittedBox(fit: BoxFit.scaleDown, child: badge);
@@ -1864,8 +2499,12 @@ class _FleetManagementScreenState extends ConsumerState<FleetManagementScreen>
       fit: BoxFit.scaleDown,
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-        decoration: BoxDecoration(color: c.withValues(alpha: 0.1), borderRadius: BorderRadius.circular(12)),
-        child: Text(label, style: GoogleFonts.inter(fontSize: 10, color: c, fontWeight: FontWeight.w600)),
+        decoration: BoxDecoration(
+            color: c.withValues(alpha: 0.1),
+            borderRadius: BorderRadius.circular(12)),
+        child: Text(label,
+            style: GoogleFonts.inter(
+                fontSize: 10, color: c, fontWeight: FontWeight.w600)),
       ),
     );
   }
@@ -1891,9 +2530,14 @@ class _FleetManagementScreenState extends ConsumerState<FleetManagementScreen>
     }
     return Row(
       children: [
-        Container(width: 6, height: 6, decoration: BoxDecoration(color: c, shape: BoxShape.circle)),
+        Container(
+            width: 6,
+            height: 6,
+            decoration: BoxDecoration(color: c, shape: BoxShape.circle)),
         const SizedBox(width: 6),
-        Text(txt, style: GoogleFonts.inter(fontSize: 11, color: c, fontWeight: FontWeight.w600)),
+        Text(txt,
+            style: GoogleFonts.inter(
+                fontSize: 11, color: c, fontWeight: FontWeight.w600)),
       ],
     );
   }
@@ -1911,17 +2555,25 @@ class _FleetManagementScreenState extends ConsumerState<FleetManagementScreen>
           const Spacer(),
           IconButton(
             icon: const Icon(Icons.chevron_left),
-            onPressed: _currentPage > 1 ? () => setState(() => _currentPage--) : null,
+            onPressed:
+                _currentPage > 1 ? () => setState(() => _currentPage--) : null,
           ),
-          Text('$_currentPage / ${max(1, maxPage)}', style: GoogleFonts.inter(fontSize: 12, fontWeight: FontWeight.bold)),
+          Text('$_currentPage / ${max(1, maxPage)}',
+              style:
+                  GoogleFonts.inter(fontSize: 12, fontWeight: FontWeight.bold)),
           IconButton(
             icon: const Icon(Icons.chevron_right),
-            onPressed: _currentPage < maxPage ? () => setState(() => _currentPage++) : null,
+            onPressed: _currentPage < maxPage
+                ? () => setState(() => _currentPage++)
+                : null,
           ),
           const SizedBox(width: 12),
           AppSearchableDropdown<int>.fromMenuItems(
             value: _pageSize,
-            items: [5, 10, 20, 50].map((s) => DropdownMenuItem(value: s, child: Text('$s / page'))).toList(),
+            items: [5, 10, 20, 50]
+                .map(
+                    (s) => DropdownMenuItem(value: s, child: Text('$s / page')))
+                .toList(),
             onChanged: (val) {
               setState(() {
                 _pageSize = val ?? 10;
@@ -1937,7 +2589,7 @@ class _FleetManagementScreenState extends ConsumerState<FleetManagementScreen>
   // ─────── VEHICLE DETAILS PANEL (RIGHT SIDE) ───────
   Widget _buildDetailsPane() {
     final v = _selectedVehicle!;
-    final loc = v['latest_location'] ?? {};
+    final loc = v['latest_location'] ?? v['current_location'] ?? {};
 
     return Container(
       decoration: BoxDecoration(
@@ -1966,7 +2618,8 @@ class _FleetManagementScreenState extends ConsumerState<FleetManagementScreen>
                     width: 48,
                     height: 48,
                     color: _bg,
-                    child: const Icon(Icons.directions_bus, color: _accent, size: 28),
+                    child: const Icon(Icons.directions_bus,
+                        color: _accent, size: 28),
                   ),
                 ),
                 const SizedBox(width: 12),
@@ -1976,16 +2629,25 @@ class _FleetManagementScreenState extends ConsumerState<FleetManagementScreen>
                     children: [
                       Row(
                         children: [
-                          Text(v['registration_no'] ?? '—', style: GoogleFonts.inter(fontSize: 16, fontWeight: FontWeight.bold, color: _textPrimary)),
+                          Text(v['registration_no'] ?? '—',
+                              style: GoogleFonts.inter(
+                                  fontSize: 16,
+                                  fontWeight: FontWeight.bold,
+                                  color: _textPrimary)),
                           const SizedBox(width: 8),
                           _buildLiveStatusBadge(v['live_status']),
                         ],
                       ),
-                      Text('${v['vehicle_type'] ?? 'AC Bus'} • ${v['total_capacity'] ?? 52} Seats', style: GoogleFonts.inter(fontSize: 12, color: _textSecondary)),
+                      Text(
+                          '${v['vehicle_type'] ?? 'AC Bus'} • ${v['total_capacity'] ?? 52} Seats',
+                          style: GoogleFonts.inter(
+                              fontSize: 12, color: _textSecondary)),
                     ],
                   ),
                 ),
-                IconButton(icon: const Icon(Icons.close), onPressed: () => setState(() => _selectedVehicle = null)),
+                IconButton(
+                    icon: const Icon(Icons.close),
+                    onPressed: () => setState(() => _selectedVehicle = null)),
               ],
             ),
           ),
@@ -2020,9 +2682,15 @@ class _FleetManagementScreenState extends ConsumerState<FleetManagementScreen>
             child: Container(
               padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
               decoration: BoxDecoration(
-                border: Border(bottom: BorderSide(color: isSel ? _accent : Colors.transparent, width: 2)),
+                border: Border(
+                    bottom: BorderSide(
+                        color: isSel ? _accent : Colors.transparent, width: 2)),
               ),
-              child: Text(tabs[idx], style: GoogleFonts.inter(fontSize: 13, fontWeight: isSel ? FontWeight.w600 : FontWeight.normal, color: isSel ? _accent : _textSecondary)),
+              child: Text(tabs[idx],
+                  style: GoogleFonts.inter(
+                      fontSize: 13,
+                      fontWeight: isSel ? FontWeight.w600 : FontWeight.normal,
+                      color: isSel ? _accent : _textSecondary)),
             ),
           );
         }),
@@ -2039,16 +2707,20 @@ class _FleetManagementScreenState extends ConsumerState<FleetManagementScreen>
             final vId = doc['vehicle_id']?.toString();
             final matchesVeh = vId == v['id']?.toString() ||
                 vId == v['registration_no']?.toString() ||
-                (doc['bus_routes'] != null && (
-                  doc['bus_routes']['id']?.toString() == v['id']?.toString() ||
-                  doc['bus_routes']['registration_no'] == v['registration_no'] ||
-                  doc['bus_routes']['bus_number'] == v['bus_number']
-                ));
+                (doc['bus_routes'] != null &&
+                    (doc['bus_routes']['id']?.toString() ==
+                            v['id']?.toString() ||
+                        doc['bus_routes']['registration_no'] ==
+                            v['registration_no'] ||
+                        doc['bus_routes']['bus_number'] == v['bus_number']));
             if (!matchesVeh) continue;
 
-            final name = (doc['document_name'] ?? doc['document_type'] ?? '').toString().toLowerCase();
+            final name = (doc['document_name'] ?? doc['document_type'] ?? '')
+                .toString()
+                .toLowerCase();
             final type = (doc['document_type'] ?? '').toString().toLowerCase();
-            if (name.contains(kw.toLowerCase()) || type.contains(kw.toLowerCase())) {
+            if (name.contains(kw.toLowerCase()) ||
+                type.contains(kw.toLowerCase())) {
               return Map<String, dynamic>.from(doc);
             }
           }
@@ -2058,7 +2730,11 @@ class _FleetManagementScreenState extends ConsumerState<FleetManagementScreen>
 
       Map<String, String> evalDocInfo(Map<String, dynamic>? doc) {
         if (doc == null) {
-          return {'expiry': 'Not Present', 'status': 'Not Present', 'doc_no': 'Not Present'};
+          return {
+            'expiry': 'Not Present',
+            'status': 'Not Present',
+            'doc_no': 'Not Present'
+          };
         }
         final rawExp = doc['expiry_date']?.toString();
         final formattedExp = _formatDate(rawExp);
@@ -2073,7 +2749,11 @@ class _FleetManagementScreenState extends ConsumerState<FleetManagementScreen>
           } catch (_) {}
         }
 
-        final docNo = (doc['document_no'] ?? doc['policy_no'] ?? doc['puc_no'] ?? 'Not Present').toString();
+        final docNo = (doc['document_no'] ??
+                doc['policy_no'] ??
+                doc['puc_no'] ??
+                'Not Present')
+            .toString();
         return {'expiry': formattedExp, 'status': status, 'doc_no': docNo};
       }
 
@@ -2088,9 +2768,10 @@ class _FleetManagementScreenState extends ConsumerState<FleetManagementScreen>
       final polInfo = evalDocInfo(polDoc);
       final permitInfo = evalDocInfo(permitDoc);
 
-      final chassisNo = rcDoc != null && (rcDoc['document_no'] ?? '').toString().isNotEmpty
-          ? rcDoc['document_no'].toString()
-          : (v['chassis_no'] ?? '—');
+      final chassisNo =
+          rcDoc != null && (rcDoc['document_no'] ?? '').toString().isNotEmpty
+              ? rcDoc['document_no'].toString()
+              : (v['chassis_no'] ?? '—');
 
       return Padding(
         padding: const EdgeInsets.all(16),
@@ -2102,15 +2783,22 @@ class _FleetManagementScreenState extends ConsumerState<FleetManagementScreen>
             _buildDetailRow('Vehicle Category', v['vehicle_type'] ?? 'AC Bus'),
             _buildDetailRow('Fuel Type', v['fuel_type'] ?? 'Diesel'),
             _buildDetailRow('Model / Make', v['model'] ?? 'TATA Marcopolo'),
-            _buildDetailRow('Manufacturing Year', '${v['year_of_mfg'] ?? 2021}'),
+            _buildDetailRow(
+                'Manufacturing Year', '${v['year_of_mfg'] ?? 2021}'),
             _buildDetailRow('Color', v['color'] ?? 'Yellow'),
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                Text('Insurance Valid Till', style: GoogleFonts.inter(fontSize: 12, color: _textSecondary)),
+                Text('Insurance Valid Till',
+                    style:
+                        GoogleFonts.inter(fontSize: 12, color: _textSecondary)),
                 Row(
                   children: [
-                    Text(insInfo['expiry']!, style: GoogleFonts.inter(fontSize: 12, fontWeight: FontWeight.w600, color: _textPrimary)),
+                    Text(insInfo['expiry']!,
+                        style: GoogleFonts.inter(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w600,
+                            color: _textPrimary)),
                     const SizedBox(width: 6),
                     _buildValidTag(insInfo['status']!),
                   ],
@@ -2121,10 +2809,16 @@ class _FleetManagementScreenState extends ConsumerState<FleetManagementScreen>
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                Text('Fitness Valid Till', style: GoogleFonts.inter(fontSize: 12, color: _textSecondary)),
+                Text('Fitness Valid Till',
+                    style:
+                        GoogleFonts.inter(fontSize: 12, color: _textSecondary)),
                 Row(
                   children: [
-                    Text(fitInfo['expiry']!, style: GoogleFonts.inter(fontSize: 12, fontWeight: FontWeight.w600, color: _textPrimary)),
+                    Text(fitInfo['expiry']!,
+                        style: GoogleFonts.inter(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w600,
+                            color: _textPrimary)),
                     const SizedBox(width: 6),
                     _buildValidTag(fitInfo['status']!),
                   ],
@@ -2135,10 +2829,16 @@ class _FleetManagementScreenState extends ConsumerState<FleetManagementScreen>
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                Text('Pollution Valid Till', style: GoogleFonts.inter(fontSize: 12, color: _textSecondary)),
+                Text('Pollution Valid Till',
+                    style:
+                        GoogleFonts.inter(fontSize: 12, color: _textSecondary)),
                 Row(
                   children: [
-                    Text(polInfo['expiry']!, style: GoogleFonts.inter(fontSize: 12, fontWeight: FontWeight.w600, color: _textPrimary)),
+                    Text(polInfo['expiry']!,
+                        style: GoogleFonts.inter(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w600,
+                            color: _textPrimary)),
                     const SizedBox(width: 6),
                     _buildValidTag(polInfo['status']!),
                   ],
@@ -2158,10 +2858,24 @@ class _FleetManagementScreenState extends ConsumerState<FleetManagementScreen>
               mainAxisSpacing: 10,
               childAspectRatio: 2.2,
               children: [
-                _buildTrackingMiniCard('Live Speed', '${v['speed_kmh'] ?? 32} km/h', Icons.speed, _green),
-                _buildTrackingMiniCard('Current Location', v['next_stop'] ?? 'Sector 62, Noida', Icons.pin_drop, _green),
-                _buildTrackingMiniCard('Next Stop', v['next_stop'] ?? 'Botanical Garden', Icons.directions_bus, _blue, sub: 'ETA: ${v['next_stop_eta'] ?? '10:32 AM'}'),
-                _buildTrackingMiniCard('Students Onboard', '${v['students_on_board'] ?? 28} / ${v['total_capacity'] ?? 52}', Icons.people, Colors.purple),
+                _buildTrackingMiniCard('Live Speed',
+                    '${v['speed_kmh'] ?? 32} km/h', Icons.speed, _green),
+                _buildTrackingMiniCard(
+                    'Current Location',
+                    v['next_stop'] ?? 'Sector 62, Noida',
+                    Icons.pin_drop,
+                    _green),
+                _buildTrackingMiniCard(
+                    'Next Stop',
+                    v['next_stop'] ?? 'Botanical Garden',
+                    Icons.directions_bus,
+                    _blue,
+                    sub: 'ETA: ${v['next_stop_eta'] ?? '10:32 AM'}'),
+                _buildTrackingMiniCard(
+                    'Students Onboard',
+                    '${v['students_on_board'] ?? 28} / ${v['total_capacity'] ?? 52}',
+                    Icons.people,
+                    Colors.purple),
               ],
             ),
           ],
@@ -2174,25 +2888,41 @@ class _FleetManagementScreenState extends ConsumerState<FleetManagementScreen>
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text('Technical & Vehicle Specs', style: GoogleFonts.inter(fontSize: 14, fontWeight: FontWeight.bold, color: _textPrimary)),
+            Text('Technical & Vehicle Specs',
+                style: GoogleFonts.inter(
+                    fontSize: 14,
+                    fontWeight: FontWeight.bold,
+                    color: _textPrimary)),
             const SizedBox(height: 12),
             _buildDetailRow('Bus Number', v['bus_number'] ?? 'BUS-${v['id']}'),
-            _buildDetailRow('Seating Capacity', '${v['total_capacity'] ?? 52} Seats'),
-            _buildDetailRow('Luggage Capacity', v['luggage_capacity'] ?? '500 L'),
-            _buildDetailRow('Fuel Tank Capacity', v['fuel_tank_capacity'] ?? '150 Liters'),
+            _buildDetailRow(
+                'Seating Capacity', '${v['total_capacity'] ?? 52} Seats'),
+            _buildDetailRow(
+                'Luggage Capacity', v['luggage_capacity'] ?? '500 L'),
+            _buildDetailRow(
+                'Fuel Tank Capacity', v['fuel_tank_capacity'] ?? '150 Liters'),
             _buildDetailRow('Transmission', v['transmission'] ?? 'Manual'),
-            _buildDetailRow('Odometer Reading', '${v['odometer_km'] ?? 45280} km'),
-            _buildDetailRow('Speed Governor', v['speed_governor'] ?? 'Fitted (Max 60 km/h)'),
-            _buildDetailRow('CCTV Cameras', v['cctv_installed'] ?? '4 HD Cameras (Active)'),
-            _buildDetailRow('Emergency SOS Button', v['panic_button'] ?? 'Installed & Working'),
-            _buildDetailRow('First Aid Kit Expiry', v['first_aid_expiry'] ?? '12 Dec 2026'),
-            _buildDetailRow('Fire Extinguisher Expiry', v['fire_extinguisher_expiry'] ?? '15 Jan 2027'),
-            _buildDetailRow('Last Serviced Date', v['last_serviced_date'] ?? '10 May 2024'),
+            _buildDetailRow(
+                'Odometer Reading', '${v['odometer_km'] ?? 45280} km'),
+            _buildDetailRow('Speed Governor',
+                v['speed_governor'] ?? 'Fitted (Max 60 km/h)'),
+            _buildDetailRow(
+                'CCTV Cameras', v['cctv_installed'] ?? '4 HD Cameras (Active)'),
+            _buildDetailRow('Emergency SOS Button',
+                v['panic_button'] ?? 'Installed & Working'),
+            _buildDetailRow(
+                'First Aid Kit Expiry', v['first_aid_expiry'] ?? '12 Dec 2026'),
+            _buildDetailRow('Fire Extinguisher Expiry',
+                v['fire_extinguisher_expiry'] ?? '15 Jan 2027'),
+            _buildDetailRow(
+                'Last Serviced Date', v['last_serviced_date'] ?? '10 May 2024'),
             _buildDetailRow('Ownership', v['ownership_type'] ?? 'School Owned'),
             const SizedBox(height: 16),
             Container(
               padding: const EdgeInsets.all(12),
-              decoration: BoxDecoration(color: const Color(0xFFEEF2FF), borderRadius: BorderRadius.circular(8)),
+              decoration: BoxDecoration(
+                  color: const Color(0xFFEEF2FF),
+                  borderRadius: BorderRadius.circular(8)),
               child: Row(
                 children: [
                   const Icon(Icons.shield_outlined, color: _accent, size: 20),
@@ -2200,7 +2930,10 @@ class _FleetManagementScreenState extends ConsumerState<FleetManagementScreen>
                   Expanded(
                     child: Text(
                       'All safety standards & RTO compliance regulations verified for student transport.',
-                      style: GoogleFonts.inter(fontSize: 11, color: _accent, fontWeight: FontWeight.w500),
+                      style: GoogleFonts.inter(
+                          fontSize: 11,
+                          color: _accent,
+                          fontWeight: FontWeight.w500),
                     ),
                   ),
                 ],
@@ -2215,13 +2948,17 @@ class _FleetManagementScreenState extends ConsumerState<FleetManagementScreen>
         final vId = d['vehicle_id']?.toString();
         final matchesVeh = vId == v['id']?.toString() ||
             vId == v['registration_no']?.toString() ||
-            (d['vehicle_number'] != null && d['vehicle_number'].toString().toLowerCase() == (v['registration_no'] ?? '').toString().toLowerCase()) ||
-            (d['vehicle_no'] != null && d['vehicle_no'].toString().toLowerCase() == (v['registration_no'] ?? '').toString().toLowerCase()) ||
-            (d['bus_routes'] != null && (
-              d['bus_routes']['id']?.toString() == v['id']?.toString() ||
-              d['bus_routes']['registration_no'] == v['registration_no'] ||
-              d['bus_routes']['bus_number'] == v['bus_number']
-            ));
+            (d['vehicle_number'] != null &&
+                d['vehicle_number'].toString().toLowerCase() ==
+                    (v['registration_no'] ?? '').toString().toLowerCase()) ||
+            (d['vehicle_no'] != null &&
+                d['vehicle_no'].toString().toLowerCase() ==
+                    (v['registration_no'] ?? '').toString().toLowerCase()) ||
+            (d['bus_routes'] != null &&
+                (d['bus_routes']['id']?.toString() == v['id']?.toString() ||
+                    d['bus_routes']['registration_no'] ==
+                        v['registration_no'] ||
+                    d['bus_routes']['bus_number'] == v['bus_number']));
         return matchesVeh;
       }).toList();
 
@@ -2233,7 +2970,11 @@ class _FleetManagementScreenState extends ConsumerState<FleetManagementScreen>
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                Text('Vehicle Documents (${vehicleDocs.length})', style: GoogleFonts.inter(fontSize: 14, fontWeight: FontWeight.bold, color: _textPrimary)),
+                Text('Vehicle Documents (${vehicleDocs.length})',
+                    style: GoogleFonts.inter(
+                        fontSize: 14,
+                        fontWeight: FontWeight.bold,
+                        color: _textPrimary)),
                 ElevatedButton.icon(
                   onPressed: () => _showAddDocumentDialog(v),
                   icon: const Icon(Icons.upload_file, size: 14),
@@ -2241,8 +2982,10 @@ class _FleetManagementScreenState extends ConsumerState<FleetManagementScreen>
                   style: ElevatedButton.styleFrom(
                     backgroundColor: _accent,
                     foregroundColor: Colors.white,
-                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-                    textStyle: GoogleFonts.inter(fontSize: 11, fontWeight: FontWeight.w600),
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                    textStyle: GoogleFonts.inter(
+                        fontSize: 11, fontWeight: FontWeight.w600),
                   ),
                 ),
               ],
@@ -2252,30 +2995,37 @@ class _FleetManagementScreenState extends ConsumerState<FleetManagementScreen>
               Container(
                 padding: const EdgeInsets.all(20),
                 alignment: Alignment.center,
-                decoration: BoxDecoration(color: _bg, borderRadius: BorderRadius.circular(8), border: Border.all(color: _border)),
+                decoration: BoxDecoration(
+                    color: _bg,
+                    borderRadius: BorderRadius.circular(8),
+                    border: Border.all(color: _border)),
                 child: Column(
                   children: [
                     Icon(Icons.folder_open, size: 36, color: _textSecondary),
                     const SizedBox(height: 8),
-                    Text('No documents uploaded for this vehicle yet.', style: GoogleFonts.inter(fontSize: 12, color: _textSecondary)),
+                    Text('No documents uploaded for this vehicle yet.',
+                        style: GoogleFonts.inter(
+                            fontSize: 12, color: _textSecondary)),
                     const SizedBox(height: 12),
                     ElevatedButton.icon(
                       onPressed: () => _showAddDocumentDialog(v),
                       icon: const Icon(Icons.upload_file, size: 14),
                       label: const Text('Upload Document'),
-                      style: ElevatedButton.styleFrom(backgroundColor: _accent, foregroundColor: Colors.white),
+                      style: ElevatedButton.styleFrom(
+                          backgroundColor: _accent,
+                          foregroundColor: Colors.white),
                     ),
                   ],
                 ),
               )
             else
               ...vehicleDocs.map((doc) => _buildVehicleDocItem(
-                doc['document_name'] ?? doc['document_type'] ?? 'Document',
-                (doc['document_no'] ?? doc['policy_no'] ?? '—').toString(),
-                (doc['status'] ?? 'Valid').toString(),
-                _formatDate(doc['expiry_date']),
-                Icons.insert_drive_file,
-              )),
+                    doc['document_name'] ?? doc['document_type'] ?? 'Document',
+                    (doc['document_no'] ?? doc['policy_no'] ?? '—').toString(),
+                    (doc['status'] ?? 'Valid').toString(),
+                    _formatDate(doc['expiry_date']),
+                    Icons.insert_drive_file,
+                  )),
           ],
         ),
       );
@@ -2289,7 +3039,11 @@ class _FleetManagementScreenState extends ConsumerState<FleetManagementScreen>
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                Text('Maintenance History', style: GoogleFonts.inter(fontSize: 14, fontWeight: FontWeight.bold, color: _textPrimary)),
+                Text('Maintenance History',
+                    style: GoogleFonts.inter(
+                        fontSize: 14,
+                        fontWeight: FontWeight.bold,
+                        color: _textPrimary)),
                 ElevatedButton.icon(
                   onPressed: () => _showAddServiceRecordDialog(v),
                   icon: const Icon(Icons.build_outlined, size: 14),
@@ -2297,31 +3051,44 @@ class _FleetManagementScreenState extends ConsumerState<FleetManagementScreen>
                   style: ElevatedButton.styleFrom(
                     backgroundColor: _accent,
                     foregroundColor: Colors.white,
-                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-                    textStyle: GoogleFonts.inter(fontSize: 11, fontWeight: FontWeight.w600),
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                    textStyle: GoogleFonts.inter(
+                        fontSize: 11, fontWeight: FontWeight.w600),
                   ),
                 ),
               ],
             ),
             const SizedBox(height: 12),
             if (_loadingVehicleDetails)
-              const Center(child: Padding(padding: EdgeInsets.all(20), child: CircularProgressIndicator()))
+              const Center(
+                  child: Padding(
+                      padding: EdgeInsets.all(20),
+                      child: CircularProgressIndicator()))
             else if (_vehicleMaintenance.isEmpty)
               Container(
                 padding: const EdgeInsets.all(20),
                 alignment: Alignment.center,
-                decoration: BoxDecoration(color: _bg, borderRadius: BorderRadius.circular(8), border: Border.all(color: _border)),
+                decoration: BoxDecoration(
+                    color: _bg,
+                    borderRadius: BorderRadius.circular(8),
+                    border: Border.all(color: _border)),
                 child: Column(
                   children: [
-                    Icon(Icons.build_circle_outlined, size: 36, color: _textSecondary),
+                    Icon(Icons.build_circle_outlined,
+                        size: 36, color: _textSecondary),
                     const SizedBox(height: 8),
-                    Text('No maintenance records logged for this vehicle yet.', style: GoogleFonts.inter(fontSize: 12, color: _textSecondary)),
+                    Text('No maintenance records logged for this vehicle yet.',
+                        style: GoogleFonts.inter(
+                            fontSize: 12, color: _textSecondary)),
                     const SizedBox(height: 12),
                     ElevatedButton.icon(
                       onPressed: () => _showAddServiceRecordDialog(v),
                       icon: const Icon(Icons.add, size: 14),
                       label: const Text('Add Service Record'),
-                      style: ElevatedButton.styleFrom(backgroundColor: _accent, foregroundColor: Colors.white),
+                      style: ElevatedButton.styleFrom(
+                          backgroundColor: _accent,
+                          foregroundColor: Colors.white),
                     ),
                   ],
                 ),
@@ -2341,7 +3108,8 @@ class _FleetManagementScreenState extends ConsumerState<FleetManagementScreen>
                   vehicle: v,
                   type: (m['service_type'] ?? 'Maintenance Service').toString(),
                   date: _formatDate(m['service_date']),
-                  garage: (m['vendor_workshop'] ?? 'Authorized Workshop').toString(),
+                  garage: (m['vendor_workshop'] ?? 'Authorized Workshop')
+                      .toString(),
                   cost: '₹${m['cost'] ?? 0}',
                   odometer: '${m['odometer_km'] ?? 0} km',
                   status: statusStr,
@@ -2355,17 +3123,23 @@ class _FleetManagementScreenState extends ConsumerState<FleetManagementScreen>
     return const SizedBox();
   }
 
-  Widget _buildVehicleDocItem(String name, String docNo, String status, String expiry, IconData icon) {
+  Widget _buildVehicleDocItem(
+      String name, String docNo, String status, String expiry, IconData icon) {
     final isValid = status.toLowerCase() == 'valid';
     return Container(
       margin: const EdgeInsets.only(bottom: 8),
       padding: const EdgeInsets.all(10),
-      decoration: BoxDecoration(color: _bg, borderRadius: BorderRadius.circular(8), border: Border.all(color: _border)),
+      decoration: BoxDecoration(
+          color: _bg,
+          borderRadius: BorderRadius.circular(8),
+          border: Border.all(color: _border)),
       child: Row(
         children: [
           Container(
             padding: const EdgeInsets.all(8),
-            decoration: BoxDecoration(color: _accent.withValues(alpha: 0.1), borderRadius: BorderRadius.circular(6)),
+            decoration: BoxDecoration(
+                color: _accent.withValues(alpha: 0.1),
+                borderRadius: BorderRadius.circular(6)),
             child: Icon(icon, color: _accent, size: 18),
           ),
           const SizedBox(width: 10),
@@ -2373,20 +3147,31 @@ class _FleetManagementScreenState extends ConsumerState<FleetManagementScreen>
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(name, style: GoogleFonts.inter(fontSize: 12, fontWeight: FontWeight.bold, color: _textPrimary)),
-                Text('Doc No: $docNo • Expiry: $expiry', style: GoogleFonts.inter(fontSize: 10, color: _textSecondary)),
+                Text(name,
+                    style: GoogleFonts.inter(
+                        fontSize: 12,
+                        fontWeight: FontWeight.bold,
+                        color: _textPrimary)),
+                Text('Doc No: $docNo • Expiry: $expiry',
+                    style:
+                        GoogleFonts.inter(fontSize: 10, color: _textSecondary)),
               ],
             ),
           ),
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
             decoration: BoxDecoration(
-              color: isValid ? _green.withValues(alpha: 0.1) : _orange.withValues(alpha: 0.1),
+              color: isValid
+                  ? _green.withValues(alpha: 0.1)
+                  : _orange.withValues(alpha: 0.1),
               borderRadius: BorderRadius.circular(4),
             ),
             child: Text(
               status,
-              style: GoogleFonts.inter(fontSize: 10, color: isValid ? _green : _orange, fontWeight: FontWeight.bold),
+              style: GoogleFonts.inter(
+                  fontSize: 10,
+                  color: isValid ? _green : _orange,
+                  fontWeight: FontWeight.bold),
             ),
           ),
         ],
@@ -2408,7 +3193,10 @@ class _FleetManagementScreenState extends ConsumerState<FleetManagementScreen>
     return Container(
       margin: const EdgeInsets.only(bottom: 10),
       padding: const EdgeInsets.all(12),
-      decoration: BoxDecoration(color: _bg, borderRadius: BorderRadius.circular(8), border: Border.all(color: _border)),
+      decoration: BoxDecoration(
+          color: _bg,
+          borderRadius: BorderRadius.circular(8),
+          border: Border.all(color: _border)),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -2416,9 +3204,17 @@ class _FleetManagementScreenState extends ConsumerState<FleetManagementScreen>
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
               Expanded(
-                child: Text(type, style: GoogleFonts.inter(fontSize: 13, fontWeight: FontWeight.bold, color: _textPrimary)),
+                child: Text(type,
+                    style: GoogleFonts.inter(
+                        fontSize: 13,
+                        fontWeight: FontWeight.bold,
+                        color: _textPrimary)),
               ),
-              Text(cost, style: GoogleFonts.inter(fontSize: 13, fontWeight: FontWeight.bold, color: _accent)),
+              Text(cost,
+                  style: GoogleFonts.inter(
+                      fontSize: 13,
+                      fontWeight: FontWeight.bold,
+                      color: _accent)),
               if (item != null)
                 PopupMenuButton<String>(
                   icon: const Icon(Icons.more_vert, size: 16),
@@ -2428,24 +3224,35 @@ class _FleetManagementScreenState extends ConsumerState<FleetManagementScreen>
                       _showEditServiceRecordDialog(item, vehicle);
                     } else if (val == 'delete') {
                       _deleteServiceRecordDialog(item, vehicle);
-                    } else if (val == 'Completed' || val == 'In Progress' || val == 'Scheduled') {
+                    } else if (val == 'Completed' ||
+                        val == 'In Progress' ||
+                        val == 'Scheduled') {
                       _updateMaintenanceStatus(item, vehicle, val);
                     }
                   },
                   itemBuilder: (ctx) => [
                     PopupMenuItem(
                       enabled: false,
-                      child: Text('Change Status:', style: GoogleFonts.inter(fontSize: 11, fontWeight: FontWeight.bold, color: _textSecondary)),
+                      child: Text('Change Status:',
+                          style: GoogleFonts.inter(
+                              fontSize: 11,
+                              fontWeight: FontWeight.bold,
+                              color: _textSecondary)),
                     ),
-                    const PopupMenuItem(value: 'Completed', child: Text('Mark as Completed')),
-                    const PopupMenuItem(value: 'In Progress', child: Text('Mark as In Progress')),
-                    const PopupMenuItem(value: 'Scheduled', child: Text('Mark as Scheduled')),
+                    const PopupMenuItem(
+                        value: 'Completed', child: Text('Mark as Completed')),
+                    const PopupMenuItem(
+                        value: 'In Progress',
+                        child: Text('Mark as In Progress')),
+                    const PopupMenuItem(
+                        value: 'Scheduled', child: Text('Mark as Scheduled')),
                     const PopupMenuDivider(),
                     PopupMenuItem(
                       value: 'edit',
                       child: Row(
                         children: [
-                          Icon(Icons.edit_outlined, size: 16, color: _textPrimary),
+                          Icon(Icons.edit_outlined,
+                              size: 16, color: _textPrimary),
                           const SizedBox(width: 8),
                           const Text('Edit Record'),
                         ],
@@ -2466,24 +3273,37 @@ class _FleetManagementScreenState extends ConsumerState<FleetManagementScreen>
             ],
           ),
           const SizedBox(height: 4),
-          Text('$garage • $date', style: GoogleFonts.inter(fontSize: 11, color: _textSecondary)),
+          Text('$garage • $date',
+              style: GoogleFonts.inter(fontSize: 11, color: _textSecondary)),
           const SizedBox(height: 6),
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Text('Odometer: $odometer', style: GoogleFonts.inter(fontSize: 11, color: _textSecondary)),
+              Text('Odometer: $odometer',
+                  style:
+                      GoogleFonts.inter(fontSize: 11, color: _textSecondary)),
               InkWell(
-                onTap: item != null ? () => _showStatusPickerModal(item, vehicle) : null,
+                onTap: item != null
+                    ? () => _showStatusPickerModal(item, vehicle)
+                    : null,
                 child: Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                  decoration: BoxDecoration(color: statusColor.withValues(alpha: 0.1), borderRadius: BorderRadius.circular(4)),
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                  decoration: BoxDecoration(
+                      color: statusColor.withValues(alpha: 0.1),
+                      borderRadius: BorderRadius.circular(4)),
                   child: Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      Text(status, style: GoogleFonts.inter(fontSize: 10, color: statusColor, fontWeight: FontWeight.bold)),
+                      Text(status,
+                          style: GoogleFonts.inter(
+                              fontSize: 10,
+                              color: statusColor,
+                              fontWeight: FontWeight.bold)),
                       if (item != null) ...[
                         const SizedBox(width: 4),
-                        Icon(Icons.arrow_drop_down, size: 14, color: statusColor),
+                        Icon(Icons.arrow_drop_down,
+                            size: 14, color: statusColor),
                       ],
                     ],
                   ),
@@ -2496,7 +3316,8 @@ class _FleetManagementScreenState extends ConsumerState<FleetManagementScreen>
     );
   }
 
-  Future<void> _updateMaintenanceStatus(dynamic item, dynamic vehicle, String newStatus) async {
+  Future<void> _updateMaintenanceStatus(
+      dynamic item, dynamic vehicle, String newStatus) async {
     try {
       if (item is Map) {
         setState(() {
@@ -2531,7 +3352,9 @@ class _FleetManagementScreenState extends ConsumerState<FleetManagementScreen>
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text('Change Maintenance Status', style: GoogleFonts.inter(fontSize: 14, fontWeight: FontWeight.bold)),
+              Text('Change Maintenance Status',
+                  style: GoogleFonts.inter(
+                      fontSize: 14, fontWeight: FontWeight.bold)),
               const SizedBox(height: 12),
               ListTile(
                 leading: const Icon(Icons.check_circle_outline, color: _green),
@@ -2567,7 +3390,8 @@ class _FleetManagementScreenState extends ConsumerState<FleetManagementScreen>
   void _showEditServiceRecordDialog(dynamic item, dynamic vehicle) {
     final formKey = GlobalKey<FormState>();
     final typeCtrl = TextEditingController(text: item['service_type'] ?? '');
-    final vendorCtrl = TextEditingController(text: item['vendor_workshop'] ?? '');
+    final vendorCtrl =
+        TextEditingController(text: item['vendor_workshop'] ?? '');
     final costCtrl = TextEditingController(text: '${item['cost'] ?? 0}');
     final odoCtrl = TextEditingController(text: '${item['odometer_km'] ?? 0}');
     String status = item['status'] ?? 'Completed';
@@ -2578,7 +3402,8 @@ class _FleetManagementScreenState extends ConsumerState<FleetManagementScreen>
         return StatefulBuilder(
           builder: (context, setDialogState) {
             return AlertDialog(
-              title: Text('Edit Service Record', style: GoogleFonts.inter(fontWeight: FontWeight.bold)),
+              title: Text('Edit Service Record',
+                  style: GoogleFonts.inter(fontWeight: FontWeight.bold)),
               content: SizedBox(
                 width: 450,
                 child: Form(
@@ -2588,14 +3413,18 @@ class _FleetManagementScreenState extends ConsumerState<FleetManagementScreen>
                     children: [
                       TextFormField(
                         controller: typeCtrl,
-                        decoration: const InputDecoration(labelText: 'Service Type / Work Done'),
-                        validator: (val) => val == null || val.isEmpty ? 'Required' : null,
+                        decoration: const InputDecoration(
+                            labelText: 'Service Type / Work Done'),
+                        validator: (val) =>
+                            val == null || val.isEmpty ? 'Required' : null,
                       ),
                       const SizedBox(height: 12),
                       TextFormField(
                         controller: vendorCtrl,
-                        decoration: const InputDecoration(labelText: 'Workshop / Garage Vendor'),
-                        validator: (val) => val == null || val.isEmpty ? 'Required' : null,
+                        decoration: const InputDecoration(
+                            labelText: 'Workshop / Garage Vendor'),
+                        validator: (val) =>
+                            val == null || val.isEmpty ? 'Required' : null,
                       ),
                       const SizedBox(height: 12),
                       Row(
@@ -2603,7 +3432,8 @@ class _FleetManagementScreenState extends ConsumerState<FleetManagementScreen>
                           Expanded(
                             child: TextFormField(
                               controller: costCtrl,
-                              decoration: const InputDecoration(labelText: 'Cost (₹)'),
+                              decoration:
+                                  const InputDecoration(labelText: 'Cost (₹)'),
                               keyboardType: TextInputType.number,
                             ),
                           ),
@@ -2611,7 +3441,8 @@ class _FleetManagementScreenState extends ConsumerState<FleetManagementScreen>
                           Expanded(
                             child: TextFormField(
                               controller: odoCtrl,
-                              decoration: const InputDecoration(labelText: 'Odometer (km)'),
+                              decoration: const InputDecoration(
+                                  labelText: 'Odometer (km)'),
                               keyboardType: TextInputType.number,
                             ),
                           ),
@@ -2620,8 +3451,12 @@ class _FleetManagementScreenState extends ConsumerState<FleetManagementScreen>
                       const SizedBox(height: 12),
                       AppSearchableDropdownFormField<String>.fromMenuItems(
                         initialValue: status,
-                        decoration: const InputDecoration(labelText: 'Service Status'),
-                        items: ['Completed', 'In Progress', 'Scheduled'].map((s) => DropdownMenuItem(value: s, child: Text(s))).toList(),
+                        decoration:
+                            const InputDecoration(labelText: 'Service Status'),
+                        items: ['Completed', 'In Progress', 'Scheduled']
+                            .map((s) =>
+                                DropdownMenuItem(value: s, child: Text(s)))
+                            .toList(),
                         onChanged: (val) => setDialogState(() => status = val!),
                       ),
                     ],
@@ -2629,7 +3464,9 @@ class _FleetManagementScreenState extends ConsumerState<FleetManagementScreen>
                 ),
               ),
               actions: [
-                TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
+                TextButton(
+                    onPressed: () => Navigator.pop(ctx),
+                    child: const Text('Cancel')),
                 ElevatedButton(
                   onPressed: () async {
                     if (formKey.currentState!.validate()) {
@@ -2638,12 +3475,15 @@ class _FleetManagementScreenState extends ConsumerState<FleetManagementScreen>
                           setState(() {
                             item['service_type'] = typeCtrl.text.trim();
                             item['vendor_workshop'] = vendorCtrl.text.trim();
-                            item['cost'] = double.tryParse(costCtrl.text.trim()) ?? 0.0;
-                            item['odometer_km'] = int.tryParse(odoCtrl.text.trim()) ?? 0;
+                            item['cost'] =
+                                double.tryParse(costCtrl.text.trim()) ?? 0.0;
+                            item['odometer_km'] =
+                                int.tryParse(odoCtrl.text.trim()) ?? 0;
                             item['status'] = status;
                           });
                         }
-                        await ApiService().put('/transport/maintenance/${item['id']}', {
+                        await ApiService()
+                            .put('/transport/maintenance/${item['id']}', {
                           'service_type': typeCtrl.text.trim(),
                           'vendor_workshop': vendorCtrl.text.trim(),
                           'cost': double.tryParse(costCtrl.text.trim()) ?? 0.0,
@@ -2654,15 +3494,20 @@ class _FleetManagementScreenState extends ConsumerState<FleetManagementScreen>
                         if (ctx.mounted) {
                           Navigator.pop(ctx);
                           ScaffoldMessenger.of(context).showSnackBar(
-                            const SnackBar(content: Text('Service record updated successfully.')),
+                            const SnackBar(
+                                content: Text(
+                                    'Service record updated successfully.')),
                           );
                         }
                       } catch (e) {
-                        if (ctx.mounted) ScaffoldMessenger.of(ctx).showSnackBar(SnackBar(content: Text('Error updating: $e')));
+                        if (ctx.mounted)
+                          ScaffoldMessenger.of(ctx).showSnackBar(
+                              SnackBar(content: Text('Error updating: $e')));
                       }
                     }
                   },
-                  style: ElevatedButton.styleFrom(backgroundColor: _accent, foregroundColor: Colors.white),
+                  style: ElevatedButton.styleFrom(
+                      backgroundColor: _accent, foregroundColor: Colors.white),
                   child: const Text('Save Changes'),
                 ),
               ],
@@ -2678,31 +3523,42 @@ class _FleetManagementScreenState extends ConsumerState<FleetManagementScreen>
       context: context,
       builder: (ctx) {
         return AlertDialog(
-          title: Text('Delete Maintenance Log', style: GoogleFonts.inter(fontWeight: FontWeight.bold)),
-          content: Text('Are you sure you want to delete service record "${item['service_type']}"?'),
+          title: Text('Delete Maintenance Log',
+              style: GoogleFonts.inter(fontWeight: FontWeight.bold)),
+          content: Text(
+              'Are you sure you want to delete service record "${item['service_type']}"?'),
           actions: [
-            TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
+            TextButton(
+                onPressed: () => Navigator.pop(ctx),
+                child: const Text('Cancel')),
             ElevatedButton(
               onPressed: () async {
                 try {
                   if (item is Map) {
                     setState(() {
-                      _vehicleMaintenance.removeWhere((m) => m['id'] == item['id']);
+                      _vehicleMaintenance
+                          .removeWhere((m) => m['id'] == item['id']);
                     });
                   }
-                  await ApiService().delete('/transport/maintenance/${item['id']}');
+                  await ApiService()
+                      .delete('/transport/maintenance/${item['id']}');
                   await _fetchVehicleDetailData(vehicle, silent: true);
                   if (ctx.mounted) {
                     Navigator.pop(ctx);
                     ScaffoldMessenger.of(context).showSnackBar(
-                      const SnackBar(content: Text('Service record deleted successfully.')),
+                      const SnackBar(
+                          content:
+                              Text('Service record deleted successfully.')),
                     );
                   }
                 } catch (e) {
-                  if (ctx.mounted) ScaffoldMessenger.of(ctx).showSnackBar(SnackBar(content: Text('Error deleting: $e')));
+                  if (ctx.mounted)
+                    ScaffoldMessenger.of(ctx).showSnackBar(
+                        SnackBar(content: Text('Error deleting: $e')));
                 }
               },
-              style: ElevatedButton.styleFrom(backgroundColor: _red, foregroundColor: Colors.white),
+              style: ElevatedButton.styleFrom(
+                  backgroundColor: _red, foregroundColor: Colors.white),
               child: const Text('Delete'),
             ),
           ],
@@ -2714,11 +3570,12 @@ class _FleetManagementScreenState extends ConsumerState<FleetManagementScreen>
   Widget _buildValidTag(String status) {
     final sLower = status.toLowerCase();
     final isValid = sLower == 'valid' || sLower.contains('active');
-    final isNotPresent = sLower.contains('not present') || sLower.contains('missing') || sLower == '—';
+    final isNotPresent = sLower.contains('not present') ||
+        sLower.contains('missing') ||
+        sLower == '—';
 
-    final Color badgeColor = isValid
-        ? _green
-        : (isNotPresent ? Colors.orange : _red);
+    final Color badgeColor =
+        isValid ? _green : (isNotPresent ? Colors.orange : _red);
 
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
@@ -2728,20 +3585,25 @@ class _FleetManagementScreenState extends ConsumerState<FleetManagementScreen>
       ),
       child: Text(
         status,
-        style: GoogleFonts.inter(fontSize: 9, color: badgeColor, fontWeight: FontWeight.w600),
+        style: GoogleFonts.inter(
+            fontSize: 9, color: badgeColor, fontWeight: FontWeight.w600),
       ),
     );
   }
 
-  Widget _buildTrackingMiniCard(String label, String value, IconData icon, Color color, {String? sub}) {
+  Widget _buildTrackingMiniCard(
+      String label, String value, IconData icon, Color color,
+      {String? sub}) {
     return Container(
       padding: const EdgeInsets.all(8),
-      decoration: BoxDecoration(color: _bg, borderRadius: BorderRadius.circular(8)),
+      decoration:
+          BoxDecoration(color: _bg, borderRadius: BorderRadius.circular(8)),
       child: Row(
         children: [
           Container(
             padding: const EdgeInsets.all(6),
-            decoration: BoxDecoration(color: color.withValues(alpha: 0.1), shape: BoxShape.circle),
+            decoration: BoxDecoration(
+                color: color.withValues(alpha: 0.1), shape: BoxShape.circle),
             child: Icon(icon, color: color, size: 16),
           ),
           const SizedBox(width: 8),
@@ -2750,10 +3612,23 @@ class _FleetManagementScreenState extends ConsumerState<FleetManagementScreen>
               crossAxisAlignment: CrossAxisAlignment.start,
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
-                Text(value, style: GoogleFonts.inter(fontSize: 12, fontWeight: FontWeight.bold, color: _textPrimary), overflow: TextOverflow.ellipsis),
-                Text(label, style: GoogleFonts.inter(fontSize: 9, color: _textSecondary), overflow: TextOverflow.ellipsis),
+                Text(value,
+                    style: GoogleFonts.inter(
+                        fontSize: 12,
+                        fontWeight: FontWeight.bold,
+                        color: _textPrimary),
+                    overflow: TextOverflow.ellipsis),
+                Text(label,
+                    style:
+                        GoogleFonts.inter(fontSize: 9, color: _textSecondary),
+                    overflow: TextOverflow.ellipsis),
                 if (sub != null)
-                  Text(sub, style: GoogleFonts.inter(fontSize: 9, color: color, fontWeight: FontWeight.w600), overflow: TextOverflow.ellipsis),
+                  Text(sub,
+                      style: GoogleFonts.inter(
+                          fontSize: 9,
+                          color: color,
+                          fontWeight: FontWeight.w600),
+                      overflow: TextOverflow.ellipsis),
               ],
             ),
           ),
@@ -2768,8 +3643,13 @@ class _FleetManagementScreenState extends ConsumerState<FleetManagementScreen>
       child: Row(
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
-          Text(label, style: GoogleFonts.inter(fontSize: 12, color: _textSecondary)),
-          Text(val, style: GoogleFonts.inter(fontSize: 12, fontWeight: FontWeight.w600, color: _textPrimary)),
+          Text(label,
+              style: GoogleFonts.inter(fontSize: 12, color: _textSecondary)),
+          Text(val,
+              style: GoogleFonts.inter(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w600,
+                  color: _textPrimary)),
         ],
       ),
     );
@@ -2781,10 +3661,14 @@ class _FleetManagementScreenState extends ConsumerState<FleetManagementScreen>
       child: Row(
         mainAxisAlignment: MainAxisAlignment.spaceEvenly,
         children: [
-          _detailsFooterBtn(Icons.map_outlined, 'View on Map', () => _showLiveTrackingMapDialog(v)),
-          _detailsFooterBtn(Icons.edit_outlined, 'Edit Vehicle', () => _showEditVehicleDialog(v)),
-          _detailsFooterBtn(Icons.person_outline, 'Assign Driver', () => _showAssignDriverDialog(v)),
-          _detailsFooterBtn(Icons.route_outlined, 'Assign Route', () => _showAssignRouteDialog(v)),
+          _detailsFooterBtn(Icons.map_outlined, 'View on Map',
+              () => _showLiveTrackingMapDialog(v)),
+          _detailsFooterBtn(Icons.edit_outlined, 'Edit Vehicle',
+              () => _showEditVehicleDialog(v)),
+          _detailsFooterBtn(Icons.person_outline, 'Assign Driver',
+              () => _showAssignDriverDialog(v)),
+          _detailsFooterBtn(Icons.route_outlined, 'Assign Route',
+              () => _showAssignRouteDialog(v)),
           PopupMenuButton<String>(
             tooltip: 'More options',
             onSelected: (val) {
@@ -2797,9 +3681,27 @@ class _FleetManagementScreenState extends ConsumerState<FleetManagementScreen>
               }
             },
             itemBuilder: (ctx) => [
-              const PopupMenuItem(value: 'maintenance', child: Row(children: [Icon(Icons.build_outlined, size: 16), SizedBox(width: 8), Text('Schedule Maintenance')])),
-              const PopupMenuItem(value: 'document', child: Row(children: [Icon(Icons.upload_file_outlined, size: 16), SizedBox(width: 8), Text('Upload Document')])),
-              const PopupMenuItem(value: 'delete', child: Row(children: [Icon(Icons.delete_outline, size: 16, color: _red), SizedBox(width: 8), Text('Delete Vehicle', style: TextStyle(color: _red))])),
+              const PopupMenuItem(
+                  value: 'maintenance',
+                  child: Row(children: [
+                    Icon(Icons.build_outlined, size: 16),
+                    SizedBox(width: 8),
+                    Text('Schedule Maintenance')
+                  ])),
+              const PopupMenuItem(
+                  value: 'document',
+                  child: Row(children: [
+                    Icon(Icons.upload_file_outlined, size: 16),
+                    SizedBox(width: 8),
+                    Text('Upload Document')
+                  ])),
+              const PopupMenuItem(
+                  value: 'delete',
+                  child: Row(children: [
+                    Icon(Icons.delete_outline, size: 16, color: _red),
+                    SizedBox(width: 8),
+                    Text('Delete Vehicle', style: TextStyle(color: _red))
+                  ])),
             ],
             child: Padding(
               padding: const EdgeInsets.all(6),
@@ -2807,7 +3709,9 @@ class _FleetManagementScreenState extends ConsumerState<FleetManagementScreen>
                 children: [
                   const Icon(Icons.more_horiz, size: 18, color: _accent),
                   const SizedBox(height: 4),
-                  Text('More', style: GoogleFonts.inter(fontSize: 9, color: _textSecondary)),
+                  Text('More',
+                      style: GoogleFonts.inter(
+                          fontSize: 9, color: _textSecondary)),
                 ],
               ),
             ),
@@ -2821,58 +3725,100 @@ class _FleetManagementScreenState extends ConsumerState<FleetManagementScreen>
     showDialog(
       context: context,
       builder: (ctx) {
-        String? selectedDriverName = v['driver_name'];
-        String? selectedDriverPhone = v['driver_phone'];
+        String? selectedDriverId = v['driver_id']?.toString();
+        String? selectedDriverName = v['driver_name']?.toString();
+        String? selectedDriverPhone = v['driver_phone']?.toString();
+        bool initialized = false;
         return AlertDialog(
-          title: Text('Assign Driver to ${v['registration_no']}', style: GoogleFonts.inter(fontWeight: FontWeight.bold)),
+          title: Text(
+              'Assign Driver to ${v['vehicle_no'] ?? v['registration_no'] ?? 'Vehicle'}',
+              style: GoogleFonts.inter(fontWeight: FontWeight.bold)),
           content: FutureBuilder<Map<String, dynamic>>(
-            future: ApiService().get('/transport/drivers?page_size=100'),
+            future: ApiService()
+                .get('/transport/drivers?page_size=100', useCache: false),
             builder: (context, snapshot) {
               if (snapshot.connectionState == ConnectionState.waiting) {
-                return const SizedBox(height: 100, child: Center(child: CircularProgressIndicator()));
+                return const SizedBox(
+                    height: 100,
+                    child: Center(child: CircularProgressIndicator()));
               }
               final raw = snapshot.data?['data'];
               final driversList = (raw is List) ? raw : [];
               if (driversList.isEmpty) {
-                return const Text('No drivers available. Please add drivers in Driver Management first.');
+                return const Text(
+                    'No drivers available. Please add drivers in Driver Management first.');
+              }
+              if (!initialized) {
+                initialized = true;
+                final matched = driversList.cast<dynamic>().firstWhere(
+                      (d) =>
+                          (selectedDriverId != null &&
+                              d['id']?.toString() == selectedDriverId) ||
+                          (selectedDriverName != null &&
+                              (d['full_name'] ?? d['name']) ==
+                                  selectedDriverName),
+                      orElse: () => null,
+                    );
+                if (matched != null) {
+                  selectedDriverId = matched['id']?.toString();
+                  selectedDriverName =
+                      (matched['full_name'] ?? matched['name'])?.toString();
+                  selectedDriverPhone =
+                      (matched['phone_number'] ?? matched['phone'])?.toString();
+                } else {
+                  selectedDriverId = null;
+                }
               }
               return StatefulBuilder(
                 builder: (context, setDialogState) {
-                  return Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      AppSearchableDropdownFormField<dynamic>.fromMenuItems(
-                        decoration: const InputDecoration(labelText: 'Select Driver'),
-                        initialValue: driversList.firstWhere(
-                          (d) => (d['full_name'] ?? d['name']) == selectedDriverName,
-                          orElse: () => driversList.first,
-                        ),
-                        items: driversList.map((d) {
-                          final name = d['full_name'] ?? d['name'] ?? 'Driver';
-                          final phone = d['phone_number'] ?? d['phone'] ?? '';
-                          return DropdownMenuItem(value: d, child: Text('$name ($phone)'));
-                        }).toList(),
-                        onChanged: (val) {
-                          if (val != null) {
-                            setDialogState(() {
-                              selectedDriverName = val['full_name'] ?? val['name'];
-                              selectedDriverPhone = val['phone_number'] ?? val['phone'];
-                            });
-                          }
-                        },
-                      ),
+                  return DropdownButtonFormField<String?>(
+                    initialValue: selectedDriverId,
+                    decoration:
+                        const InputDecoration(labelText: 'Select Driver'),
+                    items: [
+                      const DropdownMenuItem<String?>(
+                          value: null,
+                          child: Text('Unassigned (Clear Driver)')),
+                      ...driversList.map((d) {
+                        final id = d['id']?.toString();
+                        final name = d['full_name'] ?? d['name'] ?? 'Driver';
+                        final phone = d['phone_number'] ?? d['phone'] ?? '';
+                        return DropdownMenuItem<String?>(
+                            value: id, child: Text('$name ($phone)'));
+                      }),
                     ],
+                    onChanged: (val) {
+                      setDialogState(() {
+                        selectedDriverId = val;
+                        if (val == null) {
+                          selectedDriverName = null;
+                          selectedDriverPhone = null;
+                        } else {
+                          final d = driversList.cast<dynamic>().firstWhere(
+                                (item) => item['id']?.toString() == val,
+                                orElse: () => null,
+                              );
+                          selectedDriverName =
+                              (d?['full_name'] ?? d?['name'])?.toString();
+                          selectedDriverPhone =
+                              (d?['phone_number'] ?? d?['phone'])?.toString();
+                        }
+                      });
+                    },
                   );
                 },
               );
             },
           ),
           actions: [
-            TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
+            TextButton(
+                onPressed: () => Navigator.pop(ctx),
+                child: const Text('Cancel')),
             ElevatedButton(
               onPressed: () async {
                 try {
                   await ApiService().put('/transport/vehicles/${v['id']}', {
+                    'driver_id': selectedDriverId,
                     'driver_name': selectedDriverName,
                     'driver_phone': selectedDriverPhone,
                   });
@@ -2880,15 +3826,22 @@ class _FleetManagementScreenState extends ConsumerState<FleetManagementScreen>
                   if (ctx.mounted) {
                     Navigator.pop(ctx);
                     ScaffoldMessenger.of(context).showSnackBar(
-                      SnackBar(content: Text('Driver $selectedDriverName assigned to vehicle ${v['registration_no']}')),
+                      SnackBar(
+                        content: Text(selectedDriverName == null
+                            ? 'Driver unassigned from ${v['vehicle_no'] ?? v['registration_no']}'
+                            : 'Driver $selectedDriverName assigned to ${v['vehicle_no'] ?? v['registration_no']}'),
+                      ),
                     );
                   }
                 } catch (e) {
-                  if (ctx.mounted) ScaffoldMessenger.of(ctx).showSnackBar(SnackBar(content: Text('Error: $e')));
+                  if (ctx.mounted)
+                    ScaffoldMessenger.of(ctx)
+                        .showSnackBar(SnackBar(content: Text('Error: $e')));
                 }
               },
-              style: ElevatedButton.styleFrom(backgroundColor: _accent, foregroundColor: Colors.white),
-              child: const Text('Assign Driver'),
+              style: ElevatedButton.styleFrom(
+                  backgroundColor: _accent, foregroundColor: Colors.white),
+              child: const Text('Save Assignment'),
             ),
           ],
         );
@@ -2900,71 +3853,120 @@ class _FleetManagementScreenState extends ConsumerState<FleetManagementScreen>
     showDialog(
       context: context,
       builder: (ctx) {
-        String? selectedRouteName = v['route_name'];
+        String? selectedRouteId = v['route_id']?.toString();
+        String? selectedRouteName = v['route_name']?.toString();
+        bool initialized = false;
         return AlertDialog(
-          title: Text('Assign Route to ${v['registration_no']}', style: GoogleFonts.inter(fontWeight: FontWeight.bold)),
+          title: Text(
+              'Assign Route to ${v['vehicle_no'] ?? v['registration_no'] ?? 'Vehicle'}',
+              style: GoogleFonts.inter(fontWeight: FontWeight.bold)),
           content: FutureBuilder<Map<String, dynamic>>(
-            future: ApiService().get('/transport/routes?page_size=100'),
+            future: ApiService()
+                .get('/transport/routes?page_size=100', useCache: false),
             builder: (context, snapshot) {
               if (snapshot.connectionState == ConnectionState.waiting) {
-                return const SizedBox(height: 100, child: Center(child: CircularProgressIndicator()));
+                return const SizedBox(
+                    height: 100,
+                    child: Center(child: CircularProgressIndicator()));
               }
               final raw = snapshot.data?['data'];
               final routesList = (raw is List) ? raw : [];
               if (routesList.isEmpty) {
-                return const Text('No routes available. Please create routes in Route Management first.');
+                return const Text(
+                    'No routes available. Please create routes in Route Management first.');
+              }
+              if (!initialized) {
+                initialized = true;
+                final matched = routesList.cast<dynamic>().firstWhere(
+                      (r) =>
+                          r['vehicle_id']?.toString() == v['id']?.toString() ||
+                          (selectedRouteId != null &&
+                              r['id']?.toString() == selectedRouteId) ||
+                          (selectedRouteName != null &&
+                              (r['route_name'] ?? r['name']) ==
+                                  selectedRouteName),
+                      orElse: () => null,
+                    );
+                selectedRouteId = matched?['id']?.toString();
+                selectedRouteName =
+                    (matched?['route_name'] ?? matched?['name'])?.toString();
               }
               return StatefulBuilder(
                 builder: (context, setDialogState) {
-                  return Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      AppSearchableDropdownFormField<dynamic>.fromMenuItems(
-                        decoration: const InputDecoration(labelText: 'Select Route'),
-                        initialValue: routesList.firstWhere(
-                          (r) => (r['name'] ?? r['route_name']) == selectedRouteName,
-                          orElse: () => routesList.first,
-                        ),
-                        items: routesList.map((r) {
-                          final name = r['name'] ?? r['route_name'] ?? 'Route';
-                          final code = r['route_code'] ?? '';
-                          return DropdownMenuItem(value: r, child: Text('$name ($code)'));
-                        }).toList(),
-                        onChanged: (val) {
-                          if (val != null) {
-                            setDialogState(() {
-                              selectedRouteName = val['name'] ?? val['route_name'];
-                            });
-                          }
-                        },
-                      ),
+                  return DropdownButtonFormField<String?>(
+                    initialValue: selectedRouteId,
+                    decoration:
+                        const InputDecoration(labelText: 'Select Route'),
+                    items: [
+                      const DropdownMenuItem<String?>(
+                          value: null, child: Text('None (Unassign Route)')),
+                      ...routesList.map((r) {
+                        final name = r['route_name'] ?? r['name'] ?? 'Route';
+                        final code = r['route_code'] ?? '';
+                        return DropdownMenuItem<String?>(
+                          value: r['id']?.toString(),
+                          child: Text('$name ($code)'),
+                        );
+                      }),
                     ],
+                    onChanged: (val) {
+                      setDialogState(() {
+                        selectedRouteId = val;
+                        if (val == null) {
+                          selectedRouteName = null;
+                        } else {
+                          final r = routesList.cast<dynamic>().firstWhere(
+                                (item) => item['id']?.toString() == val,
+                                orElse: () => null,
+                              );
+                          selectedRouteName =
+                              (r?['route_name'] ?? r?['name'])?.toString();
+                        }
+                      });
+                    },
                   );
                 },
               );
             },
           ),
           actions: [
-            TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
+            TextButton(
+                onPressed: () => Navigator.pop(ctx),
+                child: const Text('Cancel')),
             ElevatedButton(
               onPressed: () async {
                 try {
-                  await ApiService().put('/transport/vehicles/${v['id']}', {
-                    'route_name': selectedRouteName,
-                  });
+                  if (selectedRouteId != null) {
+                    await ApiService()
+                        .put('/transport/routes/$selectedRouteId', {
+                      'vehicle_id': v['id'],
+                    });
+                  } else if (v['route_id'] != null) {
+                    await ApiService()
+                        .put('/transport/routes/${v['route_id']}', {
+                      'vehicle_id': null,
+                    });
+                  }
                   _loadAll();
                   if (ctx.mounted) {
                     Navigator.pop(ctx);
                     ScaffoldMessenger.of(context).showSnackBar(
-                      SnackBar(content: Text('Route $selectedRouteName assigned to vehicle ${v['registration_no']}')),
+                      SnackBar(
+                        content: Text(selectedRouteName == null
+                            ? 'Route unassigned from vehicle'
+                            : 'Route $selectedRouteName assigned to ${v['vehicle_no'] ?? v['registration_no']}'),
+                      ),
                     );
                   }
                 } catch (e) {
-                  if (ctx.mounted) ScaffoldMessenger.of(ctx).showSnackBar(SnackBar(content: Text('Error: $e')));
+                  if (ctx.mounted)
+                    ScaffoldMessenger.of(ctx)
+                        .showSnackBar(SnackBar(content: Text('Error: $e')));
                 }
               },
-              style: ElevatedButton.styleFrom(backgroundColor: _accent, foregroundColor: Colors.white),
-              child: const Text('Assign Route'),
+              style: ElevatedButton.styleFrom(
+                  backgroundColor: _accent, foregroundColor: Colors.white),
+              child: const Text('Save Route'),
             ),
           ],
         );
@@ -2975,7 +3977,8 @@ class _FleetManagementScreenState extends ConsumerState<FleetManagementScreen>
   void _showAddServiceRecordDialog(dynamic v) {
     final formKey = GlobalKey<FormState>();
     final typeCtrl = TextEditingController(text: 'Routine Oil & Filter Change');
-    final vendorCtrl = TextEditingController(text: 'Tata Motors Authorized Service Center');
+    final vendorCtrl =
+        TextEditingController(text: 'Tata Motors Authorized Service Center');
     final costCtrl = TextEditingController(text: '12400');
     final odoCtrl = TextEditingController(text: '45000');
     String status = 'Completed';
@@ -2986,7 +3989,8 @@ class _FleetManagementScreenState extends ConsumerState<FleetManagementScreen>
         return StatefulBuilder(
           builder: (context, setDialogState) {
             return AlertDialog(
-              title: Text('Add Service Record – ${v['registration_no']}', style: GoogleFonts.inter(fontWeight: FontWeight.bold)),
+              title: Text('Add Service Record – ${v['registration_no']}',
+                  style: GoogleFonts.inter(fontWeight: FontWeight.bold)),
               content: SizedBox(
                 width: 450,
                 child: Form(
@@ -2996,14 +4000,18 @@ class _FleetManagementScreenState extends ConsumerState<FleetManagementScreen>
                     children: [
                       TextFormField(
                         controller: typeCtrl,
-                        decoration: const InputDecoration(labelText: 'Service Type / Work Done'),
-                        validator: (val) => val == null || val.isEmpty ? 'Required' : null,
+                        decoration: const InputDecoration(
+                            labelText: 'Service Type / Work Done'),
+                        validator: (val) =>
+                            val == null || val.isEmpty ? 'Required' : null,
                       ),
                       const SizedBox(height: 12),
                       TextFormField(
                         controller: vendorCtrl,
-                        decoration: const InputDecoration(labelText: 'Workshop / Garage Vendor'),
-                        validator: (val) => val == null || val.isEmpty ? 'Required' : null,
+                        decoration: const InputDecoration(
+                            labelText: 'Workshop / Garage Vendor'),
+                        validator: (val) =>
+                            val == null || val.isEmpty ? 'Required' : null,
                       ),
                       const SizedBox(height: 12),
                       Row(
@@ -3011,7 +4019,8 @@ class _FleetManagementScreenState extends ConsumerState<FleetManagementScreen>
                           Expanded(
                             child: TextFormField(
                               controller: costCtrl,
-                              decoration: const InputDecoration(labelText: 'Cost (₹)'),
+                              decoration:
+                                  const InputDecoration(labelText: 'Cost (₹)'),
                               keyboardType: TextInputType.number,
                             ),
                           ),
@@ -3019,7 +4028,8 @@ class _FleetManagementScreenState extends ConsumerState<FleetManagementScreen>
                           Expanded(
                             child: TextFormField(
                               controller: odoCtrl,
-                              decoration: const InputDecoration(labelText: 'Odometer (km)'),
+                              decoration: const InputDecoration(
+                                  labelText: 'Odometer (km)'),
                               keyboardType: TextInputType.number,
                             ),
                           ),
@@ -3028,8 +4038,12 @@ class _FleetManagementScreenState extends ConsumerState<FleetManagementScreen>
                       const SizedBox(height: 12),
                       AppSearchableDropdownFormField<String>.fromMenuItems(
                         initialValue: status,
-                        decoration: const InputDecoration(labelText: 'Service Status'),
-                        items: ['Completed', 'In Progress', 'Scheduled'].map((s) => DropdownMenuItem(value: s, child: Text(s))).toList(),
+                        decoration:
+                            const InputDecoration(labelText: 'Service Status'),
+                        items: ['Completed', 'In Progress', 'Scheduled']
+                            .map((s) =>
+                                DropdownMenuItem(value: s, child: Text(s)))
+                            .toList(),
                         onChanged: (val) => setDialogState(() => status = val!),
                       ),
                     ],
@@ -3037,12 +4051,15 @@ class _FleetManagementScreenState extends ConsumerState<FleetManagementScreen>
                 ),
               ),
               actions: [
-                TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
+                TextButton(
+                    onPressed: () => Navigator.pop(ctx),
+                    child: const Text('Cancel')),
                 ElevatedButton(
                   onPressed: () async {
                     if (formKey.currentState!.validate()) {
                       try {
-                        final postRes = await ApiService().post('/transport/maintenance', {
+                        final postRes =
+                            await ApiService().post('/transport/maintenance', {
                           'vehicle_id': v['id'],
                           'service_type': typeCtrl.text.trim(),
                           'vendor_workshop': vendorCtrl.text.trim(),
@@ -3059,15 +4076,20 @@ class _FleetManagementScreenState extends ConsumerState<FleetManagementScreen>
                         if (ctx.mounted) {
                           Navigator.pop(ctx);
                           ScaffoldMessenger.of(context).showSnackBar(
-                            const SnackBar(content: Text('Service record logged successfully.')),
+                            const SnackBar(
+                                content: Text(
+                                    'Service record logged successfully.')),
                           );
                         }
                       } catch (e) {
-                        if (ctx.mounted) ScaffoldMessenger.of(ctx).showSnackBar(SnackBar(content: Text('Error saving: $e')));
+                        if (ctx.mounted)
+                          ScaffoldMessenger.of(ctx).showSnackBar(
+                              SnackBar(content: Text('Error saving: $e')));
                       }
                     }
                   },
-                  style: ElevatedButton.styleFrom(backgroundColor: _accent, foregroundColor: Colors.white),
+                  style: ElevatedButton.styleFrom(
+                      backgroundColor: _accent, foregroundColor: Colors.white),
                   child: const Text('Save Record'),
                 ),
               ],
@@ -3077,7 +4099,6 @@ class _FleetManagementScreenState extends ConsumerState<FleetManagementScreen>
       },
     );
   }
-
 
   Widget _detailsFooterBtn(IconData icon, String label, VoidCallback onTap) {
     return InkWell(
@@ -3089,7 +4110,8 @@ class _FleetManagementScreenState extends ConsumerState<FleetManagementScreen>
           children: [
             Icon(icon, size: 18, color: _accent),
             const SizedBox(height: 4),
-            Text(label, style: GoogleFonts.inter(fontSize: 9, color: _textSecondary)),
+            Text(label,
+                style: GoogleFonts.inter(fontSize: 9, color: _textSecondary)),
           ],
         ),
       ),
@@ -3098,6 +4120,21 @@ class _FleetManagementScreenState extends ConsumerState<FleetManagementScreen>
 
   // ═══════════════════ 3. VEHICLE CATEGORIES TAB ═══════════════════
   Widget _buildCategoriesTab(bool isDesktop) {
+    if (!isDesktop) {
+      return Column(
+        children: [
+          _buildCategoriesKPIs(),
+          const SizedBox(height: 20),
+          _buildCategoriesFilterBar(),
+          const SizedBox(height: 20),
+          _buildCategoriesTable(),
+          if (_selectedCategory != null) ...[
+            const SizedBox(height: 20),
+            _buildCategoryDetailsPane(),
+          ],
+        ],
+      );
+    }
     return Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -3113,7 +4150,7 @@ class _FleetManagementScreenState extends ConsumerState<FleetManagementScreen>
             ],
           ),
         ),
-        if (isDesktop && _selectedCategory != null) ...[
+        if (_selectedCategory != null) ...[
           const SizedBox(width: 20),
           Expanded(
             flex: 2,
@@ -3135,15 +4172,37 @@ class _FleetManagementScreenState extends ConsumerState<FleetManagementScreen>
         const double spacing = 12.0;
         final int cols = width >= 780 ? 3 : (width >= 480 ? 2 : 1);
         final double totalSpacing = (cols - 1) * spacing;
-        final double cardWidth = ((width - totalSpacing) / cols).floorToDouble();
+        final double cardWidth =
+            ((width - totalSpacing) / cols).floorToDouble();
 
         return Wrap(
           spacing: spacing,
           runSpacing: spacing,
           children: [
-            SizedBox(width: cardWidth, child: _buildKpiCardMini('Total Categories', '$totalCats', Icons.category_rounded, const Color(0xFF4F46E5), 'All Categories')),
-            SizedBox(width: cardWidth, child: _buildKpiCardMini('Active Categories', '$active', Icons.check_circle_rounded, const Color(0xFF10B981), _pct(active, totalCats))),
-            SizedBox(width: cardWidth, child: _buildKpiCardMini('Inactive Categories', '$inactive', Icons.pause_circle_filled_rounded, const Color(0xFFEF4444), _pct(inactive, totalCats))),
+            SizedBox(
+                width: cardWidth,
+                child: _buildKpiCardMini(
+                    'Total Categories',
+                    '$totalCats',
+                    Icons.category_rounded,
+                    const Color(0xFF4F46E5),
+                    'All Categories')),
+            SizedBox(
+                width: cardWidth,
+                child: _buildKpiCardMini(
+                    'Active Categories',
+                    '$active',
+                    Icons.check_circle_rounded,
+                    const Color(0xFF10B981),
+                    _pct(active, totalCats))),
+            SizedBox(
+                width: cardWidth,
+                child: _buildKpiCardMini(
+                    'Inactive Categories',
+                    '$inactive',
+                    Icons.pause_circle_filled_rounded,
+                    const Color(0xFFEF4444),
+                    _pct(inactive, totalCats))),
           ],
         );
       },
@@ -3176,8 +4235,10 @@ class _FleetManagementScreenState extends ConsumerState<FleetManagementScreen>
               style: GoogleFonts.inter(fontSize: 13, color: _textPrimary),
               decoration: InputDecoration(
                 hintText: 'Search categories by name or type...',
-                hintStyle: GoogleFonts.inter(fontSize: 12, color: _textSecondary),
-                prefixIcon: Icon(Icons.search_rounded, size: 18, color: _textSecondary),
+                hintStyle:
+                    GoogleFonts.inter(fontSize: 12, color: _textSecondary),
+                prefixIcon:
+                    Icon(Icons.search_rounded, size: 18, color: _textSecondary),
                 filled: true,
                 fillColor: _inputBg,
                 border: OutlineInputBorder(
@@ -3190,21 +4251,26 @@ class _FleetManagementScreenState extends ConsumerState<FleetManagementScreen>
                 ),
                 focusedBorder: OutlineInputBorder(
                   borderRadius: BorderRadius.circular(8),
-                  borderSide: const BorderSide(color: Color(0xFF4F46E5), width: 1.5),
+                  borderSide:
+                      const BorderSide(color: Color(0xFF4F46E5), width: 1.5),
                 ),
-                contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                contentPadding:
+                    const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
               ),
             ),
           );
 
           final dropdowns = [
-            _buildDropdown('All Status', _categoryStatusFilter, ['All', 'Active', 'Inactive'], (val) {
+            _buildDropdown('All Status', _categoryStatusFilter,
+                ['All', 'Active', 'Inactive'], (val) {
               setState(() => _categoryStatusFilter = val ?? 'All');
             }, width: 130),
-            _buildDropdown('All Fuel Types', _categoryFuelFilter, ['All', 'Diesel', 'Petrol', 'CNG', 'Electric'], (val) {
+            _buildDropdown('All Fuel Types', _categoryFuelFilter,
+                ['All', 'Diesel', 'Petrol', 'CNG', 'Electric'], (val) {
               setState(() => _categoryFuelFilter = val ?? 'All');
             }, width: 140),
-            _buildDropdown('All Transmissions', _categoryTransmissionFilter, ['All', 'Manual', 'Automatic'], (val) {
+            _buildDropdown('All Transmissions', _categoryTransmissionFilter,
+                ['All', 'Manual', 'Automatic'], (val) {
               setState(() => _categoryTransmissionFilter = val ?? 'All');
             }, width: 150),
             SizedBox(
@@ -3222,13 +4288,20 @@ class _FleetManagementScreenState extends ConsumerState<FleetManagementScreen>
                 icon: const Icon(Icons.filter_list_rounded, size: 15),
                 label: const Text('Reset'),
                 style: ElevatedButton.styleFrom(
-                  backgroundColor: _isDark ? const Color(0xFF312E81) : const Color(0xFFEEF2FF),
-                  foregroundColor: _isDark ? const Color(0xFF818CF8) : const Color(0xFF4F46E5),
+                  backgroundColor: _isDark
+                      ? const Color(0xFF312E81)
+                      : const Color(0xFFEEF2FF),
+                  foregroundColor: _isDark
+                      ? const Color(0xFF818CF8)
+                      : const Color(0xFF4F46E5),
                   elevation: 0,
                   shadowColor: Colors.transparent,
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-                  textStyle: GoogleFonts.inter(fontSize: 12, fontWeight: FontWeight.w600),
+                  shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(8)),
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                  textStyle: GoogleFonts.inter(
+                      fontSize: 12, fontWeight: FontWeight.w600),
                 ),
               ),
             ),
@@ -3243,7 +4316,10 @@ class _FleetManagementScreenState extends ConsumerState<FleetManagementScreen>
               children: [
                 Expanded(child: searchWidget),
                 const SizedBox(width: 10),
-                ...dropdowns.expand((w) => [w, const SizedBox(width: 10)]).toList()..removeLast(),
+                ...dropdowns
+                    .expand((w) => [w, const SizedBox(width: 10)])
+                    .toList()
+                  ..removeLast(),
               ],
             );
           } else {
@@ -3268,7 +4344,9 @@ class _FleetManagementScreenState extends ConsumerState<FleetManagementScreen>
   Widget _buildCategoriesTable() {
     final list = _filteredCategories;
     final total = list.length;
-    final start = (_categoryCurrentPage - 1) * _categoryPageSize;
+    final maxPage = max(1, (total / _categoryPageSize).ceil());
+    final safePage = _categoryCurrentPage.clamp(1, maxPage);
+    final start = (safePage - 1) * _categoryPageSize;
     final paginated = list.skip(start).take(_categoryPageSize).toList();
 
     return Container(
@@ -3296,106 +4374,122 @@ class _FleetManagementScreenState extends ConsumerState<FleetManagementScreen>
                 headingRowHeight: 46,
                 dataRowMinHeight: 56,
                 dataRowMaxHeight: 64,
-                headingRowColor: WidgetStateProperty.all(_isDark ? const Color(0xFF0F172A) : const Color(0xFFF8FAFC)),
+                headingRowColor: WidgetStateProperty.all(_isDark
+                    ? const Color(0xFF0F172A)
+                    : const Color(0xFFF8FAFC)),
                 showCheckboxColumn: false,
-              columns: const [
-                DataColumn(label: Text('Category Name')),
-                DataColumn(label: Text('Category Code')),
-                DataColumn(label: Text('Vehicle Type')),
-                DataColumn(label: Text('Fuel Type')),
-                DataColumn(label: Text('Transmission')),
-                DataColumn(label: Text('Seating Capacity')),
-                DataColumn(label: Text('Luggage Capacity')),
-                DataColumn(label: Text('Total Vehicles')),
-                DataColumn(label: Text('Status')),
-                DataColumn(label: Text('Actions')),
-              ],
-              rows: paginated.map((c) {
-                final isSel = _selectedCategory?['id'] == c['id'];
-                final count = _getCategoryVehicleCount(c);
-                return DataRow(
-                  selected: isSel,
-                  onSelectChanged: (_) {
-                    setState(() {
-                      _selectedCategory = c;
-                    });
-                  },
-                  cells: [
-                    DataCell(Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Container(
-                          width: 24,
-                          height: 24,
-                          decoration: BoxDecoration(color: _bg, borderRadius: BorderRadius.circular(4)),
-                          child: const Icon(Icons.category_outlined, size: 14, color: _accent),
-                        ),
-                        const SizedBox(width: 8),
-                        Flexible(
-                          child: Column(
-                            mainAxisAlignment: MainAxisAlignment.center,
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(c['name'] ?? '—', style: GoogleFonts.inter(fontWeight: FontWeight.w600), overflow: TextOverflow.ellipsis),
-                              if (c['description'] != null)
-                                Text(c['description'], style: GoogleFonts.inter(fontSize: 10, color: _textSecondary), overflow: TextOverflow.ellipsis),
+                columns: const [
+                  DataColumn(label: Text('Category Name')),
+                  DataColumn(label: Text('Category Code')),
+                  DataColumn(label: Text('Vehicle Type')),
+                  DataColumn(label: Text('Fuel Type')),
+                  DataColumn(label: Text('Transmission')),
+                  DataColumn(label: Text('Seating Capacity')),
+                  DataColumn(label: Text('Luggage Capacity')),
+                  DataColumn(label: Text('Total Vehicles')),
+                  DataColumn(label: Text('Status')),
+                  DataColumn(label: Text('Actions')),
+                ],
+                rows: paginated.map((c) {
+                  final isSel = _selectedCategory?['id'] == c['id'];
+                  final count = _getCategoryVehicleCount(c);
+                  return DataRow(
+                    selected: isSel,
+                    onSelectChanged: (_) {
+                      setState(() {
+                        _selectedCategory = c;
+                      });
+                    },
+                    cells: [
+                      DataCell(Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Container(
+                            width: 24,
+                            height: 24,
+                            decoration: BoxDecoration(
+                                color: _bg,
+                                borderRadius: BorderRadius.circular(4)),
+                            child: const Icon(Icons.category_outlined,
+                                size: 14, color: _accent),
+                          ),
+                          const SizedBox(width: 8),
+                          Flexible(
+                            child: Column(
+                              mainAxisAlignment: MainAxisAlignment.center,
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(c['name'] ?? '—',
+                                    style: GoogleFonts.inter(
+                                        fontWeight: FontWeight.w600),
+                                    overflow: TextOverflow.ellipsis),
+                                if (c['description'] != null)
+                                  Text(c['description'],
+                                      style: GoogleFonts.inter(
+                                          fontSize: 10, color: _textSecondary),
+                                      overflow: TextOverflow.ellipsis),
+                              ],
+                            ),
+                          ),
+                        ],
+                      )),
+                      DataCell(Text(c['category_code'] ?? '—')),
+                      DataCell(Text(c['vehicle_type'] ?? 'Bus')),
+                      DataCell(Text(c['fuel_type'] ?? 'Diesel')),
+                      DataCell(Text(c['transmission'] ?? 'Manual')),
+                      DataCell(Text('${c['capacity'] ?? 52}')),
+                      DataCell(Text(c['luggage_capacity'] ?? '500 L')),
+                      DataCell(Text('$count')),
+                      DataCell(_buildCatStatusBadge(c['status'] ?? 'Active')),
+                      DataCell(Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          IconButton(
+                              icon: const Icon(Icons.edit_outlined, size: 16),
+                              onPressed: () => _showEditCategoryDialog(c)),
+                          PopupMenuButton<String>(
+                            icon: const Icon(Icons.more_vert, size: 16),
+                            tooltip: 'More actions',
+                            onSelected: (val) {
+                              if (val == 'edit') {
+                                _showEditCategoryDialog(c);
+                              } else if (val == 'delete') {
+                                _deleteCategoryDialog(c);
+                              }
+                            },
+                            itemBuilder: (ctx) => [
+                              PopupMenuItem(
+                                value: 'edit',
+                                child: Row(
+                                  children: [
+                                    Icon(Icons.edit_outlined,
+                                        size: 16, color: _textPrimary),
+                                    const SizedBox(width: 8),
+                                    const Text('Edit Category'),
+                                  ],
+                                ),
+                              ),
+                              const PopupMenuItem(
+                                value: 'delete',
+                                child: Row(
+                                  children: [
+                                    Icon(Icons.delete_outline,
+                                        size: 16, color: _red),
+                                    SizedBox(width: 8),
+                                    Text('Delete Category',
+                                        style: TextStyle(color: _red)),
+                                  ],
+                                ),
+                              ),
                             ],
                           ),
-                        ),
-                      ],
-                    )),
-                    DataCell(Text(c['category_code'] ?? '—')),
-                    DataCell(Text(c['vehicle_type'] ?? 'Bus')),
-                    DataCell(Text(c['fuel_type'] ?? 'Diesel')),
-                    DataCell(Text(c['transmission'] ?? 'Manual')),
-                    DataCell(Text('${c['capacity'] ?? 52}')),
-                    DataCell(Text(c['luggage_capacity'] ?? '500 L')),
-                    DataCell(Text('$count')),
-                    DataCell(_buildCatStatusBadge(c['status'] ?? 'Active')),
-                    DataCell(Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        IconButton(icon: const Icon(Icons.edit_outlined, size: 16), onPressed: () => _showEditCategoryDialog(c)),
-                        PopupMenuButton<String>(
-                          icon: const Icon(Icons.more_vert, size: 16),
-                          tooltip: 'More actions',
-                          onSelected: (val) {
-                            if (val == 'edit') {
-                              _showEditCategoryDialog(c);
-                            } else if (val == 'delete') {
-                              _deleteCategoryDialog(c);
-                            }
-                          },
-                          itemBuilder: (ctx) => [
-                            PopupMenuItem(
-                              value: 'edit',
-                              child: Row(
-                                children: [
-                                  Icon(Icons.edit_outlined, size: 16, color: _textPrimary),
-                                  const SizedBox(width: 8),
-                                  const Text('Edit Category'),
-                                ],
-                              ),
-                            ),
-                            const PopupMenuItem(
-                              value: 'delete',
-                              child: Row(
-                                children: [
-                                  Icon(Icons.delete_outline, size: 16, color: _red),
-                                  SizedBox(width: 8),
-                                  Text('Delete Category', style: TextStyle(color: _red)),
-                                ],
-                              ),
-                            ),
-                          ],
-                        ),
-                      ],
-                    )),
-                  ],
-                );
-              }).toList(),
+                        ],
+                      )),
+                    ],
+                  );
+                }).toList(),
+              ),
             ),
-          ),
           ),
           const Divider(height: 1),
           _buildCategoryPaginationBar(total),
@@ -3408,8 +4502,12 @@ class _FleetManagementScreenState extends ConsumerState<FleetManagementScreen>
     Color c = status.toLowerCase() == 'active' ? _green : _red;
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-      decoration: BoxDecoration(color: c.withValues(alpha: 0.1), borderRadius: BorderRadius.circular(12)),
-      child: Text(status, style: GoogleFonts.inter(fontSize: 10, color: c, fontWeight: FontWeight.w600)),
+      decoration: BoxDecoration(
+          color: c.withValues(alpha: 0.1),
+          borderRadius: BorderRadius.circular(12)),
+      child: Text(status,
+          style: GoogleFonts.inter(
+              fontSize: 10, color: c, fontWeight: FontWeight.w600)),
     );
   }
 
@@ -3426,19 +4524,33 @@ class _FleetManagementScreenState extends ConsumerState<FleetManagementScreen>
           const Spacer(),
           IconButton(
             icon: Icon(Icons.chevron_left, color: _textSecondary),
-            onPressed: _categoryCurrentPage > 1 ? () => setState(() => _categoryCurrentPage--) : null,
+            onPressed: _categoryCurrentPage > 1
+                ? () => setState(() => _categoryCurrentPage--)
+                : null,
           ),
-          Text('$_categoryCurrentPage / ${max(1, maxPage)}', style: GoogleFonts.inter(fontSize: 12, fontWeight: FontWeight.bold, color: _textPrimary)),
+          Text('$_categoryCurrentPage / ${max(1, maxPage)}',
+              style: GoogleFonts.inter(
+                  fontSize: 12,
+                  fontWeight: FontWeight.bold,
+                  color: _textPrimary)),
           IconButton(
             icon: Icon(Icons.chevron_right, color: _textSecondary),
-            onPressed: _categoryCurrentPage < maxPage ? () => setState(() => _categoryCurrentPage++) : null,
+            onPressed: _categoryCurrentPage < maxPage
+                ? () => setState(() => _categoryCurrentPage++)
+                : null,
           ),
           const SizedBox(width: 12),
           AppSearchableDropdown<int>.fromMenuItems(
             value: _categoryPageSize,
             dropdownColor: _cardBg,
             style: GoogleFonts.inter(fontSize: 12, color: _textPrimary),
-            items: [5, 10, 20, 50].map((s) => DropdownMenuItem(value: s, child: Text('$s / page', style: GoogleFonts.inter(fontSize: 12, color: _textPrimary)))).toList(),
+            items: [5, 10, 20, 50]
+                .map((s) => DropdownMenuItem(
+                    value: s,
+                    child: Text('$s / page',
+                        style: GoogleFonts.inter(
+                            fontSize: 12, color: _textPrimary))))
+                .toList(),
             onChanged: (val) {
               setState(() {
                 _categoryPageSize = val ?? 10;
@@ -3490,16 +4602,24 @@ class _FleetManagementScreenState extends ConsumerState<FleetManagementScreen>
                     children: [
                       Row(
                         children: [
-                          Text(c['name'] ?? '—', style: GoogleFonts.inter(fontSize: 16, fontWeight: FontWeight.bold, color: _textPrimary)),
+                          Text(c['name'] ?? '—',
+                              style: GoogleFonts.inter(
+                                  fontSize: 16,
+                                  fontWeight: FontWeight.bold,
+                                  color: _textPrimary)),
                           const SizedBox(width: 8),
                           _buildCatStatusBadge(c['status'] ?? 'Active'),
                         ],
                       ),
-                      Text('Code: ${c['category_code'] ?? '—'}', style: GoogleFonts.inter(fontSize: 12, color: _textSecondary)),
+                      Text('Code: ${c['category_code'] ?? '—'}',
+                          style: GoogleFonts.inter(
+                              fontSize: 12, color: _textSecondary)),
                     ],
                   ),
                 ),
-                IconButton(icon: const Icon(Icons.close), onPressed: () => setState(() => _selectedCategory = null)),
+                IconButton(
+                    icon: const Icon(Icons.close),
+                    onPressed: () => setState(() => _selectedCategory = null)),
               ],
             ),
           ),
@@ -3510,11 +4630,16 @@ class _FleetManagementScreenState extends ConsumerState<FleetManagementScreen>
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text('Description', style: GoogleFonts.inter(fontSize: 12, fontWeight: FontWeight.bold, color: _textPrimary)),
+                Text('Description',
+                    style: GoogleFonts.inter(
+                        fontSize: 12,
+                        fontWeight: FontWeight.bold,
+                        color: _textPrimary)),
                 const SizedBox(height: 6),
                 Text(
                   c['description'] ?? 'No description provided.',
-                  style: GoogleFonts.inter(fontSize: 12, color: _textSecondary, height: 1.4),
+                  style: GoogleFonts.inter(
+                      fontSize: 12, color: _textSecondary, height: 1.4),
                 ),
                 const SizedBox(height: 16),
                 const Divider(),
@@ -3522,14 +4647,20 @@ class _FleetManagementScreenState extends ConsumerState<FleetManagementScreen>
                 _buildDetailRow('Vehicle Type', c['vehicle_type'] ?? 'Bus'),
                 _buildDetailRow('Fuel Type', c['fuel_type'] ?? 'Diesel'),
                 _buildDetailRow('Transmission', c['transmission'] ?? 'Manual'),
-                _buildDetailRow('Seating Capacity', '${c['capacity'] ?? 52} Seats'),
-                _buildDetailRow('Luggage Capacity', c['luggage_capacity'] ?? '500 L'),
-                _buildDetailRow('Total Vehicles', '${_getCategoryVehicleCount(c)}'),
+                _buildDetailRow(
+                    'Seating Capacity', '${c['capacity'] ?? 52} Seats'),
+                _buildDetailRow(
+                    'Luggage Capacity', c['luggage_capacity'] ?? '500 L'),
+                _buildDetailRow(
+                    'Total Vehicles', '${_getCategoryVehicleCount(c)}'),
                 _buildDetailRow('Status', c['status'] ?? 'Active'),
                 _buildDetailRow('Created On', _formatDateTime(c['created_at'])),
-                _buildDetailRow('Created By', c['created_by'] ?? 'Transport Manager'),
-                _buildDetailRow('Last Updated', _formatDateTime(c['updated_at'])),
-                _buildDetailRow('Updated By', c['updated_by'] ?? 'Transport Manager'),
+                _buildDetailRow(
+                    'Created By', c['created_by'] ?? 'Transport Manager'),
+                _buildDetailRow(
+                    'Last Updated', _formatDateTime(c['updated_at'])),
+                _buildDetailRow(
+                    'Updated By', c['updated_by'] ?? 'Transport Manager'),
               ],
             ),
           ),
@@ -3540,7 +4671,11 @@ class _FleetManagementScreenState extends ConsumerState<FleetManagementScreen>
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text('Quick Actions', style: GoogleFonts.inter(fontSize: 12, fontWeight: FontWeight.bold, color: _textPrimary)),
+                Text('Quick Actions',
+                    style: GoogleFonts.inter(
+                        fontSize: 12,
+                        fontWeight: FontWeight.bold,
+                        color: _textPrimary)),
                 const SizedBox(height: 12),
                 Row(
                   children: [
@@ -3554,7 +4689,8 @@ class _FleetManagementScreenState extends ConsumerState<FleetManagementScreen>
                           foregroundColor: Colors.white,
                           elevation: 0,
                           padding: const EdgeInsets.symmetric(vertical: 12),
-                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                          shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(8)),
                         ),
                       ),
                     ),
@@ -3568,7 +4704,8 @@ class _FleetManagementScreenState extends ConsumerState<FleetManagementScreen>
                           foregroundColor: _red,
                           side: const BorderSide(color: _red),
                           padding: const EdgeInsets.symmetric(vertical: 12),
-                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                          shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(8)),
                         ),
                       ),
                     ),
@@ -3596,7 +4733,20 @@ class _FleetManagementScreenState extends ConsumerState<FleetManagementScreen>
     try {
       final s = _parseIsoUtc(dtStr);
       final dt = DateTime.parse(s).toLocal();
-      final months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+      final months = [
+        'Jan',
+        'Feb',
+        'Mar',
+        'Apr',
+        'May',
+        'Jun',
+        'Jul',
+        'Aug',
+        'Sep',
+        'Oct',
+        'Nov',
+        'Dec'
+      ];
       final day = dt.day.toString().padLeft(2, '0');
       final month = months[dt.month - 1];
       final year = dt.year;
@@ -3638,13 +4788,21 @@ class _FleetManagementScreenState extends ConsumerState<FleetManagementScreen>
       builder: (context, constraints) {
         final availableWidth = constraints.maxWidth;
         final isDesktop = availableWidth >= 1100;
-        
+
         // Stats calculation
         final totalDocs = _documents.length;
-        final validDocs = _documents.where((d) => (d['status'] ?? '').toLowerCase() == 'valid').length;
-        final expiringSoonDocs = _documents.where((d) => (d['status'] ?? '').toLowerCase() == 'expiring soon' || (d['status'] ?? '').toLowerCase() == 'expiring_soon').length;
-        final expiredDocs = _documents.where((d) => (d['status'] ?? '').toLowerCase() == 'expired').length;
-        
+        final validDocs = _documents
+            .where((d) => (d['status'] ?? '').toLowerCase() == 'valid')
+            .length;
+        final expiringSoonDocs = _documents
+            .where((d) =>
+                (d['status'] ?? '').toLowerCase() == 'expiring soon' ||
+                (d['status'] ?? '').toLowerCase() == 'expiring_soon')
+            .length;
+        final expiredDocs = _documents
+            .where((d) => (d['status'] ?? '').toLowerCase() == 'expired')
+            .length;
+
         final thisMonthDocs = _documents.where((d) {
           final dateStr = d['uploaded_on'] ?? d['created_at'];
           if (dateStr == null) return false;
@@ -3658,8 +4816,10 @@ class _FleetManagementScreenState extends ConsumerState<FleetManagementScreen>
         }).length;
 
         final validPct = totalDocs > 0 ? (validDocs / totalDocs * 100) : 0.0;
-        final expiringPct = totalDocs > 0 ? (expiringSoonDocs / totalDocs * 100) : 0.0;
-        final expiredPct = totalDocs > 0 ? (expiredDocs / totalDocs * 100) : 0.0;
+        final expiringPct =
+            totalDocs > 0 ? (expiringSoonDocs / totalDocs * 100) : 0.0;
+        final expiredPct =
+            totalDocs > 0 ? (expiredDocs / totalDocs * 100) : 0.0;
 
         // KPI card columns based on available width
         int kpiColumns = 5;
@@ -3671,7 +4831,9 @@ class _FleetManagementScreenState extends ConsumerState<FleetManagementScreen>
           kpiColumns = 3;
         }
 
-        final kpiCardWidth = ((availableWidth - (kpiColumns - 1) * 12) / kpiColumns).floorToDouble();
+        final kpiCardWidth =
+            ((availableWidth - (kpiColumns - 1) * 12) / kpiColumns)
+                .floorToDouble();
 
         return Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -3681,15 +4843,50 @@ class _FleetManagementScreenState extends ConsumerState<FleetManagementScreen>
               spacing: 12,
               runSpacing: 12,
               children: [
-                _buildDocKpiCard('Total Documents', '$totalDocs', 'All vehicles', const Color(0xFF8B5CF6), Icons.description_outlined, null, kpiCardWidth),
-                _buildDocKpiCard('Valid Documents', '$validDocs', '${validPct.toStringAsFixed(1)}%', const Color(0xFF10B981), Icons.check_circle_outline, _green, kpiCardWidth),
-                _buildDocKpiCard('Expiring Soon (30 Days)', '$expiringSoonDocs', '${expiringPct.toStringAsFixed(1)}%', const Color(0xFFF59E0B), Icons.access_time, _orange, kpiCardWidth),
-                _buildDocKpiCard('Expired Documents', '$expiredDocs', '${expiredPct.toStringAsFixed(1)}%', const Color(0xFFEF4444), Icons.warning_amber_outlined, _red, kpiCardWidth),
-                _buildDocKpiCard('Documents Uploaded\nThis Month', '$thisMonthDocs', 'New uploads', const Color(0xFF3B82F6), Icons.file_upload_outlined, null, kpiCardWidth),
+                _buildDocKpiCard(
+                    'Total Documents',
+                    '$totalDocs',
+                    'All vehicles',
+                    const Color(0xFF8B5CF6),
+                    Icons.description_outlined,
+                    null,
+                    kpiCardWidth),
+                _buildDocKpiCard(
+                    'Valid Documents',
+                    '$validDocs',
+                    '${validPct.toStringAsFixed(1)}%',
+                    const Color(0xFF10B981),
+                    Icons.check_circle_outline,
+                    _green,
+                    kpiCardWidth),
+                _buildDocKpiCard(
+                    'Expiring Soon (30 Days)',
+                    '$expiringSoonDocs',
+                    '${expiringPct.toStringAsFixed(1)}%',
+                    const Color(0xFFF59E0B),
+                    Icons.access_time,
+                    _orange,
+                    kpiCardWidth),
+                _buildDocKpiCard(
+                    'Expired Documents',
+                    '$expiredDocs',
+                    '${expiredPct.toStringAsFixed(1)}%',
+                    const Color(0xFFEF4444),
+                    Icons.warning_amber_outlined,
+                    _red,
+                    kpiCardWidth),
+                _buildDocKpiCard(
+                    'Documents Uploaded\nThis Month',
+                    '$thisMonthDocs',
+                    'New uploads',
+                    const Color(0xFF3B82F6),
+                    Icons.file_upload_outlined,
+                    null,
+                    kpiCardWidth),
               ],
             ),
             const SizedBox(height: 20),
-            
+
             // 2. Filters & Content Section
             Container(
               decoration: BoxDecoration(
@@ -3726,7 +4923,8 @@ class _FleetManagementScreenState extends ConsumerState<FleetManagementScreen>
     );
   }
 
-  Widget _buildDocKpiCard(String title, String value, String subtitle, Color color, IconData icon, Color? valueColor, double width) {
+  Widget _buildDocKpiCard(String title, String value, String subtitle,
+      Color color, IconData icon, Color? valueColor, double width) {
     return Container(
       width: width,
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
@@ -3761,7 +4959,10 @@ class _FleetManagementScreenState extends ConsumerState<FleetManagementScreen>
               children: [
                 Text(
                   title,
-                  style: GoogleFonts.inter(fontSize: 11, fontWeight: FontWeight.w500, color: _textSecondary),
+                  style: GoogleFonts.inter(
+                      fontSize: 11,
+                      fontWeight: FontWeight.w500,
+                      color: _textSecondary),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                 ),
@@ -3772,13 +4973,20 @@ class _FleetManagementScreenState extends ConsumerState<FleetManagementScreen>
                   children: [
                     Text(
                       value,
-                      style: GoogleFonts.inter(fontSize: 18, fontWeight: FontWeight.w800, color: _textPrimary, height: 1.1),
+                      style: GoogleFonts.inter(
+                          fontSize: 18,
+                          fontWeight: FontWeight.w800,
+                          color: _textPrimary,
+                          height: 1.1),
                     ),
                     const SizedBox(width: 6),
                     Expanded(
                       child: Text(
                         subtitle,
-                        style: GoogleFonts.inter(fontSize: 10, fontWeight: FontWeight.w700, color: valueColor ?? color),
+                        style: GoogleFonts.inter(
+                            fontSize: 10,
+                            fontWeight: FontWeight.w700,
+                            color: valueColor ?? color),
                         overflow: TextOverflow.ellipsis,
                       ),
                     ),
@@ -3794,7 +5002,7 @@ class _FleetManagementScreenState extends ConsumerState<FleetManagementScreen>
 
   Widget _buildFiltersSection(double availableWidth) {
     final showWrap = availableWidth < 1250;
-    
+
     final searchWidget = SizedBox(
       height: 38,
       width: showWrap ? (availableWidth < 600 ? double.infinity : 280) : null,
@@ -3805,10 +5013,12 @@ class _FleetManagementScreenState extends ConsumerState<FleetManagementScreen>
         decoration: InputDecoration(
           hintText: 'Search documents by name or type...',
           hintStyle: GoogleFonts.inter(fontSize: 12, color: _textSecondary),
-          prefixIcon: Icon(Icons.search_rounded, size: 18, color: _textSecondary),
+          prefixIcon:
+              Icon(Icons.search_rounded, size: 18, color: _textSecondary),
           suffixIcon: _docSearchController.text.isNotEmpty
               ? IconButton(
-                  icon: Icon(Icons.close_rounded, size: 16, color: _textSecondary),
+                  icon: Icon(Icons.close_rounded,
+                      size: 16, color: _textSecondary),
                   onPressed: () {
                     _docSearchController.clear();
                     setState(() {});
@@ -3830,7 +5040,8 @@ class _FleetManagementScreenState extends ConsumerState<FleetManagementScreen>
             borderRadius: BorderRadius.circular(8),
             borderSide: const BorderSide(color: Color(0xFF4F46E5), width: 1.5),
           ),
-          contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+          contentPadding:
+              const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
         ),
       ),
     );
@@ -3854,7 +5065,15 @@ class _FleetManagementScreenState extends ConsumerState<FleetManagementScreen>
       width: showWrap ? (availableWidth < 600 ? double.infinity : 150) : null,
       child: _buildFilterDropdown(
         value: _docTypeFilter,
-        items: ['All', 'Registration', 'Insurance', 'Pollution', 'Fitness', 'Permit', 'Other'],
+        items: [
+          'All',
+          'Registration',
+          'Insurance',
+          'Pollution',
+          'Fitness',
+          'Permit',
+          'Other'
+        ],
         label: 'Type',
         onChanged: (val) {
           setState(() {
@@ -3880,12 +5099,19 @@ class _FleetManagementScreenState extends ConsumerState<FleetManagementScreen>
           isExpanded: true,
           dropdownColor: _cardBg,
           iconEnabledColor: _textSecondary,
-          style: GoogleFonts.inter(fontSize: 13, color: _textPrimary, fontWeight: FontWeight.w500),
+          style: GoogleFonts.inter(
+              fontSize: 13, color: _textPrimary, fontWeight: FontWeight.w500),
           items: [
-            DropdownMenuItem(value: 'All', child: Text('All Vehicles', style: GoogleFonts.inter(color: _textPrimary))),
+            DropdownMenuItem(
+                value: 'All',
+                child: Text('All Vehicles',
+                    style: GoogleFonts.inter(color: _textPrimary))),
             ..._vehicles.map((v) {
               final reg = v['registration_no'] ?? v['bus_number'] ?? 'Vehicle';
-              return DropdownMenuItem(value: v['id'].toString(), child: Text(reg, style: GoogleFonts.inter(color: _textPrimary)));
+              return DropdownMenuItem(
+                  value: v['id'].toString(),
+                  child:
+                      Text(reg, style: GoogleFonts.inter(color: _textPrimary)));
             }),
           ],
           onChanged: (val) {
@@ -3908,7 +5134,8 @@ class _FleetManagementScreenState extends ConsumerState<FleetManagementScreen>
           style: OutlinedButton.styleFrom(
             foregroundColor: _textPrimary,
             side: BorderSide(color: _border),
-            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(6)),
+            shape:
+                RoundedRectangleBorder(borderRadius: BorderRadius.circular(6)),
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 11),
           ),
         ),
@@ -3926,7 +5153,8 @@ class _FleetManagementScreenState extends ConsumerState<FleetManagementScreen>
           },
           style: IconButton.styleFrom(
             side: BorderSide(color: _border),
-            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(6)),
+            shape:
+                RoundedRectangleBorder(borderRadius: BorderRadius.circular(6)),
           ),
         ),
       ],
@@ -3996,9 +5224,13 @@ class _FleetManagementScreenState extends ConsumerState<FleetManagementScreen>
           isExpanded: true,
           dropdownColor: _cardBg,
           iconEnabledColor: _textSecondary,
-          style: GoogleFonts.inter(fontSize: 13, color: _textPrimary, fontWeight: FontWeight.w500),
+          style: GoogleFonts.inter(
+              fontSize: 13, color: _textPrimary, fontWeight: FontWeight.w500),
           items: items.map((s) {
-            return DropdownMenuItem(value: s, child: Text(s == 'All' ? 'All ${label}es' : s, style: GoogleFonts.inter(color: _textPrimary)));
+            return DropdownMenuItem(
+                value: s,
+                child: Text(s == 'All' ? 'All ${label}es' : s,
+                    style: GoogleFonts.inter(color: _textPrimary)));
           }).toList(),
           onChanged: onChanged,
         ),
@@ -4009,10 +5241,12 @@ class _FleetManagementScreenState extends ConsumerState<FleetManagementScreen>
   Widget _buildTableSection() {
     final filtered = _filteredDocuments;
     final total = filtered.length;
-    final totalPages = (total + _docPageSize - 1) ~/ _docPageSize;
-    final startIdx = (_docCurrentPage - 1) * _docPageSize;
-    final endIdx = startIdx + _docPageSize > total ? total : startIdx + _docPageSize;
-    final paginated = filtered.sublist(startIdx, endIdx);
+    final totalPages = max(1, (total + _docPageSize - 1) ~/ _docPageSize);
+    final safePage = _docCurrentPage.clamp(1, totalPages);
+    final startIdx = (safePage - 1) * _docPageSize;
+    final endIdx = min(startIdx + _docPageSize, total);
+    final paginated =
+        startIdx < total ? filtered.sublist(startIdx, endIdx) : <dynamic>[];
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -4029,17 +5263,42 @@ class _FleetManagementScreenState extends ConsumerState<FleetManagementScreen>
               dataRowMinHeight: 64,
               dataRowMaxHeight: 64,
               columns: [
-                DataColumn(label: Text('Document Name', style: GoogleFonts.inter(fontWeight: FontWeight.bold, color: _textPrimary))),
-                DataColumn(label: Text('Document Type', style: GoogleFonts.inter(fontWeight: FontWeight.bold, color: _textPrimary))),
-                DataColumn(label: Text('Vehicle Number', style: GoogleFonts.inter(fontWeight: FontWeight.bold, color: _textPrimary))),
-                DataColumn(label: Text('Issue Date', style: GoogleFonts.inter(fontWeight: FontWeight.bold, color: _textPrimary))),
-                DataColumn(label: Text('Expiry Date', style: GoogleFonts.inter(fontWeight: FontWeight.bold, color: _textPrimary))),
-                DataColumn(label: Text('Status', style: GoogleFonts.inter(fontWeight: FontWeight.bold, color: _textPrimary))),
-                DataColumn(label: Text('Uploaded On', style: GoogleFonts.inter(fontWeight: FontWeight.bold, color: _textPrimary))),
-                DataColumn(label: Text('Actions', style: GoogleFonts.inter(fontWeight: FontWeight.bold, color: _textPrimary))),
+                DataColumn(
+                    label: Text('Document Name',
+                        style: GoogleFonts.inter(
+                            fontWeight: FontWeight.bold, color: _textPrimary))),
+                DataColumn(
+                    label: Text('Document Type',
+                        style: GoogleFonts.inter(
+                            fontWeight: FontWeight.bold, color: _textPrimary))),
+                DataColumn(
+                    label: Text('Vehicle Number',
+                        style: GoogleFonts.inter(
+                            fontWeight: FontWeight.bold, color: _textPrimary))),
+                DataColumn(
+                    label: Text('Issue Date',
+                        style: GoogleFonts.inter(
+                            fontWeight: FontWeight.bold, color: _textPrimary))),
+                DataColumn(
+                    label: Text('Expiry Date',
+                        style: GoogleFonts.inter(
+                            fontWeight: FontWeight.bold, color: _textPrimary))),
+                DataColumn(
+                    label: Text('Status',
+                        style: GoogleFonts.inter(
+                            fontWeight: FontWeight.bold, color: _textPrimary))),
+                DataColumn(
+                    label: Text('Uploaded On',
+                        style: GoogleFonts.inter(
+                            fontWeight: FontWeight.bold, color: _textPrimary))),
+                DataColumn(
+                    label: Text('Actions',
+                        style: GoogleFonts.inter(
+                            fontWeight: FontWeight.bold, color: _textPrimary))),
               ],
               rows: paginated.map((doc) {
-                final isSelected = _selectedDocument != null && _selectedDocument['id'] == doc['id'];
+                final isSelected = _selectedDocument != null &&
+                    _selectedDocument['id'] == doc['id'];
                 return DataRow(
                   selected: isSelected,
                   onSelectChanged: (_) {
@@ -4062,14 +5321,20 @@ class _FleetManagementScreenState extends ConsumerState<FleetManagementScreen>
                                 mainAxisAlignment: MainAxisAlignment.center,
                                 children: [
                                   Text(
-                                    doc['document_name'] ?? doc['document_type'] ?? 'Document', 
-                                    style: GoogleFonts.inter(fontSize: 13, fontWeight: FontWeight.bold, color: _textPrimary),
+                                    doc['document_name'] ??
+                                        doc['document_type'] ??
+                                        'Document',
+                                    style: GoogleFonts.inter(
+                                        fontSize: 13,
+                                        fontWeight: FontWeight.bold,
+                                        color: _textPrimary),
                                     maxLines: 1,
                                     overflow: TextOverflow.ellipsis,
                                   ),
                                   Text(
-                                    doc['remarks'] ?? 'RC Book', 
-                                    style: GoogleFonts.inter(fontSize: 10, color: _textSecondary),
+                                    doc['remarks'] ?? 'RC Book',
+                                    style: GoogleFonts.inter(
+                                        fontSize: 10, color: _textSecondary),
                                     maxLines: 1,
                                     overflow: TextOverflow.ellipsis,
                                   ),
@@ -4080,7 +5345,8 @@ class _FleetManagementScreenState extends ConsumerState<FleetManagementScreen>
                         ),
                       ),
                     ),
-                    DataCell(Text(doc['document_type'] ?? '—', style: GoogleFonts.inter(fontSize: 13))),
+                    DataCell(Text(doc['document_type'] ?? '—',
+                        style: GoogleFonts.inter(fontSize: 13))),
                     DataCell(
                       SizedBox(
                         width: 120,
@@ -4089,14 +5355,24 @@ class _FleetManagementScreenState extends ConsumerState<FleetManagementScreen>
                           mainAxisAlignment: MainAxisAlignment.center,
                           children: [
                             Text(
-                              doc['transport_routes']?['registration_no'] ?? doc['transport_routes']?['bus_number'] ?? doc['bus_routes']?['registration_no'] ?? doc['bus_routes']?['bus_number'] ?? '—', 
-                              style: GoogleFonts.inter(fontSize: 13, fontWeight: FontWeight.bold, color: _textPrimary),
+                              doc['transport_routes']?['registration_no'] ??
+                                  doc['transport_routes']?['bus_number'] ??
+                                  doc['bus_routes']?['registration_no'] ??
+                                  doc['bus_routes']?['bus_number'] ??
+                                  '—',
+                              style: GoogleFonts.inter(
+                                  fontSize: 13,
+                                  fontWeight: FontWeight.bold,
+                                  color: _textPrimary),
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                             ),
                             Text(
-                              doc['transport_routes']?['vehicle_type'] ?? doc['bus_routes']?['vehicle_type'] ?? 'AC Bus', 
-                              style: GoogleFonts.inter(fontSize: 10, color: _textSecondary),
+                              doc['transport_routes']?['vehicle_type'] ??
+                                  doc['bus_routes']?['vehicle_type'] ??
+                                  'AC Bus',
+                              style: GoogleFonts.inter(
+                                  fontSize: 10, color: _textSecondary),
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                             ),
@@ -4104,7 +5380,8 @@ class _FleetManagementScreenState extends ConsumerState<FleetManagementScreen>
                         ),
                       ),
                     ),
-                    DataCell(Text(_formatDate(doc['issued_date']), style: GoogleFonts.inter(fontSize: 13))),
+                    DataCell(Text(_formatDate(doc['issued_date']),
+                        style: GoogleFonts.inter(fontSize: 13))),
                     DataCell(
                       SizedBox(
                         width: 110,
@@ -4113,15 +5390,28 @@ class _FleetManagementScreenState extends ConsumerState<FleetManagementScreen>
                           mainAxisAlignment: MainAxisAlignment.center,
                           children: [
                             Text(
-                              _formatDate(doc['expiry_date']), 
-                              style: GoogleFonts.inter(fontSize: 13, fontWeight: FontWeight.w600, color: (doc['status'] == 'Expired' || doc['status'] == 'Expiring Soon') ? _orange : _textPrimary),
+                              _formatDate(doc['expiry_date']),
+                              style: GoogleFonts.inter(
+                                  fontSize: 13,
+                                  fontWeight: FontWeight.w600,
+                                  color: (doc['status'] == 'Expired' ||
+                                          doc['status'] == 'Expiring Soon')
+                                      ? _orange
+                                      : _textPrimary),
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                             ),
-                            if (doc['status'] == 'Expired' || doc['status'] == 'Expiring Soon')
+                            if (doc['status'] == 'Expired' ||
+                                doc['status'] == 'Expiring Soon')
                               Text(
-                                _getDaysLeftText(doc['expiry_date'], doc['status']), 
-                                style: GoogleFonts.inter(fontSize: 10, fontWeight: FontWeight.bold, color: doc['status'] == 'Expired' ? _red : _orange),
+                                _getDaysLeftText(
+                                    doc['expiry_date'], doc['status']),
+                                style: GoogleFonts.inter(
+                                    fontSize: 10,
+                                    fontWeight: FontWeight.bold,
+                                    color: doc['status'] == 'Expired'
+                                        ? _red
+                                        : _orange),
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
                               ),
@@ -4138,14 +5428,19 @@ class _FleetManagementScreenState extends ConsumerState<FleetManagementScreen>
                           mainAxisAlignment: MainAxisAlignment.center,
                           children: [
                             Text(
-                              _formatDate(doc['uploaded_on'] ?? doc['created_at']), 
-                              style: GoogleFonts.inter(fontSize: 12, fontWeight: FontWeight.w600, color: _textPrimary),
+                              _formatDate(
+                                  doc['uploaded_on'] ?? doc['created_at']),
+                              style: GoogleFonts.inter(
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w600,
+                                  color: _textPrimary),
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                             ),
                             Text(
-                              'by ${doc['uploaded_by'] ?? "Transport Manager"}', 
-                              style: GoogleFonts.inter(fontSize: 10, color: _textSecondary),
+                              'by ${doc['uploaded_by'] ?? "Transport Manager"}',
+                              style: GoogleFonts.inter(
+                                  fontSize: 10, color: _textSecondary),
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                             ),
@@ -4158,7 +5453,8 @@ class _FleetManagementScreenState extends ConsumerState<FleetManagementScreen>
                         mainAxisSize: MainAxisSize.min,
                         children: [
                           IconButton(
-                            icon: const Icon(Icons.remove_red_eye_outlined, size: 18),
+                            icon: const Icon(Icons.remove_red_eye_outlined,
+                                size: 18),
                             onPressed: () {
                               setState(() {
                                 _selectedDocument = doc;
@@ -4166,7 +5462,8 @@ class _FleetManagementScreenState extends ConsumerState<FleetManagementScreen>
                             },
                           ),
                           IconButton(
-                            icon: const Icon(Icons.delete_outline, size: 18, color: _red),
+                            icon: const Icon(Icons.delete_outline,
+                                size: 18, color: _red),
                             onPressed: () => _deleteDocument(doc['id']),
                           ),
                         ],
@@ -4178,7 +5475,7 @@ class _FleetManagementScreenState extends ConsumerState<FleetManagementScreen>
             ),
           ),
         ),
-        
+
         // Pagination footer
         Padding(
           padding: const EdgeInsets.all(16),
@@ -4193,7 +5490,9 @@ class _FleetManagementScreenState extends ConsumerState<FleetManagementScreen>
                 children: [
                   IconButton(
                     icon: const Icon(Icons.chevron_left),
-                    onPressed: _docCurrentPage > 1 ? () => setState(() => _docCurrentPage--) : null,
+                    onPressed: _docCurrentPage > 1
+                        ? () => setState(() => _docCurrentPage--)
+                        : null,
                   ),
                   ...List.generate(totalPages > 5 ? 5 : totalPages, (i) {
                     final p = i + 1;
@@ -4203,11 +5502,13 @@ class _FleetManagementScreenState extends ConsumerState<FleetManagementScreen>
                       child: InkWell(
                         onTap: () => setState(() => _docCurrentPage = p),
                         child: Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 10, vertical: 6),
                           decoration: BoxDecoration(
                             color: isCurrent ? _accent : Colors.transparent,
                             borderRadius: BorderRadius.circular(4),
-                            border: isCurrent ? null : Border.all(color: _border),
+                            border:
+                                isCurrent ? null : Border.all(color: _border),
                           ),
                           child: Text(
                             '$p',
@@ -4229,20 +5530,28 @@ class _FleetManagementScreenState extends ConsumerState<FleetManagementScreen>
                     Padding(
                       padding: const EdgeInsets.symmetric(horizontal: 4),
                       child: InkWell(
-                        onTap: () => setState(() => _docCurrentPage = totalPages),
+                        onTap: () =>
+                            setState(() => _docCurrentPage = totalPages),
                         child: Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 10, vertical: 6),
                           decoration: BoxDecoration(
-                            color: _docCurrentPage == totalPages ? _accent : Colors.transparent,
+                            color: _docCurrentPage == totalPages
+                                ? _accent
+                                : Colors.transparent,
                             borderRadius: BorderRadius.circular(4),
-                            border: _docCurrentPage == totalPages ? null : Border.all(color: _border),
+                            border: _docCurrentPage == totalPages
+                                ? null
+                                : Border.all(color: _border),
                           ),
                           child: Text(
                             '$totalPages',
                             style: GoogleFonts.inter(
                               fontSize: 13,
                               fontWeight: FontWeight.bold,
-                              color: _docCurrentPage == totalPages ? Colors.white : _textPrimary,
+                              color: _docCurrentPage == totalPages
+                                  ? Colors.white
+                                  : _textPrimary,
                             ),
                           ),
                         ),
@@ -4251,7 +5560,9 @@ class _FleetManagementScreenState extends ConsumerState<FleetManagementScreen>
                   ],
                   IconButton(
                     icon: const Icon(Icons.chevron_right),
-                    onPressed: _docCurrentPage < totalPages ? () => setState(() => _docCurrentPage++) : null,
+                    onPressed: _docCurrentPage < totalPages
+                        ? () => setState(() => _docCurrentPage++)
+                        : null,
                   ),
                 ],
               ),
@@ -4264,9 +5575,13 @@ class _FleetManagementScreenState extends ConsumerState<FleetManagementScreen>
                 child: DropdownButtonHideUnderline(
                   child: AppSearchableDropdown<int>.fromMenuItems(
                     value: _docPageSize,
-                    style: GoogleFonts.inter(fontSize: 13, color: _textPrimary, fontWeight: FontWeight.bold),
+                    style: GoogleFonts.inter(
+                        fontSize: 13,
+                        color: _textPrimary,
+                        fontWeight: FontWeight.bold),
                     items: [5, 10, 20, 50].map((size) {
-                      return DropdownMenuItem(value: size, child: Text('$size / page'));
+                      return DropdownMenuItem(
+                          value: size, child: Text('$size / page'));
                     }).toList(),
                     onChanged: (val) {
                       setState(() {
@@ -4289,12 +5604,13 @@ class _FleetManagementScreenState extends ConsumerState<FleetManagementScreen>
       return Container(
         height: 400,
         alignment: Alignment.center,
-        child: Text('Select a document to view details', style: GoogleFonts.inter(color: _textSecondary)),
+        child: Text('Select a document to view details',
+            style: GoogleFonts.inter(color: _textSecondary)),
       );
     }
-    
+
     final doc = _selectedDocument;
-    
+
     return Container(
       padding: const EdgeInsets.all(16),
       color: _cardBg,
@@ -4304,14 +5620,16 @@ class _FleetManagementScreenState extends ConsumerState<FleetManagementScreen>
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Text('Document Details', style: GoogleFonts.inter(fontSize: 16, fontWeight: FontWeight.bold, color: _textPrimary)),
+              Text('Document Details',
+                  style: GoogleFonts.inter(
+                      fontSize: 16,
+                      fontWeight: FontWeight.bold,
+                      color: _textPrimary)),
             ],
           ),
           const SizedBox(height: 16),
-          
           _buildMockDocumentPreview(doc),
           const SizedBox(height: 16),
-          
           SizedBox(
             width: double.infinity,
             child: ElevatedButton.icon(
@@ -4335,7 +5653,8 @@ class _FleetManagementScreenState extends ConsumerState<FleetManagementScreen>
                   if (mounted) {
                     ScaffoldMessenger.of(context).showSnackBar(
                       const SnackBar(
-                        content: Text('No file attachment found for this document.'),
+                        content:
+                            Text('No file attachment found for this document.'),
                         backgroundColor: Colors.orange,
                       ),
                     );
@@ -4347,46 +5666,64 @@ class _FleetManagementScreenState extends ConsumerState<FleetManagementScreen>
               style: ElevatedButton.styleFrom(
                 backgroundColor: _accent,
                 foregroundColor: Colors.white,
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(8)),
                 padding: const EdgeInsets.symmetric(vertical: 12),
               ),
             ),
           ),
           const SizedBox(height: 20),
-          
           _buildDocDetailRow('Document Type', doc['document_type'] ?? '—'),
-          _buildDocDetailRow('Vehicle Number', doc['transport_routes']?['registration_no'] ?? doc['transport_routes']?['bus_number'] ?? doc['bus_routes']?['registration_no'] ?? doc['bus_routes']?['bus_number'] ?? '—'),
-          _buildDocDetailRow('Vehicle', doc['transport_routes']?['vehicle_type'] ?? doc['bus_routes']?['vehicle_type'] ?? 'AC Bus'),
+          _buildDocDetailRow(
+              'Vehicle Number',
+              doc['transport_routes']?['registration_no'] ??
+                  doc['transport_routes']?['bus_number'] ??
+                  doc['bus_routes']?['registration_no'] ??
+                  doc['bus_routes']?['bus_number'] ??
+                  '—'),
+          _buildDocDetailRow(
+              'Vehicle',
+              doc['transport_routes']?['vehicle_type'] ??
+                  doc['bus_routes']?['vehicle_type'] ??
+                  'AC Bus'),
           _buildDocDetailRow('Issue Date', _formatDate(doc['issued_date'])),
           _buildDocDetailRow(
-            'Expiry Date', 
-            _formatDate(doc['expiry_date']), 
-            suffix: (doc['status'] == 'Expired' || doc['status'] == 'Expiring Soon') 
-              ? _getDaysLeftText(doc['expiry_date'], doc['status']) 
-              : null,
+            'Expiry Date',
+            _formatDate(doc['expiry_date']),
+            suffix:
+                (doc['status'] == 'Expired' || doc['status'] == 'Expiring Soon')
+                    ? _getDaysLeftText(doc['expiry_date'], doc['status'])
+                    : null,
             suffixColor: doc['status'] == 'Expired' ? _red : _orange,
           ),
           _buildDocDetailRow('Policy Number', doc['policy_no'] ?? '—'),
           _buildDocDetailRow('Insurance Provider', doc['provider'] ?? '—'),
-          _buildDocDetailRow('Uploaded On', _formatDate(doc['uploaded_on'] ?? doc['created_at'])),
+          _buildDocDetailRow('Uploaded On',
+              _formatDate(doc['uploaded_on'] ?? doc['created_at'])),
           _buildDocDetailRow('Uploaded By', doc['uploaded_by'] ?? '—'),
           _buildDocDetailRow('Remarks', doc['remarks'] ?? '—'),
-          
           const SizedBox(height: 24),
-          Text('Quick Actions', style: GoogleFonts.inter(fontSize: 14, fontWeight: FontWeight.bold, color: _textPrimary)),
+          Text('Quick Actions',
+              style: GoogleFonts.inter(
+                  fontSize: 14,
+                  fontWeight: FontWeight.bold,
+                  color: _textPrimary)),
           const SizedBox(height: 12),
-          
-          _buildQuickActionButton(Icons.file_upload_outlined, 'Upload Document', () => _showAddDocumentDialog()),
+          _buildQuickActionButton(Icons.file_upload_outlined, 'Upload Document',
+              () => _showAddDocumentDialog()),
           const SizedBox(height: 8),
-          _buildQuickActionButton(Icons.history_outlined, 'View Document History', () {}),
+          _buildQuickActionButton(
+              Icons.history_outlined, 'View Document History', () {}),
           const SizedBox(height: 8),
-          _buildQuickActionButton(Icons.notifications_active_outlined, 'Set Reminder', () {}),
+          _buildQuickActionButton(
+              Icons.notifications_active_outlined, 'Set Reminder', () {}),
         ],
       ),
     );
   }
 
-  Widget _buildDocDetailRow(String label, String value, {String? suffix, Color? suffixColor}) {
+  Widget _buildDocDetailRow(String label, String value,
+      {String? suffix, Color? suffixColor}) {
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 6),
       child: Row(
@@ -4394,16 +5731,25 @@ class _FleetManagementScreenState extends ConsumerState<FleetManagementScreen>
         children: [
           Expanded(
             flex: 4,
-            child: Text(label, style: GoogleFonts.inter(fontSize: 12, color: _textSecondary)),
+            child: Text(label,
+                style: GoogleFonts.inter(fontSize: 12, color: _textSecondary)),
           ),
           Expanded(
             flex: 6,
             child: Wrap(
               children: [
-                Text(value, style: GoogleFonts.inter(fontSize: 12, fontWeight: FontWeight.w600, color: _textPrimary)),
+                Text(value,
+                    style: GoogleFonts.inter(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w600,
+                        color: _textPrimary)),
                 if (suffix != null) ...[
                   const SizedBox(width: 4),
-                  Text(suffix, style: GoogleFonts.inter(fontSize: 11, fontWeight: FontWeight.bold, color: suffixColor ?? _orange)),
+                  Text(suffix,
+                      style: GoogleFonts.inter(
+                          fontSize: 11,
+                          fontWeight: FontWeight.bold,
+                          color: suffixColor ?? _orange)),
                 ],
               ],
             ),
@@ -4413,7 +5759,8 @@ class _FleetManagementScreenState extends ConsumerState<FleetManagementScreen>
     );
   }
 
-  Widget _buildQuickActionButton(IconData icon, String label, VoidCallback onTap) {
+  Widget _buildQuickActionButton(
+      IconData icon, String label, VoidCallback onTap) {
     return InkWell(
       onTap: onTap,
       child: Container(
@@ -4426,7 +5773,11 @@ class _FleetManagementScreenState extends ConsumerState<FleetManagementScreen>
           children: [
             Icon(icon, size: 18, color: _accent),
             const SizedBox(width: 12),
-            Text(label, style: GoogleFonts.inter(fontSize: 13, fontWeight: FontWeight.w600, color: _textPrimary)),
+            Text(label,
+                style: GoogleFonts.inter(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w600,
+                    color: _textPrimary)),
             const Spacer(),
             Icon(Icons.arrow_forward_ios, size: 12, color: _textSecondary),
           ],
@@ -4439,12 +5790,12 @@ class _FleetManagementScreenState extends ConsumerState<FleetManagementScreen>
     final docUrl = doc['document_url'] as String?;
     if (docUrl != null && docUrl.isNotEmpty) {
       final lowerUrl = docUrl.toLowerCase();
-      final isImage = lowerUrl.contains('.jpg') || 
-                      lowerUrl.contains('.png') || 
-                      lowerUrl.contains('.jpeg') || 
-                      lowerUrl.contains('.webp') ||
-                      lowerUrl.contains('.gif') ||
-                      lowerUrl.contains('/storage/v1/object/');
+      final isImage = lowerUrl.contains('.jpg') ||
+          lowerUrl.contains('.png') ||
+          lowerUrl.contains('.jpeg') ||
+          lowerUrl.contains('.webp') ||
+          lowerUrl.contains('.gif') ||
+          lowerUrl.contains('/storage/v1/object/');
       if (isImage) {
         return Container(
           height: 180,
@@ -4479,11 +5830,12 @@ class _FleetManagementScreenState extends ConsumerState<FleetManagementScreen>
 
   Widget _buildFallbackMockPreview(dynamic doc) {
     final docType = (doc['document_type'] ?? 'Other').toString().toLowerCase();
-    
+
     Color primaryColor = const Color(0xFF4F46E5);
     String headerText = "OFFICIAL DOCUMENT";
-    String subText = doc['document_name'] ?? doc['document_no'] ?? 'CERTIFICATE';
-    
+    String subText =
+        doc['document_name'] ?? doc['document_no'] ?? 'CERTIFICATE';
+
     if (docType.contains('insurance')) {
       primaryColor = const Color(0xFF1E3A8A);
       headerText = "SHRIRAM GENERAL INSURANCE CO. LTD.";
@@ -4534,7 +5886,8 @@ class _FleetManagementScreenState extends ConsumerState<FleetManagementScreen>
             ),
           ),
           Padding(
-            padding: const EdgeInsets.only(top: 20, left: 16, right: 16, bottom: 16),
+            padding:
+                const EdgeInsets.only(top: 20, left: 16, right: 16, bottom: 16),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
@@ -4580,15 +5933,23 @@ class _FleetManagementScreenState extends ConsumerState<FleetManagementScreen>
                 Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
-                    _buildMockTextColumn("DOC NO", doc['document_no'] ?? "RC-UP16-99218"),
-                    _buildMockTextColumn("VEHICLE NO", doc['transport_routes']?['registration_no'] ?? doc['transport_routes']?['bus_number'] ?? doc['bus_routes']?['registration_no'] ?? doc['bus_routes']?['bus_number'] ?? "UP16 ET 1234"),
+                    _buildMockTextColumn(
+                        "DOC NO", doc['document_no'] ?? "RC-UP16-99218"),
+                    _buildMockTextColumn(
+                        "VEHICLE NO",
+                        doc['transport_routes']?['registration_no'] ??
+                            doc['transport_routes']?['bus_number'] ??
+                            doc['bus_routes']?['registration_no'] ??
+                            doc['bus_routes']?['bus_number'] ??
+                            "UP16 ET 1234"),
                   ],
                 ),
                 const SizedBox(height: 8),
                 Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
-                    _buildMockTextColumn("EXPIRY DATE", _formatDate(doc['expiry_date'])),
+                    _buildMockTextColumn(
+                        "EXPIRY DATE", _formatDate(doc['expiry_date'])),
                     _buildMockTextColumn("STATUS", doc['status'] ?? "Valid"),
                   ],
                 ),
@@ -4605,10 +5966,12 @@ class _FleetManagementScreenState extends ConsumerState<FleetManagementScreen>
                       width: 20,
                       height: 20,
                       decoration: BoxDecoration(
-                        border: Border.all(color: primaryColor.withValues(alpha: 0.5)),
+                        border: Border.all(
+                            color: primaryColor.withValues(alpha: 0.5)),
                         borderRadius: BorderRadius.circular(2),
                       ),
-                      child: Icon(Icons.qr_code_2, size: 16, color: primaryColor),
+                      child:
+                          Icon(Icons.qr_code_2, size: 16, color: primaryColor),
                     ),
                   ],
                 ),
@@ -4626,12 +5989,18 @@ class _FleetManagementScreenState extends ConsumerState<FleetManagementScreen>
       children: [
         Text(
           label,
-          style: GoogleFonts.inter(fontSize: 7, fontWeight: FontWeight.bold, color: const Color(0xFF94A3B8)),
+          style: GoogleFonts.inter(
+              fontSize: 7,
+              fontWeight: FontWeight.bold,
+              color: const Color(0xFF94A3B8)),
         ),
         const SizedBox(height: 1),
         Text(
           value,
-          style: GoogleFonts.inter(fontSize: 9, fontWeight: FontWeight.w600, color: const Color(0xFF334155)),
+          style: GoogleFonts.inter(
+              fontSize: 9,
+              fontWeight: FontWeight.w600,
+              color: const Color(0xFF334155)),
         ),
       ],
     );
@@ -4678,7 +6047,7 @@ class _FleetManagementScreenState extends ConsumerState<FleetManagementScreen>
   Widget _buildDocStatusBadge(String status) {
     Color color;
     Color bg;
-    
+
     switch (status.toLowerCase()) {
       case 'valid':
         color = _green;
@@ -4707,7 +6076,7 @@ class _FleetManagementScreenState extends ConsumerState<FleetManagementScreen>
         bg = _gray.withValues(alpha: 0.1);
         status = 'N/A';
     }
-    
+
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
       decoration: BoxDecoration(
@@ -4716,7 +6085,8 @@ class _FleetManagementScreenState extends ConsumerState<FleetManagementScreen>
       ),
       child: Text(
         status.toUpperCase(),
-        style: GoogleFonts.inter(fontSize: 10, color: color, fontWeight: FontWeight.bold),
+        style: GoogleFonts.inter(
+            fontSize: 10, color: color, fontWeight: FontWeight.bold),
       ),
     );
   }
@@ -4728,12 +6098,16 @@ class _FleetManagementScreenState extends ConsumerState<FleetManagementScreen>
         title: const Text('Delete Document'),
         content: const Text('Are you sure you want to delete this document?'),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
-          TextButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Delete', style: TextStyle(color: Colors.red))),
+          TextButton(
+              onPressed: () => Navigator.pop(ctx, false),
+              child: const Text('Cancel')),
+          TextButton(
+              onPressed: () => Navigator.pop(ctx, true),
+              child: const Text('Delete', style: TextStyle(color: Colors.red))),
         ],
       ),
     );
-    
+
     if (confirm == true) {
       try {
         await ApiService().delete('/transport/documents/$docId');
@@ -4757,7 +6131,9 @@ class _FleetManagementScreenState extends ConsumerState<FleetManagementScreen>
     try {
       final expiry = DateTime.parse(expiryStr);
       final today = DateTime.now();
-      final diff = expiry.difference(DateTime(today.year, today.month, today.day)).inDays;
+      final diff = expiry
+          .difference(DateTime(today.year, today.month, today.day))
+          .inDays;
       if (diff < 0) {
         return '(${diff.abs()} Days Ago)';
       } else if (diff == 0) {
@@ -4777,19 +6153,22 @@ class _FleetManagementScreenState extends ConsumerState<FleetManagementScreen>
     final remarksCtrl = TextEditingController();
     final policyCtrl = TextEditingController();
     final providerCtrl = TextEditingController();
-    
-    String? selectedVehicleId = (initialVehicle != null ? initialVehicle['id'] : _selectedVehicle?['id'])?.toString();
+
+    String? selectedVehicleId = (initialVehicle != null
+            ? initialVehicle['id']
+            : _selectedVehicle?['id'])
+        ?.toString();
     if (selectedVehicleId == null && _vehicles.isNotEmpty) {
       selectedVehicleId = _vehicles.first['id']?.toString();
     }
     String docType = 'Registration';
     String status = 'Valid';
-    
+
     DateTime issuedDate = DateTime.now().subtract(const Duration(days: 30));
     DateTime expiryDate = DateTime.now().add(const Duration(days: 335));
-    
+
     // File picker state
-    XFile? pickedFile;
+    PlatformFile? pickedFile;
 
     showDialog(
       context: context,
@@ -4822,20 +6201,22 @@ class _FleetManagementScreenState extends ConsumerState<FleetManagementScreen>
 
             Future<void> pickFile() async {
               try {
-                final file = await ImagePicker().pickImage(
-                  source: ImageSource.gallery,
-                  imageQuality: 85,
+                final result = await FilePicker.platform.pickFiles(
+                  type: FileType.custom,
+                  allowedExtensions: ['pdf', 'png', 'jpg', 'jpeg', 'webp'],
+                  withData: true,
                 );
-                if (file != null) {
+                if (result != null && result.files.isNotEmpty) {
                   setDialogState(() {
-                    pickedFile = file;
+                    pickedFile = result.files.first;
                   });
                 }
               } catch (_) {}
             }
 
             return AlertDialog(
-              title: Text('Upload Document', style: GoogleFonts.inter(fontWeight: FontWeight.bold)),
+              title: Text('Upload Document',
+                  style: GoogleFonts.inter(fontWeight: FontWeight.bold)),
               content: SizedBox(
                 width: 500,
                 child: SingleChildScrollView(
@@ -4848,34 +6229,55 @@ class _FleetManagementScreenState extends ConsumerState<FleetManagementScreen>
                       children: [
                         AppSearchableDropdownFormField<String>.fromMenuItems(
                           initialValue: selectedVehicleId,
-                          decoration: const InputDecoration(labelText: 'Select Vehicle'),
+                          decoration: const InputDecoration(
+                              labelText: 'Select Vehicle'),
                           items: _vehicles.map((v) {
-                            final reg = v['registration_no'] ?? v['bus_number'] ?? 'Vehicle';
-                            return DropdownMenuItem(value: v['id'].toString(), child: Text(reg));
+                            final reg = v['registration_no'] ??
+                                v['bus_number'] ??
+                                'Vehicle';
+                            return DropdownMenuItem(
+                                value: v['id'].toString(), child: Text(reg));
                           }).toList(),
-                          onChanged: (val) => setDialogState(() => selectedVehicleId = val),
+                          onChanged: (val) =>
+                              setDialogState(() => selectedVehicleId = val),
                           validator: (val) => val == null ? 'Required' : null,
                         ),
                         const SizedBox(height: 12),
                         AppSearchableDropdownFormField<String>.fromMenuItems(
                           initialValue: docType,
-                          decoration: const InputDecoration(labelText: 'Document Type'),
-                          items: ['Registration', 'Insurance', 'Pollution', 'Fitness', 'Permit', 'Other']
-                              .map((s) => DropdownMenuItem(value: s, child: Text(s)))
+                          decoration:
+                              const InputDecoration(labelText: 'Document Type'),
+                          items: [
+                            'Registration',
+                            'Insurance',
+                            'Pollution',
+                            'Fitness',
+                            'Permit',
+                            'Other'
+                          ]
+                              .map((s) =>
+                                  DropdownMenuItem(value: s, child: Text(s)))
                               .toList(),
-                          onChanged: (val) => setDialogState(() => docType = val!),
+                          onChanged: (val) =>
+                              setDialogState(() => docType = val!),
                         ),
                         const SizedBox(height: 12),
                         TextFormField(
                           controller: nameCtrl,
-                          decoration: const InputDecoration(labelText: 'Document Name', hintText: 'e.g. Registration Certificate'),
-                          validator: (val) => val == null || val.isEmpty ? 'Required' : null,
+                          decoration: const InputDecoration(
+                              labelText: 'Document Name',
+                              hintText: 'e.g. Registration Certificate'),
+                          validator: (val) =>
+                              val == null || val.isEmpty ? 'Required' : null,
                         ),
                         const SizedBox(height: 12),
                         TextFormField(
                           controller: noCtrl,
-                          decoration: const InputDecoration(labelText: 'Document Number', hintText: 'e.g. RC-UP16-1234'),
-                          validator: (val) => val == null || val.isEmpty ? 'Required' : null,
+                          decoration: const InputDecoration(
+                              labelText: 'Document Number',
+                              hintText: 'e.g. RC-UP16-1234'),
+                          validator: (val) =>
+                              val == null || val.isEmpty ? 'Required' : null,
                         ),
                         const SizedBox(height: 12),
                         Row(
@@ -4884,8 +6286,10 @@ class _FleetManagementScreenState extends ConsumerState<FleetManagementScreen>
                               child: InkWell(
                                 onTap: selectIssuedDate,
                                 child: InputDecorator(
-                                  decoration: const InputDecoration(labelText: 'Issue Date'),
-                                  child: Text(DateFormat('dd MMM yyyy').format(issuedDate)),
+                                  decoration: const InputDecoration(
+                                      labelText: 'Issue Date'),
+                                  child: Text(DateFormat('dd MMM yyyy')
+                                      .format(issuedDate)),
                                 ),
                               ),
                             ),
@@ -4894,8 +6298,10 @@ class _FleetManagementScreenState extends ConsumerState<FleetManagementScreen>
                               child: InkWell(
                                 onTap: selectExpiryDate,
                                 child: InputDecorator(
-                                  decoration: const InputDecoration(labelText: 'Expiry Date'),
-                                  child: Text(DateFormat('dd MMM yyyy').format(expiryDate)),
+                                  decoration: const InputDecoration(
+                                      labelText: 'Expiry Date'),
+                                  child: Text(DateFormat('dd MMM yyyy')
+                                      .format(expiryDate)),
                                 ),
                               ),
                             ),
@@ -4904,33 +6310,48 @@ class _FleetManagementScreenState extends ConsumerState<FleetManagementScreen>
                         const SizedBox(height: 12),
                         AppSearchableDropdownFormField<String>.fromMenuItems(
                           initialValue: status,
-                          decoration: const InputDecoration(labelText: 'Status'),
+                          decoration:
+                              const InputDecoration(labelText: 'Status'),
                           items: ['Valid', 'Expiring Soon', 'Expired']
-                              .map((s) => DropdownMenuItem(value: s, child: Text(s)))
+                              .map((s) =>
+                                  DropdownMenuItem(value: s, child: Text(s)))
                               .toList(),
-                          onChanged: (val) => setDialogState(() => status = val!),
+                          onChanged: (val) =>
+                              setDialogState(() => status = val!),
                         ),
                         const SizedBox(height: 12),
                         if (docType == 'Insurance') ...[
                           TextFormField(
                             controller: policyCtrl,
-                            decoration: const InputDecoration(labelText: 'Policy Number', hintText: 'e.g. POL-123456'),
-                            validator: (val) => val == null || val.isEmpty ? 'Required' : null,
+                            decoration: const InputDecoration(
+                                labelText: 'Policy Number',
+                                hintText: 'e.g. POL-123456'),
+                            validator: (val) =>
+                                val == null || val.isEmpty ? 'Required' : null,
                           ),
                           const SizedBox(height: 12),
                           TextFormField(
                             controller: providerCtrl,
-                            decoration: const InputDecoration(labelText: 'Insurance Provider', hintText: 'e.g. HDFC ERGO'),
-                            validator: (val) => val == null || val.isEmpty ? 'Required' : null,
+                            decoration: const InputDecoration(
+                                labelText: 'Insurance Provider',
+                                hintText: 'e.g. HDFC ERGO'),
+                            validator: (val) =>
+                                val == null || val.isEmpty ? 'Required' : null,
                           ),
                           const SizedBox(height: 12),
                         ],
                         TextFormField(
                           controller: remarksCtrl,
-                          decoration: const InputDecoration(labelText: 'Remarks / Subtitle', hintText: 'e.g. RC Book'),
+                          decoration: const InputDecoration(
+                              labelText: 'Remarks / Subtitle',
+                              hintText: 'e.g. RC Book'),
                         ),
                         const SizedBox(height: 16),
-                        Text('Document File Attachment', style: GoogleFonts.inter(fontSize: 12, fontWeight: FontWeight.bold, color: _textSecondary)),
+                        Text('Document File Attachment',
+                            style: GoogleFonts.inter(
+                                fontSize: 12,
+                                fontWeight: FontWeight.bold,
+                                color: _textSecondary)),
                         const SizedBox(height: 8),
                         Row(
                           children: [
@@ -4947,8 +6368,11 @@ class _FleetManagementScreenState extends ConsumerState<FleetManagementScreen>
                             const SizedBox(width: 12),
                             Expanded(
                               child: Text(
-                                pickedFile != null ? pickedFile!.name : 'No file chosen',
-                                style: GoogleFonts.inter(fontSize: 12, color: _textSecondary),
+                                pickedFile != null
+                                    ? pickedFile!.name
+                                    : 'No file chosen',
+                                style: GoogleFonts.inter(
+                                    fontSize: 12, color: _textSecondary),
                                 overflow: TextOverflow.ellipsis,
                               ),
                             ),
@@ -4971,11 +6395,11 @@ class _FleetManagementScreenState extends ConsumerState<FleetManagementScreen>
                       Navigator.pop(ctx);
                       try {
                         String? fileUrl;
-                        if (pickedFile != null) {
-                          final bytes = await pickedFile!.readAsBytes();
-                          final uploadResponse = await ApiService().multipartPostBytes(
+                        if (pickedFile != null && pickedFile!.bytes != null) {
+                          final uploadResponse =
+                              await ApiService().multipartPostBytes(
                             '/transport/documents/upload',
-                            bytes,
+                            pickedFile!.bytes!,
                             pickedFile!.name,
                             'file',
                           );
@@ -4983,24 +6407,31 @@ class _FleetManagementScreenState extends ConsumerState<FleetManagementScreen>
                             fileUrl = uploadResponse['data']?['url'] as String?;
                           }
                         }
-                        
+
                         final data = {
                           "vehicle_id": selectedVehicleId,
                           "document_type": docType,
                           "document_name": nameCtrl.text,
                           "document_no": noCtrl.text,
-                          "issued_date": DateFormat('yyyy-MM-dd').format(issuedDate),
-                          "expiry_date": DateFormat('yyyy-MM-dd').format(expiryDate),
+                          "issued_date":
+                              DateFormat('yyyy-MM-dd').format(issuedDate),
+                          "expiry_date":
+                              DateFormat('yyyy-MM-dd').format(expiryDate),
                           "status": status,
-                          "remarks": remarksCtrl.text.isEmpty ? null : remarksCtrl.text,
-                          "policy_no": docType == 'Insurance' ? policyCtrl.text : null,
-                          "provider": docType == 'Insurance' ? providerCtrl.text : null,
+                          "remarks": remarksCtrl.text.isEmpty
+                              ? null
+                              : remarksCtrl.text,
+                          "policy_no":
+                              docType == 'Insurance' ? policyCtrl.text : null,
+                          "provider":
+                              docType == 'Insurance' ? providerCtrl.text : null,
                           "uploaded_by": "Transport Manager",
                           "document_url": fileUrl,
                         };
                         await ApiService().post('/transport/documents', data);
                         try {
-                          final docRes = await ApiService().get('/transport/documents', useCache: false);
+                          final docRes = await ApiService()
+                              .get('/transport/documents', useCache: false);
                           final docRaw = docRes['data'];
                           if (mounted) {
                             setState(() {
@@ -5010,16 +6441,21 @@ class _FleetManagementScreenState extends ConsumerState<FleetManagementScreen>
                         } catch (_) {}
                         _loadAll();
                         messenger.showSnackBar(
-                          const SnackBar(content: Text('Document uploaded successfully'), backgroundColor: Colors.green),
+                          const SnackBar(
+                              content: Text('Document uploaded successfully'),
+                              backgroundColor: Colors.green),
                         );
                       } catch (e) {
                         messenger.showSnackBar(
-                          SnackBar(content: Text('Failed to upload document: $e'), backgroundColor: Colors.red),
+                          SnackBar(
+                              content: Text('Failed to upload document: $e'),
+                              backgroundColor: Colors.red),
                         );
                       }
                     }
                   },
-                  style: ElevatedButton.styleFrom(backgroundColor: _accent, foregroundColor: Colors.white),
+                  style: ElevatedButton.styleFrom(
+                      backgroundColor: _accent, foregroundColor: Colors.white),
                   child: const Text('Upload'),
                 ),
               ],
@@ -5055,8 +6491,10 @@ class _FleetManagementScreenState extends ConsumerState<FleetManagementScreen>
     final lastServicedCtrl = TextEditingController();
 
     final vehicleTypeList = List<String>.from(_dynamicCategoryOptions);
-    String vehicleType = vehicleTypeList.isNotEmpty ? vehicleTypeList.first : 'AC Bus';
-    if (!vehicleTypeList.contains(vehicleType)) vehicleTypeList.add(vehicleType);
+    String vehicleType =
+        vehicleTypeList.isNotEmpty ? vehicleTypeList.first : 'AC Bus';
+    if (!vehicleTypeList.contains(vehicleType))
+      vehicleTypeList.add(vehicleType);
     String fuelType = 'Diesel';
     String liveStatus = 'offline';
     String status = 'Active';
@@ -5074,7 +6512,8 @@ class _FleetManagementScreenState extends ConsumerState<FleetManagementScreen>
         return StatefulBuilder(
           builder: (context, setDialogState) {
             return AlertDialog(
-              title: Text('Add New Vehicle', style: GoogleFonts.inter(fontWeight: FontWeight.bold)),
+              title: Text('Add New Vehicle',
+                  style: GoogleFonts.inter(fontWeight: FontWeight.bold)),
               content: SizedBox(
                 width: 600,
                 height: MediaQuery.of(context).size.height * 0.7,
@@ -5091,16 +6530,24 @@ class _FleetManagementScreenState extends ConsumerState<FleetManagementScreen>
                             Expanded(
                               child: TextFormField(
                                 controller: busNumCtrl,
-                                decoration: const InputDecoration(labelText: 'Bus Number', hintText: 'e.g. UP16 ET 1234'),
-                                validator: (val) => val == null || val.isEmpty ? 'Required' : null,
+                                decoration: const InputDecoration(
+                                    labelText: 'Bus Number',
+                                    hintText: 'e.g. UP16 ET 1234'),
+                                validator: (val) => val == null || val.isEmpty
+                                    ? 'Required'
+                                    : null,
                               ),
                             ),
                             const SizedBox(width: 12),
                             Expanded(
                               child: TextFormField(
                                 controller: regNumCtrl,
-                                decoration: const InputDecoration(labelText: 'Registration No.', hintText: 'e.g. UP16 ET 1234'),
-                                validator: (val) => val == null || val.isEmpty ? 'Required' : null,
+                                decoration: const InputDecoration(
+                                    labelText: 'Registration No.',
+                                    hintText: 'e.g. UP16 ET 1234'),
+                                validator: (val) => val == null || val.isEmpty
+                                    ? 'Required'
+                                    : null,
                               ),
                             ),
                           ],
@@ -5108,17 +6555,32 @@ class _FleetManagementScreenState extends ConsumerState<FleetManagementScreen>
                         const SizedBox(height: 12),
                         AppSearchableDropdownFormField<String>.fromMenuItems(
                           initialValue: vehicleType,
-                          decoration: const InputDecoration(labelText: 'Vehicle Category / Type'),
-                          items: vehicleTypeList.toSet().map((s) => DropdownMenuItem(value: s, child: Text(s))).toList(),
-                          onChanged: (val) => setDialogState(() => vehicleType = val!),
+                          decoration: const InputDecoration(
+                              labelText: 'Vehicle Category / Type'),
+                          items: vehicleTypeList
+                              .toSet()
+                              .map((s) =>
+                                  DropdownMenuItem(value: s, child: Text(s)))
+                              .toList(),
+                          onChanged: (val) =>
+                              setDialogState(() => vehicleType = val!),
                         ),
                         const SizedBox(height: 6),
                         Builder(
                           builder: (context) {
                             final cat = _categories.firstWhere(
-                              (c) => (c['name'] ?? '').toString().toLowerCase().trim() == vehicleType.toLowerCase().trim() ||
-                                     (c['category_code'] ?? '').toString().toLowerCase().trim() == vehicleType.toLowerCase().trim() ||
-                                     (c['id'] ?? '').toString() == vehicleType,
+                              (c) =>
+                                  (c['name'] ?? '')
+                                          .toString()
+                                          .toLowerCase()
+                                          .trim() ==
+                                      vehicleType.toLowerCase().trim() ||
+                                  (c['category_code'] ?? '')
+                                          .toString()
+                                          .toLowerCase()
+                                          .trim() ==
+                                      vehicleType.toLowerCase().trim() ||
+                                  (c['id'] ?? '').toString() == vehicleType,
                               orElse: () => null,
                             );
                             final fuel = cat?['fuel_type'] ?? 'Diesel';
@@ -5127,20 +6589,26 @@ class _FleetManagementScreenState extends ConsumerState<FleetManagementScreen>
                             final lug = cat?['luggage_capacity'] ?? '500 L';
                             return Container(
                               width: double.infinity,
-                              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                              padding: const EdgeInsets.symmetric(
+                                  horizontal: 12, vertical: 8),
                               decoration: BoxDecoration(
                                 color: _accent.withValues(alpha: 0.08),
                                 borderRadius: BorderRadius.circular(8),
-                                border: Border.all(color: _accent.withValues(alpha: 0.2)),
+                                border: Border.all(
+                                    color: _accent.withValues(alpha: 0.2)),
                               ),
                               child: Row(
                                 children: [
-                                  const Icon(Icons.auto_awesome, size: 16, color: _accent),
+                                  const Icon(Icons.auto_awesome,
+                                      size: 16, color: _accent),
                                   const SizedBox(width: 8),
                                   Expanded(
                                     child: Text(
                                       'Category Specs (Auto-Inherited): $fuel  •  $cap Seats  •  $trans  •  Luggage: $lug',
-                                      style: GoogleFonts.inter(fontSize: 12, fontWeight: FontWeight.w600, color: _accent),
+                                      style: GoogleFonts.inter(
+                                          fontSize: 12,
+                                          fontWeight: FontWeight.w600,
+                                          color: _accent),
                                     ),
                                   ),
                                 ],
@@ -5153,20 +6621,43 @@ class _FleetManagementScreenState extends ConsumerState<FleetManagementScreen>
                         Row(
                           children: [
                             Expanded(
-                              child: AppSearchableDropdownFormField<String>.fromMenuItems(
+                              child: AppSearchableDropdownFormField<
+                                  String>.fromMenuItems(
                                 initialValue: liveStatus,
-                                decoration: const InputDecoration(labelText: 'Live Status'),
-                                items: ['on_route', 'at_school', 'returning', 'delayed', 'offline', 'idle', 'Arrived', 'On Route', 'Offline', 'In Maintenance'].map((s) => DropdownMenuItem(value: s, child: Text(s))).toList(),
-                                onChanged: (val) => setDialogState(() => liveStatus = val!),
+                                decoration: const InputDecoration(
+                                    labelText: 'Live Status'),
+                                items: [
+                                  'on_route',
+                                  'at_school',
+                                  'returning',
+                                  'delayed',
+                                  'offline',
+                                  'idle',
+                                  'Arrived',
+                                  'On Route',
+                                  'Offline',
+                                  'In Maintenance'
+                                ]
+                                    .map((s) => DropdownMenuItem(
+                                        value: s, child: Text(s)))
+                                    .toList(),
+                                onChanged: (val) =>
+                                    setDialogState(() => liveStatus = val!),
                               ),
                             ),
                             const SizedBox(width: 12),
                             Expanded(
-                              child: AppSearchableDropdownFormField<String>.fromMenuItems(
+                              child: AppSearchableDropdownFormField<
+                                  String>.fromMenuItems(
                                 initialValue: status,
-                                decoration: const InputDecoration(labelText: 'Status'),
-                                items: ['Active', 'Inactive', 'In Maintenance'].map((s) => DropdownMenuItem(value: s, child: Text(s))).toList(),
-                                onChanged: (val) => setDialogState(() => status = val!),
+                                decoration:
+                                    const InputDecoration(labelText: 'Status'),
+                                items: ['Active', 'Inactive', 'In Maintenance']
+                                    .map((s) => DropdownMenuItem(
+                                        value: s, child: Text(s)))
+                                    .toList(),
+                                onChanged: (val) =>
+                                    setDialogState(() => status = val!),
                               ),
                             ),
                           ],
@@ -5177,14 +6668,16 @@ class _FleetManagementScreenState extends ConsumerState<FleetManagementScreen>
                             Expanded(
                               child: TextFormField(
                                 controller: chassisCtrl,
-                                decoration: const InputDecoration(labelText: 'Chassis No.'),
+                                decoration: const InputDecoration(
+                                    labelText: 'Chassis No.'),
                               ),
                             ),
                             const SizedBox(width: 12),
                             Expanded(
                               child: TextFormField(
                                 controller: engineCtrl,
-                                decoration: const InputDecoration(labelText: 'Engine No.'),
+                                decoration: const InputDecoration(
+                                    labelText: 'Engine No.'),
                               ),
                             ),
                           ],
@@ -5195,7 +6688,8 @@ class _FleetManagementScreenState extends ConsumerState<FleetManagementScreen>
                             Expanded(
                               child: TextFormField(
                                 controller: modelCtrl,
-                                decoration: const InputDecoration(labelText: 'Model / Make'),
+                                decoration: const InputDecoration(
+                                    labelText: 'Model / Make'),
                               ),
                             ),
                             const SizedBox(width: 12),
@@ -5205,10 +6699,14 @@ class _FleetManagementScreenState extends ConsumerState<FleetManagementScreen>
                                 readOnly: true,
                                 decoration: const InputDecoration(
                                   labelText: 'Mfg Year',
-                                  suffixIcon: Icon(Icons.calendar_today_outlined, size: 18),
+                                  suffixIcon: Icon(
+                                      Icons.calendar_today_outlined,
+                                      size: 18),
                                 ),
                                 onTap: () async {
-                                  final curYear = int.tryParse(mfgYearCtrl.text) ?? DateTime.now().year;
+                                  final curYear =
+                                      int.tryParse(mfgYearCtrl.text) ??
+                                          DateTime.now().year;
                                   final picked = await showDatePicker(
                                     context: context,
                                     initialDate: DateTime(curYear),
@@ -5217,7 +6715,8 @@ class _FleetManagementScreenState extends ConsumerState<FleetManagementScreen>
                                     initialDatePickerMode: DatePickerMode.year,
                                   );
                                   if (picked != null) {
-                                    setDialogState(() => mfgYearCtrl.text = '${picked.year}');
+                                    setDialogState(() =>
+                                        mfgYearCtrl.text = '${picked.year}');
                                   }
                                 },
                               ),
@@ -5230,14 +6729,16 @@ class _FleetManagementScreenState extends ConsumerState<FleetManagementScreen>
                             Expanded(
                               child: TextFormField(
                                 controller: colorCtrl,
-                                decoration: const InputDecoration(labelText: 'Color'),
+                                decoration:
+                                    const InputDecoration(labelText: 'Color'),
                               ),
                             ),
                             const SizedBox(width: 12),
                             Expanded(
                               child: TextFormField(
                                 controller: pucCtrl,
-                                decoration: const InputDecoration(labelText: 'PUC No.'),
+                                decoration:
+                                    const InputDecoration(labelText: 'PUC No.'),
                               ),
                             ),
                           ],
@@ -5245,26 +6746,33 @@ class _FleetManagementScreenState extends ConsumerState<FleetManagementScreen>
                         const SizedBox(height: 12),
                         TextFormField(
                           controller: permitCtrl,
-                          decoration: const InputDecoration(labelText: 'Permit No.'),
+                          decoration:
+                              const InputDecoration(labelText: 'Permit No.'),
                         ),
                         const SizedBox(height: 16),
                         const Divider(),
                         const SizedBox(height: 8),
-                        Text('Technical & Vehicle Specs', style: GoogleFonts.inter(fontSize: 13, fontWeight: FontWeight.bold, color: _accent)),
+                        Text('Technical & Vehicle Specs',
+                            style: GoogleFonts.inter(
+                                fontSize: 13,
+                                fontWeight: FontWeight.bold,
+                                color: _accent)),
                         const SizedBox(height: 12),
                         Row(
                           children: [
                             Expanded(
                               child: TextFormField(
                                 controller: fuelTankCtrl,
-                                decoration: const InputDecoration(labelText: 'Fuel Tank Capacity'),
+                                decoration: const InputDecoration(
+                                    labelText: 'Fuel Tank Capacity'),
                               ),
                             ),
                             const SizedBox(width: 12),
                             Expanded(
                               child: TextFormField(
                                 controller: odoCtrl,
-                                decoration: const InputDecoration(labelText: 'Odometer Reading (km)'),
+                                decoration: const InputDecoration(
+                                    labelText: 'Odometer Reading (km)'),
                                 keyboardType: TextInputType.number,
                               ),
                             ),
@@ -5274,20 +6782,36 @@ class _FleetManagementScreenState extends ConsumerState<FleetManagementScreen>
                         Row(
                           children: [
                             Expanded(
-                              child: AppSearchableDropdownFormField<String>.fromMenuItems(
+                              child: AppSearchableDropdownFormField<
+                                  String>.fromMenuItems(
                                 initialValue: speedGovernor,
-                                decoration: const InputDecoration(labelText: 'Speed Governor'),
-                                items: ['Fitted (Max 60 km/h)', 'Not Fitted'].map((s) => DropdownMenuItem(value: s, child: Text(s))).toList(),
-                                onChanged: (val) => setDialogState(() => speedGovernor = val!),
+                                decoration: const InputDecoration(
+                                    labelText: 'Speed Governor'),
+                                items: ['Fitted (Max 60 km/h)', 'Not Fitted']
+                                    .map((s) => DropdownMenuItem(
+                                        value: s, child: Text(s)))
+                                    .toList(),
+                                onChanged: (val) =>
+                                    setDialogState(() => speedGovernor = val!),
                               ),
                             ),
                             const SizedBox(width: 12),
                             Expanded(
-                              child: AppSearchableDropdownFormField<String>.fromMenuItems(
+                              child: AppSearchableDropdownFormField<
+                                  String>.fromMenuItems(
                                 initialValue: cctvInstalled,
-                                decoration: const InputDecoration(labelText: 'CCTV Cameras'),
-                                items: ['4 HD Cameras (Active)', 'Installed', 'Not Installed'].map((s) => DropdownMenuItem(value: s, child: Text(s))).toList(),
-                                onChanged: (val) => setDialogState(() => cctvInstalled = val!),
+                                decoration: const InputDecoration(
+                                    labelText: 'CCTV Cameras'),
+                                items: [
+                                  '4 HD Cameras (Active)',
+                                  'Installed',
+                                  'Not Installed'
+                                ]
+                                    .map((s) => DropdownMenuItem(
+                                        value: s, child: Text(s)))
+                                    .toList(),
+                                onChanged: (val) =>
+                                    setDialogState(() => cctvInstalled = val!),
                               ),
                             ),
                           ],
@@ -5296,20 +6820,32 @@ class _FleetManagementScreenState extends ConsumerState<FleetManagementScreen>
                         Row(
                           children: [
                             Expanded(
-                              child: AppSearchableDropdownFormField<String>.fromMenuItems(
+                              child: AppSearchableDropdownFormField<
+                                  String>.fromMenuItems(
                                 initialValue: panicButton,
-                                decoration: const InputDecoration(labelText: 'Emergency SOS Button'),
-                                items: ['Installed & Working', 'Not Installed'].map((s) => DropdownMenuItem(value: s, child: Text(s))).toList(),
-                                onChanged: (val) => setDialogState(() => panicButton = val!),
+                                decoration: const InputDecoration(
+                                    labelText: 'Emergency SOS Button'),
+                                items: ['Installed & Working', 'Not Installed']
+                                    .map((s) => DropdownMenuItem(
+                                        value: s, child: Text(s)))
+                                    .toList(),
+                                onChanged: (val) =>
+                                    setDialogState(() => panicButton = val!),
                               ),
                             ),
                             const SizedBox(width: 12),
                             Expanded(
-                              child: AppSearchableDropdownFormField<String>.fromMenuItems(
+                              child: AppSearchableDropdownFormField<
+                                  String>.fromMenuItems(
                                 initialValue: ownershipType,
-                                decoration: const InputDecoration(labelText: 'Ownership Type'),
-                                items: ['School Owned', 'Leased', 'Contracted'].map((s) => DropdownMenuItem(value: s, child: Text(s))).toList(),
-                                onChanged: (val) => setDialogState(() => ownershipType = val!),
+                                decoration: const InputDecoration(
+                                    labelText: 'Ownership Type'),
+                                items: ['School Owned', 'Leased', 'Contracted']
+                                    .map((s) => DropdownMenuItem(
+                                        value: s, child: Text(s)))
+                                    .toList(),
+                                onChanged: (val) =>
+                                    setDialogState(() => ownershipType = val!),
                               ),
                             ),
                           ],
@@ -5324,10 +6860,14 @@ class _FleetManagementScreenState extends ConsumerState<FleetManagementScreen>
                                 decoration: const InputDecoration(
                                   labelText: 'First Aid Kit Expiry',
                                   hintText: 'YYYY-MM-DD',
-                                  suffixIcon: Icon(Icons.calendar_month_outlined, size: 18),
+                                  suffixIcon: Icon(
+                                      Icons.calendar_month_outlined,
+                                      size: 18),
                                 ),
                                 onTap: () async {
-                                  final cur = DateTime.tryParse(firstAidCtrl.text) ?? DateTime.now();
+                                  final cur =
+                                      DateTime.tryParse(firstAidCtrl.text) ??
+                                          DateTime.now();
                                   final picked = await showDatePicker(
                                     context: context,
                                     initialDate: cur,
@@ -5336,7 +6876,8 @@ class _FleetManagementScreenState extends ConsumerState<FleetManagementScreen>
                                   );
                                   if (picked != null) {
                                     setDialogState(() {
-                                      firstAidCtrl.text = "${picked.year}-${picked.month.toString().padLeft(2, '0')}-${picked.day.toString().padLeft(2, '0')}";
+                                      firstAidCtrl.text =
+                                          "${picked.year}-${picked.month.toString().padLeft(2, '0')}-${picked.day.toString().padLeft(2, '0')}";
                                     });
                                   }
                                 },
@@ -5350,10 +6891,14 @@ class _FleetManagementScreenState extends ConsumerState<FleetManagementScreen>
                                 decoration: const InputDecoration(
                                   labelText: 'Fire Extinguisher Expiry',
                                   hintText: 'YYYY-MM-DD',
-                                  suffixIcon: Icon(Icons.calendar_month_outlined, size: 18),
+                                  suffixIcon: Icon(
+                                      Icons.calendar_month_outlined,
+                                      size: 18),
                                 ),
                                 onTap: () async {
-                                  final cur = DateTime.tryParse(fireExtCtrl.text) ?? DateTime.now();
+                                  final cur =
+                                      DateTime.tryParse(fireExtCtrl.text) ??
+                                          DateTime.now();
                                   final picked = await showDatePicker(
                                     context: context,
                                     initialDate: cur,
@@ -5362,7 +6907,8 @@ class _FleetManagementScreenState extends ConsumerState<FleetManagementScreen>
                                   );
                                   if (picked != null) {
                                     setDialogState(() {
-                                      fireExtCtrl.text = "${picked.year}-${picked.month.toString().padLeft(2, '0')}-${picked.day.toString().padLeft(2, '0')}";
+                                      fireExtCtrl.text =
+                                          "${picked.year}-${picked.month.toString().padLeft(2, '0')}-${picked.day.toString().padLeft(2, '0')}";
                                     });
                                   }
                                 },
@@ -5377,10 +6923,13 @@ class _FleetManagementScreenState extends ConsumerState<FleetManagementScreen>
                           decoration: const InputDecoration(
                             labelText: 'Last Serviced Date',
                             hintText: 'YYYY-MM-DD',
-                            suffixIcon: Icon(Icons.calendar_month_outlined, size: 18),
+                            suffixIcon:
+                                Icon(Icons.calendar_month_outlined, size: 18),
                           ),
                           onTap: () async {
-                            final cur = DateTime.tryParse(lastServicedCtrl.text) ?? DateTime.now();
+                            final cur =
+                                DateTime.tryParse(lastServicedCtrl.text) ??
+                                    DateTime.now();
                             final picked = await showDatePicker(
                               context: context,
                               initialDate: cur,
@@ -5389,7 +6938,8 @@ class _FleetManagementScreenState extends ConsumerState<FleetManagementScreen>
                             );
                             if (picked != null) {
                               setDialogState(() {
-                                lastServicedCtrl.text = "${picked.year}-${picked.month.toString().padLeft(2, '0')}-${picked.day.toString().padLeft(2, '0')}";
+                                lastServicedCtrl.text =
+                                    "${picked.year}-${picked.month.toString().padLeft(2, '0')}-${picked.day.toString().padLeft(2, '0')}";
                               });
                             }
                           },
@@ -5400,7 +6950,9 @@ class _FleetManagementScreenState extends ConsumerState<FleetManagementScreen>
                 ),
               ),
               actions: [
-                TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
+                TextButton(
+                    onPressed: () => Navigator.pop(ctx),
+                    child: const Text('Cancel')),
                 ElevatedButton(
                   onPressed: () async {
                     if (formKey.currentState!.validate()) {
@@ -5412,31 +6964,50 @@ class _FleetManagementScreenState extends ConsumerState<FleetManagementScreen>
                           'fuel_type': fuelType,
                           'live_status': liveStatus,
                           'status': status,
-                          'total_capacity': int.tryParse(capacityCtrl.text) ?? 52,
+                          'total_capacity':
+                              int.tryParse(capacityCtrl.text) ?? 52,
                         };
                         if (selectedDriverId != 'none') {
                           payload['driver_id'] = selectedDriverId;
-                          if (driverNameCtrl.text.isNotEmpty) payload['driver_name'] = driverNameCtrl.text;
-                          if (driverPhoneCtrl.text.isNotEmpty) payload['driver_phone'] = driverPhoneCtrl.text;
+                          if (driverNameCtrl.text.isNotEmpty)
+                            payload['driver_name'] = driverNameCtrl.text;
+                          if (driverPhoneCtrl.text.isNotEmpty)
+                            payload['driver_phone'] = driverPhoneCtrl.text;
                         }
-                        if (routeNameCtrl.text.isNotEmpty) payload['route_name'] = routeNameCtrl.text;
-                        if (chassisCtrl.text.isNotEmpty) payload['chassis_no'] = chassisCtrl.text;
-                        if (engineCtrl.text.isNotEmpty) payload['engine_no'] = engineCtrl.text;
-                        if (modelCtrl.text.isNotEmpty) payload['model'] = modelCtrl.text;
-                        if (mfgYearCtrl.text.isNotEmpty) payload['year_of_mfg'] = int.tryParse(mfgYearCtrl.text);
-                        if (colorCtrl.text.isNotEmpty) payload['color'] = colorCtrl.text;
-                        if (pucCtrl.text.isNotEmpty) payload['puc_no'] = pucCtrl.text;
-                        if (permitCtrl.text.isNotEmpty) payload['permit_no'] = permitCtrl.text;
-                        if (luggageCtrl.text.isNotEmpty) payload['luggage_capacity'] = luggageCtrl.text;
-                        if (fuelTankCtrl.text.isNotEmpty) payload['fuel_tank_capacity'] = fuelTankCtrl.text;
+                        if (routeNameCtrl.text.isNotEmpty)
+                          payload['route_name'] = routeNameCtrl.text;
+                        if (chassisCtrl.text.isNotEmpty)
+                          payload['chassis_no'] = chassisCtrl.text;
+                        if (engineCtrl.text.isNotEmpty)
+                          payload['engine_no'] = engineCtrl.text;
+                        if (modelCtrl.text.isNotEmpty)
+                          payload['model'] = modelCtrl.text;
+                        if (mfgYearCtrl.text.isNotEmpty)
+                          payload['year_of_mfg'] =
+                              int.tryParse(mfgYearCtrl.text);
+                        if (colorCtrl.text.isNotEmpty)
+                          payload['color'] = colorCtrl.text;
+                        if (pucCtrl.text.isNotEmpty)
+                          payload['puc_no'] = pucCtrl.text;
+                        if (permitCtrl.text.isNotEmpty)
+                          payload['permit_no'] = permitCtrl.text;
+                        if (luggageCtrl.text.isNotEmpty)
+                          payload['luggage_capacity'] = luggageCtrl.text;
+                        if (fuelTankCtrl.text.isNotEmpty)
+                          payload['fuel_tank_capacity'] = fuelTankCtrl.text;
                         payload['transmission'] = transmission;
-                        if (odoCtrl.text.isNotEmpty) payload['odometer_km'] = int.tryParse(odoCtrl.text);
+                        if (odoCtrl.text.isNotEmpty)
+                          payload['odometer_km'] = int.tryParse(odoCtrl.text);
                         payload['speed_governor'] = speedGovernor;
                         payload['cctv_installed'] = cctvInstalled;
                         payload['panic_button'] = panicButton;
-                        if (firstAidCtrl.text.isNotEmpty) payload['first_aid_expiry'] = firstAidCtrl.text;
-                        if (fireExtCtrl.text.isNotEmpty) payload['fire_extinguisher_expiry'] = fireExtCtrl.text;
-                        if (lastServicedCtrl.text.isNotEmpty) payload['last_serviced_date'] = lastServicedCtrl.text;
+                        if (firstAidCtrl.text.isNotEmpty)
+                          payload['first_aid_expiry'] = firstAidCtrl.text;
+                        if (fireExtCtrl.text.isNotEmpty)
+                          payload['fire_extinguisher_expiry'] =
+                              fireExtCtrl.text;
+                        if (lastServicedCtrl.text.isNotEmpty)
+                          payload['last_serviced_date'] = lastServicedCtrl.text;
                         payload['ownership_type'] = ownershipType;
                         // Remove any null values
                         payload.removeWhere((k, v) => v == null);
@@ -5444,11 +7015,13 @@ class _FleetManagementScreenState extends ConsumerState<FleetManagementScreen>
                         _loadAll();
                         if (ctx.mounted) Navigator.pop(ctx);
                       } catch (e) {
-                        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Error: $e')));
+                        ScaffoldMessenger.of(context)
+                            .showSnackBar(SnackBar(content: Text('Error: $e')));
                       }
                     }
                   },
-                  style: ElevatedButton.styleFrom(backgroundColor: _accent, foregroundColor: Colors.white),
+                  style: ElevatedButton.styleFrom(
+                      backgroundColor: _accent, foregroundColor: Colors.white),
                   child: const Text('Add'),
                 ),
               ],
@@ -5467,20 +7040,28 @@ class _FleetManagementScreenState extends ConsumerState<FleetManagementScreen>
     final driverPhoneCtrl = TextEditingController(text: v['driver_phone']);
     final routeNameCtrl = TextEditingController(text: v['route_name']);
     final modelCtrl = TextEditingController(text: v['model']);
-    final mfgYearCtrl = TextEditingController(text: v['year_of_mfg'] != null ? '${v['year_of_mfg']}' : '');
-    final capacityCtrl = TextEditingController(text: '${v['total_capacity'] ?? 52}');
+    final mfgYearCtrl = TextEditingController(
+        text: v['year_of_mfg'] != null ? '${v['year_of_mfg']}' : '');
+    final capacityCtrl =
+        TextEditingController(text: '${v['total_capacity'] ?? 52}');
     final chassisCtrl = TextEditingController(text: v['chassis_no']);
     final engineCtrl = TextEditingController(text: v['engine_no']);
     final colorCtrl = TextEditingController(text: v['color']);
     final pucCtrl = TextEditingController(text: v['puc_no']);
     final permitCtrl = TextEditingController(text: v['permit_no']);
 
-    final luggageCtrl = TextEditingController(text: v['luggage_capacity'] ?? '');
-    final fuelTankCtrl = TextEditingController(text: v['fuel_tank_capacity'] ?? '');
-    final odoCtrl = TextEditingController(text: v['odometer_km'] != null ? '${v['odometer_km']}' : '');
-    final firstAidCtrl = TextEditingController(text: v['first_aid_expiry'] ?? '');
-    final fireExtCtrl = TextEditingController(text: v['fire_extinguisher_expiry'] ?? '');
-    final lastServicedCtrl = TextEditingController(text: v['last_serviced_date'] ?? '');
+    final luggageCtrl =
+        TextEditingController(text: v['luggage_capacity'] ?? '');
+    final fuelTankCtrl =
+        TextEditingController(text: v['fuel_tank_capacity'] ?? '');
+    final odoCtrl = TextEditingController(
+        text: v['odometer_km'] != null ? '${v['odometer_km']}' : '');
+    final firstAidCtrl =
+        TextEditingController(text: v['first_aid_expiry'] ?? '');
+    final fireExtCtrl =
+        TextEditingController(text: v['fire_extinguisher_expiry'] ?? '');
+    final lastServicedCtrl =
+        TextEditingController(text: v['last_serviced_date'] ?? '');
 
     String vehicleType = v['vehicle_type'] ?? 'AC Bus';
     String fuelType = v['fuel_type'] ?? 'Diesel';
@@ -5489,14 +7070,17 @@ class _FleetManagementScreenState extends ConsumerState<FleetManagementScreen>
     String selectedDriverId = 'none';
     if (v['driver_id'] != null) {
       selectedDriverId = v['driver_id'].toString();
-    } else if (v['driver_name'] != null && v['driver_name'].toString().isNotEmpty) {
+    } else if (v['driver_name'] != null &&
+        v['driver_name'].toString().isNotEmpty) {
       for (var d in _drivers) {
         if (d is Map) {
           final dName = (d['name'] ?? '').toString().toLowerCase().trim();
           final dPhone = (d['phone'] ?? '').toString().trim();
-          final vName = (v['driver_name'] ?? '').toString().toLowerCase().trim();
+          final vName =
+              (v['driver_name'] ?? '').toString().toLowerCase().trim();
           final vPhone = (v['driver_phone'] ?? '').toString().trim();
-          if ((vName.isNotEmpty && dName == vName) || (vPhone.isNotEmpty && dPhone == vPhone)) {
+          if ((vName.isNotEmpty && dName == vName) ||
+              (vPhone.isNotEmpty && dPhone == vPhone)) {
             selectedDriverId = d['id'].toString();
             break;
           }
@@ -5510,12 +7094,24 @@ class _FleetManagementScreenState extends ConsumerState<FleetManagementScreen>
     String ownershipType = v['ownership_type'] ?? 'School Owned';
 
     final vehicleTypeList = List<String>.from(_dynamicCategoryOptions);
-    if (!vehicleTypeList.contains(vehicleType)) vehicleTypeList.add(vehicleType);
+    if (!vehicleTypeList.contains(vehicleType))
+      vehicleTypeList.add(vehicleType);
 
     final fuelTypeList = ['Diesel', 'Petrol', 'CNG', 'Electric', 'Hybrid'];
     if (!fuelTypeList.contains(fuelType)) fuelTypeList.add(fuelType);
 
-    final liveStatusList = ['on_route', 'at_school', 'returning', 'delayed', 'offline', 'idle', 'Arrived', 'On Route', 'Offline', 'In Maintenance'];
+    final liveStatusList = [
+      'on_route',
+      'at_school',
+      'returning',
+      'delayed',
+      'offline',
+      'idle',
+      'Arrived',
+      'On Route',
+      'Offline',
+      'In Maintenance'
+    ];
     if (!liveStatusList.contains(liveStatus)) liveStatusList.add(liveStatus);
 
     final statusList = ['Active', 'Inactive', 'In Maintenance'];
@@ -5527,7 +7123,8 @@ class _FleetManagementScreenState extends ConsumerState<FleetManagementScreen>
         return StatefulBuilder(
           builder: (context, setDialogState) {
             return AlertDialog(
-              title: Text('Edit Vehicle', style: GoogleFonts.inter(fontWeight: FontWeight.bold)),
+              title: Text('Edit Vehicle',
+                  style: GoogleFonts.inter(fontWeight: FontWeight.bold)),
               content: SizedBox(
                 width: 600,
                 height: MediaQuery.of(context).size.height * 0.7,
@@ -5544,16 +7141,22 @@ class _FleetManagementScreenState extends ConsumerState<FleetManagementScreen>
                             Expanded(
                               child: TextFormField(
                                 controller: busNumCtrl,
-                                decoration: const InputDecoration(labelText: 'Bus Number'),
-                                validator: (val) => val == null || val.isEmpty ? 'Required' : null,
+                                decoration: const InputDecoration(
+                                    labelText: 'Bus Number'),
+                                validator: (val) => val == null || val.isEmpty
+                                    ? 'Required'
+                                    : null,
                               ),
                             ),
                             const SizedBox(width: 12),
                             Expanded(
                               child: TextFormField(
                                 controller: regNumCtrl,
-                                decoration: const InputDecoration(labelText: 'Registration No.'),
-                                validator: (val) => val == null || val.isEmpty ? 'Required' : null,
+                                decoration: const InputDecoration(
+                                    labelText: 'Registration No.'),
+                                validator: (val) => val == null || val.isEmpty
+                                    ? 'Required'
+                                    : null,
                               ),
                             ),
                           ],
@@ -5561,17 +7164,32 @@ class _FleetManagementScreenState extends ConsumerState<FleetManagementScreen>
                         const SizedBox(height: 12),
                         AppSearchableDropdownFormField<String>.fromMenuItems(
                           initialValue: vehicleType,
-                          decoration: const InputDecoration(labelText: 'Vehicle Category / Type'),
-                          items: vehicleTypeList.toSet().map((s) => DropdownMenuItem(value: s, child: Text(s))).toList(),
-                          onChanged: (val) => setDialogState(() => vehicleType = val!),
+                          decoration: const InputDecoration(
+                              labelText: 'Vehicle Category / Type'),
+                          items: vehicleTypeList
+                              .toSet()
+                              .map((s) =>
+                                  DropdownMenuItem(value: s, child: Text(s)))
+                              .toList(),
+                          onChanged: (val) =>
+                              setDialogState(() => vehicleType = val!),
                         ),
                         const SizedBox(height: 6),
                         Builder(
                           builder: (context) {
                             final cat = _categories.firstWhere(
-                              (c) => (c['name'] ?? '').toString().toLowerCase().trim() == vehicleType.toLowerCase().trim() ||
-                                     (c['category_code'] ?? '').toString().toLowerCase().trim() == vehicleType.toLowerCase().trim() ||
-                                     (c['id'] ?? '').toString() == vehicleType,
+                              (c) =>
+                                  (c['name'] ?? '')
+                                          .toString()
+                                          .toLowerCase()
+                                          .trim() ==
+                                      vehicleType.toLowerCase().trim() ||
+                                  (c['category_code'] ?? '')
+                                          .toString()
+                                          .toLowerCase()
+                                          .trim() ==
+                                      vehicleType.toLowerCase().trim() ||
+                                  (c['id'] ?? '').toString() == vehicleType,
                               orElse: () => null,
                             );
                             final fuel = cat?['fuel_type'] ?? 'Diesel';
@@ -5580,20 +7198,26 @@ class _FleetManagementScreenState extends ConsumerState<FleetManagementScreen>
                             final lug = cat?['luggage_capacity'] ?? '500 L';
                             return Container(
                               width: double.infinity,
-                              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                              padding: const EdgeInsets.symmetric(
+                                  horizontal: 12, vertical: 8),
                               decoration: BoxDecoration(
                                 color: _accent.withValues(alpha: 0.08),
                                 borderRadius: BorderRadius.circular(8),
-                                border: Border.all(color: _accent.withValues(alpha: 0.2)),
+                                border: Border.all(
+                                    color: _accent.withValues(alpha: 0.2)),
                               ),
                               child: Row(
                                 children: [
-                                  const Icon(Icons.auto_awesome, size: 16, color: _accent),
+                                  const Icon(Icons.auto_awesome,
+                                      size: 16, color: _accent),
                                   const SizedBox(width: 8),
                                   Expanded(
                                     child: Text(
                                       'Category Specs (Auto-Inherited): $fuel  •  $cap Seats  •  $trans  •  Luggage: $lug',
-                                      style: GoogleFonts.inter(fontSize: 12, fontWeight: FontWeight.w600, color: _accent),
+                                      style: GoogleFonts.inter(
+                                          fontSize: 12,
+                                          fontWeight: FontWeight.w600,
+                                          color: _accent),
                                     ),
                                   ),
                                 ],
@@ -5606,20 +7230,34 @@ class _FleetManagementScreenState extends ConsumerState<FleetManagementScreen>
                         Row(
                           children: [
                             Expanded(
-                              child: AppSearchableDropdownFormField<String>.fromMenuItems(
+                              child: AppSearchableDropdownFormField<
+                                  String>.fromMenuItems(
                                 initialValue: liveStatus,
-                                decoration: const InputDecoration(labelText: 'Live Status'),
-                                items: liveStatusList.toSet().map((s) => DropdownMenuItem(value: s, child: Text(s))).toList(),
-                                onChanged: (val) => setDialogState(() => liveStatus = val!),
+                                decoration: const InputDecoration(
+                                    labelText: 'Live Status'),
+                                items: liveStatusList
+                                    .toSet()
+                                    .map((s) => DropdownMenuItem(
+                                        value: s, child: Text(s)))
+                                    .toList(),
+                                onChanged: (val) =>
+                                    setDialogState(() => liveStatus = val!),
                               ),
                             ),
                             const SizedBox(width: 12),
                             Expanded(
-                              child: AppSearchableDropdownFormField<String>.fromMenuItems(
+                              child: AppSearchableDropdownFormField<
+                                  String>.fromMenuItems(
                                 initialValue: status,
-                                decoration: const InputDecoration(labelText: 'Status'),
-                                items: statusList.toSet().map((s) => DropdownMenuItem(value: s, child: Text(s))).toList(),
-                                onChanged: (val) => setDialogState(() => status = val!),
+                                decoration:
+                                    const InputDecoration(labelText: 'Status'),
+                                items: statusList
+                                    .toSet()
+                                    .map((s) => DropdownMenuItem(
+                                        value: s, child: Text(s)))
+                                    .toList(),
+                                onChanged: (val) =>
+                                    setDialogState(() => status = val!),
                               ),
                             ),
                           ],
@@ -5630,14 +7268,16 @@ class _FleetManagementScreenState extends ConsumerState<FleetManagementScreen>
                             Expanded(
                               child: TextFormField(
                                 controller: chassisCtrl,
-                                decoration: const InputDecoration(labelText: 'Chassis No.'),
+                                decoration: const InputDecoration(
+                                    labelText: 'Chassis No.'),
                               ),
                             ),
                             const SizedBox(width: 12),
                             Expanded(
                               child: TextFormField(
                                 controller: engineCtrl,
-                                decoration: const InputDecoration(labelText: 'Engine No.'),
+                                decoration: const InputDecoration(
+                                    labelText: 'Engine No.'),
                               ),
                             ),
                           ],
@@ -5648,7 +7288,8 @@ class _FleetManagementScreenState extends ConsumerState<FleetManagementScreen>
                             Expanded(
                               child: TextFormField(
                                 controller: modelCtrl,
-                                decoration: const InputDecoration(labelText: 'Model / Make'),
+                                decoration: const InputDecoration(
+                                    labelText: 'Model / Make'),
                               ),
                             ),
                             const SizedBox(width: 12),
@@ -5658,10 +7299,14 @@ class _FleetManagementScreenState extends ConsumerState<FleetManagementScreen>
                                 readOnly: true,
                                 decoration: const InputDecoration(
                                   labelText: 'Mfg Year',
-                                  suffixIcon: Icon(Icons.calendar_today_outlined, size: 18),
+                                  suffixIcon: Icon(
+                                      Icons.calendar_today_outlined,
+                                      size: 18),
                                 ),
                                 onTap: () async {
-                                  final curYear = int.tryParse(mfgYearCtrl.text) ?? DateTime.now().year;
+                                  final curYear =
+                                      int.tryParse(mfgYearCtrl.text) ??
+                                          DateTime.now().year;
                                   final picked = await showDatePicker(
                                     context: context,
                                     initialDate: DateTime(curYear),
@@ -5670,7 +7315,8 @@ class _FleetManagementScreenState extends ConsumerState<FleetManagementScreen>
                                     initialDatePickerMode: DatePickerMode.year,
                                   );
                                   if (picked != null) {
-                                    setDialogState(() => mfgYearCtrl.text = '${picked.year}');
+                                    setDialogState(() =>
+                                        mfgYearCtrl.text = '${picked.year}');
                                   }
                                 },
                               ),
@@ -5683,14 +7329,16 @@ class _FleetManagementScreenState extends ConsumerState<FleetManagementScreen>
                             Expanded(
                               child: TextFormField(
                                 controller: colorCtrl,
-                                decoration: const InputDecoration(labelText: 'Color'),
+                                decoration:
+                                    const InputDecoration(labelText: 'Color'),
                               ),
                             ),
                             const SizedBox(width: 12),
                             Expanded(
                               child: TextFormField(
                                 controller: pucCtrl,
-                                decoration: const InputDecoration(labelText: 'PUC No.'),
+                                decoration:
+                                    const InputDecoration(labelText: 'PUC No.'),
                               ),
                             ),
                           ],
@@ -5698,26 +7346,33 @@ class _FleetManagementScreenState extends ConsumerState<FleetManagementScreen>
                         const SizedBox(height: 12),
                         TextFormField(
                           controller: permitCtrl,
-                          decoration: const InputDecoration(labelText: 'Permit No.'),
+                          decoration:
+                              const InputDecoration(labelText: 'Permit No.'),
                         ),
                         const SizedBox(height: 16),
                         const Divider(),
                         const SizedBox(height: 8),
-                        Text('Technical & Vehicle Specs', style: GoogleFonts.inter(fontSize: 13, fontWeight: FontWeight.bold, color: _accent)),
+                        Text('Technical & Vehicle Specs',
+                            style: GoogleFonts.inter(
+                                fontSize: 13,
+                                fontWeight: FontWeight.bold,
+                                color: _accent)),
                         const SizedBox(height: 12),
                         Row(
                           children: [
                             Expanded(
                               child: TextFormField(
                                 controller: fuelTankCtrl,
-                                decoration: const InputDecoration(labelText: 'Fuel Tank Capacity'),
+                                decoration: const InputDecoration(
+                                    labelText: 'Fuel Tank Capacity'),
                               ),
                             ),
                             const SizedBox(width: 12),
                             Expanded(
                               child: TextFormField(
                                 controller: odoCtrl,
-                                decoration: const InputDecoration(labelText: 'Odometer Reading (km)'),
+                                decoration: const InputDecoration(
+                                    labelText: 'Odometer Reading (km)'),
                                 keyboardType: TextInputType.number,
                               ),
                             ),
@@ -5727,20 +7382,36 @@ class _FleetManagementScreenState extends ConsumerState<FleetManagementScreen>
                         Row(
                           children: [
                             Expanded(
-                              child: AppSearchableDropdownFormField<String>.fromMenuItems(
+                              child: AppSearchableDropdownFormField<
+                                  String>.fromMenuItems(
                                 initialValue: speedGovernor,
-                                decoration: const InputDecoration(labelText: 'Speed Governor'),
-                                items: ['Fitted (Max 60 km/h)', 'Not Fitted'].map((s) => DropdownMenuItem(value: s, child: Text(s))).toList(),
-                                onChanged: (val) => setDialogState(() => speedGovernor = val!),
+                                decoration: const InputDecoration(
+                                    labelText: 'Speed Governor'),
+                                items: ['Fitted (Max 60 km/h)', 'Not Fitted']
+                                    .map((s) => DropdownMenuItem(
+                                        value: s, child: Text(s)))
+                                    .toList(),
+                                onChanged: (val) =>
+                                    setDialogState(() => speedGovernor = val!),
                               ),
                             ),
                             const SizedBox(width: 12),
                             Expanded(
-                              child: AppSearchableDropdownFormField<String>.fromMenuItems(
+                              child: AppSearchableDropdownFormField<
+                                  String>.fromMenuItems(
                                 initialValue: cctvInstalled,
-                                decoration: const InputDecoration(labelText: 'CCTV Cameras'),
-                                items: ['4 HD Cameras (Active)', 'Installed', 'Not Installed'].map((s) => DropdownMenuItem(value: s, child: Text(s))).toList(),
-                                onChanged: (val) => setDialogState(() => cctvInstalled = val!),
+                                decoration: const InputDecoration(
+                                    labelText: 'CCTV Cameras'),
+                                items: [
+                                  '4 HD Cameras (Active)',
+                                  'Installed',
+                                  'Not Installed'
+                                ]
+                                    .map((s) => DropdownMenuItem(
+                                        value: s, child: Text(s)))
+                                    .toList(),
+                                onChanged: (val) =>
+                                    setDialogState(() => cctvInstalled = val!),
                               ),
                             ),
                           ],
@@ -5749,20 +7420,32 @@ class _FleetManagementScreenState extends ConsumerState<FleetManagementScreen>
                         Row(
                           children: [
                             Expanded(
-                              child: AppSearchableDropdownFormField<String>.fromMenuItems(
+                              child: AppSearchableDropdownFormField<
+                                  String>.fromMenuItems(
                                 initialValue: panicButton,
-                                decoration: const InputDecoration(labelText: 'Emergency SOS Button'),
-                                items: ['Installed & Working', 'Not Installed'].map((s) => DropdownMenuItem(value: s, child: Text(s))).toList(),
-                                onChanged: (val) => setDialogState(() => panicButton = val!),
+                                decoration: const InputDecoration(
+                                    labelText: 'Emergency SOS Button'),
+                                items: ['Installed & Working', 'Not Installed']
+                                    .map((s) => DropdownMenuItem(
+                                        value: s, child: Text(s)))
+                                    .toList(),
+                                onChanged: (val) =>
+                                    setDialogState(() => panicButton = val!),
                               ),
                             ),
                             const SizedBox(width: 12),
                             Expanded(
-                              child: AppSearchableDropdownFormField<String>.fromMenuItems(
+                              child: AppSearchableDropdownFormField<
+                                  String>.fromMenuItems(
                                 initialValue: ownershipType,
-                                decoration: const InputDecoration(labelText: 'Ownership Type'),
-                                items: ['School Owned', 'Leased', 'Contracted'].map((s) => DropdownMenuItem(value: s, child: Text(s))).toList(),
-                                onChanged: (val) => setDialogState(() => ownershipType = val!),
+                                decoration: const InputDecoration(
+                                    labelText: 'Ownership Type'),
+                                items: ['School Owned', 'Leased', 'Contracted']
+                                    .map((s) => DropdownMenuItem(
+                                        value: s, child: Text(s)))
+                                    .toList(),
+                                onChanged: (val) =>
+                                    setDialogState(() => ownershipType = val!),
                               ),
                             ),
                           ],
@@ -5777,10 +7460,14 @@ class _FleetManagementScreenState extends ConsumerState<FleetManagementScreen>
                                 decoration: const InputDecoration(
                                   labelText: 'First Aid Kit Expiry',
                                   hintText: 'YYYY-MM-DD',
-                                  suffixIcon: Icon(Icons.calendar_month_outlined, size: 18),
+                                  suffixIcon: Icon(
+                                      Icons.calendar_month_outlined,
+                                      size: 18),
                                 ),
                                 onTap: () async {
-                                  final cur = DateTime.tryParse(firstAidCtrl.text) ?? DateTime.now();
+                                  final cur =
+                                      DateTime.tryParse(firstAidCtrl.text) ??
+                                          DateTime.now();
                                   final picked = await showDatePicker(
                                     context: context,
                                     initialDate: cur,
@@ -5789,7 +7476,8 @@ class _FleetManagementScreenState extends ConsumerState<FleetManagementScreen>
                                   );
                                   if (picked != null) {
                                     setDialogState(() {
-                                      firstAidCtrl.text = "${picked.year}-${picked.month.toString().padLeft(2, '0')}-${picked.day.toString().padLeft(2, '0')}";
+                                      firstAidCtrl.text =
+                                          "${picked.year}-${picked.month.toString().padLeft(2, '0')}-${picked.day.toString().padLeft(2, '0')}";
                                     });
                                   }
                                 },
@@ -5803,10 +7491,14 @@ class _FleetManagementScreenState extends ConsumerState<FleetManagementScreen>
                                 decoration: const InputDecoration(
                                   labelText: 'Fire Extinguisher Expiry',
                                   hintText: 'YYYY-MM-DD',
-                                  suffixIcon: Icon(Icons.calendar_month_outlined, size: 18),
+                                  suffixIcon: Icon(
+                                      Icons.calendar_month_outlined,
+                                      size: 18),
                                 ),
                                 onTap: () async {
-                                  final cur = DateTime.tryParse(fireExtCtrl.text) ?? DateTime.now();
+                                  final cur =
+                                      DateTime.tryParse(fireExtCtrl.text) ??
+                                          DateTime.now();
                                   final picked = await showDatePicker(
                                     context: context,
                                     initialDate: cur,
@@ -5815,7 +7507,8 @@ class _FleetManagementScreenState extends ConsumerState<FleetManagementScreen>
                                   );
                                   if (picked != null) {
                                     setDialogState(() {
-                                      fireExtCtrl.text = "${picked.year}-${picked.month.toString().padLeft(2, '0')}-${picked.day.toString().padLeft(2, '0')}";
+                                      fireExtCtrl.text =
+                                          "${picked.year}-${picked.month.toString().padLeft(2, '0')}-${picked.day.toString().padLeft(2, '0')}";
                                     });
                                   }
                                 },
@@ -5830,10 +7523,13 @@ class _FleetManagementScreenState extends ConsumerState<FleetManagementScreen>
                           decoration: const InputDecoration(
                             labelText: 'Last Serviced Date',
                             hintText: 'YYYY-MM-DD',
-                            suffixIcon: Icon(Icons.calendar_month_outlined, size: 18),
+                            suffixIcon:
+                                Icon(Icons.calendar_month_outlined, size: 18),
                           ),
                           onTap: () async {
-                            final cur = DateTime.tryParse(lastServicedCtrl.text) ?? DateTime.now();
+                            final cur =
+                                DateTime.tryParse(lastServicedCtrl.text) ??
+                                    DateTime.now();
                             final picked = await showDatePicker(
                               context: context,
                               initialDate: cur,
@@ -5842,7 +7538,8 @@ class _FleetManagementScreenState extends ConsumerState<FleetManagementScreen>
                             );
                             if (picked != null) {
                               setDialogState(() {
-                                lastServicedCtrl.text = "${picked.year}-${picked.month.toString().padLeft(2, '0')}-${picked.day.toString().padLeft(2, '0')}";
+                                lastServicedCtrl.text =
+                                    "${picked.year}-${picked.month.toString().padLeft(2, '0')}-${picked.day.toString().padLeft(2, '0')}";
                               });
                             }
                           },
@@ -5853,21 +7550,35 @@ class _FleetManagementScreenState extends ConsumerState<FleetManagementScreen>
                 ),
               ),
               actions: [
-                TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
+                TextButton(
+                    onPressed: () => Navigator.pop(ctx),
+                    child: const Text('Cancel')),
                 ElevatedButton(
                   onPressed: () async {
                     if (formKey.currentState!.validate()) {
                       try {
-                        await ApiService().put('/transport/vehicles/${v['id']}', {
+                        await ApiService()
+                            .put('/transport/vehicles/${v['id']}', {
                           'bus_number': busNumCtrl.text,
                           'registration_no': regNumCtrl.text,
                           'vehicle_type': vehicleType,
                           'fuel_type': fuelType,
-                          'driver_name': selectedDriverId == 'none' ? null : (driverNameCtrl.text.isEmpty ? null : driverNameCtrl.text),
-                          'driver_phone': selectedDriverId == 'none' ? null : (driverPhoneCtrl.text.isEmpty ? null : driverPhoneCtrl.text),
-                          'driver_id': selectedDriverId == 'none' ? null : selectedDriverId,
+                          'driver_name': selectedDriverId == 'none'
+                              ? null
+                              : (driverNameCtrl.text.isEmpty
+                                  ? null
+                                  : driverNameCtrl.text),
+                          'driver_phone': selectedDriverId == 'none'
+                              ? null
+                              : (driverPhoneCtrl.text.isEmpty
+                                  ? null
+                                  : driverPhoneCtrl.text),
+                          'driver_id': selectedDriverId == 'none'
+                              ? null
+                              : selectedDriverId,
                           'route_name': routeNameCtrl.text,
-                          'total_capacity': int.tryParse(capacityCtrl.text) ?? 52,
+                          'total_capacity':
+                              int.tryParse(capacityCtrl.text) ?? 52,
                           'live_status': liveStatus,
                           'status': status,
                           'chassis_no': chassisCtrl.text,
@@ -5897,20 +7608,23 @@ class _FleetManagementScreenState extends ConsumerState<FleetManagementScreen>
                           v['driver_name'] = driverNameCtrl.text;
                           v['driver_phone'] = driverPhoneCtrl.text;
                           v['route_name'] = routeNameCtrl.text;
-                          v['total_capacity'] = int.tryParse(capacityCtrl.text) ?? 52;
+                          v['total_capacity'] =
+                              int.tryParse(capacityCtrl.text) ?? 52;
                           v['live_status'] = liveStatus;
                           v['status'] = status;
                           v['chassis_no'] = chassisCtrl.text;
                           v['engine_no'] = engineCtrl.text;
                           v['model'] = modelCtrl.text;
-                          v['year_of_mfg'] = int.tryParse(mfgYearCtrl.text) ?? 2022;
+                          v['year_of_mfg'] =
+                              int.tryParse(mfgYearCtrl.text) ?? 2022;
                           v['color'] = colorCtrl.text;
                           v['puc_no'] = pucCtrl.text;
                           v['permit_no'] = permitCtrl.text;
                           v['luggage_capacity'] = luggageCtrl.text;
                           v['fuel_tank_capacity'] = fuelTankCtrl.text;
                           v['transmission'] = transmission;
-                          v['odometer_km'] = int.tryParse(odoCtrl.text) ?? 45280;
+                          v['odometer_km'] =
+                              int.tryParse(odoCtrl.text) ?? 45280;
                           v['speed_governor'] = speedGovernor;
                           v['cctv_installed'] = cctvInstalled;
                           v['panic_button'] = panicButton;
@@ -5919,21 +7633,26 @@ class _FleetManagementScreenState extends ConsumerState<FleetManagementScreen>
                           v['last_serviced_date'] = lastServicedCtrl.text;
                           v['ownership_type'] = ownershipType;
 
-                          if (_selectedVehicle != null && _selectedVehicle!['id'] == v['id']) {
+                          if (_selectedVehicle != null &&
+                              _selectedVehicle!['id'] == v['id']) {
                             _selectedVehicle = Map<String, dynamic>.from(v);
                           }
-                          final idx = _vehicles.indexWhere((item) => item['id'] == v['id']);
+                          final idx = _vehicles
+                              .indexWhere((item) => item['id'] == v['id']);
                           if (idx != -1) {
                             _vehicles[idx] = Map<String, dynamic>.from(v);
                           }
                         });
                         if (ctx.mounted) Navigator.pop(ctx);
                       } catch (e) {
-                        if (ctx.mounted) ScaffoldMessenger.of(ctx).showSnackBar(SnackBar(content: Text('Error: $e')));
+                        if (ctx.mounted)
+                          ScaffoldMessenger.of(ctx).showSnackBar(
+                              SnackBar(content: Text('Error: $e')));
                       }
                     }
                   },
-                  style: ElevatedButton.styleFrom(backgroundColor: _accent, foregroundColor: Colors.white),
+                  style: ElevatedButton.styleFrom(
+                      backgroundColor: _accent, foregroundColor: Colors.white),
                   child: const Text('Save'),
                 ),
               ],
@@ -5949,26 +7668,33 @@ class _FleetManagementScreenState extends ConsumerState<FleetManagementScreen>
       context: context,
       builder: (ctx) {
         return AlertDialog(
-          title: Text('Delete Vehicle', style: GoogleFonts.inter(fontWeight: FontWeight.bold)),
-          content: Text('Are you sure you want to delete vehicle ${v['registration_no'] ?? ''}? This action cannot be undone.'),
+          title: Text('Delete Vehicle',
+              style: GoogleFonts.inter(fontWeight: FontWeight.bold)),
+          content: Text(
+              'Are you sure you want to delete vehicle ${v['registration_no'] ?? ''}? This action cannot be undone.'),
           actions: [
-            TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
+            TextButton(
+                onPressed: () => Navigator.pop(ctx),
+                child: const Text('Cancel')),
             ElevatedButton(
               onPressed: () async {
                 try {
                   setState(() {
                     _vehicles.removeWhere((item) => item['id'] == v['id']);
                     if (_selectedVehicle?['id'] == v['id']) {
-                      _selectedVehicle = _vehicles.isNotEmpty ? _vehicles.first : null;
+                      _selectedVehicle =
+                          _vehicles.isNotEmpty ? _vehicles.first : null;
                     }
                   });
                   await ApiService().delete('/transport/vehicles/${v['id']}');
                   if (ctx.mounted) Navigator.pop(ctx);
                 } catch (e) {
-                  ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Error: $e')));
+                  ScaffoldMessenger.of(context)
+                      .showSnackBar(SnackBar(content: Text('Error: $e')));
                 }
               },
-              style: ElevatedButton.styleFrom(backgroundColor: _red, foregroundColor: Colors.white),
+              style: ElevatedButton.styleFrom(
+                  backgroundColor: _red, foregroundColor: Colors.white),
               child: const Text('Delete'),
             ),
           ],
@@ -5976,7 +7702,6 @@ class _FleetManagementScreenState extends ConsumerState<FleetManagementScreen>
       },
     );
   }
-
 
   void _showAddCategoryDialog() {
     final formKey = GlobalKey<FormState>();
@@ -5997,7 +7722,8 @@ class _FleetManagementScreenState extends ConsumerState<FleetManagementScreen>
         return StatefulBuilder(
           builder: (context, setDialogState) {
             return AlertDialog(
-              title: Text('Add New Category', style: GoogleFonts.inter(fontWeight: FontWeight.bold)),
+              title: Text('Add New Category',
+                  style: GoogleFonts.inter(fontWeight: FontWeight.bold)),
               content: SizedBox(
                 width: 500,
                 child: SingleChildScrollView(
@@ -6009,8 +7735,11 @@ class _FleetManagementScreenState extends ConsumerState<FleetManagementScreen>
                       children: [
                         TextFormField(
                           controller: nameCtrl,
-                          decoration: const InputDecoration(labelText: 'Category Name', hintText: 'e.g. AC Bus (52 Seater)'),
-                          validator: (val) => val == null || val.isEmpty ? 'Required' : null,
+                          decoration: const InputDecoration(
+                              labelText: 'Category Name',
+                              hintText: 'e.g. AC Bus (52 Seater)'),
+                          validator: (val) =>
+                              val == null || val.isEmpty ? 'Required' : null,
                         ),
                         const SizedBox(height: 12),
                         Row(
@@ -6018,17 +7747,27 @@ class _FleetManagementScreenState extends ConsumerState<FleetManagementScreen>
                             Expanded(
                               child: TextFormField(
                                 controller: codeCtrl,
-                                decoration: const InputDecoration(labelText: 'Category Code', hintText: 'e.g. ACB-52'),
-                                validator: (val) => val == null || val.isEmpty ? 'Required' : null,
+                                decoration: const InputDecoration(
+                                    labelText: 'Category Code',
+                                    hintText: 'e.g. ACB-52'),
+                                validator: (val) => val == null || val.isEmpty
+                                    ? 'Required'
+                                    : null,
                               ),
                             ),
                             const SizedBox(width: 12),
                             Expanded(
-                              child: AppSearchableDropdownFormField<String>.fromMenuItems(
+                              child: AppSearchableDropdownFormField<
+                                  String>.fromMenuItems(
                                 initialValue: vehicleType,
-                                decoration: const InputDecoration(labelText: 'Vehicle Type'),
-                                items: ['Bus', 'Mini Bus', 'Van', 'Coach'].map((s) => DropdownMenuItem(value: s, child: Text(s))).toList(),
-                                onChanged: (val) => setDialogState(() => vehicleType = val!),
+                                decoration: const InputDecoration(
+                                    labelText: 'Vehicle Type'),
+                                items: ['Bus', 'Mini Bus', 'Van', 'Coach']
+                                    .map((s) => DropdownMenuItem(
+                                        value: s, child: Text(s)))
+                                    .toList(),
+                                onChanged: (val) =>
+                                    setDialogState(() => vehicleType = val!),
                               ),
                             ),
                           ],
@@ -6037,20 +7776,32 @@ class _FleetManagementScreenState extends ConsumerState<FleetManagementScreen>
                         Row(
                           children: [
                             Expanded(
-                              child: AppSearchableDropdownFormField<String>.fromMenuItems(
+                              child: AppSearchableDropdownFormField<
+                                  String>.fromMenuItems(
                                 initialValue: fuelType,
-                                decoration: const InputDecoration(labelText: 'Fuel Type'),
-                                items: ['Diesel', 'Petrol', 'CNG', 'Electric'].map((s) => DropdownMenuItem(value: s, child: Text(s))).toList(),
-                                onChanged: (val) => setDialogState(() => fuelType = val!),
+                                decoration: const InputDecoration(
+                                    labelText: 'Fuel Type'),
+                                items: ['Diesel', 'Petrol', 'CNG', 'Electric']
+                                    .map((s) => DropdownMenuItem(
+                                        value: s, child: Text(s)))
+                                    .toList(),
+                                onChanged: (val) =>
+                                    setDialogState(() => fuelType = val!),
                               ),
                             ),
                             const SizedBox(width: 12),
                             Expanded(
-                              child: AppSearchableDropdownFormField<String>.fromMenuItems(
+                              child: AppSearchableDropdownFormField<
+                                  String>.fromMenuItems(
                                 initialValue: transmission,
-                                decoration: const InputDecoration(labelText: 'Transmission'),
-                                items: ['Manual', 'Automatic'].map((s) => DropdownMenuItem(value: s, child: Text(s))).toList(),
-                                onChanged: (val) => setDialogState(() => transmission = val!),
+                                decoration: const InputDecoration(
+                                    labelText: 'Transmission'),
+                                items: ['Manual', 'Automatic']
+                                    .map((s) => DropdownMenuItem(
+                                        value: s, child: Text(s)))
+                                    .toList(),
+                                onChanged: (val) =>
+                                    setDialogState(() => transmission = val!),
                               ),
                             ),
                           ],
@@ -6061,16 +7812,20 @@ class _FleetManagementScreenState extends ConsumerState<FleetManagementScreen>
                             Expanded(
                               child: TextFormField(
                                 controller: capCtrl,
-                                decoration: const InputDecoration(labelText: 'Seating Capacity'),
+                                decoration: const InputDecoration(
+                                    labelText: 'Seating Capacity'),
                                 keyboardType: TextInputType.number,
-                                validator: (val) => val == null || val.isEmpty ? 'Required' : null,
+                                validator: (val) => val == null || val.isEmpty
+                                    ? 'Required'
+                                    : null,
                               ),
                             ),
                             const SizedBox(width: 12),
                             Expanded(
                               child: TextFormField(
                                 controller: luggageCtrl,
-                                decoration: const InputDecoration(labelText: 'Luggage Capacity'),
+                                decoration: const InputDecoration(
+                                    labelText: 'Luggage Capacity'),
                               ),
                             ),
                           ],
@@ -6078,14 +7833,20 @@ class _FleetManagementScreenState extends ConsumerState<FleetManagementScreen>
                         const SizedBox(height: 12),
                         AppSearchableDropdownFormField<String>.fromMenuItems(
                           initialValue: status,
-                          decoration: const InputDecoration(labelText: 'Status'),
-                          items: ['Active', 'Inactive'].map((s) => DropdownMenuItem(value: s, child: Text(s))).toList(),
-                          onChanged: (val) => setDialogState(() => status = val!),
+                          decoration:
+                              const InputDecoration(labelText: 'Status'),
+                          items: ['Active', 'Inactive']
+                              .map((s) =>
+                                  DropdownMenuItem(value: s, child: Text(s)))
+                              .toList(),
+                          onChanged: (val) =>
+                              setDialogState(() => status = val!),
                         ),
                         const SizedBox(height: 12),
                         TextFormField(
                           controller: descCtrl,
-                          decoration: const InputDecoration(labelText: 'Description'),
+                          decoration:
+                              const InputDecoration(labelText: 'Description'),
                           maxLines: 2,
                         ),
                       ],
@@ -6094,7 +7855,9 @@ class _FleetManagementScreenState extends ConsumerState<FleetManagementScreen>
                 ),
               ),
               actions: [
-                TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
+                TextButton(
+                    onPressed: () => Navigator.pop(ctx),
+                    child: const Text('Cancel')),
                 ElevatedButton(
                   onPressed: () async {
                     if (formKey.currentState!.validate()) {
@@ -6113,11 +7876,13 @@ class _FleetManagementScreenState extends ConsumerState<FleetManagementScreen>
                         _loadAll();
                         if (ctx.mounted) Navigator.pop(ctx);
                       } catch (e) {
-                        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Error: $e')));
+                        ScaffoldMessenger.of(context)
+                            .showSnackBar(SnackBar(content: Text('Error: $e')));
                       }
                     }
                   },
-                  style: ElevatedButton.styleFrom(backgroundColor: _accent, foregroundColor: Colors.white),
+                  style: ElevatedButton.styleFrom(
+                      backgroundColor: _accent, foregroundColor: Colors.white),
                   child: const Text('Add'),
                 ),
               ],
@@ -6134,7 +7899,8 @@ class _FleetManagementScreenState extends ConsumerState<FleetManagementScreen>
     final codeCtrl = TextEditingController(text: c['category_code']);
     final descCtrl = TextEditingController(text: c['description']);
     final capCtrl = TextEditingController(text: '${c['capacity'] ?? 52}');
-    final luggageCtrl = TextEditingController(text: c['luggage_capacity'] ?? '500 L');
+    final luggageCtrl =
+        TextEditingController(text: c['luggage_capacity'] ?? '500 L');
 
     String vehicleType = c['vehicle_type'] ?? 'Bus';
     String fuelType = c['fuel_type'] ?? 'Diesel';
@@ -6147,7 +7913,8 @@ class _FleetManagementScreenState extends ConsumerState<FleetManagementScreen>
         return StatefulBuilder(
           builder: (context, setDialogState) {
             return AlertDialog(
-              title: Text('Edit Category', style: GoogleFonts.inter(fontWeight: FontWeight.bold)),
+              title: Text('Edit Category',
+                  style: GoogleFonts.inter(fontWeight: FontWeight.bold)),
               content: SizedBox(
                 width: 500,
                 child: SingleChildScrollView(
@@ -6159,8 +7926,10 @@ class _FleetManagementScreenState extends ConsumerState<FleetManagementScreen>
                       children: [
                         TextFormField(
                           controller: nameCtrl,
-                          decoration: const InputDecoration(labelText: 'Category Name'),
-                          validator: (val) => val == null || val.isEmpty ? 'Required' : null,
+                          decoration:
+                              const InputDecoration(labelText: 'Category Name'),
+                          validator: (val) =>
+                              val == null || val.isEmpty ? 'Required' : null,
                         ),
                         const SizedBox(height: 12),
                         Row(
@@ -6168,17 +7937,26 @@ class _FleetManagementScreenState extends ConsumerState<FleetManagementScreen>
                             Expanded(
                               child: TextFormField(
                                 controller: codeCtrl,
-                                decoration: const InputDecoration(labelText: 'Category Code'),
-                                validator: (val) => val == null || val.isEmpty ? 'Required' : null,
+                                decoration: const InputDecoration(
+                                    labelText: 'Category Code'),
+                                validator: (val) => val == null || val.isEmpty
+                                    ? 'Required'
+                                    : null,
                               ),
                             ),
                             const SizedBox(width: 12),
                             Expanded(
-                              child: AppSearchableDropdownFormField<String>.fromMenuItems(
+                              child: AppSearchableDropdownFormField<
+                                  String>.fromMenuItems(
                                 initialValue: vehicleType,
-                                decoration: const InputDecoration(labelText: 'Vehicle Type'),
-                                items: ['Bus', 'Mini Bus', 'Van', 'Coach'].map((s) => DropdownMenuItem(value: s, child: Text(s))).toList(),
-                                onChanged: (val) => setDialogState(() => vehicleType = val!),
+                                decoration: const InputDecoration(
+                                    labelText: 'Vehicle Type'),
+                                items: ['Bus', 'Mini Bus', 'Van', 'Coach']
+                                    .map((s) => DropdownMenuItem(
+                                        value: s, child: Text(s)))
+                                    .toList(),
+                                onChanged: (val) =>
+                                    setDialogState(() => vehicleType = val!),
                               ),
                             ),
                           ],
@@ -6187,20 +7965,32 @@ class _FleetManagementScreenState extends ConsumerState<FleetManagementScreen>
                         Row(
                           children: [
                             Expanded(
-                              child: AppSearchableDropdownFormField<String>.fromMenuItems(
+                              child: AppSearchableDropdownFormField<
+                                  String>.fromMenuItems(
                                 initialValue: fuelType,
-                                decoration: const InputDecoration(labelText: 'Fuel Type'),
-                                items: ['Diesel', 'Petrol', 'CNG', 'Electric'].map((s) => DropdownMenuItem(value: s, child: Text(s))).toList(),
-                                onChanged: (val) => setDialogState(() => fuelType = val!),
+                                decoration: const InputDecoration(
+                                    labelText: 'Fuel Type'),
+                                items: ['Diesel', 'Petrol', 'CNG', 'Electric']
+                                    .map((s) => DropdownMenuItem(
+                                        value: s, child: Text(s)))
+                                    .toList(),
+                                onChanged: (val) =>
+                                    setDialogState(() => fuelType = val!),
                               ),
                             ),
                             const SizedBox(width: 12),
                             Expanded(
-                              child: AppSearchableDropdownFormField<String>.fromMenuItems(
+                              child: AppSearchableDropdownFormField<
+                                  String>.fromMenuItems(
                                 initialValue: transmission,
-                                decoration: const InputDecoration(labelText: 'Transmission'),
-                                items: ['Manual', 'Automatic'].map((s) => DropdownMenuItem(value: s, child: Text(s))).toList(),
-                                onChanged: (val) => setDialogState(() => transmission = val!),
+                                decoration: const InputDecoration(
+                                    labelText: 'Transmission'),
+                                items: ['Manual', 'Automatic']
+                                    .map((s) => DropdownMenuItem(
+                                        value: s, child: Text(s)))
+                                    .toList(),
+                                onChanged: (val) =>
+                                    setDialogState(() => transmission = val!),
                               ),
                             ),
                           ],
@@ -6211,16 +8001,20 @@ class _FleetManagementScreenState extends ConsumerState<FleetManagementScreen>
                             Expanded(
                               child: TextFormField(
                                 controller: capCtrl,
-                                decoration: const InputDecoration(labelText: 'Seating Capacity'),
+                                decoration: const InputDecoration(
+                                    labelText: 'Seating Capacity'),
                                 keyboardType: TextInputType.number,
-                                validator: (val) => val == null || val.isEmpty ? 'Required' : null,
+                                validator: (val) => val == null || val.isEmpty
+                                    ? 'Required'
+                                    : null,
                               ),
                             ),
                             const SizedBox(width: 12),
                             Expanded(
                               child: TextFormField(
                                 controller: luggageCtrl,
-                                decoration: const InputDecoration(labelText: 'Luggage Capacity'),
+                                decoration: const InputDecoration(
+                                    labelText: 'Luggage Capacity'),
                               ),
                             ),
                           ],
@@ -6228,14 +8022,20 @@ class _FleetManagementScreenState extends ConsumerState<FleetManagementScreen>
                         const SizedBox(height: 12),
                         AppSearchableDropdownFormField<String>.fromMenuItems(
                           initialValue: status,
-                          decoration: const InputDecoration(labelText: 'Status'),
-                          items: ['Active', 'Inactive'].map((s) => DropdownMenuItem(value: s, child: Text(s))).toList(),
-                          onChanged: (val) => setDialogState(() => status = val!),
+                          decoration:
+                              const InputDecoration(labelText: 'Status'),
+                          items: ['Active', 'Inactive']
+                              .map((s) =>
+                                  DropdownMenuItem(value: s, child: Text(s)))
+                              .toList(),
+                          onChanged: (val) =>
+                              setDialogState(() => status = val!),
                         ),
                         const SizedBox(height: 12),
                         TextFormField(
                           controller: descCtrl,
-                          decoration: const InputDecoration(labelText: 'Description'),
+                          decoration:
+                              const InputDecoration(labelText: 'Description'),
                           maxLines: 2,
                         ),
                       ],
@@ -6244,12 +8044,15 @@ class _FleetManagementScreenState extends ConsumerState<FleetManagementScreen>
                 ),
               ),
               actions: [
-                TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
+                TextButton(
+                    onPressed: () => Navigator.pop(ctx),
+                    child: const Text('Cancel')),
                 ElevatedButton(
                   onPressed: () async {
                     if (formKey.currentState!.validate()) {
                       try {
-                        await ApiService().put('/transport/categories/${c['id']}', {
+                        await ApiService()
+                            .put('/transport/categories/${c['id']}', {
                           'name': nameCtrl.text,
                           'category_code': codeCtrl.text,
                           'vehicle_type': vehicleType,
@@ -6263,11 +8066,13 @@ class _FleetManagementScreenState extends ConsumerState<FleetManagementScreen>
                         _loadAll();
                         if (ctx.mounted) Navigator.pop(ctx);
                       } catch (e) {
-                        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Error: $e')));
+                        ScaffoldMessenger.of(context)
+                            .showSnackBar(SnackBar(content: Text('Error: $e')));
                       }
                     }
                   },
-                  style: ElevatedButton.styleFrom(backgroundColor: _accent, foregroundColor: Colors.white),
+                  style: ElevatedButton.styleFrom(
+                      backgroundColor: _accent, foregroundColor: Colors.white),
                   child: const Text('Save'),
                 ),
               ],
@@ -6285,7 +8090,9 @@ class _FleetManagementScreenState extends ConsumerState<FleetManagementScreen>
         context: context,
         builder: (ctx) {
           return AlertDialog(
-            title: Text('Cannot Delete Category', style: GoogleFonts.inter(fontWeight: FontWeight.bold, color: _red)),
+            title: Text('Cannot Delete Category',
+                style: GoogleFonts.inter(
+                    fontWeight: FontWeight.bold, color: _red)),
             content: Text(
               'Category "${c['name'] ?? ''}" has $assignedVehiclesCount vehicle(s) currently assigned to it. '
               'Categories with assigned vehicles cannot be deleted. Please reassign or remove the vehicles first.',
@@ -6294,7 +8101,8 @@ class _FleetManagementScreenState extends ConsumerState<FleetManagementScreen>
             actions: [
               ElevatedButton(
                 onPressed: () => Navigator.pop(ctx),
-                style: ElevatedButton.styleFrom(backgroundColor: _accent, foregroundColor: Colors.white),
+                style: ElevatedButton.styleFrom(
+                    backgroundColor: _accent, foregroundColor: Colors.white),
                 child: const Text('OK'),
               ),
             ],
@@ -6308,10 +8116,14 @@ class _FleetManagementScreenState extends ConsumerState<FleetManagementScreen>
       context: context,
       builder: (ctx) {
         return AlertDialog(
-          title: Text('Delete Category', style: GoogleFonts.inter(fontWeight: FontWeight.bold)),
-          content: Text('Are you sure you want to delete category ${c['name'] ?? ''}?'),
+          title: Text('Delete Category',
+              style: GoogleFonts.inter(fontWeight: FontWeight.bold)),
+          content: Text(
+              'Are you sure you want to delete category ${c['name'] ?? ''}?'),
           actions: [
-            TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
+            TextButton(
+                onPressed: () => Navigator.pop(ctx),
+                child: const Text('Cancel')),
             ElevatedButton(
               onPressed: () async {
                 try {
@@ -6319,10 +8131,12 @@ class _FleetManagementScreenState extends ConsumerState<FleetManagementScreen>
                   _loadAll();
                   if (ctx.mounted) Navigator.pop(ctx);
                 } catch (e) {
-                  ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Error: $e')));
+                  ScaffoldMessenger.of(context)
+                      .showSnackBar(SnackBar(content: Text('Error: $e')));
                 }
               },
-              style: ElevatedButton.styleFrom(backgroundColor: _red, foregroundColor: Colors.white),
+              style: ElevatedButton.styleFrom(
+                  backgroundColor: _red, foregroundColor: Colors.white),
               child: const Text('Delete'),
             ),
           ],
@@ -6331,7 +8145,9 @@ class _FleetManagementScreenState extends ConsumerState<FleetManagementScreen>
     );
   }
 
-  Widget _buildDropdown(String hint, String value, List<String> items, Function(String?) onChanged, {double? width}) {
+  Widget _buildDropdown(String hint, String value, List<String> items,
+      Function(String?) onChanged,
+      {double? width}) {
     final list = List<String>.from(items);
     if (value != 'All' && !list.contains(value)) {
       list.add(value);
@@ -6351,8 +8167,17 @@ class _FleetManagementScreenState extends ConsumerState<FleetManagementScreen>
           iconEnabledColor: _textSecondary,
           style: GoogleFonts.inter(fontSize: 13, color: _textPrimary),
           value: (value == 'All' || !list.contains(value)) ? null : value,
-          hint: Text(hint, style: GoogleFonts.inter(fontSize: 13, color: _textSecondary), overflow: TextOverflow.ellipsis),
-          items: list.map((i) => DropdownMenuItem<String>(value: i, child: Text(i, style: GoogleFonts.inter(fontSize: 13, color: _textPrimary), overflow: TextOverflow.ellipsis))).toList(),
+          hint: Text(hint,
+              style: GoogleFonts.inter(fontSize: 13, color: _textSecondary),
+              overflow: TextOverflow.ellipsis),
+          items: list
+              .map((i) => DropdownMenuItem<String>(
+                  value: i,
+                  child: Text(i,
+                      style:
+                          GoogleFonts.inter(fontSize: 13, color: _textPrimary),
+                      overflow: TextOverflow.ellipsis)))
+              .toList(),
           onChanged: onChanged,
         ),
       ),
@@ -6364,15 +8189,204 @@ class _FleetManagementScreenState extends ConsumerState<FleetManagementScreen>
     return '${(part / total * 100).toStringAsFixed(1)}%';
   }
 
+  void _showFuelLogsDialog() {
+    showDialog(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setDlgState) {
+          final fuelCtrl = TextEditingController();
+          final costCtrl = TextEditingController();
+          final odoCtrl = TextEditingController();
+          String fuelType = 'Diesel';
+          String? selectedVehicleId =
+              _vehicles.isNotEmpty ? _vehicles.first['id']?.toString() : null;
+          return AlertDialog(
+            backgroundColor: _cardBg,
+            title: Text('Fuel Logs & Cost Tracker',
+                style: GoogleFonts.inter(
+                    fontWeight: FontWeight.bold, color: _textPrimary)),
+            content: SizedBox(
+              width: 680,
+              height: 460,
+              child: Column(
+                children: [
+                  if (_vehicles.isNotEmpty)
+                    Row(
+                      children: [
+                        Expanded(
+                          flex: 2,
+                          child: DropdownButtonFormField<String>(
+                            initialValue: selectedVehicleId,
+                            decoration: const InputDecoration(
+                                labelText: 'Vehicle', isDense: true),
+                            items: _vehicles
+                                .map((v) => DropdownMenuItem<String>(
+                                      value: v['id']?.toString(),
+                                      child: Text(
+                                          '${v['vehicle_no'] ?? v['registration_no'] ?? 'Bus'}'),
+                                    ))
+                                .toList(),
+                            onChanged: (val) => selectedVehicleId = val,
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: DropdownButtonFormField<String>(
+                            initialValue: fuelType,
+                            decoration: const InputDecoration(
+                                labelText: 'Fuel', isDense: true),
+                            items: ['Diesel', 'Petrol', 'CNG', 'Electric']
+                                .map((f) =>
+                                    DropdownMenuItem(value: f, child: Text(f)))
+                                .toList(),
+                            onChanged: (val) => fuelType = val ?? 'Diesel',
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: TextField(
+                            controller: fuelCtrl,
+                            keyboardType: TextInputType.number,
+                            decoration: const InputDecoration(
+                                labelText: 'Liters', isDense: true),
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: TextField(
+                            controller: costCtrl,
+                            keyboardType: TextInputType.number,
+                            decoration: const InputDecoration(
+                                labelText: 'Cost (₹)', isDense: true),
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: TextField(
+                            controller: odoCtrl,
+                            keyboardType: TextInputType.number,
+                            decoration: const InputDecoration(
+                                labelText: 'Odometer', isDense: true),
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        ElevatedButton(
+                          onPressed: () async {
+                            final qty = double.tryParse(fuelCtrl.text) ?? 0;
+                            final cost = double.tryParse(costCtrl.text) ?? 0;
+                            if (selectedVehicleId == null || qty <= 0) return;
+                            try {
+                              await ApiService().post('/transport/fuel-logs', {
+                                'vehicle_id': selectedVehicleId,
+                                'fuel_type': fuelType,
+                                'quantity_liters': qty,
+                                'total_cost': cost,
+                                'odometer_km': int.tryParse(odoCtrl.text) ?? 0,
+                                'filled_at': DateFormat('yyyy-MM-dd')
+                                    .format(DateTime.now()),
+                              });
+                              await _loadOverviewStats();
+                              setDlgState(() {});
+                              fuelCtrl.clear();
+                              costCtrl.clear();
+                              odoCtrl.clear();
+                            } catch (e) {
+                              if (mounted) {
+                                ScaffoldMessenger.of(context).showSnackBar(
+                                    SnackBar(
+                                        content:
+                                            Text('Failed to log fuel: $e')));
+                              }
+                            }
+                          },
+                          style: ElevatedButton.styleFrom(
+                              backgroundColor: _accent,
+                              foregroundColor: Colors.white),
+                          child: const Text('Add'),
+                        ),
+                      ],
+                    ),
+                  const SizedBox(height: 16),
+                  Expanded(
+                    child: _fuelLogs.isEmpty
+                        ? Center(
+                            child: Text('No fuel entries logged yet.',
+                                style:
+                                    GoogleFonts.inter(color: _textSecondary)))
+                        : ListView.separated(
+                            itemCount: _fuelLogs.length,
+                            separatorBuilder: (_, __) =>
+                                Divider(height: 1, color: _border),
+                            itemBuilder: (_, idx) {
+                              final log = _fuelLogs[idx];
+                              final veh = _vehicles.cast<dynamic>().firstWhere(
+                                    (v) =>
+                                        v['id']?.toString() ==
+                                        log['vehicle_id']?.toString(),
+                                    orElse: () => null,
+                                  );
+                              return ListTile(
+                                dense: true,
+                                leading: const Icon(
+                                    Icons.local_gas_station_outlined,
+                                    color: _green),
+                                title: Text(
+                                  '${veh?['vehicle_no'] ?? veh?['registration_no'] ?? 'Vehicle'} • ${log['fuel_type']} (${log['quantity_liters']} L)',
+                                  style: GoogleFonts.inter(
+                                      fontWeight: FontWeight.w600,
+                                      color: _textPrimary),
+                                ),
+                                subtitle: Text(
+                                  'Date: ${log['filled_at'] ?? '—'} • Cost: ₹${log['total_cost'] ?? 0} • Odometer: ${log['odometer_km'] ?? 0} km',
+                                  style: GoogleFonts.inter(
+                                      fontSize: 11, color: _textSecondary),
+                                ),
+                                trailing: IconButton(
+                                  icon: const Icon(Icons.delete_outline,
+                                      color: _red, size: 18),
+                                  onPressed: () async {
+                                    await ApiService().delete(
+                                        '/transport/fuel-logs/${log['id']}');
+                                    await _loadOverviewStats();
+                                    setDlgState(() {});
+                                  },
+                                ),
+                              );
+                            },
+                          ),
+                  ),
+                ],
+              ),
+            ),
+            actions: [
+              TextButton(
+                  onPressed: () => Navigator.pop(ctx),
+                  child: const Text('Close'))
+            ],
+          );
+        },
+      ),
+    );
+  }
+
   void _showLiveTrackingMapDialog(dynamic doc) {
-    final latLng = _parseLocation(doc['current_location']);
-    
+    final locData = doc['latest_location'] ?? doc['current_location'];
+    final latLng = _parseLocation(locData, doc);
+    final hasGps = _hasValidGps(locData, doc);
+    final vehLabel = doc['vehicle_no'] ??
+        doc['registration_no'] ??
+        doc['bus_number'] ??
+        doc['device_id'] ??
+        'Vehicle';
+    final locMap = locData is Map ? locData : <String, dynamic>{};
+
     showDialog(
       context: context,
       builder: (ctx) {
         return AlertDialog(
           contentPadding: EdgeInsets.zero,
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+          shape:
+              RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
           content: SizedBox(
             width: 800,
             height: 600,
@@ -6380,10 +8394,13 @@ class _FleetManagementScreenState extends ConsumerState<FleetManagementScreen>
               children: [
                 // Dialog Title/Header bar
                 Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
                   decoration: const BoxDecoration(
                     color: _accent,
-                    borderRadius: BorderRadius.only(topLeft: Radius.circular(16), topRight: Radius.circular(16)),
+                    borderRadius: BorderRadius.only(
+                        topLeft: Radius.circular(16),
+                        topRight: Radius.circular(16)),
                   ),
                   child: Row(
                     children: [
@@ -6394,12 +8411,17 @@ class _FleetManagementScreenState extends ConsumerState<FleetManagementScreen>
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Text(
-                              'Live GPS Tracking – ${doc['device_id']}',
-                              style: GoogleFonts.inter(fontSize: 16, fontWeight: FontWeight.bold, color: Colors.white),
+                              'Live GPS Tracking – $vehLabel',
+                              style: GoogleFonts.inter(
+                                  fontSize: 16,
+                                  fontWeight: FontWeight.bold,
+                                  color: Colors.white),
                             ),
                             Text(
-                              'Vehicle: ${doc['bus_routes']?['registration_no'] ?? doc['bus_routes']?['bus_number'] ?? 'Unassigned'} • Status: ${doc['status']}',
-                              style: GoogleFonts.inter(fontSize: 12, color: Colors.white.withValues(alpha: 0.8)),
+                              'Route: ${doc['route_name'] ?? 'Unassigned'} • Live Status: ${doc['live_status'] ?? doc['status'] ?? 'offline'}',
+                              style: GoogleFonts.inter(
+                                  fontSize: 12,
+                                  color: Colors.white.withValues(alpha: 0.85)),
                             ),
                           ],
                         ),
@@ -6411,7 +8433,7 @@ class _FleetManagementScreenState extends ConsumerState<FleetManagementScreen>
                     ],
                   ),
                 ),
-                
+
                 // Map Area
                 Expanded(
                   child: Stack(
@@ -6419,50 +8441,59 @@ class _FleetManagementScreenState extends ConsumerState<FleetManagementScreen>
                       FlutterMap(
                         options: MapOptions(
                           initialCenter: latLng,
-                          initialZoom: 15.0,
+                          initialZoom: hasGps ? 15.0 : 5.0,
                         ),
                         children: [
                           TileLayer(
-                            urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
+                            urlTemplate: _isDark
+                                ? 'https://basemaps.cartocdn.com/dark_all/{z}/{x}/{y}.png'
+                                : 'https://basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}.png',
                             userAgentPackageName: 'com.shamiit.edu',
                             tileProvider: CancellableNetworkTileProvider(),
                           ),
-                          MarkerLayer(
-                            markers: [
-                              Marker(
-                                point: latLng,
-                                width: 80,
-                                height: 80,
-                                child: Stack(
-                                  alignment: Alignment.center,
-                                  children: [
-                                    _PulseAnimationRing(),
-                                    Container(
-                                      padding: const EdgeInsets.all(8),
-                                      decoration: const BoxDecoration(
-                                        color: _accent,
-                                        shape: BoxShape.circle,
-                                        boxShadow: [
-                                          BoxShadow(color: Colors.black26, blurRadius: 8, offset: Offset(0, 4)),
-                                        ],
+                          if (hasGps)
+                            MarkerLayer(
+                              markers: [
+                                Marker(
+                                  point: latLng,
+                                  width: 80,
+                                  height: 80,
+                                  child: Stack(
+                                    alignment: Alignment.center,
+                                    children: [
+                                      _PulseAnimationRing(),
+                                      Container(
+                                        padding: const EdgeInsets.all(8),
+                                        decoration: const BoxDecoration(
+                                          color: _accent,
+                                          shape: BoxShape.circle,
+                                          boxShadow: [
+                                            BoxShadow(
+                                                color: Colors.black26,
+                                                blurRadius: 8,
+                                                offset: Offset(0, 4)),
+                                          ],
+                                        ),
+                                        child: const Icon(Icons.navigation,
+                                            color: Colors.white, size: 16),
                                       ),
-                                      child: const Icon(Icons.navigation, color: Colors.white, size: 16),
-                                    ),
-                                  ],
+                                    ],
+                                  ),
                                 ),
-                              ),
-                            ],
-                          ),
+                              ],
+                            ),
                         ],
                       ),
-                      
+
                       // Floating Stats Card in map
                       Positioned(
                         top: 20,
                         left: 20,
                         child: Card(
+                          color: _cardBg,
                           elevation: 6,
-                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                          shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(12)),
                           child: Container(
                             width: 240,
                             padding: const EdgeInsets.all(16),
@@ -6470,21 +8501,67 @@ class _FleetManagementScreenState extends ConsumerState<FleetManagementScreen>
                               crossAxisAlignment: CrossAxisAlignment.start,
                               mainAxisSize: MainAxisSize.min,
                               children: [
-                                Text('Real-time Metrics', style: GoogleFonts.inter(fontWeight: FontWeight.bold, fontSize: 13, color: _textPrimary)),
+                                Text('Real-time Metrics',
+                                    style: GoogleFonts.inter(
+                                        fontWeight: FontWeight.bold,
+                                        fontSize: 13,
+                                        color: _textPrimary)),
                                 const Divider(height: 16),
-                                _buildMapMetricRow('Speed', '42 km/h'),
-                                _buildMapMetricRow('Battery', '${doc['battery_level'] ?? 100}%'),
-                                _buildMapMetricRow('Signal', '${doc['signal_strength_pct'] ?? 100}%'),
-                                _buildMapMetricRow('Last Ping', '2 mins ago'),
+                                _buildMapMetricRow('Speed',
+                                    '${locMap['speed'] ?? doc['speed'] ?? 0} km/h'),
+                                _buildMapMetricRow(
+                                    'Battery',
+                                    doc['battery_level'] != null
+                                        ? '${doc['battery_level']}%'
+                                        : 'N/A'),
+                                _buildMapMetricRow(
+                                    'Signal',
+                                    doc['signal_strength_pct'] != null
+                                        ? '${doc['signal_strength_pct']}%'
+                                        : 'N/A'),
+                                _buildMapMetricRow(
+                                    'Last Ping',
+                                    _fmtShortAgo(locMap['recorded_at']
+                                                    ?.toString() ??
+                                                doc['last_ping_at']?.toString())
+                                            .isEmpty
+                                        ? 'No ping'
+                                        : _fmtShortAgo(locMap['recorded_at']
+                                                ?.toString() ??
+                                            doc['last_ping_at']?.toString())),
                                 const SizedBox(height: 8),
                                 Container(
                                   padding: const EdgeInsets.all(8),
-                                  decoration: BoxDecoration(color: Colors.green[50], borderRadius: BorderRadius.circular(6)),
+                                  decoration: BoxDecoration(
+                                    color:
+                                        (hasGps ? Colors.green : Colors.orange)
+                                            .withValues(alpha: 0.12),
+                                    borderRadius: BorderRadius.circular(6),
+                                  ),
                                   child: Row(
                                     children: [
-                                      const Icon(Icons.check_circle, color: Colors.green, size: 14),
+                                      Icon(
+                                          hasGps
+                                              ? Icons.check_circle
+                                              : Icons.gps_off,
+                                          color: hasGps
+                                              ? Colors.green
+                                              : Colors.orange,
+                                          size: 14),
                                       const SizedBox(width: 6),
-                                      Text('Active & Sending Pings', style: GoogleFonts.inter(fontSize: 10, fontWeight: FontWeight.bold, color: Colors.green[800])),
+                                      Expanded(
+                                        child: Text(
+                                          hasGps
+                                              ? 'GPS Coordinates Fixed'
+                                              : 'No GPS signal received yet',
+                                          style: GoogleFonts.inter(
+                                              fontSize: 10,
+                                              fontWeight: FontWeight.bold,
+                                              color: hasGps
+                                                  ? Colors.green
+                                                  : Colors.orange),
+                                        ),
+                                      ),
                                     ],
                                   ),
                                 ),
@@ -6510,25 +8587,63 @@ class _FleetManagementScreenState extends ConsumerState<FleetManagementScreen>
       child: Row(
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
-          Text(label, style: GoogleFonts.inter(fontSize: 12, color: _textSecondary)),
-          Text(val, style: GoogleFonts.inter(fontSize: 12, fontWeight: FontWeight.bold, color: _textPrimary)),
+          Text(label,
+              style: GoogleFonts.inter(fontSize: 12, color: _textSecondary)),
+          Text(val,
+              style: GoogleFonts.inter(
+                  fontSize: 12,
+                  fontWeight: FontWeight.bold,
+                  color: _textPrimary)),
         ],
       ),
     );
   }
 
-  LatLng _parseLocation(String? locStr) {
-    if (locStr == null) return const LatLng(28.6129, 77.3910);
-    try {
-      final regEx = RegExp(r'(-?\d+\.\d+)');
-      final matches = regEx.allMatches(locStr).toList();
-      if (matches.length >= 2) {
-        final lat = double.parse(matches[0].group(0)!);
-        final lng = double.parse(matches[1].group(0)!);
-        return LatLng(lat, lng);
-      }
-    } catch (_) {}
-    return const LatLng(28.6129, 77.3910);
+  bool _hasValidGps(dynamic locData, dynamic doc) {
+    if (locData is Map &&
+        locData['latitude'] != null &&
+        locData['longitude'] != null) {
+      final lat = double.tryParse('${locData['latitude']}');
+      final lng = double.tryParse('${locData['longitude']}');
+      return lat != null && lng != null && !(lat == 0 && lng == 0);
+    }
+    if (doc['current_lat'] != null && doc['current_lng'] != null) {
+      return true;
+    }
+    if (locData is String &&
+        RegExp(r'-?\d+\.\d+').allMatches(locData).length >= 2) {
+      return true;
+    }
+    return false;
+  }
+
+  LatLng _parseLocation(dynamic locData, [dynamic doc]) {
+    if (locData is Map &&
+        locData['latitude'] != null &&
+        locData['longitude'] != null) {
+      final lat = double.tryParse('${locData['latitude']}');
+      final lng = double.tryParse('${locData['longitude']}');
+      if (lat != null && lng != null) return LatLng(lat, lng);
+    }
+    if (doc is Map &&
+        doc['current_lat'] != null &&
+        doc['current_lng'] != null) {
+      final lat = double.tryParse('${doc['current_lat']}');
+      final lng = double.tryParse('${doc['current_lng']}');
+      if (lat != null && lng != null) return LatLng(lat, lng);
+    }
+    if (locData is String) {
+      try {
+        final regEx = RegExp(r'(-?\d+\.\d+)');
+        final matches = regEx.allMatches(locData).toList();
+        if (matches.length >= 2) {
+          final lat = double.parse(matches[0].group(0)!);
+          final lng = double.parse(matches[1].group(0)!);
+          return LatLng(lat, lng);
+        }
+      } catch (_) {}
+    }
+    return const LatLng(20.5937, 78.9629);
   }
 }
 
@@ -6566,9 +8681,11 @@ class _PulseAnimationRingState extends State<_PulseAnimationRing>
           height: 20.0 + (_controller.value * 60.0),
           decoration: BoxDecoration(
             shape: BoxShape.circle,
-            color: const Color(0xFF4F46E5).withValues(alpha: 1.0 - _controller.value),
+            color: const Color(0xFF4F46E5)
+                .withValues(alpha: 1.0 - _controller.value),
             border: Border.all(
-              color: const Color(0xFF4F46E5).withValues(alpha: 1.0 - _controller.value),
+              color: const Color(0xFF4F46E5)
+                  .withValues(alpha: 1.0 - _controller.value),
               width: 2,
             ),
           ),
@@ -6580,8 +8697,14 @@ class _PulseAnimationRingState extends State<_PulseAnimationRing>
 
 // ═══════════════════ Line Chart Painter ═══════════════════
 class _LineChartPainter extends CustomPainter {
+  final List<double> values;
+  final Color gridColor;
+  const _LineChartPainter(
+      {required this.values, this.gridColor = const Color(0xFFE2E8F0)});
+
   @override
   void paint(Canvas canvas, Size size) {
+    if (values.isEmpty) return;
     final paint = Paint()
       ..color = const Color(0xFF22C55E)
       ..strokeWidth = 3
@@ -6593,18 +8716,18 @@ class _LineChartPainter extends CustomPainter {
       ..style = PaintingStyle.fill;
 
     final gridPaint = Paint()
-      ..color = const Color(0xFFE2E8F0)
+      ..color = gridColor
       ..strokeWidth = 1;
 
-    final points = [
-      Offset(0, size.height * 0.7),
-      Offset(size.width * 0.16, size.height * 0.5),
-      Offset(size.width * 0.33, size.height * 0.6),
-      Offset(size.width * 0.5, size.height * 0.2),
-      Offset(size.width * 0.66, size.height * 0.55),
-      Offset(size.width * 0.83, size.height * 0.35),
-      Offset(size.width, size.height * 0.3),
-    ];
+    final maxVal = values.fold<double>(1.0, (m, v) => v > m ? v : m);
+    final denom = values.length > 1 ? values.length - 1 : 1;
+    final points = <Offset>[];
+    for (int i = 0; i < values.length; i++) {
+      final x = values.length == 1 ? size.width / 2 : size.width * (i / denom);
+      final normalized = (values[i] / maxVal).clamp(0.0, 1.0);
+      final y = size.height * (1.0 - normalized * 0.85) - 6;
+      points.add(Offset(x, y.clamp(6.0, size.height - 6.0)));
+    }
 
     // Draw horizontal grid lines
     for (int i = 0; i <= 4; i++) {
@@ -6640,5 +8763,6 @@ class _LineChartPainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
+  bool shouldRepaint(covariant _LineChartPainter oldDelegate) =>
+      oldDelegate.values != values;
 }

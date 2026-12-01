@@ -9,6 +9,8 @@ DO $$
 DECLARE
     v_school_id UUID := '11111111-1111-1111-1111-111111111111';
     v_admin_id UUID;
+    v_school_name TEXT;
+    v_school_addr TEXT;
     v_campus_id UUID;
     v_b1_id UUID;
     v_b2_id UUID;
@@ -40,12 +42,18 @@ BEGIN
         SELECT id INTO v_admin_id FROM public.profiles LIMIT 1;
     END IF;
 
-    -- 1. Main Campus
+    SELECT name, address INTO v_school_name, v_school_addr FROM public.schools WHERE id = v_school_id LIMIT 1;
+    v_school_name := COALESCE(NULLIF(TRIM(v_school_name), ''), 'Main Institution');
+    v_school_addr := COALESCE(NULLIF(TRIM(v_school_addr), ''), 'Sector 62, Noida, Uttar Pradesh, India');
+
+    -- 1. Main Campus (derived from owning school record)
     INSERT INTO public.campuses (
         school_id, name, code, address, city, state, status, created_by, updated_by
     ) VALUES (
-        v_school_id, 'Greenwood Main Campus', 'MAIN',
-        'Campus Road, Sarjapur, Bangalore, Karnataka - 560035', 'Bangalore', 'Karnataka',
+        v_school_id, v_school_name || ' - Main Campus', 'MAIN',
+        v_school_addr,
+        CASE WHEN v_school_addr ILIKE '%Noida%' THEN 'Noida' ELSE 'Main City' END,
+        CASE WHEN v_school_addr ILIKE '%Uttar Pradesh%' THEN 'Uttar Pradesh' ELSE '' END,
         'ACTIVE', v_admin_id, v_admin_id
     ) RETURNING id INTO v_campus_id;
 

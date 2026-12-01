@@ -42,7 +42,8 @@ class _MqDataTableState extends ConsumerState<MqDataTable> {
     final isDark = Theme.of(context).brightness == Brightness.dark;
 
     final statusOptions = <LookupOption>[
-      const LookupOption(code: 'PENDING_QUEUE', label: 'Pending / In Queue (Default)'),
+      const LookupOption(
+          code: 'PENDING_QUEUE', label: 'Pending / In Queue (Default)'),
       const LookupOption(code: 'ALL', label: 'All Statuses'),
       const LookupOption(code: 'DELIVERED_ALL', label: 'Delivered & Read'),
       const LookupOption(code: 'FAILED_OR_DLQ', label: 'Failed & Dead Letter'),
@@ -74,7 +75,8 @@ class _MqDataTableState extends ConsumerState<MqDataTable> {
       decoration: BoxDecoration(
         color: isDark ? const Color(0xFF1E293B) : Colors.white,
         borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0)),
+        border: Border.all(
+            color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -101,7 +103,9 @@ class _MqDataTableState extends ConsumerState<MqDataTable> {
                     'View, configure, schedule and manage all outgoing messages (Email, SMS, WhatsApp, In-App, etc.).',
                     style: TextStyle(
                       fontSize: 12,
-                      color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B),
+                      color: isDark
+                          ? const Color(0xFF94A3B8)
+                          : const Color(0xFF64748B),
                     ),
                   ),
                 ],
@@ -113,31 +117,43 @@ class _MqDataTableState extends ConsumerState<MqDataTable> {
                   if (widget.onOpenFailedDeadLetter != null)
                     OutlinedButton.icon(
                       onPressed: widget.onOpenFailedDeadLetter,
-                      icon: const Icon(Icons.report_gmailerrorred_rounded, size: 15, color: Color(0xFFEF4444)),
-                      label: Text('Dead Letter (${state.kpis.deadLetter})', style: const TextStyle(fontSize: 12)),
+                      icon: const Icon(Icons.report_gmailerrorred_rounded,
+                          size: 15, color: Color(0xFFEF4444)),
+                      label: Text('Dead Letter (${state.kpis.deadLetter})',
+                          style: const TextStyle(fontSize: 12)),
                       style: OutlinedButton.styleFrom(
-                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
-                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 10, vertical: 10),
+                        shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(8)),
                       ),
                     ),
                   if (widget.onOpenSchedules != null)
                     OutlinedButton.icon(
                       onPressed: widget.onOpenSchedules,
-                      icon: const Icon(Icons.event_repeat_rounded, size: 15, color: Color(0xFF3B82F6)),
-                      label: const Text('Schedules', style: TextStyle(fontSize: 12)),
+                      icon: const Icon(Icons.event_repeat_rounded,
+                          size: 15, color: Color(0xFF3B82F6)),
+                      label: const Text('Schedules',
+                          style: TextStyle(fontSize: 12)),
                       style: OutlinedButton.styleFrom(
-                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
-                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 10, vertical: 10),
+                        shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(8)),
                       ),
                     ),
                   if (widget.onOpenAnalytics != null)
                     OutlinedButton.icon(
                       onPressed: widget.onOpenAnalytics,
-                      icon: const Icon(Icons.insights_rounded, size: 15, color: Color(0xFF10B981)),
-                      label: const Text('Cost & Analytics', style: TextStyle(fontSize: 12)),
+                      icon: const Icon(Icons.insights_rounded,
+                          size: 15, color: Color(0xFF10B981)),
+                      label: const Text('Cost & Analytics',
+                          style: TextStyle(fontSize: 12)),
                       style: OutlinedButton.styleFrom(
-                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
-                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 10, vertical: 10),
+                        shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(8)),
                       ),
                     ),
                   ElevatedButton.icon(
@@ -148,12 +164,16 @@ class _MqDataTableState extends ConsumerState<MqDataTable> {
                       );
                     },
                     icon: const Icon(Icons.add_rounded, size: 17),
-                    label: const Text('Compose Message', style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700)),
+                    label: const Text('Compose Message',
+                        style: TextStyle(
+                            fontSize: 12.5, fontWeight: FontWeight.w700)),
                     style: ElevatedButton.styleFrom(
                       backgroundColor: const Color(0xFF4F46E5),
                       foregroundColor: Colors.white,
-                      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 14, vertical: 11),
+                      shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(8)),
                     ),
                   ),
                 ],
@@ -169,9 +189,14 @@ class _MqDataTableState extends ConsumerState<MqDataTable> {
               final searchField = Container(
                 height: 38,
                 decoration: BoxDecoration(
-                  color: isDark ? const Color(0xFF0F172A) : const Color(0xFFF8FAFC),
+                  color: isDark
+                      ? const Color(0xFF0F172A)
+                      : const Color(0xFFF8FAFC),
                   borderRadius: BorderRadius.circular(8),
-                  border: Border.all(color: isDark ? const Color(0xFF334155) : const Color(0xFFCBD5E1)),
+                  border: Border.all(
+                      color: isDark
+                          ? const Color(0xFF334155)
+                          : const Color(0xFFCBD5E1)),
                 ),
                 child: TextField(
                   controller: _searchController,
@@ -205,13 +230,15 @@ class _MqDataTableState extends ConsumerState<MqDataTable> {
                   OutlinedButton.icon(
                     onPressed: () => _openAdvancedFilters(context, ref),
                     icon: const Icon(Icons.filter_list_rounded, size: 16),
-                    label: const Text('Filters', style: TextStyle(fontSize: 12)),
+                    label:
+                        const Text('Filters', style: TextStyle(fontSize: 12)),
                     style: _toolBtnStyle(isDark),
                   ),
                   OutlinedButton.icon(
                     onPressed: () => _openColumnsDialog(context, ref),
                     icon: const Icon(Icons.view_column_outlined, size: 16),
-                    label: const Text('Columns', style: TextStyle(fontSize: 12)),
+                    label:
+                        const Text('Columns', style: TextStyle(fontSize: 12)),
                     style: _toolBtnStyle(isDark),
                   ),
                   OutlinedButton.icon(
@@ -226,7 +253,11 @@ class _MqDataTableState extends ConsumerState<MqDataTable> {
               if (isNarrow) {
                 return Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [searchField, const SizedBox(height: 8), toolButtons],
+                  children: [
+                    searchField,
+                    const SizedBox(height: 8),
+                    toolButtons
+                  ],
                 );
               }
               return Row(
@@ -247,7 +278,9 @@ class _MqDataTableState extends ConsumerState<MqDataTable> {
               children: [
                 _filterDrop(
                   label: 'Status',
-                  value: statusOptions.any((s) => s.code == state.statusFilter) ? state.statusFilter : 'PENDING_QUEUE',
+                  value: statusOptions.any((s) => s.code == state.statusFilter)
+                      ? state.statusFilter
+                      : 'PENDING_QUEUE',
                   options: statusOptions,
                   onChanged: (v) {
                     if (v != null) notifier.setStatusFilter(v);
@@ -257,7 +290,10 @@ class _MqDataTableState extends ConsumerState<MqDataTable> {
                 const SizedBox(width: 8),
                 _filterDrop(
                   label: 'Type',
-                  value: messageTypeOptions.any((m) => m.code == state.messageTypeFilter) ? state.messageTypeFilter : 'ALL',
+                  value: messageTypeOptions
+                          .any((m) => m.code == state.messageTypeFilter)
+                      ? state.messageTypeFilter
+                      : 'ALL',
                   options: messageTypeOptions,
                   onChanged: (v) => notifier.setFilter(messageType: v),
                   isDark: isDark,
@@ -265,7 +301,10 @@ class _MqDataTableState extends ConsumerState<MqDataTable> {
                 const SizedBox(width: 8),
                 _filterDrop(
                   label: 'Schedule',
-                  value: modeOptions.any((m) => m.code == state.scheduleModeFilter) ? state.scheduleModeFilter : 'ALL',
+                  value:
+                      modeOptions.any((m) => m.code == state.scheduleModeFilter)
+                          ? state.scheduleModeFilter
+                          : 'ALL',
                   options: modeOptions,
                   onChanged: (v) => notifier.setFilter(scheduleMode: v),
                   isDark: isDark,
@@ -273,7 +312,10 @@ class _MqDataTableState extends ConsumerState<MqDataTable> {
                 const SizedBox(width: 8),
                 _filterDrop(
                   label: 'Audience',
-                  value: audienceOptions.any((a) => a.code == state.recipientTypeFilter) ? state.recipientTypeFilter : 'ALL',
+                  value: audienceOptions
+                          .any((a) => a.code == state.recipientTypeFilter)
+                      ? state.recipientTypeFilter
+                      : 'ALL',
                   options: audienceOptions,
                   onChanged: (v) => notifier.setFilter(recipientType: v),
                   isDark: isDark,
@@ -281,7 +323,10 @@ class _MqDataTableState extends ConsumerState<MqDataTable> {
                 const SizedBox(width: 8),
                 _filterDrop(
                   label: 'Frequency',
-                  value: frequencyOptions.any((f) => f.code == state.frequencyFilter) ? state.frequencyFilter : 'ALL',
+                  value: frequencyOptions
+                          .any((f) => f.code == state.frequencyFilter)
+                      ? state.frequencyFilter
+                      : 'ALL',
                   options: frequencyOptions,
                   onChanged: (v) => notifier.setFilter(frequency: v),
                   isDark: isDark,
@@ -289,7 +334,10 @@ class _MqDataTableState extends ConsumerState<MqDataTable> {
                 const SizedBox(width: 8),
                 _filterDrop(
                   label: 'Priority',
-                  value: priorityOptions.any((p) => p.code == state.priorityFilter) ? state.priorityFilter : 'ALL',
+                  value:
+                      priorityOptions.any((p) => p.code == state.priorityFilter)
+                          ? state.priorityFilter
+                          : 'ALL',
                   options: priorityOptions,
                   onChanged: (v) => notifier.setFilter(priority: v),
                   isDark: isDark,
@@ -302,11 +350,15 @@ class _MqDataTableState extends ConsumerState<MqDataTable> {
                       firstDate: DateTime(2024),
                       lastDate: DateTime.now().add(const Duration(days: 365)),
                     );
-                    if (range != null) notifier.setDateRange(range.start, range.end);
+                    if (range != null) {
+                      notifier.setDateRange(range.start, range.end);
+                    }
                   },
                   icon: const Icon(Icons.date_range_outlined, size: 14),
                   label: Text(
-                    state.fromDate != null ? '${DateFormat('dd MMM').format(state.fromDate!)} - ${DateFormat('dd MMM').format(state.toDate ?? state.fromDate!)}' : 'Date Range',
+                    state.fromDate != null
+                        ? '${DateFormat('dd MMM').format(state.fromDate!)} - ${DateFormat('dd MMM').format(state.toDate ?? state.fromDate!)}'
+                        : 'Date Range',
                     style: const TextStyle(fontSize: 11.5),
                   ),
                   style: _toolBtnStyle(isDark),
@@ -329,7 +381,8 @@ class _MqDataTableState extends ConsumerState<MqDataTable> {
                       _searchController.clear();
                       notifier.resetFilters();
                     },
-                    child: const Text('Reset', style: TextStyle(fontSize: 11.5)),
+                    child:
+                        const Text('Reset', style: TextStyle(fontSize: 11.5)),
                   ),
                 ],
               ],
@@ -342,9 +395,11 @@ class _MqDataTableState extends ConsumerState<MqDataTable> {
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
               decoration: BoxDecoration(
-                color: const Color(0xFF4F46E5).withValues(alpha: isDark ? 0.2 : 0.08),
+                color: const Color(0xFF4F46E5)
+                    .withValues(alpha: isDark ? 0.2 : 0.08),
                 borderRadius: BorderRadius.circular(8),
-                border: Border.all(color: const Color(0xFF4F46E5).withValues(alpha: 0.4)),
+                border: Border.all(
+                    color: const Color(0xFF4F46E5).withValues(alpha: 0.4)),
               ),
               child: Wrap(
                 spacing: 8,
@@ -353,38 +408,76 @@ class _MqDataTableState extends ConsumerState<MqDataTable> {
                 children: [
                   Text(
                     '${state.selectedIds.length} selected',
-                    style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 12.5, color: Color(0xFF4F46E5)),
+                    style: const TextStyle(
+                        fontWeight: FontWeight.w700,
+                        fontSize: 12.5,
+                        color: Color(0xFF4F46E5)),
                   ),
-                  _bulkBtn('Bulk Send', Icons.send_rounded, const Color(0xFF10B981), () => _confirmBulk(context, ref, 'send_now', 'Send Now')),
-                  _bulkBtn('Bulk Schedule', Icons.schedule_rounded, const Color(0xFF3B82F6), () => _bulkSchedule(context, ref)),
-                  _bulkBtn('Bulk Retry', Icons.refresh_rounded, const Color(0xFFF59E0B), () => _confirmBulk(context, ref, 'retry', 'Retry Failed')),
-                  _bulkBtn('Bulk Cancel', Icons.cancel_outlined, const Color(0xFFEF4444), () => _confirmBulk(context, ref, 'cancel', 'Cancel Messages')),
-                  _bulkBtn('Delete Drafts', Icons.delete_outline_rounded, const Color(0xFF64748B), () => _confirmBulk(context, ref, 'delete_draft', 'Delete Drafts')),
+                  _bulkBtn(
+                      'Bulk Send',
+                      Icons.send_rounded,
+                      const Color(0xFF10B981),
+                      () => _confirmBulk(context, ref, 'send_now', 'Send Now')),
+                  _bulkBtn(
+                      'Bulk Schedule',
+                      Icons.schedule_rounded,
+                      const Color(0xFF3B82F6),
+                      () => _bulkSchedule(context, ref)),
+                  _bulkBtn(
+                      'Bulk Retry',
+                      Icons.refresh_rounded,
+                      const Color(0xFFF59E0B),
+                      () =>
+                          _confirmBulk(context, ref, 'retry', 'Retry Failed')),
+                  _bulkBtn(
+                      'Bulk Cancel',
+                      Icons.cancel_outlined,
+                      const Color(0xFFEF4444),
+                      () => _confirmBulk(
+                          context, ref, 'cancel', 'Cancel Messages')),
+                  _bulkBtn(
+                      'Delete Drafts',
+                      Icons.delete_outline_rounded,
+                      const Color(0xFF64748B),
+                      () => _confirmBulk(
+                          context, ref, 'delete_draft', 'Delete Drafts')),
                   PopupMenuButton<String>(
                     tooltip: 'Bulk Change Priority',
                     onSelected: (p) => _bulkChangePriority(context, ref, p),
                     itemBuilder: (_) => (state.lookups['COMM_PRIORITY'] ?? [])
-                        .map<PopupMenuEntry<String>>((p) => PopupMenuItem<String>(value: p.code, child: Text('Priority: ${p.label}')))
+                        .map<PopupMenuEntry<String>>((p) =>
+                            PopupMenuItem<String>(
+                                value: p.code,
+                                child: Text('Priority: ${p.label}')))
                         .toList(),
                     child: Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 10, vertical: 6),
                       decoration: BoxDecoration(
                         borderRadius: BorderRadius.circular(20),
-                        border: Border.all(color: const Color(0xFF8B5CF6).withValues(alpha: 0.4)),
+                        border: Border.all(
+                            color:
+                                const Color(0xFF8B5CF6).withValues(alpha: 0.4)),
                       ),
                       child: const Row(
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          Icon(Icons.flag_outlined, size: 14, color: Color(0xFF8B5CF6)),
+                          Icon(Icons.flag_outlined,
+                              size: 14, color: Color(0xFF8B5CF6)),
                           SizedBox(width: 5),
-                          Text('Priority', style: TextStyle(fontSize: 11.5, color: Color(0xFF8B5CF6), fontWeight: FontWeight.w700)),
+                          Text('Priority',
+                              style: TextStyle(
+                                  fontSize: 11.5,
+                                  color: Color(0xFF8B5CF6),
+                                  fontWeight: FontWeight.w700)),
                         ],
                       ),
                     ),
                   ),
                   TextButton(
                     onPressed: () => notifier.toggleSelectAll(false),
-                    child: const Text('Clear', style: TextStyle(fontSize: 11.5)),
+                    child:
+                        const Text('Clear', style: TextStyle(fontSize: 11.5)),
                   ),
                 ],
               ),
@@ -396,16 +489,20 @@ class _MqDataTableState extends ConsumerState<MqDataTable> {
           if (state.isLoading)
             const Padding(
               padding: EdgeInsets.symmetric(vertical: 48),
-              child: Center(child: CircularProgressIndicator(color: Color(0xFF4F46E5))),
+              child: Center(
+                  child: CircularProgressIndicator(color: Color(0xFF4F46E5))),
             )
           else if (state.error != null)
             Padding(
               padding: const EdgeInsets.all(24),
               child: Column(
                 children: [
-                  Text('Failed to load queue: ${state.error}', style: const TextStyle(color: Color(0xFFEF4444))),
+                  Text('Failed to load queue: ${state.error}',
+                      style: const TextStyle(color: Color(0xFFEF4444))),
                   const SizedBox(height: 10),
-                  ElevatedButton(onPressed: notifier.fetchMessages, child: const Text('Retry')),
+                  ElevatedButton(
+                      onPressed: notifier.fetchMessages,
+                      child: const Text('Retry')),
                 ],
               ),
             )
@@ -413,25 +510,32 @@ class _MqDataTableState extends ConsumerState<MqDataTable> {
             Container(
               padding: const EdgeInsets.symmetric(vertical: 48, horizontal: 16),
               decoration: BoxDecoration(
-                color: isDark ? const Color(0xFF0F172A) : const Color(0xFFF8FAFC),
+                color:
+                    isDark ? const Color(0xFF0F172A) : const Color(0xFFF8FAFC),
                 borderRadius: BorderRadius.circular(10),
               ),
               child: Column(
                 children: [
-                  const Icon(Icons.mark_email_read_outlined, size: 40, color: Color(0xFF64748B)),
+                  const Icon(Icons.mark_email_read_outlined,
+                      size: 40, color: Color(0xFF64748B)),
                   const SizedBox(height: 10),
                   Text(
                     state.statusFilter == 'PENDING_QUEUE'
                         ? 'No pending or in-queue messages right now'
                         : 'No messages match the current filters',
-                    style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 14),
+                    style: const TextStyle(
+                        fontWeight: FontWeight.w700, fontSize: 14),
                   ),
                   const SizedBox(height: 4),
                   Text(
                     state.statusFilter == 'PENDING_QUEUE'
                         ? 'Successfully delivered messages are hidden by default. Select "Delivered & Read" or "All Statuses" in Status filter to inspect history.'
                         : 'Try clearing or adjusting your filter criteria.',
-                    style: TextStyle(fontSize: 12, color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B)),
+                    style: TextStyle(
+                        fontSize: 12,
+                        color: isDark
+                            ? const Color(0xFF94A3B8)
+                            : const Color(0xFF64748B)),
                     textAlign: TextAlign.center,
                   ),
                 ],
@@ -454,37 +558,70 @@ class _MqDataTableState extends ConsumerState<MqDataTable> {
                   DataColumn(
                     label: Checkbox(
                       tristate: true,
-                      value: state.items.isNotEmpty && state.items.every((i) => state.selectedIds.contains(i.id))
+                      value: state.items.isNotEmpty &&
+                              state.items.every(
+                                  (i) => state.selectedIds.contains(i.id))
                           ? true
-                          : (state.items.any((i) => state.selectedIds.contains(i.id)) ? null : false),
+                          : (state.items
+                                  .any((i) => state.selectedIds.contains(i.id))
+                              ? null
+                              : false),
                       onChanged: (v) {
-                        final allSelected = state.items.isNotEmpty && state.items.every((i) => state.selectedIds.contains(i.id));
-                        notifier.toggleSelectAll(!allSelected && (v == true || v == null));
+                        final allSelected = state.items.isNotEmpty &&
+                            state.items
+                                .every((i) => state.selectedIds.contains(i.id));
+                        notifier.toggleSelectAll(
+                            !allSelected && (v == true || v == null));
                       },
                     ),
                   ),
                   if (state.visibleColumns.contains('queue_code'))
-                    DataColumn(label: _sortHeader('Queue ID', 'queue_code', state, notifier)),
+                    DataColumn(
+                        label: _sortHeader(
+                            'Queue ID', 'queue_code', state, notifier)),
                   if (state.visibleColumns.contains('channel'))
-                    DataColumn(label: _sortHeader('Channel', 'channel', state, notifier)),
+                    DataColumn(
+                        label:
+                            _sortHeader('Channel', 'channel', state, notifier)),
                   if (state.visibleColumns.contains('message_title'))
-                    DataColumn(label: _sortHeader('Message Title', 'message_title', state, notifier)),
+                    DataColumn(
+                        label: _sortHeader(
+                            'Message Title', 'message_title', state, notifier)),
                   if (state.visibleColumns.contains('message_body'))
-                    const DataColumn(label: Text('Message Body (Preview)', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700))),
+                    const DataColumn(
+                        label: Text('Message Body (Preview)',
+                            style: TextStyle(
+                                fontSize: 12, fontWeight: FontWeight.w700))),
                   if (state.visibleColumns.contains('recipient'))
-                    DataColumn(label: _sortHeader('Recipient', 'recipient_name', state, notifier)),
+                    DataColumn(
+                        label: _sortHeader(
+                            'Recipient', 'recipient_name', state, notifier)),
                   if (state.visibleColumns.contains('scheduled_at'))
-                    DataColumn(label: _sortHeader('Scheduled Date & Time', 'scheduled_at', state, notifier)),
+                    DataColumn(
+                        label: _sortHeader('Scheduled Date & Time',
+                            'scheduled_at', state, notifier)),
                   if (state.visibleColumns.contains('frequency'))
-                    const DataColumn(label: Text('Frequency', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700))),
+                    const DataColumn(
+                        label: Text('Frequency',
+                            style: TextStyle(
+                                fontSize: 12, fontWeight: FontWeight.w700))),
                   if (state.visibleColumns.contains('priority'))
-                    DataColumn(label: _sortHeader('Priority', 'priority', state, notifier)),
+                    DataColumn(
+                        label: _sortHeader(
+                            'Priority', 'priority', state, notifier)),
                   if (state.visibleColumns.contains('status'))
-                    DataColumn(label: _sortHeader('Status', 'status', state, notifier)),
+                    DataColumn(
+                        label:
+                            _sortHeader('Status', 'status', state, notifier)),
                   if (state.visibleColumns.contains('attempts'))
-                    DataColumn(label: _sortHeader('Attempts', 'attempt_count', state, notifier)),
+                    DataColumn(
+                        label: _sortHeader(
+                            'Attempts', 'attempt_count', state, notifier)),
                   if (state.visibleColumns.contains('actions'))
-                    const DataColumn(label: Text('Actions', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700))),
+                    const DataColumn(
+                        label: Text('Actions',
+                            style: TextStyle(
+                                fontSize: 12, fontWeight: FontWeight.w700))),
                 ],
                 rows: state.items.map((item) {
                   final isSelected = state.selectedIds.contains(item.id);
@@ -502,11 +639,15 @@ class _MqDataTableState extends ConsumerState<MqDataTable> {
                           InkWell(
                             onTap: () => showDialog(
                               context: context,
-                              builder: (ctx) => MessageDetailDialog(queueId: item.id),
+                              builder: (ctx) =>
+                                  MessageDetailDialog(queueId: item.id),
                             ),
                             child: Text(
                               item.queueCode,
-                              style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: Color(0xFF4F46E5)),
+                              style: const TextStyle(
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w700,
+                                  color: Color(0xFF4F46E5)),
                             ),
                           ),
                         ),
@@ -517,7 +658,8 @@ class _MqDataTableState extends ConsumerState<MqDataTable> {
                           InkWell(
                             onTap: () => showDialog(
                               context: context,
-                              builder: (ctx) => MessageDetailDialog(queueId: item.id),
+                              builder: (ctx) =>
+                                  MessageDetailDialog(queueId: item.id),
                             ),
                             child: SizedBox(
                               width: 170,
@@ -525,8 +667,18 @@ class _MqDataTableState extends ConsumerState<MqDataTable> {
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 mainAxisAlignment: MainAxisAlignment.center,
                                 children: [
-                                  Text(item.messageTitle, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700)),
-                                  Text(item.messageType, style: TextStyle(fontSize: 10, color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B))),
+                                  Text(item.messageTitle,
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: const TextStyle(
+                                          fontSize: 12.5,
+                                          fontWeight: FontWeight.w700)),
+                                  Text(item.messageType,
+                                      style: TextStyle(
+                                          fontSize: 10,
+                                          color: isDark
+                                              ? const Color(0xFF94A3B8)
+                                              : const Color(0xFF64748B))),
                                 ],
                               ),
                             ),
@@ -540,7 +692,11 @@ class _MqDataTableState extends ConsumerState<MqDataTable> {
                               item.messageBody,
                               maxLines: 2,
                               overflow: TextOverflow.ellipsis,
-                              style: TextStyle(fontSize: 11.5, color: isDark ? const Color(0xFFCBD5E1) : const Color(0xFF475569)),
+                              style: TextStyle(
+                                  fontSize: 11.5,
+                                  color: isDark
+                                      ? const Color(0xFFCBD5E1)
+                                      : const Color(0xFF475569)),
                             ),
                           ),
                         ),
@@ -552,8 +708,21 @@ class _MqDataTableState extends ConsumerState<MqDataTable> {
                               crossAxisAlignment: CrossAxisAlignment.start,
                               mainAxisAlignment: MainAxisAlignment.center,
                               children: [
-                                Text('${item.recipientName} (${item.recipientType})', maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
-                                Text(item.recipientContact, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 10.5, color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B))),
+                                Text(
+                                    '${item.recipientName} (${item.recipientType})',
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: const TextStyle(
+                                        fontSize: 12,
+                                        fontWeight: FontWeight.w600)),
+                                Text(item.recipientContact,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: TextStyle(
+                                        fontSize: 10.5,
+                                        color: isDark
+                                            ? const Color(0xFF94A3B8)
+                                            : const Color(0xFF64748B))),
                               ],
                             ),
                           ),
@@ -562,13 +731,16 @@ class _MqDataTableState extends ConsumerState<MqDataTable> {
                         DataCell(
                           Text(
                             item.scheduledAt != null
-                                ? DateFormat('dd MMM yyyy\nhh:mm a').format(item.scheduledAt!.toLocal())
+                                ? DateFormat('dd MMM yyyy\nhh:mm a')
+                                    .format(item.scheduledAt!.toLocal())
                                 : '-',
                             style: const TextStyle(fontSize: 11.5),
                           ),
                         ),
                       if (state.visibleColumns.contains('frequency'))
-                        DataCell(Text('${item.frequency}\n(${item.scheduleMode})', style: const TextStyle(fontSize: 11))),
+                        DataCell(Text(
+                            '${item.frequency}\n(${item.scheduleMode})',
+                            style: const TextStyle(fontSize: 11))),
                       if (state.visibleColumns.contains('priority'))
                         DataCell(_priorityPill(item.priority)),
                       if (state.visibleColumns.contains('status'))
@@ -576,8 +748,7 @@ class _MqDataTableState extends ConsumerState<MqDataTable> {
                       if (state.visibleColumns.contains('attempts'))
                         DataCell(
                           Text(
-                            '${item.attemptCount}/${item.maxAttempts}' +
-                                (item.lastAttemptAt != null ? '\n${DateFormat('hh:mm a').format(item.lastAttemptAt!.toLocal())}' : ''),
+                            '${item.attemptCount}/${item.maxAttempts}${item.lastAttemptAt != null ? '\n${DateFormat('hh:mm a').format(item.lastAttemptAt!.toLocal())}' : ''}',
                             style: const TextStyle(fontSize: 11),
                           ),
                         ),
@@ -600,16 +771,28 @@ class _MqDataTableState extends ConsumerState<MqDataTable> {
             children: [
               Text(
                 'Showing ${state.items.isEmpty ? 0 : ((state.page - 1) * state.pageSize) + 1}-${((state.page - 1) * state.pageSize) + state.items.length} of ${state.totalItems} messages',
-                style: TextStyle(fontSize: 12, color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B)),
+                style: TextStyle(
+                    fontSize: 12,
+                    color: isDark
+                        ? const Color(0xFF94A3B8)
+                        : const Color(0xFF64748B)),
               ),
               Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   const Text('Rows per page: ', style: TextStyle(fontSize: 12)),
                   DropdownButton<int>(
-                    value: [5, 10, 20, 50].contains(state.pageSize) ? state.pageSize : 10,
+                    value: [5, 10, 20, 50].contains(state.pageSize)
+                        ? state.pageSize
+                        : 10,
                     underline: const SizedBox.shrink(),
-                    items: [5, 10, 20, 50].map<DropdownMenuItem<int>>((s) => DropdownMenuItem<int>(value: s, child: Text('$s', style: const TextStyle(fontSize: 12)))).toList(),
+                    items: [5, 10, 20, 50]
+                        .map<DropdownMenuItem<int>>((s) =>
+                            DropdownMenuItem<int>(
+                                value: s,
+                                child: Text('$s',
+                                    style: const TextStyle(fontSize: 12))))
+                        .toList(),
                     onChanged: (v) {
                       if (v != null) notifier.setPageSize(v);
                     },
@@ -617,12 +800,18 @@ class _MqDataTableState extends ConsumerState<MqDataTable> {
                   const SizedBox(width: 12),
                   IconButton(
                     icon: const Icon(Icons.chevron_left_rounded, size: 18),
-                    onPressed: state.page > 1 ? () => notifier.setPage(state.page - 1) : null,
+                    onPressed: state.page > 1
+                        ? () => notifier.setPage(state.page - 1)
+                        : null,
                   ),
-                  Text('Page ${state.page} / ${state.totalPages}', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700)),
+                  Text('Page ${state.page} / ${state.totalPages}',
+                      style: const TextStyle(
+                          fontSize: 12, fontWeight: FontWeight.w700)),
                   IconButton(
                     icon: const Icon(Icons.chevron_right_rounded, size: 18),
-                    onPressed: state.page < state.totalPages ? () => notifier.setPage(state.page + 1) : null,
+                    onPressed: state.page < state.totalPages
+                        ? () => notifier.setPage(state.page + 1)
+                        : null,
                   ),
                 ],
               ),
@@ -633,30 +822,60 @@ class _MqDataTableState extends ConsumerState<MqDataTable> {
     );
   }
 
-  Widget _buildRowActions(BuildContext context, WidgetRef ref, MessageQueueItem item) {
+  Widget _buildRowActions(
+      BuildContext context, WidgetRef ref, MessageQueueItem item) {
     final notifier = ref.read(messageQueueProvider.notifier);
-    final canSend = ['DRAFT', 'QUEUED', 'SCHEDULED', 'RETRY_PENDING', 'FAILED', 'DEAD_LETTER', 'AWAITING_APPROVAL'].contains(item.status);
-    final canRetry = ['FAILED', 'DEAD_LETTER', 'RETRY_PENDING'].contains(item.status);
-    final canCancel = ['DRAFT', 'AWAITING_APPROVAL', 'SCHEDULED', 'QUEUED', 'RETRY_PENDING', 'FAILED'].contains(item.status);
-    final canEdit = ['DRAFT', 'AWAITING_APPROVAL', 'SCHEDULED', 'QUEUED', 'FAILED', 'RETRY_PENDING'].contains(item.status);
+    final canSend = [
+      'DRAFT',
+      'QUEUED',
+      'SCHEDULED',
+      'RETRY_PENDING',
+      'FAILED',
+      'DEAD_LETTER',
+      'AWAITING_APPROVAL'
+    ].contains(item.status);
+    final canRetry =
+        ['FAILED', 'DEAD_LETTER', 'RETRY_PENDING'].contains(item.status);
+    final canCancel = [
+      'DRAFT',
+      'AWAITING_APPROVAL',
+      'SCHEDULED',
+      'QUEUED',
+      'RETRY_PENDING',
+      'FAILED'
+    ].contains(item.status);
+    final canEdit = [
+      'DRAFT',
+      'AWAITING_APPROVAL',
+      'SCHEDULED',
+      'QUEUED',
+      'FAILED',
+      'RETRY_PENDING'
+    ].contains(item.status);
 
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
         IconButton(
-          tooltip: canSend ? 'Send Now' : 'Send Now not available in ${item.status}',
-          icon: Icon(Icons.send_rounded, size: 16, color: canSend ? const Color(0xFF4F46E5) : Colors.grey),
+          tooltip:
+              canSend ? 'Send Now' : 'Send Now not available in ${item.status}',
+          icon: Icon(Icons.send_rounded,
+              size: 16, color: canSend ? const Color(0xFF4F46E5) : Colors.grey),
           onPressed: canSend
               ? () async {
                   try {
                     await MessageQueueApiService.instance.sendNow(item.id);
                     notifier.refreshAll();
                     if (context.mounted) {
-                      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('${item.queueCode} dispatched to immediate worker cycle')));
+                      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+                          content: Text(
+                              '${item.queueCode} dispatched to immediate worker cycle')));
                     }
                   } catch (e) {
                     if (context.mounted) {
-                      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Send Now failed: $e'), backgroundColor: const Color(0xFFEF4444)));
+                      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+                          content: Text('Send Now failed: $e'),
+                          backgroundColor: const Color(0xFFEF4444)));
                     }
                   }
                 }
@@ -664,7 +883,8 @@ class _MqDataTableState extends ConsumerState<MqDataTable> {
         ),
         IconButton(
           tooltip: 'View Details & Timeline',
-          icon: const Icon(Icons.visibility_outlined, size: 16, color: Color(0xFF3B82F6)),
+          icon: const Icon(Icons.visibility_outlined,
+              size: 16, color: Color(0xFF3B82F6)),
           onPressed: () {
             showDialog(
               context: context,
@@ -684,33 +904,50 @@ class _MqDataTableState extends ConsumerState<MqDataTable> {
                 await MessageQueueApiService.instance.retryMessage(item.id);
                 notifier.refreshAll();
                 if (context.mounted) {
-                  ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('${item.queueCode} re-queued for retry')));
+                  ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+                      content: Text('${item.queueCode} re-queued for retry')));
                 }
               } else if (act == 'cancel') {
                 await MessageQueueApiService.instance.cancelMessage(item.id);
                 notifier.refreshAll();
                 if (context.mounted) {
-                  ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('${item.queueCode} cancelled')));
+                  ScaffoldMessenger.of(context).showSnackBar(
+                      SnackBar(content: Text('${item.queueCode} cancelled')));
                 }
               }
             } catch (e) {
               if (context.mounted) {
-                ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Action failed: $e'), backgroundColor: const Color(0xFFEF4444)));
+                ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+                    content: Text('Action failed: $e'),
+                    backgroundColor: const Color(0xFFEF4444)));
               }
             }
           },
           itemBuilder: (_) => [
-            PopupMenuItem(enabled: canEdit, value: 'edit', child: const Text('Edit Message')),
-            PopupMenuItem(enabled: canEdit, value: 'reschedule', child: const Text('Reschedule')),
-            PopupMenuItem(enabled: canRetry, value: 'retry', child: const Text('Retry Now')),
-            PopupMenuItem(enabled: canCancel, value: 'cancel', child: const Text('Cancel Message')),
+            PopupMenuItem(
+                enabled: canEdit,
+                value: 'edit',
+                child: const Text('Edit Message')),
+            PopupMenuItem(
+                enabled: canEdit,
+                value: 'reschedule',
+                child: const Text('Reschedule')),
+            PopupMenuItem(
+                enabled: canRetry,
+                value: 'retry',
+                child: const Text('Retry Now')),
+            PopupMenuItem(
+                enabled: canCancel,
+                value: 'cancel',
+                child: const Text('Cancel Message')),
           ],
         ),
       ],
     );
   }
 
-  Future<void> _openEditDialog(BuildContext context, WidgetRef ref, MessageQueueItem item) async {
+  Future<void> _openEditDialog(
+      BuildContext context, WidgetRef ref, MessageQueueItem item) async {
     final titleCtrl = TextEditingController(text: item.messageTitle);
     final bodyCtrl = TextEditingController(text: item.messageBody);
     final saved = await showDialog<bool>(
@@ -720,14 +957,25 @@ class _MqDataTableState extends ConsumerState<MqDataTable> {
         content: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            TextField(controller: titleCtrl, decoration: const InputDecoration(labelText: 'Title', border: OutlineInputBorder())),
+            TextField(
+                controller: titleCtrl,
+                decoration: const InputDecoration(
+                    labelText: 'Title', border: OutlineInputBorder())),
             const SizedBox(height: 12),
-            TextField(controller: bodyCtrl, maxLines: 4, decoration: const InputDecoration(labelText: 'Message Body', border: OutlineInputBorder())),
+            TextField(
+                controller: bodyCtrl,
+                maxLines: 4,
+                decoration: const InputDecoration(
+                    labelText: 'Message Body', border: OutlineInputBorder())),
           ],
         ),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
-          ElevatedButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Save')),
+          TextButton(
+              onPressed: () => Navigator.pop(ctx, false),
+              child: const Text('Cancel')),
+          ElevatedButton(
+              onPressed: () => Navigator.pop(ctx, true),
+              child: const Text('Save')),
         ],
       ),
     );
@@ -740,7 +988,8 @@ class _MqDataTableState extends ConsumerState<MqDataTable> {
     }
   }
 
-  Future<void> _openRescheduleDialog(BuildContext context, WidgetRef ref, MessageQueueItem item) async {
+  Future<void> _openRescheduleDialog(
+      BuildContext context, WidgetRef ref, MessageQueueItem item) async {
     final date = await showDatePicker(
       context: context,
       initialDate: item.scheduledAt?.toLocal() ?? DateTime.now(),
@@ -748,21 +997,50 @@ class _MqDataTableState extends ConsumerState<MqDataTable> {
       lastDate: DateTime.now().add(const Duration(days: 365)),
     );
     if (date == null || !context.mounted) return;
-    final time = await showTimePicker(context: context, initialTime: TimeOfDay.now());
+    final time =
+        await showTimePicker(context: context, initialTime: TimeOfDay.now());
     if (time == null) return;
-    final dt = DateTime(date.year, date.month, date.day, time.hour, time.minute);
-    await MessageQueueApiService.instance.scheduleMessage(item.id, dt.toUtc().toIso8601String());
+    final dt =
+        DateTime(date.year, date.month, date.day, time.hour, time.minute);
+    await MessageQueueApiService.instance
+        .scheduleMessage(item.id, dt.toUtc().toIso8601String());
     ref.read(messageQueueProvider.notifier).refreshAll();
   }
 
-  Future<void> _confirmBulk(BuildContext context, WidgetRef ref, String action, String label) async {
+  Future<void> _confirmBulk(
+      BuildContext context, WidgetRef ref, String action, String label) async {
     final state = ref.read(messageQueueProvider);
-    final selected = state.items.where((i) => state.selectedIds.contains(i.id)).toList();
+    final selected =
+        state.items.where((i) => state.selectedIds.contains(i.id)).toList();
     int eligible = 0;
     for (final item in selected) {
-      if (action == 'send_now' && ['DRAFT', 'QUEUED', 'SCHEDULED', 'RETRY_PENDING', 'FAILED', 'DEAD_LETTER', 'AWAITING_APPROVAL'].contains(item.status)) eligible++;
-      if (action == 'retry' && ['FAILED', 'DEAD_LETTER', 'RETRY_PENDING'].contains(item.status)) eligible++;
-      if (action == 'cancel' && ['DRAFT', 'AWAITING_APPROVAL', 'SCHEDULED', 'QUEUED', 'RETRY_PENDING', 'FAILED'].contains(item.status)) eligible++;
+      if (action == 'send_now' &&
+          [
+            'DRAFT',
+            'QUEUED',
+            'SCHEDULED',
+            'RETRY_PENDING',
+            'FAILED',
+            'DEAD_LETTER',
+            'AWAITING_APPROVAL'
+          ].contains(item.status)) {
+        eligible++;
+      }
+      if (action == 'retry' &&
+          ['FAILED', 'DEAD_LETTER', 'RETRY_PENDING'].contains(item.status)) {
+        eligible++;
+      }
+      if (action == 'cancel' &&
+          [
+            'DRAFT',
+            'AWAITING_APPROVAL',
+            'SCHEDULED',
+            'QUEUED',
+            'RETRY_PENDING',
+            'FAILED'
+          ].contains(item.status)) {
+        eligible++;
+      }
       if (action == 'delete_draft' && item.status == 'DRAFT') eligible++;
     }
     final ineligible = selected.length - eligible;
@@ -776,52 +1054,71 @@ class _MqDataTableState extends ConsumerState<MqDataTable> {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text('Selected messages: ${selected.length}'),
-            Text('Eligible for $label: $eligible', style: const TextStyle(color: Color(0xFF10B981), fontWeight: FontWeight.w700)),
+            Text('Eligible for $label: $eligible',
+                style: const TextStyle(
+                    color: Color(0xFF10B981), fontWeight: FontWeight.w700)),
             if (ineligible > 0)
-              Text('Ineligible (will report skipped): $ineligible', style: const TextStyle(color: Color(0xFFF59E0B), fontWeight: FontWeight.w600)),
+              Text('Ineligible (will report skipped): $ineligible',
+                  style: const TextStyle(
+                      color: Color(0xFFF59E0B), fontWeight: FontWeight.w600)),
           ],
         ),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
-          ElevatedButton(onPressed: () => Navigator.pop(ctx, true), child: Text('Execute $label')),
+          TextButton(
+              onPressed: () => Navigator.pop(ctx, false),
+              child: const Text('Cancel')),
+          ElevatedButton(
+              onPressed: () => Navigator.pop(ctx, true),
+              child: Text('Execute $label')),
         ],
       ),
     );
     if (ok == true) {
       try {
-        final res = await MessageQueueApiService.instance.bulkActions(state.selectedIds.toList(), action);
+        final res = await MessageQueueApiService.instance
+            .bulkActions(state.selectedIds.toList(), action);
         ref.read(messageQueueProvider.notifier).toggleSelectAll(false);
         ref.read(messageQueueProvider.notifier).refreshAll();
         if (context.mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(content: Text('$label completed: ${res['eligible_count'] ?? 0} processed, ${res['ineligible_count'] ?? 0} skipped')),
+            SnackBar(
+                content: Text(
+                    '$label completed: ${res['eligible_count'] ?? 0} processed, ${res['ineligible_count'] ?? 0} skipped')),
           );
         }
       } catch (e) {
         if (context.mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(content: Text('Bulk $label failed: $e'), backgroundColor: const Color(0xFFEF4444)),
+            SnackBar(
+                content: Text('Bulk $label failed: $e'),
+                backgroundColor: const Color(0xFFEF4444)),
           );
         }
       }
     }
   }
 
-  Future<void> _bulkChangePriority(BuildContext context, WidgetRef ref, String priority) async {
+  Future<void> _bulkChangePriority(
+      BuildContext context, WidgetRef ref, String priority) async {
     try {
       final ids = ref.read(messageQueueProvider).selectedIds.toList();
-      final res = await MessageQueueApiService.instance.bulkActions(ids, 'change_priority', params: {'priority': priority});
+      final res = await MessageQueueApiService.instance
+          .bulkActions(ids, 'change_priority', params: {'priority': priority});
       ref.read(messageQueueProvider.notifier).toggleSelectAll(false);
       ref.read(messageQueueProvider.notifier).refreshAll();
       if (context.mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Priority set to $priority for ${res['eligible_count'] ?? 0} message(s)')),
+          SnackBar(
+              content: Text(
+                  'Priority set to $priority for ${res['eligible_count'] ?? 0} message(s)')),
         );
       }
     } catch (e) {
       if (context.mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Priority update failed: $e'), backgroundColor: const Color(0xFFEF4444)),
+          SnackBar(
+              content: Text('Priority update failed: $e'),
+              backgroundColor: const Color(0xFFEF4444)),
         );
       }
     }
@@ -835,23 +1132,31 @@ class _MqDataTableState extends ConsumerState<MqDataTable> {
       lastDate: DateTime.now().add(const Duration(days: 365)),
     );
     if (date == null || !context.mounted) return;
-    final time = await showTimePicker(context: context, initialTime: TimeOfDay.now());
+    final time =
+        await showTimePicker(context: context, initialTime: TimeOfDay.now());
     if (time == null) return;
-    final dt = DateTime(date.year, date.month, date.day, time.hour, time.minute);
+    final dt =
+        DateTime(date.year, date.month, date.day, time.hour, time.minute);
     try {
       final ids = ref.read(messageQueueProvider).selectedIds.toList();
-      final res = await MessageQueueApiService.instance.bulkActions(ids, 'schedule', params: {'scheduled_at': dt.toUtc().toIso8601String()});
+      final res = await MessageQueueApiService.instance.bulkActions(
+          ids, 'schedule',
+          params: {'scheduled_at': dt.toUtc().toIso8601String()});
       ref.read(messageQueueProvider.notifier).toggleSelectAll(false);
       ref.read(messageQueueProvider.notifier).refreshAll();
       if (context.mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Bulk schedule: ${res['eligible_count'] ?? 0} scheduled, ${res['ineligible_count'] ?? 0} skipped')),
+          SnackBar(
+              content: Text(
+                  'Bulk schedule: ${res['eligible_count'] ?? 0} scheduled, ${res['ineligible_count'] ?? 0} skipped')),
         );
       }
     } catch (e) {
       if (context.mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Bulk schedule failed: $e'), backgroundColor: const Color(0xFFEF4444)),
+          SnackBar(
+              content: Text('Bulk schedule failed: $e'),
+              backgroundColor: const Color(0xFFEF4444)),
         );
       }
     }
@@ -864,13 +1169,16 @@ class _MqDataTableState extends ConsumerState<MqDataTable> {
         status: state.statusFilter,
         search: state.searchQuery,
       );
-      await getDownloadHelper().downloadBytes(utf8.encode(csv), 'message_queue_export.csv');
+      await getDownloadHelper()
+          .downloadBytes(utf8.encode(csv), 'message_queue_export.csv');
       if (context.mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Exported message queue CSV')));
+        ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(content: Text('Exported message queue CSV')));
       }
     } catch (e) {
       if (context.mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Export failed: $e')));
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text('Export failed: $e')));
       }
     }
   }
@@ -888,53 +1196,84 @@ class _MqDataTableState extends ConsumerState<MqDataTable> {
             mainAxisSize: MainAxisSize.min,
             children: [
               DropdownButtonFormField<String>(
-                value: state.campusIdFilter,
-                decoration: const InputDecoration(labelText: 'Campus', border: OutlineInputBorder()),
+                initialValue: state.campusIdFilter,
+                decoration: const InputDecoration(
+                    labelText: 'Campus', border: OutlineInputBorder()),
                 items: <DropdownMenuItem<String>>[
-                  const DropdownMenuItem<String>(value: null, child: Text('All Campuses')),
-                  ...state.campuses.map<DropdownMenuItem<String>>((c) => DropdownMenuItem<String>(value: c['id']?.toString(), child: Text(c['name']?.toString() ?? ''))),
+                  const DropdownMenuItem<String>(
+                      value: null, child: Text('All Campuses')),
+                  ...state.campuses.map<DropdownMenuItem<String>>((c) =>
+                      DropdownMenuItem<String>(
+                          value: c['id']?.toString(),
+                          child: Text(c['name']?.toString() ?? ''))),
                 ],
-                onChanged: (v) => notifier.setFilter(campusId: v, clearCampus: v == null),
+                onChanged: (v) =>
+                    notifier.setFilter(campusId: v, clearCampus: v == null),
               ),
               const SizedBox(height: 12),
               DropdownButtonFormField<String>(
-                value: state.classFilter,
-                decoration: const InputDecoration(labelText: 'Class', border: OutlineInputBorder()),
+                initialValue: state.classFilter,
+                decoration: const InputDecoration(
+                    labelText: 'Class', border: OutlineInputBorder()),
                 items: <DropdownMenuItem<String>>[
-                  const DropdownMenuItem<String>(value: null, child: Text('All Classes')),
-                  ...state.classes.map<DropdownMenuItem<String>>((c) => DropdownMenuItem<String>(value: c['name']?.toString(), child: Text(c['name']?.toString() ?? ''))),
+                  const DropdownMenuItem<String>(
+                      value: null, child: Text('All Classes')),
+                  ...state.classes.map<DropdownMenuItem<String>>((c) =>
+                      DropdownMenuItem<String>(
+                          value: c['name']?.toString(),
+                          child: Text(c['name']?.toString() ?? ''))),
                 ],
-                onChanged: (v) => notifier.setFilter(className: v, clearClass: v == null),
+                onChanged: (v) =>
+                    notifier.setFilter(className: v, clearClass: v == null),
               ),
               const SizedBox(height: 12),
               DropdownButtonFormField<String>(
-                value: state.sectionFilter,
-                decoration: const InputDecoration(labelText: 'Section', border: OutlineInputBorder()),
+                initialValue: state.sectionFilter,
+                decoration: const InputDecoration(
+                    labelText: 'Section', border: OutlineInputBorder()),
                 items: <DropdownMenuItem<String>>[
-                  const DropdownMenuItem<String>(value: null, child: Text('All Sections')),
-                  ...state.sections.map<DropdownMenuItem<String>>((s) => DropdownMenuItem<String>(
-                        value: s['name']?.toString(),
-                        child: Text('${s['class_name'] ?? ''} ${s['name'] ?? ''}'.trim()),
-                      )),
+                  const DropdownMenuItem<String>(
+                      value: null, child: Text('All Sections')),
+                  ...state.sections.map<DropdownMenuItem<String>>(
+                      (s) => DropdownMenuItem<String>(
+                            value: s['name']?.toString(),
+                            child: Text(
+                                '${s['class_name'] ?? ''} ${s['name'] ?? ''}'
+                                    .trim()),
+                          )),
                 ],
-                onChanged: (v) => notifier.setFilter(sectionName: v, clearSection: v == null),
+                onChanged: (v) =>
+                    notifier.setFilter(sectionName: v, clearSection: v == null),
               ),
               const SizedBox(height: 12),
               DropdownButtonFormField<String>(
-                value: state.departmentFilter,
-                decoration: const InputDecoration(labelText: 'Department', border: OutlineInputBorder()),
+                initialValue: state.departmentFilter,
+                decoration: const InputDecoration(
+                    labelText: 'Department', border: OutlineInputBorder()),
                 items: <DropdownMenuItem<String>>[
-                  const DropdownMenuItem<String>(value: null, child: Text('All Departments')),
-                  ...(state.lookups['DEPARTMENT'] ?? []).map<DropdownMenuItem<String>>((d) => DropdownMenuItem<String>(value: d.label, child: Text(d.label))),
+                  const DropdownMenuItem<String>(
+                      value: null, child: Text('All Departments')),
+                  ...(state.lookups['DEPARTMENT'] ?? [])
+                      .map<DropdownMenuItem<String>>((d) =>
+                          DropdownMenuItem<String>(
+                              value: d.label, child: Text(d.label))),
                 ],
-                onChanged: (v) => notifier.setFilter(department: v, clearDepartment: v == null),
+                onChanged: (v) => notifier.setFilter(
+                    department: v, clearDepartment: v == null),
               ),
             ],
           ),
         ),
         actions: [
-          TextButton(onPressed: () { _searchController.clear(); notifier.resetFilters(); Navigator.pop(ctx); }, child: const Text('Reset All')),
-          ElevatedButton(onPressed: () => Navigator.pop(ctx), child: const Text('Close')),
+          TextButton(
+              onPressed: () {
+                _searchController.clear();
+                notifier.resetFilters();
+                Navigator.pop(ctx);
+              },
+              child: const Text('Reset All')),
+          ElevatedButton(
+              onPressed: () => Navigator.pop(ctx), child: const Text('Close')),
         ],
       ),
     );
@@ -970,13 +1309,17 @@ class _MqDataTableState extends ConsumerState<MqDataTable> {
                     dense: true,
                     title: Text(e.value),
                     value: visible.contains(e.key),
-                    onChanged: (_) => r.read(messageQueueProvider.notifier).toggleColumnVisibility(e.key),
+                    onChanged: (_) => r
+                        .read(messageQueueProvider.notifier)
+                        .toggleColumnVisibility(e.key),
                   );
                 }).toList(),
               ),
             ),
             actions: [
-              ElevatedButton(onPressed: () => Navigator.pop(ctx), child: const Text('Done')),
+              ElevatedButton(
+                  onPressed: () => Navigator.pop(ctx),
+                  child: const Text('Done')),
             ],
           );
         },
@@ -984,17 +1327,26 @@ class _MqDataTableState extends ConsumerState<MqDataTable> {
     );
   }
 
-  Widget _sortHeader(String label, String col, MessageQueueState state, MessageQueueNotifier notifier) {
+  Widget _sortHeader(String label, String col, MessageQueueState state,
+      MessageQueueNotifier notifier) {
     final active = state.sortBy == col;
     return InkWell(
       onTap: () => notifier.setSorting(col),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Text(label, style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: active ? const Color(0xFF4F46E5) : null)),
+          Text(label,
+              style: TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w700,
+                  color: active ? const Color(0xFF4F46E5) : null)),
           const SizedBox(width: 3),
           Icon(
-            active ? (state.sortOrder == 'ASC' ? Icons.arrow_upward_rounded : Icons.arrow_downward_rounded) : Icons.unfold_more_rounded,
+            active
+                ? (state.sortOrder == 'ASC'
+                    ? Icons.arrow_upward_rounded
+                    : Icons.arrow_downward_rounded)
+                : Icons.unfold_more_rounded,
             size: 13,
             color: active ? const Color(0xFF4F46E5) : const Color(0xFF94A3B8),
           ),
@@ -1016,14 +1368,21 @@ class _MqDataTableState extends ConsumerState<MqDataTable> {
       decoration: BoxDecoration(
         color: isDark ? const Color(0xFF0F172A) : const Color(0xFFF8FAFC),
         borderRadius: BorderRadius.circular(8),
-        border: Border.all(color: isDark ? const Color(0xFF334155) : const Color(0xFFCBD5E1)),
+        border: Border.all(
+            color: isDark ? const Color(0xFF334155) : const Color(0xFFCBD5E1)),
       ),
       child: DropdownButtonHideUnderline(
         child: AppSearchableDropdown<String>.fromMenuItems(
           value: value,
           dropdownColor: isDark ? const Color(0xFF1E293B) : Colors.white,
-          style: TextStyle(fontSize: 11.5, color: isDark ? Colors.white : const Color(0xFF0F172A)),
-          items: options.map<DropdownMenuItem<String>>((o) => DropdownMenuItem<String>(value: o.code, child: Text(o.label, style: const TextStyle(fontSize: 11.5)))).toList(),
+          style: TextStyle(
+              fontSize: 11.5,
+              color: isDark ? Colors.white : const Color(0xFF0F172A)),
+          items: options
+              .map<DropdownMenuItem<String>>((o) => DropdownMenuItem<String>(
+                  value: o.code,
+                  child: Text(o.label, style: const TextStyle(fontSize: 11.5))))
+              .toList(),
           onChanged: onChanged,
         ),
       ),
@@ -1032,16 +1391,20 @@ class _MqDataTableState extends ConsumerState<MqDataTable> {
 
   ButtonStyle _toolBtnStyle(bool isDark) => OutlinedButton.styleFrom(
         foregroundColor: isDark ? Colors.white : const Color(0xFF334155),
-        side: BorderSide(color: isDark ? const Color(0xFF334155) : const Color(0xFFCBD5E1)),
+        side: BorderSide(
+            color: isDark ? const Color(0xFF334155) : const Color(0xFFCBD5E1)),
         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
       );
 
-  Widget _bulkBtn(String label, IconData icon, Color color, VoidCallback onTap) {
+  Widget _bulkBtn(
+      String label, IconData icon, Color color, VoidCallback onTap) {
     return OutlinedButton.icon(
       onPressed: onTap,
       icon: Icon(icon, size: 14, color: color),
-      label: Text(label, style: TextStyle(fontSize: 11.5, color: color, fontWeight: FontWeight.w700)),
+      label: Text(label,
+          style: TextStyle(
+              fontSize: 11.5, color: color, fontWeight: FontWeight.w700)),
       style: OutlinedButton.styleFrom(
         side: BorderSide(color: color.withValues(alpha: 0.4)),
         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
@@ -1058,7 +1421,8 @@ class _MqDataTableState extends ConsumerState<MqDataTable> {
       'IN_APP': (const Color(0xFFF59E0B), Icons.notifications_none_rounded),
       'PUSH': (const Color(0xFFEC4899), Icons.mobile_friendly_rounded),
     };
-    final spec = map[channel.toUpperCase()] ?? (const Color(0xFF64748B), Icons.send_outlined);
+    final spec = map[channel.toUpperCase()] ??
+        (const Color(0xFF64748B), Icons.send_outlined);
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
       decoration: BoxDecoration(
@@ -1071,7 +1435,9 @@ class _MqDataTableState extends ConsumerState<MqDataTable> {
         children: [
           Icon(spec.$2, size: 13, color: spec.$1),
           const SizedBox(width: 5),
-          Text(channel, style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: spec.$1)),
+          Text(channel,
+              style: TextStyle(
+                  fontSize: 11, fontWeight: FontWeight.w700, color: spec.$1)),
         ],
       ),
     );
@@ -1086,8 +1452,12 @@ class _MqDataTableState extends ConsumerState<MqDataTable> {
     };
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
-      decoration: BoxDecoration(color: c.withValues(alpha: 0.14), borderRadius: BorderRadius.circular(6)),
-      child: Text(p, style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w700, color: c)),
+      decoration: BoxDecoration(
+          color: c.withValues(alpha: 0.14),
+          borderRadius: BorderRadius.circular(6)),
+      child: Text(p,
+          style:
+              TextStyle(fontSize: 10.5, fontWeight: FontWeight.w700, color: c)),
     );
   }
 
@@ -1109,7 +1479,9 @@ class _MqDataTableState extends ConsumerState<MqDataTable> {
         borderRadius: BorderRadius.circular(6),
         border: Border.all(color: c.withValues(alpha: 0.35)),
       ),
-      child: Text(st, style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w700, color: c)),
+      child: Text(st,
+          style:
+              TextStyle(fontSize: 10.5, fontWeight: FontWeight.w700, color: c)),
     );
   }
 }

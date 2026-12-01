@@ -175,34 +175,34 @@ class LmsCourseCard extends StatelessWidget {
           );
 
     final metaBadges = Wrap(
-      spacing: 6,
-      runSpacing: 4,
+      spacing: 5,
+      runSpacing: 3,
       children: [
         Container(
-          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+          padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2.5),
           decoration: BoxDecoration(
             color: p.primary.withValues(alpha: 0.10),
             borderRadius: BorderRadius.circular(6),
           ),
           child: Text(
             subject,
-            style: TextStyle(color: p.primary, fontSize: 11, fontWeight: FontWeight.w600),
+            style: TextStyle(color: p.primary, fontSize: 10.5, fontWeight: FontWeight.w600),
           ),
         ),
         Container(
-          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+          padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2.5),
           decoration: BoxDecoration(
             color: p.levelBg(difficulty),
             borderRadius: BorderRadius.circular(6),
           ),
           child: Text(
             diffLabel,
-            style: TextStyle(color: p.levelFg(difficulty), fontSize: 11, fontWeight: FontWeight.w700),
+            style: TextStyle(color: p.levelFg(difficulty), fontSize: 10.5, fontWeight: FontWeight.w700),
           ),
         ),
         if (itemKind != 'course')
           Container(
-            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+            padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2.5),
             decoration: BoxDecoration(
               color: p.surfaceAlt,
               borderRadius: BorderRadius.circular(6),
@@ -210,7 +210,7 @@ class LmsCourseCard extends StatelessWidget {
             ),
             child: Text(
               contentType,
-              style: TextStyle(color: p.textMuted, fontSize: 11, fontWeight: FontWeight.w600),
+              style: TextStyle(color: p.textMuted, fontSize: 10.5, fontWeight: FontWeight.w600),
             ),
           ),
       ],
@@ -319,67 +319,78 @@ class LmsCourseCard extends StatelessWidget {
           children: [
             ClipRRect(
               borderRadius: const BorderRadius.vertical(top: Radius.circular(15)),
-              child: AspectRatio(aspectRatio: 16 / 9.2, child: thumbWidget),
+              child: AspectRatio(aspectRatio: 16 / 8.5, child: thumbWidget),
             ),
             Expanded(
               child: Padding(
-                padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
+                padding: const EdgeInsets.fromLTRB(12, 9, 12, 10),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
-                    Text(
-                      title,
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(color: p.text, fontWeight: FontWeight.w700, fontSize: 14, height: 1.25),
-                    ),
-                    const SizedBox(height: 6),
-                    metaBadges,
-                    if (teacherName != null && itemKind == 'assignment') ...[
-                      const SizedBox(height: 5),
-                      Text(
-                        'By $teacherName${dueDate != null ? ' • Due ${dueDate.split('T').first}' : ''}',
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(fontSize: 11, color: p.textMuted, fontWeight: FontWeight.w500),
-                      ),
-                    ],
-                    const Spacer(),
-                    Row(
+                    Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      mainAxisSize: MainAxisSize.min,
                       children: [
-                        Icon(Icons.menu_book_outlined, size: 13, color: p.textMuted),
-                        const SizedBox(width: 4),
-                        Expanded(
-                          child: Text(
-                            '$lessons Lesson${lessons == 1 ? '' : 's'}  •  ${LmsPalette.formatMinutes(mins)}',
+                        Text(
+                          title,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(color: p.text, fontWeight: FontWeight.w700, fontSize: 13.8, height: 1.25),
+                        ),
+                        const SizedBox(height: 6),
+                        metaBadges,
+                        if (teacherName != null && teacherName.isNotEmpty) ...[
+                          const SizedBox(height: 5),
+                          Text(
+                            'By $teacherName${dueDate != null && dueDate.isNotEmpty ? ' • Due ${dueDate.split('T').first}' : ''}',
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
-                            style: TextStyle(fontSize: 11.5, color: p.textMuted, fontWeight: FontWeight.w500),
+                            style: TextStyle(fontSize: 11, color: p.textMuted, fontWeight: FontWeight.w500),
                           ),
-                        ),
+                        ],
                       ],
                     ),
-                    const SizedBox(height: 8),
-                    Row(
+                    Column(
+                      mainAxisSize: MainAxisSize.min,
                       children: [
-                        Expanded(
-                          child: ClipRRect(
-                            borderRadius: BorderRadius.circular(6),
-                            child: LinearProgressIndicator(
-                              value: pct / 100.0,
-                              minHeight: 6,
-                              backgroundColor: p.border,
-                              valueColor: AlwaysStoppedAnimation(isCompleted ? p.success : p.primary),
+                        Row(
+                          children: [
+                            Icon(Icons.menu_book_outlined, size: 13, color: p.textMuted),
+                            const SizedBox(width: 4),
+                            Expanded(
+                              child: Text(
+                                '$lessons Lesson${lessons == 1 ? '' : 's'}  •  ${LmsPalette.formatMinutes(mins)}',
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(fontSize: 11.5, color: p.textMuted, fontWeight: FontWeight.w500),
+                              ),
                             ),
-                          ),
+                          ],
                         ),
-                        const SizedBox(width: 8),
-                        Text(
-                          '${pct.round()}%',
-                          style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700, color: p.textMuted),
+                        const SizedBox(height: 7),
+                        Row(
+                          children: [
+                            Expanded(
+                              child: ClipRRect(
+                                borderRadius: BorderRadius.circular(6),
+                                child: LinearProgressIndicator(
+                                  value: pct / 100.0,
+                                  minHeight: 6,
+                                  backgroundColor: p.border,
+                                  valueColor: AlwaysStoppedAnimation(isCompleted ? p.success : p.primary),
+                                ),
+                              ),
+                            ),
+                            const SizedBox(width: 8),
+                            Text(
+                              '${pct.round()}%',
+                              style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700, color: p.textMuted),
+                            ),
+                            const SizedBox(width: 8),
+                            actionButton,
+                          ],
                         ),
-                        const SizedBox(width: 8),
-                        actionButton,
                       ],
                     ),
                   ],

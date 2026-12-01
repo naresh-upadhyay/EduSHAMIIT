@@ -97,12 +97,16 @@ class LmsClassSectionTab extends StatelessWidget {
             children: [
               Row(
                 children: [
-                  Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                    decoration: BoxDecoration(color: Colors.white.withValues(alpha: 0.16), borderRadius: BorderRadius.circular(8)),
-                    child: Text(
-                      '$classLabel - $sectionLabel  •  Session $sessionLabel',
-                      style: const TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.w700),
+                  Flexible(
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                      decoration: BoxDecoration(color: Colors.white.withValues(alpha: 0.16), borderRadius: BorderRadius.circular(8)),
+                      child: Text(
+                        '$classLabel - $sectionLabel  •  Session $sessionLabel',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.w700),
+                      ),
                     ),
                   ),
                 ],
@@ -265,7 +269,7 @@ class LmsClassSectionTab extends StatelessWidget {
                 crossAxisCount: cols,
                 crossAxisSpacing: 14,
                 mainAxisSpacing: 14,
-                mainAxisExtent: cols == 1 ? 378 : 348,
+                mainAxisExtent: cols == 1 ? 392 : (cols == 2 ? 378 : 372),
               ),
               itemBuilder: (context, idx) {
                 final item = items[idx];

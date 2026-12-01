@@ -1144,181 +1144,445 @@ async def student_fees(status: Optional[str] = None, user=Depends(get_current_us
 @router.get("/transport")
 async def student_transport(user=Depends(get_current_user), school_id=Depends(require_school_id)):
     sb = get_supabase()
-    transport = (await sb.table("student_transport").select("*, transport_routes(*), transport_route_stops(stop_name)").eq("school_id", school_id).eq("student_id", user["id"]).maybe_single().aexecute()).data
+    transport = (
+        await sb.table("student_transport")
+        .select("*")
+        .eq("school_id", school_id)
+        .eq("student_id", user["id"])
+        .maybe_single()
+        .aexecute()
+    ).data
     if not transport:
         return {"success": True, "school_id": school_id, "data": {"route": None, "your_stop": None, "live_location": None}}
+
+    route_id = transport.get("transport_route_id") or transport.get("route_id")
+    stop_id = transport.get("transport_stop_id") or transport.get("stop_id")
+
+    route_data = None
+    if route_id:
+        route_data = (
+            await sb.table("transport_routes")
+            .select("*")
+            .eq("school_id", school_id)
+            .eq("id", route_id)
+            .maybe_single()
+            .aexecute()
+        ).data
+
+    stop_name = None
+    if stop_id:
+        stop_row = (
+            await sb.table("transport_route_stops")
+            .select("stop_name")
+            .eq("school_id", school_id)
+            .eq("id", stop_id)
+            .maybe_single()
+            .aexecute()
+        ).data
+        stop_name = stop_row.get("stop_name") if stop_row else None
+
     bus_location = None
     try:
-        bus_location = (await sb.table("vehicle_trips").select("*").eq("school_id", school_id).eq("route_id", transport.get("route_id")).order("created_at", ascending=False).limit(1).maybe_single().aexecute()).data
+        if route_data and route_data.get("vehicle_id"):
+            veh = (
+                await sb.table("vehicles")
+                .select("id, current_lat, current_lng, speed, heading, last_ping_at, live_status")
+                .eq("school_id", school_id)
+                .eq("id", route_data["vehicle_id"])
+                .maybe_single()
+                .aexecute()
+            ).data
+            if veh and veh.get("current_lat") is not None and veh.get("current_lng") is not None:
+                bus_location = {
+                    "latitude": float(veh["current_lat"]),
+                    "longitude": float(veh["current_lng"]),
+                    "speed": float(veh["speed"] or 0),
+                    "heading": float(veh["heading"] or 0),
+                    "recorded_at": veh.get("last_ping_at"),
+                    "live_status": veh.get("live_status") or "offline",
+                }
+        if bus_location is None and route_id:
+            trip_row = (
+                await sb.table("vehicle_trips")
+                .select("*")
+                .eq("school_id", school_id)
+                .eq("route_id", route_id)
+                .order("created_at", ascending=False)
+                .limit(1)
+                .maybe_single()
+                .aexecute()
+            ).data
+            if trip_row:
+                bus_location = trip_row
     except Exception:
         pass
-    return {"success": True, "school_id": school_id, "data": {"route": transport.get("transport_routes"), "your_stop": transport.get("transport_route_stops", {}).get("stop_name"), "live_location": bus_location}}
+
+    return {
+        "success": True,
+        "school_id": school_id,
+        "data": {
+            "route": route_data,
+            "your_stop": stop_name,
+            "live_location": bus_location,
+        },
+    }
+
+
+def _parse_hhmm(value: str | None):
+    if not value:
+        return None
+    for fmt in ("%H:%M:%S", "%H:%M"):
+        try:
+            return datetime.strptime(value, fmt)
+        except Exception:
+            continue
+    return None
 
 
 @router.get("/transport/route")
 async def get_student_transport_route(user=Depends(get_current_user), school_id=Depends(require_school_id)):
     sb = get_supabase()
     # 1. Fetch student transport assignment
-    transport_res = await sb.table("student_transport").select("*, transport_routes(*), transport_route_stops(*)").eq("school_id", school_id).eq("student_id", user["id"]).maybe_single().aexecute()
+    transport_res = (
+        await sb.table("student_transport")
+        .select("*")
+        .eq("school_id", school_id)
+        .eq("student_id", user["id"])
+        .maybe_single()
+        .aexecute()
+    )
     transport = transport_res.data
-    
     if not transport:
         raise HTTPException(status_code=404, detail="No transport route assigned to this student")
-        
-    vehicle_id = transport.get("route_id") # route_id in student_transport points to transport_routes(id)
-    stop_id = transport.get("stop_id")
-    
-    # 2. Fetch active transport route matching this vehicle
-    route_res = await sb.table("transport_routes").select("*, drivers(*)").eq("school_id", school_id).eq("vehicle_id", vehicle_id).eq("status", "Active").maybe_single().aexecute()
-    route = route_res.data
-    
-    # 3. Fetch stops
+
+    route_id = transport.get("transport_route_id") or transport.get("route_id")
+    stop_id = transport.get("transport_stop_id") or transport.get("stop_id")
+
+    # 2. Fetch transport route by ID (with fallback to vehicle_id for legacy records)
+    route = None
+    if route_id:
+        route_res = (
+            await sb.table("transport_routes")
+            .select("*")
+            .eq("school_id", school_id)
+            .eq("id", route_id)
+            .maybe_single()
+            .aexecute()
+        )
+        route = route_res.data
+        if not route:
+            fallback_res = (
+                await sb.table("transport_routes")
+                .select("*")
+                .eq("school_id", school_id)
+                .eq("vehicle_id", route_id)
+                .limit(1)
+                .maybe_single()
+                .aexecute()
+            )
+            route = fallback_res.data
+
+    resolved_route_id = route["id"] if route else route_id
+
+    # Fetch driver & vehicle details cleanly
+    driver = None
+    if route and route.get("driver_id"):
+        driver = (
+            await sb.table("drivers")
+            .select("id, name, phone, license_no, status")
+            .eq("school_id", school_id)
+            .eq("id", route["driver_id"])
+            .maybe_single()
+            .aexecute()
+        ).data
+
+    vehicle = None
+    if route and route.get("vehicle_id"):
+        vehicle = (
+            await sb.table("vehicles")
+            .select("id, vehicle_no, registration_no, bus_number, live_status, current_lat, current_lng, speed, heading, last_ping_at, delay_minutes")
+            .eq("school_id", school_id)
+            .eq("id", route["vehicle_id"])
+            .maybe_single()
+            .aexecute()
+        ).data
+
+    # 3. Fetch stops ordered by stop_order
     stops = []
-    if route:
-        stops_res = await sb.table("transport_route_stops").select("*").eq("school_id", school_id).eq("route_id", route["id"]).order("stop_order").aexecute()
+    if resolved_route_id:
+        stops_res = (
+            await sb.table("transport_route_stops")
+            .select("*")
+            .eq("school_id", school_id)
+            .eq("route_id", resolved_route_id)
+            .order("stop_order", ascending=True)
+            .aexecute()
+        )
         stops = stops_res.data or []
-    else:
-        # Fallback to transport_route_stops table for the vehicle
-        stops_res = await sb.table("transport_route_stops").select("*").eq("school_id", school_id).eq("route_id", vehicle_id).order("stop_order").aexecute()
-        stops = stops_res.data or []
-        
-    # 4. Fetch live location
-    live_location = None
-    try:
-        loc_res = await sb.table("vehicle_trips").select("*").eq("school_id", school_id).eq("route_id", vehicle_id).order("created_at", ascending=False).limit(1).maybe_single().aexecute()
-        live_location = loc_res.data
-    except Exception:
-        pass
-    
+
+    # 4. Fetch latest/active trip and student/stop logs
+    active_trip = None
+    completed_stop_ids = set()
+    student_log_status = None
+    if resolved_route_id:
+        try:
+            in_prog = (
+                await sb.table("vehicle_trips")
+                .select("*")
+                .eq("school_id", school_id)
+                .eq("route_id", resolved_route_id)
+                .eq("status", "in_progress")
+                .order("created_at", ascending=False)
+                .limit(1)
+                .maybe_single()
+                .aexecute()
+            ).data
+            active_trip = in_prog or (
+                await sb.table("vehicle_trips")
+                .select("*")
+                .eq("school_id", school_id)
+                .eq("route_id", resolved_route_id)
+                .order("created_at", ascending=False)
+                .limit(1)
+                .maybe_single()
+                .aexecute()
+            ).data
+            if active_trip:
+                stop_logs = (
+                    await sb.table("trip_stop_logs")
+                    .select("stop_id, status")
+                    .eq("trip_id", active_trip["id"])
+                    .aexecute()
+                ).data or []
+                completed_stop_ids = {
+                    str(l["stop_id"])
+                    for l in stop_logs
+                    if l.get("stop_id") and l.get("status") in ("arrived", "departed", "completed")
+                }
+                stu_log = (
+                    await sb.table("student_trip_logs")
+                    .select("status")
+                    .eq("trip_id", active_trip["id"])
+                    .eq("student_id", user["id"])
+                    .maybe_single()
+                    .aexecute()
+                ).data
+                if stu_log:
+                    student_log_status = stu_log.get("status")
+        except Exception:
+            pass
+
     # 5. Fetch live alerts / updates
-    alerts_res = await sb.table("vehicle_live_alerts").select("*").eq("school_id", school_id).eq("route_id", vehicle_id).order("created_at", ascending=False).limit(5).aexecute()
-    alerts = alerts_res.data or []
-    
+    alerts = []
+    if resolved_route_id:
+        try:
+            alerts_res = (
+                await sb.table("vehicle_live_alerts")
+                .select("*")
+                .eq("school_id", school_id)
+                .eq("route_id", resolved_route_id)
+                .order("created_at", ascending=False)
+                .limit(5)
+                .aexecute()
+            )
+            alerts = alerts_res.data or []
+        except Exception:
+            alerts = []
+
     live_updates = []
     for alert in alerts:
-        created_at_str = alert.get("created_at") or datetime.utcnow().isoformat()
-        try:
-            created_at_dt = datetime.fromisoformat(created_at_str.replace("Z", "+00:00"))
-            time_str = created_at_dt.strftime("%I:%M %p")
-        except:
-            time_str = created_at_str[:16]
-        
+        created_at_str = alert.get("created_at") or ""
+        time_str = ""
+        if created_at_str:
+            try:
+                created_at_dt = datetime.fromisoformat(created_at_str.replace("Z", "+00:00"))
+                time_str = created_at_dt.strftime("%I:%M %p")
+            except Exception:
+                time_str = created_at_str[:16]
         live_updates.append({
             "time": time_str,
-            "message": f"{alert['title']}: {alert.get('message', '')}" if alert.get('message') else alert['title']
+            "message": f"{alert['title']}: {alert.get('message', '')}" if alert.get("message") else alert.get("title", ""),
         })
-    
-    # Build stops list
+
+    # Determine student status label cleanly
+    raw_live_status = (
+        (vehicle.get("live_status") if vehicle else None)
+        or (route.get("live_status") if route else None)
+        or ("on_route" if active_trip and active_trip.get("status") == "in_progress" else "offline")
+    )
+    if student_log_status == "picked":
+        my_stop_status = "Boarded"
+    elif student_log_status == "dropped":
+        my_stop_status = "Dropped"
+    elif student_log_status == "absent":
+        my_stop_status = "Marked Absent"
+    elif raw_live_status in ("on_route", "delayed", "returning"):
+        my_stop_status = "On the way"
+    else:
+        my_stop_status = "Scheduled"
+
+    # Fetch direct stop record if needed as fallback
+    assigned_stop_row = None
+    if stop_id:
+        assigned_stop_row = (
+            await sb.table("transport_route_stops")
+            .select("*")
+            .eq("school_id", school_id)
+            .eq("id", stop_id)
+            .maybe_single()
+            .aexecute()
+        ).data
+
+    next_stop_name = (route.get("next_stop") if route else None)
+    next_order = None
+    if next_stop_name:
+        for ns in stops:
+            if ns.get("stop_name") == next_stop_name:
+                next_order = ns.get("stop_order")
+                break
+
     formatted_stops = []
     my_stop_data = None
     for s in stops:
-        arrival_time_str = "07:00 AM"
-        if s.get("estimated_arrival"):
-            arrival_time_str = s["estimated_arrival"]
-            # clean time formatting if it is in HH:MM:SS format
-            if len(arrival_time_str) == 8 and ":" in arrival_time_str:
-                try:
-                    time_obj = datetime.strptime(arrival_time_str, "%H:%M:%S")
-                    arrival_time_str = time_obj.strftime("%I:%M %p")
-                except:
-                    pass
-            
+        arrival_time_str = s.get("estimated_arrival") or "07:00 AM"
+        parsed_t = _parse_hhmm(arrival_time_str)
+        if parsed_t:
+            arrival_time_str = parsed_t.strftime("%I:%M %p")
+
+        lat_val = float(s["latitude"]) if s.get("latitude") is not None else None
+        lng_val = float(s["longitude"]) if s.get("longitude") is not None else None
+        is_completed = str(s["id"]) in completed_stop_ids or (
+            next_order is not None and s.get("stop_order") is not None and s["stop_order"] < next_order
+        )
+
         stop_item = {
             "id": s["id"],
             "stop_name": s["stop_name"],
             "arrival_time": arrival_time_str,
-            "is_boarded": False,
-            "stop_order": s["stop_order"],
-            "latitude": float(s["latitude"]),
-            "longitude": float(s["longitude"]),
+            "is_boarded": is_completed,
+            "stop_order": s.get("stop_order") or 0,
+            "latitude": lat_val,
+            "longitude": lng_val,
         }
-        
-        # If live_location and stops are ordered, we can estimate if boarded
-        if live_location and s.get("stop_order"):
-            # simple mock heuristics: if bus is beyond this stop's order, mark boarded
-            # For dynamic realism, let's look at bus's next_stop from transport_routes
-            next_stop_name = transport.get("transport_routes", {}).get("next_stop")
-            if next_stop_name:
-                # Find next stop order
-                next_order = 999
-                for ns in stops:
-                    if ns["stop_name"] == next_stop_name:
-                        next_order = ns["stop_order"]
-                        break
-                stop_item["is_boarded"] = s["stop_order"] < next_order
-            else:
-                stop_item["is_boarded"] = False
-                
         formatted_stops.append(stop_item)
-        
-        if str(s["id"]) == str(stop_id) or s["stop_name"] == transport.get("transport_route_stops", {}).get("stop_name"):
+
+        if stop_id and str(s["id"]) == str(stop_id):
             my_stop_data = {
                 "stop_name": s["stop_name"],
                 "pickup_time": arrival_time_str,
                 "distance_km": 0.0,
                 "time_minutes": 0,
-                "status": "On the way",
-                "stop_order": s["stop_order"],
-                "latitude": float(s["latitude"]) if s.get("latitude") else None,
-                "longitude": float(s["longitude"]) if s.get("longitude") else None,
+                "status": my_stop_status,
+                "stop_order": s.get("stop_order") or 0,
+                "latitude": lat_val,
+                "longitude": lng_val,
             }
-            
-    if not my_stop_data and formatted_stops:
-        # Fallback to the student stop details from transport record
-        student_stop_name = transport.get("transport_route_stops", {}).get("stop_name") or "Your Stop"
+
+    if not my_stop_data and assigned_stop_row:
+        arr_t = assigned_stop_row.get("estimated_arrival") or "07:00 AM"
+        parsed_t = _parse_hhmm(arr_t)
+        if parsed_t:
+            arr_t = parsed_t.strftime("%I:%M %p")
         my_stop_data = {
-            "stop_name": student_stop_name,
-            "pickup_time": "07:00 AM",
+            "stop_name": assigned_stop_row.get("stop_name") or "Assigned Stop",
+            "pickup_time": arr_t,
             "distance_km": 0.0,
             "time_minutes": 0,
-            "status": "On the way",
-            "stop_order": 1
+            "status": my_stop_status,
+            "stop_order": assigned_stop_row.get("stop_order") or 1,
+            "latitude": float(assigned_stop_row["latitude"]) if assigned_stop_row.get("latitude") is not None else None,
+            "longitude": float(assigned_stop_row["longitude"]) if assigned_stop_row.get("longitude") is not None else None,
         }
-        
-    driver = route.get("drivers") if route else None
-    
-    # Calculate duration
-    total_duration = 30
-    if route and route.get("start_time") and route.get("end_time"):
-        try:
-            start = datetime.strptime(route["start_time"], "%H:%M:%S")
-            end = datetime.strptime(route["end_time"], "%H:%M:%S")
-            total_duration = int((end - start).total_seconds() / 60)
-        except:
-            pass
-            
-    bus_info = transport.get("transport_routes") or {}
-    
+
+    # Calculate route duration cleanly
+    total_duration = 0
+    if route:
+        start_dt = _parse_hhmm(route.get("start_time"))
+        end_dt = _parse_hhmm(route.get("end_time"))
+        if start_dt and end_dt:
+            diff_min = int((end_dt - start_dt).total_seconds() / 60)
+            total_duration = diff_min if diff_min > 0 else 0
+
+    # Resolve live GPS location honestly (no fake fallback coordinates)
+    live_location_payload = None
+    if vehicle and vehicle.get("current_lat") is not None and vehicle.get("current_lng") is not None:
+        live_location_payload = {
+            "latitude": float(vehicle["current_lat"]),
+            "longitude": float(vehicle["current_lng"]),
+            "recorded_at": vehicle.get("last_ping_at") or datetime.utcnow().isoformat(),
+        }
+    elif route and route.get("latitude") is not None and route.get("longitude") is not None:
+        live_location_payload = {
+            "latitude": float(route["latitude"]),
+            "longitude": float(route["longitude"]),
+            "recorded_at": route.get("updated_at") or datetime.utcnow().isoformat(),
+        }
+
     return {
         "success": True,
         "data": {
-            "route_id": route["id"] if route else (bus_info.get("id") or "r1"),
-            "route_code": route["route_code"] if route else "RT-101",
-            "route_name": route["route_name"] if route else (bus_info.get("route_name") or "Route 101"),
-            "bus_number": bus_info.get("bus_number") or bus_info.get("registration_no") or "",
-            "driver_name": driver.get("name") if driver else (bus_info.get("driver_name") or ""),
-            "driver_phone": driver.get("phone") if driver else (bus_info.get("driver_phone") or ""),
-            "attendant_name": bus_info.get("assistant_name") or "Suresh Yadav",
-            "attendant_phone": bus_info.get("assistant_phone") or "9876509876",
-            "status": bus_info.get("live_status", "OFFLINE").upper(),
-            "total_distance": float(route["distance_km"]) if route else (float(bus_info.get("distance_km")) if bus_info.get("distance_km") else 12.0),
+            "route_id": str(resolved_route_id or ""),
+            "route_code": (route.get("route_code") if route else "") or "",
+            "route_name": (route.get("route_name") if route else "") or "",
+            "bus_number": (vehicle.get("vehicle_no") or vehicle.get("registration_no") or vehicle.get("bus_number")) if vehicle else "",
+            "driver_name": (driver.get("name") if driver else "") or "",
+            "driver_phone": (driver.get("phone") if driver else "") or "",
+            "attendant_name": (route.get("assistant_name") if route else None) or "",
+            "attendant_phone": (route.get("assistant_phone") if route else None) or "",
+            "status": str(raw_live_status).upper(),
+            "last_updated": (vehicle.get("last_ping_at") if vehicle else None) or (route.get("updated_at") if route else None),
+            "total_distance": float(route.get("distance_km") or 0) if route else 0.0,
             "total_stops": len(formatted_stops),
             "total_duration": total_duration,
-            "next_stop": bus_info.get("next_stop") or (my_stop_data["stop_name"] if my_stop_data else ""),
-            "next_stop_distance": 0.4,
-            "estimated_arrival": bus_info.get("next_stop_eta") or (my_stop_data["pickup_time"] if my_stop_data else "07:00 AM"),
-            "time_left_minutes": bus_info.get("delay_minutes", 0),
+            "next_stop": next_stop_name or (my_stop_data["stop_name"] if my_stop_data else ""),
+            "next_stop_distance": 0.0,
+            "estimated_arrival": (route.get("next_stop_eta") if route else None) or (my_stop_data["pickup_time"] if my_stop_data else ""),
+            "time_left_minutes": int((vehicle.get("delay_minutes") if vehicle else None) or (route.get("delay_minutes") if route else 0) or 0),
             "distance_left_km": 0.0,
             "my_stop": my_stop_data,
             "stops": formatted_stops,
-            "live_location": {
-                "latitude": float(live_location["latitude"]) if live_location else 28.6210,
-                "longitude": float(live_location["longitude"]) if live_location else 77.3605,
-                "recorded_at": live_location["recorded_at"] if live_location else datetime.utcnow().isoformat()
-            },
-            "live_updates": live_updates
-        }
+            "live_location": live_location_payload,
+            "live_updates": live_updates,
+        },
     }
+
+
+@router.post("/transport/issue")
+async def report_student_transport_issue(body: dict, user=Depends(get_current_user), school_id=Depends(require_school_id)):
+    sb = get_supabase()
+    title = str(body.get("title") or "Student Transport Issue").strip()
+    message = str(body.get("message") or "").strip()
+    if not message:
+        raise HTTPException(status_code=400, detail="Issue description is required")
+
+    transport_row = (
+        await sb.table("student_transport")
+        .select("route_id, transport_route_id")
+        .eq("school_id", school_id)
+        .eq("student_id", user["id"])
+        .maybe_single()
+        .aexecute()
+    ).data
+    route_id = (
+        body.get("route_id")
+        or (transport_row.get("transport_route_id") or transport_row.get("route_id") if transport_row else None)
+    )
+
+    payload = {
+        "school_id": school_id,
+        "alert_type": "student_issue",
+        "severity": "warning",
+        "title": title,
+        "message": f"[{user.get('full_name') or 'Student'}] {message}",
+        "is_resolved": False,
+        "created_by": user["id"],
+        "updated_by": user["id"],
+    }
+    if route_id:
+        payload["route_id"] = route_id
+
+    res = await sb.table("vehicle_live_alerts").insert(payload).aexecute()
+    return {"success": True, "data": res.data[0] if res.data else payload}
 
 
 @router.get("/notices")

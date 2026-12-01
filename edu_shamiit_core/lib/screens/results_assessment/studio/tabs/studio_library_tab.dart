@@ -220,8 +220,9 @@ class _StudioLibraryTabState extends ConsumerState<StudioLibraryTab> {
                     'accent_color': '${thCfg['accent_color'] ?? '#0EA5E9'}',
                   },
                 });
-                if (saved != null)
+                if (saved != null) {
                   _toast('Draft created & opened in Visual Builder!');
+                }
               },
               icon: const Icon(Icons.auto_fix_high_rounded,
                   size: 16, color: Colors.white),

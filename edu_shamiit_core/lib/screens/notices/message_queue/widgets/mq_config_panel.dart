@@ -107,7 +107,8 @@ class _MqConfigPanelState extends ConsumerState<MqConfigPanel> {
       dailyQuota: int.tryParse(_dailyQuotaController.text.trim()) ?? 5000,
       monthlyQuota: int.tryParse(_monthlyQuotaController.text.trim()) ?? 100000,
       dailyBudget: double.tryParse(_dailyBudgetController.text.trim()) ?? 1000,
-      monthlyBudget: double.tryParse(_monthlyBudgetController.text.trim()) ?? 25000,
+      monthlyBudget:
+          double.tryParse(_monthlyBudgetController.text.trim()) ?? 25000,
       institutionTimezone: _timezone,
       enableQueueProcessing: _enableQueueProcessing,
       enablePriorityQueue: _enablePriorityQueue,
@@ -143,8 +144,10 @@ class _MqConfigPanelState extends ConsumerState<MqConfigPanel> {
       final ok = res['success'] == true;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text('${ch.channel}: ${res['message'] ?? (ok ? 'Connected' : 'Failed')}'),
-          backgroundColor: ok ? const Color(0xFF10B981) : const Color(0xFFEF4444),
+          content: Text(
+              '${ch.channel}: ${res['message'] ?? (ok ? 'Connected' : 'Failed')}'),
+          backgroundColor:
+              ok ? const Color(0xFF10B981) : const Color(0xFFEF4444),
         ),
       );
       ref.read(messageQueueProvider.notifier).loadConfiguration();
@@ -152,24 +155,30 @@ class _MqConfigPanelState extends ConsumerState<MqConfigPanel> {
     } catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('${ch.channel} test failed: $e'), backgroundColor: const Color(0xFFEF4444)),
+        SnackBar(
+            content: Text('${ch.channel} test failed: $e'),
+            backgroundColor: const Color(0xFFEF4444)),
       );
     }
   }
 
   Future<void> _editChannelLimitsDialog(ChannelConfigModel ch) async {
     final rateCtrl = TextEditingController(text: ch.rateLimitCount.toString());
-    final dailyQuotaCtrl = TextEditingController(text: ch.dailyQuota.toString());
-    final monthlyQuotaCtrl = TextEditingController(text: ch.monthlyQuota.toString());
-    final costCtrl = TextEditingController(text: ch.costPerUnit.toStringAsFixed(2));
+    final dailyQuotaCtrl =
+        TextEditingController(text: ch.dailyQuota.toString());
+    final monthlyQuotaCtrl =
+        TextEditingController(text: ch.monthlyQuota.toString());
+    final costCtrl =
+        TextEditingController(text: ch.costPerUnit.toStringAsFixed(2));
     String interval = ch.rateLimitInterval;
-    final rateIntervals = ref.read(messageQueueProvider).lookups['COMM_RATE_INTERVAL'] ??
-        const [
-          LookupOption(code: 'SECOND', label: 'Per Second'),
-          LookupOption(code: 'MINUTE', label: 'Per Minute'),
-          LookupOption(code: 'HOUR', label: 'Per Hour'),
-          LookupOption(code: 'DAY', label: 'Per Day'),
-        ];
+    final rateIntervals =
+        ref.read(messageQueueProvider).lookups['COMM_RATE_INTERVAL'] ??
+            const [
+              LookupOption(code: 'SECOND', label: 'Per Second'),
+              LookupOption(code: 'MINUTE', label: 'Per Minute'),
+              LookupOption(code: 'HOUR', label: 'Per Hour'),
+              LookupOption(code: 'DAY', label: 'Per Day'),
+            ];
 
     final saved = await showDialog<bool>(
       context: context,
@@ -187,16 +196,27 @@ class _MqConfigPanelState extends ConsumerState<MqConfigPanel> {
                       child: TextField(
                         controller: rateCtrl,
                         keyboardType: TextInputType.number,
-                        decoration: const InputDecoration(labelText: 'Send Rate Limit', border: OutlineInputBorder(), isDense: true),
+                        decoration: const InputDecoration(
+                            labelText: 'Send Rate Limit',
+                            border: OutlineInputBorder(),
+                            isDense: true),
                       ),
                     ),
                     const SizedBox(width: 8),
                     Expanded(
                       child: DropdownButtonFormField<String>(
-                        value: rateIntervals.any((r) => r.code == interval) ? interval : rateIntervals.first.code,
-                        decoration: const InputDecoration(labelText: 'Interval', border: OutlineInputBorder(), isDense: true),
+                        initialValue:
+                            rateIntervals.any((r) => r.code == interval)
+                                ? interval
+                                : rateIntervals.first.code,
+                        decoration: const InputDecoration(
+                            labelText: 'Interval',
+                            border: OutlineInputBorder(),
+                            isDense: true),
                         items: rateIntervals
-                            .map<DropdownMenuItem<String>>((r) => DropdownMenuItem<String>(value: r.code, child: Text(r.label)))
+                            .map<DropdownMenuItem<String>>((r) =>
+                                DropdownMenuItem<String>(
+                                    value: r.code, child: Text(r.label)))
                             .toList(),
                         onChanged: (v) {
                           if (v != null) setLocal(() => interval = v);
@@ -212,7 +232,10 @@ class _MqConfigPanelState extends ConsumerState<MqConfigPanel> {
                       child: TextField(
                         controller: dailyQuotaCtrl,
                         keyboardType: TextInputType.number,
-                        decoration: const InputDecoration(labelText: 'Daily Quota', border: OutlineInputBorder(), isDense: true),
+                        decoration: const InputDecoration(
+                            labelText: 'Daily Quota',
+                            border: OutlineInputBorder(),
+                            isDense: true),
                       ),
                     ),
                     const SizedBox(width: 8),
@@ -220,7 +243,10 @@ class _MqConfigPanelState extends ConsumerState<MqConfigPanel> {
                       child: TextField(
                         controller: monthlyQuotaCtrl,
                         keyboardType: TextInputType.number,
-                        decoration: const InputDecoration(labelText: 'Monthly Quota', border: OutlineInputBorder(), isDense: true),
+                        decoration: const InputDecoration(
+                            labelText: 'Monthly Quota',
+                            border: OutlineInputBorder(),
+                            isDense: true),
                       ),
                     ),
                   ],
@@ -228,15 +254,23 @@ class _MqConfigPanelState extends ConsumerState<MqConfigPanel> {
                 const SizedBox(height: 12),
                 TextField(
                   controller: costCtrl,
-                  keyboardType: const TextInputType.numberWithOptions(decimal: true),
-                  decoration: const InputDecoration(labelText: 'Estimated Cost per Unit', border: OutlineInputBorder(), isDense: true),
+                  keyboardType:
+                      const TextInputType.numberWithOptions(decimal: true),
+                  decoration: const InputDecoration(
+                      labelText: 'Estimated Cost per Unit',
+                      border: OutlineInputBorder(),
+                      isDense: true),
                 ),
               ],
             ),
           ),
           actions: [
-            TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
-            ElevatedButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Save Limits')),
+            TextButton(
+                onPressed: () => Navigator.pop(ctx, false),
+                child: const Text('Cancel')),
+            ElevatedButton(
+                onPressed: () => Navigator.pop(ctx, true),
+                child: const Text('Save Limits')),
           ],
         ),
       ),
@@ -245,23 +279,31 @@ class _MqConfigPanelState extends ConsumerState<MqConfigPanel> {
       try {
         await MessageQueueApiService.instance.saveConfiguration(channelConfig: {
           'channel': ch.channel,
-          'rate_limit_count': int.tryParse(rateCtrl.text.trim()) ?? ch.rateLimitCount,
+          'rate_limit_count':
+              int.tryParse(rateCtrl.text.trim()) ?? ch.rateLimitCount,
           'rate_limit_interval': interval,
-          'daily_quota': int.tryParse(dailyQuotaCtrl.text.trim()) ?? ch.dailyQuota,
-          'monthly_quota': int.tryParse(monthlyQuotaCtrl.text.trim()) ?? ch.monthlyQuota,
-          'cost_per_unit': double.tryParse(costCtrl.text.trim()) ?? ch.costPerUnit,
+          'daily_quota':
+              int.tryParse(dailyQuotaCtrl.text.trim()) ?? ch.dailyQuota,
+          'monthly_quota':
+              int.tryParse(monthlyQuotaCtrl.text.trim()) ?? ch.monthlyQuota,
+          'cost_per_unit':
+              double.tryParse(costCtrl.text.trim()) ?? ch.costPerUnit,
         });
         await ref.read(messageQueueProvider.notifier).loadConfiguration();
         await ref.read(messageQueueProvider.notifier).fetchDashboard();
         if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(content: Text('${ch.channel} rate & quota settings updated'), backgroundColor: const Color(0xFF10B981)),
+            SnackBar(
+                content: Text('${ch.channel} rate & quota settings updated'),
+                backgroundColor: const Color(0xFF10B981)),
           );
         }
       } catch (e) {
         if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(content: Text('Failed to save ${ch.channel} limits: $e'), backgroundColor: const Color(0xFFEF4444)),
+            SnackBar(
+                content: Text('Failed to save ${ch.channel} limits: $e'),
+                backgroundColor: const Color(0xFFEF4444)),
           );
         }
       }
@@ -289,8 +331,11 @@ class _MqConfigPanelState extends ConsumerState<MqConfigPanel> {
             TextField(
               controller: recipientCtrl,
               decoration: InputDecoration(
-                labelText: ch.channel == 'EMAIL' ? 'Recipient Email' : 'Recipient Mobile Number',
-                hintText: ch.channel == 'EMAIL' ? 'user@example.com' : '9548450539',
+                labelText: ch.channel == 'EMAIL'
+                    ? 'Recipient Email'
+                    : 'Recipient Mobile Number',
+                hintText:
+                    ch.channel == 'EMAIL' ? 'user@example.com' : '9548450539',
                 border: const OutlineInputBorder(),
               ),
             ),
@@ -306,7 +351,9 @@ class _MqConfigPanelState extends ConsumerState<MqConfigPanel> {
           ],
         ),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
+          TextButton(
+              onPressed: () => Navigator.pop(ctx, false),
+              child: const Text('Cancel')),
           ElevatedButton(
             onPressed: () => Navigator.pop(ctx, true),
             child: const Text('Queue & Send Test'),
@@ -327,13 +374,17 @@ class _MqConfigPanelState extends ConsumerState<MqConfigPanel> {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(res['message']?.toString() ?? 'Test queued'),
-          backgroundColor: res['success'] == true ? const Color(0xFF10B981) : const Color(0xFFEF4444),
+          backgroundColor: res['success'] == true
+              ? const Color(0xFF10B981)
+              : const Color(0xFFEF4444),
         ),
       );
     } catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Failed to queue test message: $e'), backgroundColor: const Color(0xFFEF4444)),
+        SnackBar(
+            content: Text('Failed to queue test message: $e'),
+            backgroundColor: const Color(0xFFEF4444)),
       );
     }
   }
@@ -345,7 +396,8 @@ class _MqConfigPanelState extends ConsumerState<MqConfigPanel> {
     final isDark = Theme.of(context).brightness == Brightness.dark;
 
     final rule = state.activeConfigRule;
-    _syncControllersFromRule(rule, '${state.configMessageType}:${state.configChannel}:${state.rules.length}');
+    _syncControllersFromRule(rule,
+        '${state.configMessageType}:${state.configChannel}:${state.rules.length}');
 
     final messageTypes = state.lookups['COMM_MESSAGE_TYPE'] ?? [];
     final channels = [
@@ -360,7 +412,8 @@ class _MqConfigPanelState extends ConsumerState<MqConfigPanel> {
       decoration: BoxDecoration(
         color: isDark ? const Color(0xFF1E293B) : Colors.white,
         borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0)),
+        border: Border.all(
+            color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -409,19 +462,33 @@ class _MqConfigPanelState extends ConsumerState<MqConfigPanel> {
 
           if (_innerTab == 0) ...[
             // Separate Configuration per Message Type & Channel
-            Text('Message Type (Logical Rule Scope)', style: _labelStyle(isDark)),
+            Text('Message Type (Logical Rule Scope)',
+                style: _labelStyle(isDark)),
             const SizedBox(height: 4),
             _dropdownBox(
               isDark: isDark,
               child: DropdownButtonHideUnderline(
                 child: AppSearchableDropdown<String>.fromMenuItems(
-                  value: messageTypes.any((m) => m.code == state.configMessageType) ? state.configMessageType : (messageTypes.isNotEmpty ? messageTypes.first.code : 'DEFAULT'),
+                  value:
+                      messageTypes.any((m) => m.code == state.configMessageType)
+                          ? state.configMessageType
+                          : (messageTypes.isNotEmpty
+                              ? messageTypes.first.code
+                              : 'DEFAULT'),
                   isExpanded: true,
-                  dropdownColor: isDark ? const Color(0xFF1E293B) : Colors.white,
+                  dropdownColor:
+                      isDark ? const Color(0xFF1E293B) : Colors.white,
                   items: (messageTypes.isNotEmpty
                           ? messageTypes
-                          : [const LookupOption(code: 'DEFAULT', label: 'Default / General')])
-                      .map<DropdownMenuItem<String>>((m) => DropdownMenuItem<String>(value: m.code, child: Text(m.label, style: const TextStyle(fontSize: 12.5))))
+                          : [
+                              const LookupOption(
+                                  code: 'DEFAULT', label: 'Default / General')
+                            ])
+                      .map<DropdownMenuItem<String>>((m) =>
+                          DropdownMenuItem<String>(
+                              value: m.code,
+                              child: Text(m.label,
+                                  style: const TextStyle(fontSize: 12.5))))
                       .toList(),
                   onChanged: (v) {
                     if (v != null) {
@@ -439,11 +506,18 @@ class _MqConfigPanelState extends ConsumerState<MqConfigPanel> {
               isDark: isDark,
               child: DropdownButtonHideUnderline(
                 child: AppSearchableDropdown<String>.fromMenuItems(
-                  value: channels.any((c) => c.code == state.configChannel) ? state.configChannel : 'ALL',
+                  value: channels.any((c) => c.code == state.configChannel)
+                      ? state.configChannel
+                      : 'ALL',
                   isExpanded: true,
-                  dropdownColor: isDark ? const Color(0xFF1E293B) : Colors.white,
+                  dropdownColor:
+                      isDark ? const Color(0xFF1E293B) : Colors.white,
                   items: channels
-                      .map<DropdownMenuItem<String>>((c) => DropdownMenuItem<String>(value: c.code, child: Text(c.label, style: const TextStyle(fontSize: 12.5))))
+                      .map<DropdownMenuItem<String>>((c) =>
+                          DropdownMenuItem<String>(
+                              value: c.code,
+                              child: Text(c.label,
+                                  style: const TextStyle(fontSize: 12.5))))
                       .toList(),
                   onChanged: (v) {
                     if (v != null) {
@@ -486,17 +560,27 @@ class _MqConfigPanelState extends ConsumerState<MqConfigPanel> {
                           final picked = await showDatePicker(
                             context: context,
                             initialDate: _scheduledDate,
-                            firstDate: DateTime.now().subtract(const Duration(days: 1)),
-                            lastDate: DateTime.now().add(const Duration(days: 365)),
+                            firstDate: DateTime.now()
+                                .subtract(const Duration(days: 1)),
+                            lastDate:
+                                DateTime.now().add(const Duration(days: 365)),
                           );
-                          if (picked != null) setState(() => _scheduledDate = picked);
+                          if (picked != null) {
+                            setState(() => _scheduledDate = picked);
+                          }
                         },
                         child: Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 10, vertical: 10),
                           decoration: BoxDecoration(
-                            color: isDark ? const Color(0xFF0F172A) : const Color(0xFFF8FAFC),
+                            color: isDark
+                                ? const Color(0xFF0F172A)
+                                : const Color(0xFFF8FAFC),
                             borderRadius: BorderRadius.circular(8),
-                            border: Border.all(color: isDark ? const Color(0xFF334155) : const Color(0xFFCBD5E1)),
+                            border: Border.all(
+                                color: isDark
+                                    ? const Color(0xFF334155)
+                                    : const Color(0xFFCBD5E1)),
                           ),
                           child: Row(
                             children: [
@@ -507,7 +591,8 @@ class _MqConfigPanelState extends ConsumerState<MqConfigPanel> {
                                   overflow: TextOverflow.ellipsis,
                                 ),
                               ),
-                              const Icon(Icons.calendar_today_outlined, size: 14),
+                              const Icon(Icons.calendar_today_outlined,
+                                  size: 14),
                             ],
                           ),
                         ),
@@ -526,13 +611,26 @@ class _MqConfigPanelState extends ConsumerState<MqConfigPanel> {
                         isDark: isDark,
                         child: DropdownButtonHideUnderline(
                           child: AppSearchableDropdown<String>.fromMenuItems(
-                            value: frequencies.any((f) => f.code == _frequency) ? _frequency : (frequencies.isNotEmpty ? frequencies.first.code : 'ONE_TIME'),
+                            value: frequencies.any((f) => f.code == _frequency)
+                                ? _frequency
+                                : (frequencies.isNotEmpty
+                                    ? frequencies.first.code
+                                    : 'ONE_TIME'),
                             isExpanded: true,
-                            dropdownColor: isDark ? const Color(0xFF1E293B) : Colors.white,
+                            dropdownColor:
+                                isDark ? const Color(0xFF1E293B) : Colors.white,
                             items: (frequencies.isNotEmpty
                                     ? frequencies
-                                    : [const LookupOption(code: 'ONE_TIME', label: 'One Time')])
-                                .map<DropdownMenuItem<String>>((f) => DropdownMenuItem<String>(value: f.code, child: Text(f.label, style: const TextStyle(fontSize: 12))))
+                                    : [
+                                        const LookupOption(
+                                            code: 'ONE_TIME', label: 'One Time')
+                                      ])
+                                .map<DropdownMenuItem<String>>((f) =>
+                                    DropdownMenuItem<String>(
+                                        value: f.code,
+                                        child: Text(f.label,
+                                            style:
+                                                const TextStyle(fontSize: 12))))
                                 .toList(),
                             onChanged: (v) {
                               if (v != null) setState(() => _frequency = v);
@@ -550,11 +648,14 @@ class _MqConfigPanelState extends ConsumerState<MqConfigPanel> {
             // Delivery Throttling (Cost Control)
             Row(
               children: [
-                Text('Delivery Throttling (Cost Control)', style: _sectionStyle(isDark)),
+                Text('Delivery Throttling (Cost Control)',
+                    style: _sectionStyle(isDark)),
                 const SizedBox(width: 4),
                 const Tooltip(
-                  message: 'Controls maximum outgoing dispatch rate per interval to manage provider tariffs and bursts.',
-                  child: Icon(Icons.info_outline_rounded, size: 14, color: Color(0xFF64748B)),
+                  message:
+                      'Controls maximum outgoing dispatch rate per interval to manage provider tariffs and bursts.',
+                  child: Icon(Icons.info_outline_rounded,
+                      size: 14, color: Color(0xFF64748B)),
                 ),
               ],
             ),
@@ -566,7 +667,8 @@ class _MqConfigPanelState extends ConsumerState<MqConfigPanel> {
                   child: TextField(
                     controller: _rateController,
                     keyboardType: TextInputType.number,
-                    style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700),
+                    style: const TextStyle(
+                        fontSize: 13, fontWeight: FontWeight.w700),
                     onChanged: (_) => setState(() {}),
                     decoration: _inputDeco('Send Rate', isDark),
                   ),
@@ -578,13 +680,26 @@ class _MqConfigPanelState extends ConsumerState<MqConfigPanel> {
                     isDark: isDark,
                     child: DropdownButtonHideUnderline(
                       child: AppSearchableDropdown<String>.fromMenuItems(
-                        value: rateIntervals.any((r) => r.code == _rateInterval) ? _rateInterval : (rateIntervals.isNotEmpty ? rateIntervals.first.code : 'MINUTE'),
+                        value: rateIntervals.any((r) => r.code == _rateInterval)
+                            ? _rateInterval
+                            : (rateIntervals.isNotEmpty
+                                ? rateIntervals.first.code
+                                : 'MINUTE'),
                         isExpanded: true,
-                        dropdownColor: isDark ? const Color(0xFF1E293B) : Colors.white,
+                        dropdownColor:
+                            isDark ? const Color(0xFF1E293B) : Colors.white,
                         items: (rateIntervals.isNotEmpty
                                 ? rateIntervals
-                                : [const LookupOption(code: 'MINUTE', label: 'Per Minute')])
-                            .map<DropdownMenuItem<String>>((r) => DropdownMenuItem<String>(value: r.code, child: Text(r.label, style: const TextStyle(fontSize: 12.5))))
+                                : [
+                                    const LookupOption(
+                                        code: 'MINUTE', label: 'Per Minute')
+                                  ])
+                            .map<DropdownMenuItem<String>>((r) =>
+                                DropdownMenuItem<String>(
+                                    value: r.code,
+                                    child: Text(r.label,
+                                        style:
+                                            const TextStyle(fontSize: 12.5))))
                             .toList(),
                         onChanged: (v) {
                           if (v != null) setState(() => _rateInterval = v);
@@ -598,7 +713,11 @@ class _MqConfigPanelState extends ConsumerState<MqConfigPanel> {
             const SizedBox(height: 6),
             Text(
               '~ ${int.tryParse(_rateController.text) ?? 100} messages will be sent every 1 ${_rateInterval.toLowerCase()} (throttled)',
-              style: TextStyle(fontSize: 11, color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B)),
+              style: TextStyle(
+                  fontSize: 11,
+                  color: isDark
+                      ? const Color(0xFF94A3B8)
+                      : const Color(0xFF64748B)),
             ),
             const SizedBox(height: 10),
             Row(
@@ -625,10 +744,17 @@ class _MqConfigPanelState extends ConsumerState<MqConfigPanel> {
             const SizedBox(height: 12),
 
             // Switches
-            _switchTile('Enable queue-based delivery', _enableQueueProcessing, (v) => setState(() => _enableQueueProcessing = v), isDark),
-            _switchTile('Enable priority queue', _enablePriorityQueue, (v) => setState(() => _enablePriorityQueue = v), isDark),
-            _switchTile('Enable quiet hours (${_quietStartController.text}-${_quietEndController.text})', _enableQuietHours, (v) => setState(() => _enableQuietHours = v), isDark),
-            _switchTile('Retry failed messages', _enableAutoRetry, (v) => setState(() => _enableAutoRetry = v), isDark),
+            _switchTile('Enable queue-based delivery', _enableQueueProcessing,
+                (v) => setState(() => _enableQueueProcessing = v), isDark),
+            _switchTile('Enable priority queue', _enablePriorityQueue,
+                (v) => setState(() => _enablePriorityQueue = v), isDark),
+            _switchTile(
+                'Enable quiet hours (${_quietStartController.text}-${_quietEndController.text})',
+                _enableQuietHours,
+                (v) => setState(() => _enableQuietHours = v),
+                isDark),
+            _switchTile('Retry failed messages', _enableAutoRetry,
+                (v) => setState(() => _enableAutoRetry = v), isDark),
             const SizedBox(height: 8),
             Row(
               children: [
@@ -661,12 +787,18 @@ class _MqConfigPanelState extends ConsumerState<MqConfigPanel> {
                   child: ElevatedButton.icon(
                     onPressed: state.isConfigSaving ? null : _saveRule,
                     icon: const Icon(Icons.save_outlined, size: 16),
-                    label: Text(state.isConfigSaving ? 'Saving...' : 'Save Configuration', style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700)),
+                    label: Text(
+                        state.isConfigSaving
+                            ? 'Saving...'
+                            : 'Save Configuration',
+                        style: const TextStyle(
+                            fontSize: 12.5, fontWeight: FontWeight.w700)),
                     style: ElevatedButton.styleFrom(
                       backgroundColor: const Color(0xFF4F46E5),
                       foregroundColor: Colors.white,
                       padding: const EdgeInsets.symmetric(vertical: 12),
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                      shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(8)),
                     ),
                   ),
                 ),
@@ -676,8 +808,10 @@ class _MqConfigPanelState extends ConsumerState<MqConfigPanel> {
                   icon: const Icon(Icons.refresh_rounded, size: 16),
                   label: const Text('Reset', style: TextStyle(fontSize: 12.5)),
                   style: OutlinedButton.styleFrom(
-                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                    padding: const EdgeInsets.symmetric(
+                        horizontal: 12, vertical: 12),
+                    shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(8)),
                   ),
                 ),
               ],
@@ -689,30 +823,37 @@ class _MqConfigPanelState extends ConsumerState<MqConfigPanel> {
                   child: TextButton.icon(
                     onPressed: () async {
                       try {
-                        final res = await MessageQueueApiService.instance.processNow();
+                        final res =
+                            await MessageQueueApiService.instance.processNow();
                         if (mounted) {
                           ref.read(messageQueueProvider.notifier).refreshAll();
                           ScaffoldMessenger.of(context).showSnackBar(
-                            SnackBar(content: Text('Worker cycle claimed ${res['claimed'] ?? 0} message(s)')),
+                            SnackBar(
+                                content: Text(
+                                    'Worker cycle claimed ${res['claimed'] ?? 0} message(s)')),
                           );
                         }
                       } catch (e) {
                         if (mounted) {
                           ScaffoldMessenger.of(context).showSnackBar(
-                            SnackBar(content: Text('Worker cycle failed: $e'), backgroundColor: const Color(0xFFEF4444)),
+                            SnackBar(
+                                content: Text('Worker cycle failed: $e'),
+                                backgroundColor: const Color(0xFFEF4444)),
                           );
                         }
                       }
                     },
                     icon: const Icon(Icons.play_arrow_rounded, size: 16),
-                    label: const Text('Run Worker Cycle', style: TextStyle(fontSize: 11.5)),
+                    label: const Text('Run Worker Cycle',
+                        style: TextStyle(fontSize: 11.5)),
                   ),
                 ),
                 Expanded(
                   child: TextButton.icon(
                     onPressed: widget.onOpenSchedules,
                     icon: const Icon(Icons.event_repeat_rounded, size: 16),
-                    label: const Text('View Active Rules', style: TextStyle(fontSize: 11.5)),
+                    label: const Text('View Active Rules',
+                        style: TextStyle(fontSize: 11.5)),
                   ),
                 ),
               ],
@@ -724,9 +865,14 @@ class _MqConfigPanelState extends ConsumerState<MqConfigPanel> {
                 margin: const EdgeInsets.only(bottom: 10),
                 padding: const EdgeInsets.all(12),
                 decoration: BoxDecoration(
-                  color: isDark ? const Color(0xFF0F172A) : const Color(0xFFF8FAFC),
+                  color: isDark
+                      ? const Color(0xFF0F172A)
+                      : const Color(0xFFF8FAFC),
                   borderRadius: BorderRadius.circular(10),
-                  border: Border.all(color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0)),
+                  border: Border.all(
+                      color: isDark
+                          ? const Color(0xFF334155)
+                          : const Color(0xFFE2E8F0)),
                 ),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -739,12 +885,19 @@ class _MqConfigPanelState extends ConsumerState<MqConfigPanel> {
                             children: [
                               Row(
                                 children: [
-                                  Text(ch.channel, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w800)),
+                                  Text(ch.channel,
+                                      style: const TextStyle(
+                                          fontSize: 13,
+                                          fontWeight: FontWeight.w800)),
                                   const SizedBox(width: 8),
                                   Container(
-                                    padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+                                    padding: const EdgeInsets.symmetric(
+                                        horizontal: 7, vertical: 2),
                                     decoration: BoxDecoration(
-                                      color: (ch.isConfigured ? const Color(0xFF10B981) : const Color(0xFFF59E0B)).withValues(alpha: 0.16),
+                                      color: (ch.isConfigured
+                                              ? const Color(0xFF10B981)
+                                              : const Color(0xFFF59E0B))
+                                          .withValues(alpha: 0.16),
                                       borderRadius: BorderRadius.circular(6),
                                     ),
                                     child: Text(
@@ -752,7 +905,9 @@ class _MqConfigPanelState extends ConsumerState<MqConfigPanel> {
                                       style: TextStyle(
                                         fontSize: 10,
                                         fontWeight: FontWeight.w700,
-                                        color: ch.isConfigured ? const Color(0xFF10B981) : const Color(0xFFF59E0B),
+                                        color: ch.isConfigured
+                                            ? const Color(0xFF10B981)
+                                            : const Color(0xFFF59E0B),
                                       ),
                                     ),
                                   ),
@@ -762,7 +917,11 @@ class _MqConfigPanelState extends ConsumerState<MqConfigPanel> {
                               Text(
                                 '${ch.providerName} • Sender: ${ch.senderIdentity ?? "Not Set"}',
                                 maxLines: 2,
-                                style: TextStyle(fontSize: 11, color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B)),
+                                style: TextStyle(
+                                    fontSize: 11,
+                                    color: isDark
+                                        ? const Color(0xFF94A3B8)
+                                        : const Color(0xFF64748B)),
                                 overflow: TextOverflow.ellipsis,
                               ),
                             ],
@@ -771,14 +930,19 @@ class _MqConfigPanelState extends ConsumerState<MqConfigPanel> {
                         Switch(
                           value: ch.isEnabled,
                           activeThumbColor: const Color(0xFF4F46E5),
-                          onChanged: (val) => notifier.toggleChannelEnabled(ch.channel, val),
+                          onChanged: (val) =>
+                              notifier.toggleChannelEnabled(ch.channel, val),
                         ),
                       ],
                     ),
                     const SizedBox(height: 6),
                     Text(
                       'Rate: ${ch.rateLimitCount}/${ch.rateLimitInterval.toLowerCase()} • Daily Quota: ${ch.dailyQuota} • Monthly: ${ch.monthlyQuota}',
-                      style: TextStyle(fontSize: 11, color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B)),
+                      style: TextStyle(
+                          fontSize: 11,
+                          color: isDark
+                              ? const Color(0xFF94A3B8)
+                              : const Color(0xFF64748B)),
                     ),
                     const SizedBox(height: 8),
                     Wrap(
@@ -788,26 +952,32 @@ class _MqConfigPanelState extends ConsumerState<MqConfigPanel> {
                         OutlinedButton(
                           onPressed: () => _testChannel(ch),
                           style: OutlinedButton.styleFrom(
-                            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                            padding: const EdgeInsets.symmetric(
+                                horizontal: 10, vertical: 6),
                             minimumSize: Size.zero,
                           ),
-                          child: const Text('Test Connection', style: TextStyle(fontSize: 11)),
+                          child: const Text('Test Connection',
+                              style: TextStyle(fontSize: 11)),
                         ),
                         OutlinedButton(
                           onPressed: () => _sendTestMessageDialog(ch),
                           style: OutlinedButton.styleFrom(
-                            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                            padding: const EdgeInsets.symmetric(
+                                horizontal: 10, vertical: 6),
                             minimumSize: Size.zero,
                           ),
-                          child: const Text('Test Message', style: TextStyle(fontSize: 11)),
+                          child: const Text('Test Message',
+                              style: TextStyle(fontSize: 11)),
                         ),
                         OutlinedButton(
                           onPressed: () => _editChannelLimitsDialog(ch),
                           style: OutlinedButton.styleFrom(
-                            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                            padding: const EdgeInsets.symmetric(
+                                horizontal: 10, vertical: 6),
                             minimumSize: Size.zero,
                           ),
-                          child: const Text('Edit Limits', style: TextStyle(fontSize: 11)),
+                          child: const Text('Edit Limits',
+                              style: TextStyle(fontSize: 11)),
                         ),
                       ],
                     ),
@@ -821,7 +991,8 @@ class _MqConfigPanelState extends ConsumerState<MqConfigPanel> {
     );
   }
 
-  Widget _innerTabBtn(String label, IconData icon, bool selected, bool isDark, VoidCallback onTap) {
+  Widget _innerTabBtn(String label, IconData icon, bool selected, bool isDark,
+      VoidCallback onTap) {
     return InkWell(
       onTap: onTap,
       borderRadius: BorderRadius.circular(8),
@@ -834,7 +1005,13 @@ class _MqConfigPanelState extends ConsumerState<MqConfigPanel> {
         child: Row(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            Icon(icon, size: 14, color: selected ? Colors.white : (isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B))),
+            Icon(icon,
+                size: 14,
+                color: selected
+                    ? Colors.white
+                    : (isDark
+                        ? const Color(0xFF94A3B8)
+                        : const Color(0xFF64748B))),
             const SizedBox(width: 5),
             Flexible(
               child: Text(
@@ -842,7 +1019,11 @@ class _MqConfigPanelState extends ConsumerState<MqConfigPanel> {
                 style: TextStyle(
                   fontSize: 11.5,
                   fontWeight: FontWeight.w700,
-                  color: selected ? Colors.white : (isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B)),
+                  color: selected
+                      ? Colors.white
+                      : (isDark
+                          ? const Color(0xFF94A3B8)
+                          : const Color(0xFF64748B)),
                 ),
                 overflow: TextOverflow.ellipsis,
               ),
@@ -866,21 +1047,28 @@ class _MqConfigPanelState extends ConsumerState<MqConfigPanel> {
               : (isDark ? const Color(0xFF0F172A) : const Color(0xFFF8FAFC)),
           borderRadius: BorderRadius.circular(8),
           border: Border.all(
-            color: selected ? const Color(0xFF4F46E5) : (isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0)),
+            color: selected
+                ? const Color(0xFF4F46E5)
+                : (isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0)),
           ),
         ),
         child: Row(
           children: [
             Icon(
-              selected ? Icons.radio_button_checked_rounded : Icons.radio_button_off_rounded,
+              selected
+                  ? Icons.radio_button_checked_rounded
+                  : Icons.radio_button_off_rounded,
               size: 16,
-              color: selected ? const Color(0xFF4F46E5) : const Color(0xFF64748B),
+              color:
+                  selected ? const Color(0xFF4F46E5) : const Color(0xFF64748B),
             ),
             const SizedBox(width: 6),
             Flexible(
               child: Text(
                 label,
-                style: TextStyle(fontSize: 11.5, fontWeight: selected ? FontWeight.w700 : FontWeight.w500),
+                style: TextStyle(
+                    fontSize: 11.5,
+                    fontWeight: selected ? FontWeight.w700 : FontWeight.w500),
                 overflow: TextOverflow.ellipsis,
               ),
             ),
@@ -890,7 +1078,8 @@ class _MqConfigPanelState extends ConsumerState<MqConfigPanel> {
     );
   }
 
-  Widget _switchTile(String label, bool val, ValueChanged<bool> onChanged, bool isDark) {
+  Widget _switchTile(
+      String label, bool val, ValueChanged<bool> onChanged, bool isDark) {
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 2),
       child: Row(
@@ -904,7 +1093,12 @@ class _MqConfigPanelState extends ConsumerState<MqConfigPanel> {
           Expanded(
             child: Text(
               label,
-              style: TextStyle(fontSize: 12, fontWeight: FontWeight.w500, color: isDark ? const Color(0xFFCBD5E1) : const Color(0xFF334155)),
+              style: TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w500,
+                  color: isDark
+                      ? const Color(0xFFCBD5E1)
+                      : const Color(0xFF334155)),
             ),
           ),
         ],
@@ -919,7 +1113,8 @@ class _MqConfigPanelState extends ConsumerState<MqConfigPanel> {
       decoration: BoxDecoration(
         color: isDark ? const Color(0xFF0F172A) : const Color(0xFFF8FAFC),
         borderRadius: BorderRadius.circular(8),
-        border: Border.all(color: isDark ? const Color(0xFF334155) : const Color(0xFFCBD5E1)),
+        border: Border.all(
+            color: isDark ? const Color(0xFF334155) : const Color(0xFFCBD5E1)),
       ),
       child: child,
     );

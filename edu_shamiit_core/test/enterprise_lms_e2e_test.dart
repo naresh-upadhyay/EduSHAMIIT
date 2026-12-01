@@ -256,4 +256,95 @@ void main() {
     tester.view.resetPhysicalSize();
     tester.view.resetDevicePixelRatio();
   });
+
+  testWidgets('Class-Section 3-column grid cards with long titles, teacher & due metadata never overflow in Light or Dark theme', (tester) async {
+    final assignedItems = <Map<String, dynamic>>[
+      {
+        ...sampleCourse,
+        'id': 'c-long-1',
+        'title': 'Quadratic Factorization Weekly Practice',
+        'subject_name': 'Mathematics',
+        'difficulty_level': 'medium',
+        'teacher_name': 'Prof. R. Iyer',
+        'due_date': '2026-12-03',
+        'lesson_count': 2,
+        'estimated_duration_minutes': 150,
+        'completion_pct': 0,
+      },
+      {
+        ...sampleCourse,
+        'id': 'c-long-2',
+        'title': 'Complete Human Respiratory System & Practice Quiz',
+        'subject_name': 'Science',
+        'difficulty_level': 'basic',
+        'teacher_name': 'Amit Kumar',
+        'due_date': '2026-12-04',
+        'lesson_count': 6,
+        'estimated_duration_minutes': 80,
+        'completion_pct': 33,
+      },
+      {
+        ...sampleCourse,
+        'id': 'c-long-3',
+        'title': 'Python Control Flow Starter Assignment',
+        'subject_name': 'Computer Science',
+        'difficulty_level': 'basic',
+        'teacher_name': 'Prof. R. Iyer',
+        'due_date': '2026-12-06',
+        'lesson_count': 1,
+        'estimated_duration_minutes': 120,
+        'completion_pct': 0,
+      },
+    ];
+    final denseCatalog = <String, dynamic>{
+      ...sampleCatalog,
+      'items': assignedItems,
+      'total_count': assignedItems.length,
+    };
+
+    for (final b in [Brightness.light, Brightness.dark]) {
+      for (final sz in [const Size(1280, 900), const Size(900, 1000), const Size(390, 844)]) {
+        tester.view.physicalSize = sz;
+        tester.view.devicePixelRatio = 1.0;
+        await tester.pumpWidget(
+          wrap(
+            LmsClassSectionTab(
+              catalog: denseCatalog,
+              contextData: sampleContext,
+              classes: const [
+                {'id': 'cls-8', 'name': 'Class 8'},
+              ],
+              sections: const [
+                {'id': 'sec-8a', 'class_id': 'cls-8', 'name': '8-A'},
+              ],
+              canSwitchClassSection: false,
+              selectedClassId: 'cls-8',
+              selectedSectionId: 'sec-8a',
+              selectedSubjectId: null,
+              activeClassNav: 'assigned',
+              activeContentTab: 'all',
+              activeSort: 'recently_added',
+              isListMode: false,
+              onApplyClassSection: (_, __) {},
+              onClassNavChanged: (_) {},
+              onSubjectChanged: (_) {},
+              onContentTabChanged: (_) {},
+              onSortChanged: (_) {},
+              onViewModeChanged: (_) {},
+              onOpenCourse: (_, {topicId}) {},
+              onBookmarkItem: (_) {},
+              onDownloadItem: (_) {},
+            ),
+            brightness: b,
+            size: sz,
+          ),
+        );
+        await tester.pump();
+        expect(find.text('Complete Human Respiratory System & Practice Quiz'), findsOneWidget);
+        expect(tester.takeException(), isNull);
+      }
+    }
+    tester.view.resetPhysicalSize();
+    tester.view.resetDevicePixelRatio();
+  });
 }

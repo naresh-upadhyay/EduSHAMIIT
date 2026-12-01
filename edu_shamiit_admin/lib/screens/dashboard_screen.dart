@@ -42,6 +42,8 @@ class _AdminDashboardScreenState extends ConsumerState<AdminDashboardScreen> {
   bool _isResultsAssessmentExpanded = false;
   bool _isLeaderboardXpExpanded = false;
   bool _isAnnouncementsExpanded = false;
+  bool _isLiveChatExpanded = false;
+  bool _isContactManagementExpanded = false;
   bool _isSystemConfigExpanded = false;
   bool _isSidebarCollapsed = false;
   String? _lastNavPath;
@@ -280,8 +282,13 @@ class _AdminDashboardScreenState extends ConsumerState<AdminDashboardScreen> {
         route: '/admin/support',
         section: NavSection.financeOperations),
     _NavItem(
+        icon: Icons.forum_outlined,
+        label: 'Live Chat & AI Support',
+        route: '/admin/live-chat',
+        section: NavSection.financeOperations),
+    _NavItem(
         icon: Icons.contact_mail_outlined,
-        label: 'Public Contact Queries',
+        label: 'Contact Management',
         route: '/admin/contact-queries',
         section: NavSection.financeOperations),
 
@@ -327,11 +334,6 @@ class _AdminDashboardScreenState extends ConsumerState<AdminDashboardScreen> {
         icon: Icons.tune_rounded,
         label: 'Lookup Management',
         route: '/admin/lookups',
-        section: NavSection.systemDeveloper),
-    _NavItem(
-        icon: Icons.settings_input_component_outlined,
-        label: 'Automations Engine',
-        route: '/admin/automations',
         section: NavSection.systemDeveloper),
     _NavItem(
         icon: Icons.lightbulb_outline,
@@ -520,6 +522,16 @@ class _AdminDashboardScreenState extends ConsumerState<AdminDashboardScreen> {
               items[i].label == 'Announcements')) {
         return i;
       }
+      if (location.startsWith('/admin/live-chat') &&
+          (route.startsWith('/admin/live-chat') ||
+              items[i].label == 'Live Chat & AI Support')) {
+        return i;
+      }
+      if (location.startsWith('/admin/contact-queries') &&
+          (route.startsWith('/admin/contact-queries') ||
+              items[i].label == 'Contact Management')) {
+        return i;
+      }
       if ((location.startsWith('/admin/student-fees') ||
               location.startsWith('/student-fees')) &&
           (route.startsWith('/admin/student-fees') ||
@@ -647,6 +659,11 @@ class _AdminDashboardScreenState extends ConsumerState<AdminDashboardScreen> {
         currentUrl.contains('/admin/notices') ||
         location.startsWith('/notices') ||
         currentUrl.contains('/notices');
+    final isLiveChatRoute = location.startsWith('/admin/live-chat') ||
+        currentUrl.contains('/admin/live-chat');
+    final isContactManagementRoute =
+        location.startsWith('/admin/contact-queries') ||
+            currentUrl.contains('/admin/contact-queries');
     final isSystemConfigRoute = location.startsWith('/admin/config') ||
         currentUrl.contains('/admin/config');
 
@@ -692,6 +709,10 @@ class _AdminDashboardScreenState extends ConsumerState<AdminDashboardScreen> {
         _expandOnlySection('leaderboard_xp');
       } else if (isAnnouncementsRoute) {
         _expandOnlySection('announcements');
+      } else if (isLiveChatRoute) {
+        _expandOnlySection('live_chat');
+      } else if (isContactManagementRoute) {
+        _expandOnlySection('contact_management');
       } else if (isSystemConfigRoute) {
         _expandOnlySection('config');
       } else {
@@ -771,7 +792,6 @@ class _AdminDashboardScreenState extends ConsumerState<AdminDashboardScreen> {
             item.route == '/admin/config' ||
             item.route == '/admin/modules' ||
             item.route == '/admin/lookups' ||
-            item.route == '/admin/automations' ||
             item.route == '/admin/insights' ||
             item.route == '/admin/apis' ||
             item.route == '/admin/vault' ||
@@ -780,6 +800,7 @@ class _AdminDashboardScreenState extends ConsumerState<AdminDashboardScreen> {
             item.route == '/admin/announcements' ||
             item.route == '/admin/audit-log' ||
             item.route == '/admin/support' ||
+            item.route == '/admin/live-chat' ||
             item.route == '/admin/contact-queries' ||
             item.route == '/admin/my-profile' ||
             item.route == '/admin/vehicle-dashboard' ||
@@ -823,6 +844,8 @@ class _AdminDashboardScreenState extends ConsumerState<AdminDashboardScreen> {
             item.route == '/admin/alerts-notifications' ||
             item.route == '/admin/emergency' ||
             item.route == '/admin/announcements' ||
+            item.route == '/admin/live-chat' ||
+            item.route == '/admin/contact-queries' ||
             item.route == '/admin/support' ||
             item.route == '/admin/my-profile' ||
             item.route == '/admin/vehicle-dashboard' ||
@@ -941,6 +964,20 @@ class _AdminDashboardScreenState extends ConsumerState<AdminDashboardScreen> {
             item.route == '/admin/classes' ||
             item.route == '/admin/attendance' ||
             item.route == '/admin/live-classes' ||
+            item.route == '/admin/alerts-notifications' ||
+            item.route == '/admin/emergency' ||
+            item.route == '/admin/my-profile';
+      } else if (role == 'support' ||
+          role == 'staff' ||
+          role == 'support_agent') {
+        return item.route == '/admin/dashboard' ||
+            item.route == '/admin/calendar' ||
+            item.route == '/admin/messaging' ||
+            item.route == '/admin/ai-chat' ||
+            item.route == '/admin/documents' ||
+            item.route == '/admin/live-chat' ||
+            item.route == '/admin/contact-queries' ||
+            item.route == '/admin/support' ||
             item.route == '/admin/alerts-notifications' ||
             item.route == '/admin/emergency' ||
             item.route == '/admin/my-profile';
@@ -1450,6 +1487,30 @@ class _AdminDashboardScreenState extends ConsumerState<AdminDashboardScreen> {
                   return expandableTile;
                 }
 
+                if (item.label == 'Live Chat & AI Support') {
+                  final expandableTile = _buildExpandableLiveChatTile(
+                      isDark, showLabels, location, isDrawer);
+                  if (header != null) {
+                    return Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [header, expandableTile],
+                    );
+                  }
+                  return expandableTile;
+                }
+
+                if (item.label == 'Contact Management') {
+                  final expandableTile = _buildExpandableContactManagementTile(
+                      isDark, showLabels, location, isDrawer);
+                  if (header != null) {
+                    return Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [header, expandableTile],
+                    );
+                  }
+                  return expandableTile;
+                }
+
                 if (item.label == 'System Config') {
                   final expandableTile = _buildExpandableSystemConfigTile(
                       isDark, showLabels, location, isDrawer);
@@ -1766,6 +1827,8 @@ class _AdminDashboardScreenState extends ConsumerState<AdminDashboardScreen> {
     _isResultsAssessmentExpanded = false;
     _isLeaderboardXpExpanded = false;
     _isAnnouncementsExpanded = false;
+    _isLiveChatExpanded = false;
+    _isContactManagementExpanded = false;
     _isSystemConfigExpanded = false;
   }
 
@@ -1828,6 +1891,12 @@ class _AdminDashboardScreenState extends ConsumerState<AdminDashboardScreen> {
         break;
       case 'announcements':
         _isAnnouncementsExpanded = true;
+        break;
+      case 'live_chat':
+        _isLiveChatExpanded = true;
+        break;
+      case 'contact_management':
+        _isContactManagementExpanded = true;
         break;
       case 'config':
         _isSystemConfigExpanded = true;
@@ -1895,6 +1964,12 @@ class _AdminDashboardScreenState extends ConsumerState<AdminDashboardScreen> {
           break;
         case 'announcements':
           isCurrentlyOpen = _isAnnouncementsExpanded;
+          break;
+        case 'live_chat':
+          isCurrentlyOpen = _isLiveChatExpanded;
+          break;
+        case 'contact_management':
+          isCurrentlyOpen = _isContactManagementExpanded;
           break;
         case 'config':
           isCurrentlyOpen = _isSystemConfigExpanded;
@@ -3679,6 +3754,138 @@ class _AdminDashboardScreenState extends ConsumerState<AdminDashboardScreen> {
               isDrawer,
               'announcements',
               'New'),
+        ],
+      ],
+    );
+  }
+
+  Widget _buildExpandableLiveChatTile(
+      bool isDark, bool showLabels, String location, bool isDrawer) {
+    final currentUrl = kIsWeb ? html.window.location.href : location;
+    final isLiveChatRoute = location.startsWith('/admin/live-chat') ||
+        currentUrl.contains('/admin/live-chat');
+    final activeTab =
+        int.tryParse(Uri.parse(currentUrl).queryParameters['tab'] ?? '0') ?? 0;
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        _buildSidebarTile(
+          item: const _NavItem(
+            icon: Icons.forum_outlined,
+            label: 'Live Chat & AI Support',
+            route: '/admin/live-chat',
+            section: NavSection.financeOperations,
+          ),
+          isSelected: isLiveChatRoute && !_isLiveChatExpanded,
+          isDark: isDark,
+          showLabels: showLabels,
+          onTap: () {
+            if (isLiveChatRoute) {
+              _toggleSection('live_chat');
+            } else {
+              if (isDrawer) Navigator.of(context).pop();
+              _expandOnlySection('live_chat');
+              context.go('/admin/live-chat');
+            }
+          },
+          trailing: showLabels
+              ? _buildChevronTrailing(
+                  isExpanded: _isLiveChatExpanded,
+                  isRouteActive: isLiveChatRoute,
+                  isDark: isDark,
+                  onToggle: () => _toggleSection('live_chat'),
+                )
+              : null,
+        ),
+        if (_isLiveChatExpanded && showLabels) ...[
+          _buildSubTile('Conversations', '/admin/live-chat', 0,
+              isLiveChatRoute && activeTab == 0, isDark, isDrawer, 'live_chat'),
+          _buildSubTile('Visitors', '/admin/live-chat', 1,
+              isLiveChatRoute && activeTab == 1, isDark, isDrawer, 'live_chat'),
+          _buildSubTile('Chatbot (AI) Settings', '/admin/live-chat', 2,
+              isLiveChatRoute && activeTab == 2, isDark, isDrawer, 'live_chat'),
+          _buildSubTile('Agents & Teams', '/admin/live-chat', 3,
+              isLiveChatRoute && activeTab == 3, isDark, isDrawer, 'live_chat'),
+          _buildSubTile('Automation', '/admin/live-chat', 4,
+              isLiveChatRoute && activeTab == 4, isDark, isDrawer, 'live_chat'),
+          _buildSubTile('Reports & Analytics', '/admin/live-chat', 5,
+              isLiveChatRoute && activeTab == 5, isDark, isDrawer, 'live_chat'),
+          _buildSubTile('Widget & Setup', '/admin/live-chat', 6,
+              isLiveChatRoute && activeTab == 6, isDark, isDrawer, 'live_chat'),
+          _buildSubTile('Auto Assignment', '/admin/live-chat', 7,
+              isLiveChatRoute && activeTab == 7, isDark, isDrawer, 'live_chat'),
+          _buildSubTile('Canned Responses', '/admin/live-chat', 8,
+              isLiveChatRoute && activeTab == 8, isDark, isDrawer, 'live_chat'),
+          _buildSubTile('Knowledge Base', '/admin/live-chat', 9,
+              isLiveChatRoute && activeTab == 9, isDark, isDrawer, 'live_chat'),
+          _buildSubTile('Settings', '/admin/live-chat', 10,
+              isLiveChatRoute && activeTab == 10, isDark, isDrawer, 'live_chat'),
+          _buildSubTile('Audit Log', '/admin/live-chat', 11,
+              isLiveChatRoute && activeTab == 11, isDark, isDrawer, 'live_chat'),
+        ],
+      ],
+    );
+  }
+
+  Widget _buildExpandableContactManagementTile(
+      bool isDark, bool showLabels, String location, bool isDrawer) {
+    final currentUrl = kIsWeb ? html.window.location.href : location;
+    final isContactRoute = location.startsWith('/admin/contact-queries') ||
+        currentUrl.contains('/admin/contact-queries');
+    final activeTab =
+        int.tryParse(Uri.parse(currentUrl).queryParameters['tab'] ?? '0') ?? 0;
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        _buildSidebarTile(
+          item: const _NavItem(
+            icon: Icons.contact_mail_outlined,
+            label: 'Contact Management',
+            route: '/admin/contact-queries',
+            section: NavSection.financeOperations,
+          ),
+          isSelected: isContactRoute && !_isContactManagementExpanded,
+          isDark: isDark,
+          showLabels: showLabels,
+          onTap: () {
+            if (isContactRoute) {
+              _toggleSection('contact_management');
+            } else {
+              if (isDrawer) Navigator.of(context).pop();
+              _expandOnlySection('contact_management');
+              context.go('/admin/contact-queries');
+            }
+          },
+          trailing: showLabels
+              ? _buildChevronTrailing(
+                  isExpanded: _isContactManagementExpanded,
+                  isRouteActive: isContactRoute,
+                  isDark: isDark,
+                  onToggle: () => _toggleSection('contact_management'),
+                )
+              : null,
+        ),
+        if (_isContactManagementExpanded && showLabels) ...[
+          _buildSubTile('Contact Inbox', '/admin/contact-queries', 0,
+              isContactRoute && activeTab == 0, isDark, isDrawer, 'contact_management'),
+          _buildSubTile('Departments & Subjects', '/admin/contact-queries', 1,
+              isContactRoute && activeTab == 1, isDark, isDrawer, 'contact_management'),
+          _buildSubTile('Contact Channels', '/admin/contact-queries', 2,
+              isContactRoute && activeTab == 2, isDark, isDrawer, 'contact_management'),
+          _buildSubTile('Office Locations', '/admin/contact-queries', 3,
+              isContactRoute && activeTab == 3, isDark, isDrawer, 'contact_management'),
+          _buildSubTile('Auto Replies', '/admin/contact-queries', 4,
+              isContactRoute && activeTab == 4, isDark, isDrawer, 'contact_management'),
+          _buildSubTile('Help Center & Preview', '/admin/contact-queries', 5,
+              isContactRoute && activeTab == 5, isDark, isDrawer, 'contact_management'),
+          _buildSubTile('Settings', '/admin/contact-queries', 6,
+              isContactRoute && activeTab == 6, isDark, isDrawer, 'contact_management'),
+          _buildSubTile('Reports & Analytics', '/admin/contact-queries', 7,
+              isContactRoute && activeTab == 7, isDark, isDrawer, 'contact_management'),
+          _buildSubTile('Audit Log', '/admin/contact-queries', 8,
+              isContactRoute && activeTab == 8, isDark, isDrawer, 'contact_management'),
         ],
       ],
     );

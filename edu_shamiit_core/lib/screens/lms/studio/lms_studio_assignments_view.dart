@@ -742,19 +742,26 @@ class _StudioAssignmentsViewState extends State<StudioAssignmentsView> {
         LayoutBuilder(
           builder: (ctx, c) {
             final wide = c.maxWidth >= 960;
-            final sidebar = Container(
-              padding: const EdgeInsets.all(14),
-              decoration: BoxDecoration(color: p.surface, borderRadius: BorderRadius.circular(16), border: Border.all(color: p.border)),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      Text('Filters', style: TextStyle(color: p.text, fontWeight: FontWeight.w800, fontSize: 14.5)),
-                      TextButton(onPressed: _resetFilters, child: const Text('Reset All')),
-                    ],
-                  ),
+            final sidebar = Material(
+              color: p.surface,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(16),
+                side: BorderSide(color: p.border),
+              ),
+              child: Padding(
+                padding: const EdgeInsets.all(14),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        Expanded(
+                          child: Text('Filters', overflow: TextOverflow.ellipsis, style: TextStyle(color: p.text, fontWeight: FontWeight.w800, fontSize: 14.5)),
+                        ),
+                        TextButton(onPressed: _resetFilters, child: const Text('Reset All')),
+                      ],
+                    ),
                   const SizedBox(height: 6),
                   LmsSearchableFilterDropdown(
                     label: 'Academic Session',
@@ -813,7 +820,8 @@ class _StudioAssignmentsViewState extends State<StudioAssignmentsView> {
                       onChanged: (_) { setState(() { _priorityFilter = _priorityFilter == pr.$1 ? null : pr.$1; _page = 1; }); _load(); },
                       title: Text(pr.$2, style: TextStyle(color: p.text, fontSize: 12)),
                     ),
-                ],
+                  ],
+                ),
               ),
             );
 
@@ -866,6 +874,66 @@ class _StudioAssignmentsViewState extends State<StudioAssignmentsView> {
                   ],
                 ),
                 const SizedBox(height: 12),
+                if (_selectedIds.isNotEmpty) ...[
+                  Container(
+                    width: double.infinity,
+                    margin: const EdgeInsets.only(bottom: 10),
+                    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                    decoration: BoxDecoration(
+                      color: p.primary.withValues(alpha: 0.1),
+                      borderRadius: BorderRadius.circular(10),
+                      border: Border.all(color: p.primary.withValues(alpha: 0.35)),
+                    ),
+                    child: Wrap(
+                      spacing: 8,
+                      runSpacing: 6,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      children: [
+                        Text('${_selectedIds.length} selected', style: TextStyle(color: p.primary, fontWeight: FontWeight.w800)),
+                        ElevatedButton(
+                          onPressed: () async {
+                            final messenger = ScaffoldMessenger.of(context);
+                            try {
+                              await _api.runWorkAssignmentOp('bulk_action', payload: {'assignment_ids': _selectedIds.toList(), 'bulk_op': 'publish'});
+                              if (mounted) setState(() => _selectedIds.clear());
+                              _load();
+                            } catch (e) {
+                              if (mounted) messenger.showSnackBar(SnackBar(content: Text(e.toString().replaceFirst('Exception: ', ''))));
+                            }
+                          },
+                          child: const Text('Publish Selected'),
+                        ),
+                        OutlinedButton(
+                          onPressed: () async {
+                            final messenger = ScaffoldMessenger.of(context);
+                            try {
+                              await _api.runWorkAssignmentOp('bulk_action', payload: {'assignment_ids': _selectedIds.toList(), 'bulk_op': 'archive'});
+                              if (mounted) setState(() => _selectedIds.clear());
+                              _load();
+                            } catch (e) {
+                              if (mounted) messenger.showSnackBar(SnackBar(content: Text(e.toString().replaceFirst('Exception: ', ''))));
+                            }
+                          },
+                          child: const Text('Archive'),
+                        ),
+                        OutlinedButton(
+                          onPressed: () async {
+                            final messenger = ScaffoldMessenger.of(context);
+                            try {
+                              await _api.runWorkAssignmentOp('bulk_action', payload: {'assignment_ids': _selectedIds.toList(), 'bulk_op': 'delete'});
+                              if (mounted) setState(() => _selectedIds.clear());
+                              _load();
+                            } catch (e) {
+                              if (mounted) messenger.showSnackBar(SnackBar(content: Text(e.toString().replaceFirst('Exception: ', ''))));
+                            }
+                          },
+                          child: const Text('Delete Unused'),
+                        ),
+                        TextButton(onPressed: () => setState(() => _selectedIds.clear()), child: const Text('Clear')),
+                      ],
+                    ),
+                  ),
+                ],
                 if (_loading)
                   const Padding(padding: EdgeInsets.all(40), child: Center(child: CircularProgressIndicator()))
                 else if (_items.isEmpty)
@@ -880,6 +948,70 @@ class _StudioAssignmentsViewState extends State<StudioAssignmentsView> {
                         Text('No assignments matched your filters.', style: TextStyle(color: p.text, fontWeight: FontWeight.w700)),
                       ],
                     ),
+                  )
+                else if (_isGrid)
+                  LayoutBuilder(
+                    builder: (ctx, c) {
+                      final cols = c.maxWidth >= 900 ? 2 : 1;
+                      final cardW = (c.maxWidth - (12 * (cols - 1))) / cols;
+                      return Wrap(
+                        spacing: 12,
+                        runSpacing: 12,
+                        children: _items.map((a) {
+                          final st = (a['computed_status'] ?? 'in_progress').toString();
+                          final pct = (a['progress_pct'] as num?)?.toInt() ?? 0;
+                          Color sc = p.primary;
+                          if (st == 'completed') sc = p.success;
+                          if (st == 'overdue') sc = p.danger;
+                          if (st == 'not_started' || st == 'draft') sc = p.warning;
+                          return SizedBox(
+                            width: cardW,
+                            child: Card(
+                              color: p.surface,
+                              elevation: 0,
+                              margin: EdgeInsets.zero,
+                              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14), side: BorderSide(color: p.border)),
+                              child: Padding(
+                                padding: const EdgeInsets.all(14),
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Row(
+                                      children: [
+                                        Checkbox(
+                                          value: _selectedIds.contains(a['id'].toString()),
+                                          onChanged: (v) => setState(() => v == true ? _selectedIds.add(a['id'].toString()) : _selectedIds.remove(a['id'].toString())),
+                                        ),
+                                        Expanded(child: Text(a['title']?.toString() ?? '', maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: p.text, fontWeight: FontWeight.w800, fontSize: 14))),
+                                        LmsStatusBadge(st.replaceAll('_', ' ').toUpperCase(), sc),
+                                      ],
+                                    ),
+                                    const SizedBox(height: 4),
+                                    Text('${a['course_title']} • ${a['subject_name']}', maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: p.textMuted, fontSize: 12)),
+                                    const SizedBox(height: 8),
+                                    LinearProgressIndicator(value: pct / 100.0, minHeight: 6, backgroundColor: p.border, valueColor: AlwaysStoppedAnimation(sc)),
+                                    const SizedBox(height: 8),
+                                    Row(
+                                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                      children: [
+                                        Text('${a['submitted_count']}/${a['assigned_count']} ($pct%) • ${a['xp_reward'] ?? 60} XP', style: TextStyle(color: p.text, fontWeight: FontWeight.w700, fontSize: 11.5)),
+                                        Row(
+                                          mainAxisSize: MainAxisSize.min,
+                                          children: [
+                                            IconButton(tooltip: 'Evaluate Submissions', visualDensity: VisualDensity.compact, icon: Icon(Icons.fact_check_outlined, size: 18, color: p.primary), onPressed: () => _openSubmissionsAndEvaluate(a)),
+                                            IconButton(tooltip: 'Edit Assignment', visualDensity: VisualDensity.compact, icon: Icon(Icons.edit_outlined, size: 18, color: p.text), onPressed: () => _openCreateOrEditDialog(existing: a)),
+                                          ],
+                                        ),
+                                      ],
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ),
+                          );
+                        }).toList(),
+                      );
+                    },
                   )
                 else
                   Column(
@@ -1014,7 +1146,7 @@ class _StudioAssignmentsViewState extends State<StudioAssignmentsView> {
               return Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  SizedBox(width: 252, child: sidebar),
+                  SizedBox(width: 262, child: sidebar),
                   const SizedBox(width: 16),
                   Expanded(child: mainList),
                 ],

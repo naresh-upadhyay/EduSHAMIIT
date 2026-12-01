@@ -6,6 +6,8 @@ void jsAlert(String message) {
   debugPrint('[JS Alert Stub]: $message');
 }
 
+void unlockWebAudio() {}
+
 void startWebRingtone() {}
 
 void stopWebRingtone() {}

@@ -1,11 +1,11 @@
 import 'package:edu_shamiit_core/widgets/dropdowns/dropdowns.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:edu_shamiit_core/providers/auth_provider.dart';
 import 'package:edu_shamiit_core/services/api_service.dart';
+import 'package:edu_shamiit_admin/core/file_download_helper.dart';
 import 'package:intl/intl.dart';
-import 'dart:convert';
-import 'package:url_launcher/url_launcher.dart';
 
 class DriverTimetableScreen extends ConsumerStatefulWidget {
   const DriverTimetableScreen({super.key});
@@ -16,14 +16,16 @@ class DriverTimetableScreen extends ConsumerStatefulWidget {
 }
 
 class _DriverTimetableScreenState extends ConsumerState<DriverTimetableScreen> {
-  DateTime _selectedDate = DateTime(2025, 5, 28);
+  DateTime _selectedDate = DateTime.now();
   String _activeViewMode = "Day"; // "Day", "Week", "Month"
   String _selectedRouteFilter = "All Routes";
   bool _isLoading = true;
+  String? _errorMessage;
 
   Map<String, dynamic> _scheduleData = {};
   List<dynamic> _trips = [];
   List<dynamic> _reminders = [];
+  List<String> _availableRoutes = ["All Routes"];
 
   @override
   void initState() {
@@ -32,281 +34,78 @@ class _DriverTimetableScreenState extends ConsumerState<DriverTimetableScreen> {
   }
 
   Future<void> _fetchTimetableData() async {
-    setState(() => _isLoading = true);
+    setState(() {
+      _isLoading = true;
+      _errorMessage = null;
+    });
     try {
       final formattedDate = DateFormat('yyyy-MM-dd').format(_selectedDate);
       final routeParam = _selectedRouteFilter == "All Routes"
           ? ""
           : "&route_filter=${Uri.encodeComponent(_selectedRouteFilter)}";
       final res = await ApiService().get(
-          '/transport/driver/timetable?schedule_date=$formattedDate$routeParam&view_mode=$_activeViewMode');
-
+          '/transport/driver/timetable?schedule_date=$formattedDate$routeParam&view_mode=$_activeViewMode',
+          useCache: false);
+      if (!mounted) return;
       if (res['success'] == true && res['data'] != null) {
         final data = res['data'];
+        final routesFromApi = List<String>.from(data['available_routes'] ?? []);
+        final mergedRoutes = <String>{"All Routes", ...routesFromApi};
         setState(() {
-          _scheduleData = data['schedule'] ?? {};
-          _trips = data['trips'] ?? [];
-          _reminders = data['reminders'] ?? [];
+          _scheduleData = Map<String, dynamic>.from(data['schedule'] ?? {});
+          _trips = List<dynamic>.from(data['trips'] ?? []);
+          _reminders = List<dynamic>.from(data['reminders'] ?? []);
+          _availableRoutes = mergedRoutes.toList();
+          if (!_availableRoutes.contains(_selectedRouteFilter)) {
+            _selectedRouteFilter = "All Routes";
+          }
           _isLoading = false;
         });
       } else {
-        _loadFallbackData();
+        setState(() {
+          _scheduleData = {};
+          _trips = [];
+          _reminders = [];
+          _isLoading = false;
+          _errorMessage = res['detail']?.toString() ?? 'Could not load driver timetable.';
+        });
       }
     } catch (e) {
-      debugPrint("[TIMETABLE_SCREEN] API Error: $e");
-      _loadFallbackData();
+      if (!mounted) return;
+      setState(() {
+        _scheduleData = {};
+        _trips = [];
+        _reminders = [];
+        _isLoading = false;
+        _errorMessage = 'Failed to fetch timetable: $e';
+      });
     }
   }
 
-  void _loadFallbackData() {
-    setState(() {
-      _scheduleData = {
-        "routes_assigned": 2,
-        "total_trips": 4,
-        "total_stops": 24,
-        "total_students": 78,
-        "total_duty_time": "4h 30m",
-        "completed_trips": 1,
-        "upcoming_trips": 3,
-        "pending_trips": 0,
-        "skipped_trips": 0,
-      };
-      _trips = [
-        {
-          "route_code": "Route 101",
-          "route_name": "Morning Route",
-          "duty_type": "Pickup Duty",
-          "trip_title": "Trip 1 (Pickup)",
-          "time_window": "06:20 AM - 08:00 AM",
-          "status": "Ongoing",
-          "badge_color": "purple",
-          "total_stops": 7,
-          "total_students": 32,
-          "stops": [
-            {
-              "stop_name": "Start Point\nSector 62 Comm. Center",
-              "stop_time": "06:20 AM",
-              "student_count": 4,
-              "is_start": true,
-              "status": "completed"
-            },
-            {
-              "stop_name": "Fortune\nResidency",
-              "stop_time": "06:35 AM",
-              "student_count": 5,
-              "status": "completed"
-            },
-            {
-              "stop_name": "Sector 63\nBus Stop",
-              "stop_time": "06:50 AM",
-              "student_count": 6,
-              "status": "completed"
-            },
-            {
-              "stop_name": "Sunrise\nApartments",
-              "stop_time": "07:05 AM",
-              "student_count": 7,
-              "status": "ongoing"
-            },
-            {
-              "stop_name": "Sector 71\nCrossing",
-              "stop_time": "07:20 AM",
-              "student_count": 6,
-              "status": "pending"
-            },
-            {
-              "stop_name": "Sector 72\nMetro Station",
-              "stop_time": "07:35 AM",
-              "student_count": 4,
-              "status": "pending"
-            },
-            {
-              "stop_name": "Greenfield\nInternational School",
-              "stop_time": "07:50 AM",
-              "student_count": 0,
-              "is_end": true,
-              "status": "pending"
-            },
-          ]
-        },
-        {
-          "route_code": "Route 102",
-          "route_name": "Evening Route",
-          "duty_type": "Drop Duty",
-          "trip_title": "Trip 1 (Drop)",
-          "time_window": "02:15 PM - 04:45 PM",
-          "status": "Upcoming",
-          "badge_color": "blue",
-          "total_stops": 7,
-          "total_students": 0,
-          "stops": [
-            {
-              "stop_name": "Greenfield\nInternational School",
-              "stop_time": "02:15 PM",
-              "student_count": 0,
-              "is_start": true,
-              "status": "pending"
-            },
-            {
-              "stop_name": "Sector 72\nMetro Station",
-              "stop_time": "02:30 PM",
-              "student_count": 0,
-              "status": "pending"
-            },
-            {
-              "stop_name": "Sunrise\nApartments",
-              "stop_time": "02:45 PM",
-              "student_count": 0,
-              "status": "pending"
-            },
-            {
-              "stop_name": "Sector 63\nBus Stop",
-              "stop_time": "03:05 PM",
-              "student_count": 0,
-              "status": "pending"
-            },
-            {
-              "stop_name": "Fortune\nResidency",
-              "stop_time": "03:20 PM",
-              "student_count": 0,
-              "status": "pending"
-            },
-            {
-              "stop_name": "Sector 62\nComm. Center",
-              "stop_time": "03:40 PM",
-              "student_count": 0,
-              "status": "pending"
-            },
-            {
-              "stop_name": "End Point",
-              "stop_time": "04:00 PM",
-              "student_count": 0,
-              "is_end": true,
-              "status": "pending"
-            },
-          ]
-        },
-        {
-          "route_code": "Route 103",
-          "route_name": "School Special Duty",
-          "duty_type": "Pickup Duty",
-          "trip_title": "Trip 1 (Pickup)",
-          "time_window": "11:30 AM - 12:30 PM",
-          "status": "Upcoming",
-          "badge_color": "green",
-          "total_stops": 5,
-          "total_students": 0,
-          "stops": [
-            {
-              "stop_name": "Coaching Center\nSector 18",
-              "stop_time": "11:30 AM",
-              "student_count": 0,
-              "is_start": true,
-              "status": "pending"
-            },
-            {
-              "stop_name": "City Center\nMarket",
-              "stop_time": "11:45 AM",
-              "student_count": 0,
-              "status": "pending"
-            },
-            {
-              "stop_name": "Mayur Vihar\nPhase 1",
-              "stop_time": "12:00 PM",
-              "student_count": 0,
-              "status": "pending"
-            },
-            {
-              "stop_name": "Sector 50\nCommunity Hall",
-              "stop_time": "12:15 PM",
-              "student_count": 0,
-              "status": "pending"
-            },
-            {
-              "stop_name": "Greenfield\nInternational School",
-              "stop_time": "12:30 PM",
-              "student_count": 0,
-              "is_end": true,
-              "status": "pending"
-            },
-          ]
-        },
-        {
-          "route_code": "Route 104",
-          "route_name": "Activity Duty",
-          "duty_type": "Drop Duty",
-          "trip_title": "Trip 1 (Drop)",
-          "time_window": "05:30 PM - 06:30 PM",
-          "status": "Upcoming",
-          "badge_color": "orange",
-          "total_stops": 5,
-          "total_students": 0,
-          "stops": [
-            {
-              "stop_name": "Greenfield\nInternational School",
-              "stop_time": "05:30 PM",
-              "student_count": 0,
-              "is_start": true,
-              "status": "pending"
-            },
-            {
-              "stop_name": "Mayur Vihar\nPhase 1",
-              "stop_time": "05:45 PM",
-              "student_count": 0,
-              "status": "pending"
-            },
-            {
-              "stop_name": "City Center\nMarket",
-              "stop_time": "06:00 PM",
-              "student_count": 0,
-              "status": "pending"
-            },
-            {
-              "stop_name": "Sector 18\nCoaching Center",
-              "stop_time": "06:15 PM",
-              "student_count": 0,
-              "status": "pending"
-            },
-            {
-              "stop_name": "End Point\nHome",
-              "stop_time": "06:30 PM",
-              "student_count": 0,
-              "is_end": true,
-              "status": "pending"
-            },
-          ]
-        }
-      ];
-      _reminders = [
-        {
-          "route_code": "Route 102",
-          "trip_title": "Trip 1 (Drop)",
-          "starts_in": "Starts in 2h 15m"
-        },
-        {
-          "route_code": "Route 103",
-          "trip_title": "Trip 1 (Pickup)",
-          "starts_in": "Starts in 4h 15m"
-        },
-      ];
-      _isLoading = false;
-    });
+  String _csvEsc(dynamic val) {
+    final s = '${val ?? ''}'.replaceAll('"', '""');
+    return '"$s"';
   }
 
   void _exportScheduleCSV() {
     try {
       final buffer = StringBuffer();
-      buffer.writeln("Date: ${DateFormat('yyyy-MM-dd').format(_selectedDate)}");
-      buffer.writeln(
-          "Route Code,Route Name,Duty Type,Trip Title,Time Window,Status,Stops,Students");
+      buffer.writeln('Date,${DateFormat('yyyy-MM-dd').format(_selectedDate)}');
+      buffer.writeln('Route Code,Route Name,Duty Type,Trip Title,Time Window,Status,Stops,Students');
       for (final t in _trips) {
-        buffer.writeln(
-            "${t['route_code']},${t['route_name']},${t['duty_type']},${t['trip_title']},${t['time_window']},${t['status']},${t['total_stops']},${t['total_students']}");
+        buffer.writeln([
+          _csvEsc(t['route_code']),
+          _csvEsc(t['route_name']),
+          _csvEsc(t['duty_type']),
+          _csvEsc(t['trip_title']),
+          _csvEsc(t['time_window']),
+          _csvEsc(t['status']),
+          t['total_stops'] ?? 0,
+          t['total_students'] ?? 0,
+        ].join(','));
       }
-      final bytes = utf8.encode(buffer.toString());
-      final base64Str = base64Encode(bytes);
-      final uri = 'data:text/csv;charset=utf-8;base64,$base64Str';
-      launchUrl(Uri.parse(uri));
+      final dateTag = DateFormat('yyyyMMdd').format(_selectedDate);
+      downloadFile(buffer.toString(), 'driver_schedule_$dateTag.csv');
 
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
@@ -316,7 +115,9 @@ class _DriverTimetableScreenState extends ConsumerState<DriverTimetableScreen> {
         ),
       );
     } catch (e) {
-      debugPrint("CSV export error: $e");
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text("CSV export failed: $e"), backgroundColor: Colors.red),
+      );
     }
   }
 
@@ -431,6 +232,9 @@ class _DriverTimetableScreenState extends ConsumerState<DriverTimetableScreen> {
   }
 
   void _showHistoryDialog() {
+    final completedTrips = _trips
+        .where((t) => (t['status'] ?? '').toString().toLowerCase() == 'completed')
+        .toList();
     showDialog(
       context: context,
       builder: (ctx) => AlertDialog(
@@ -442,24 +246,23 @@ class _DriverTimetableScreenState extends ConsumerState<DriverTimetableScreen> {
             Text("Completed Trip History"),
           ],
         ),
-        content: const SizedBox(
+        content: SizedBox(
           width: 450,
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              ListTile(
-                leading: Icon(Icons.check_circle, color: Color(0xFF10B981)),
-                title: Text("Route 101 - Morning Pickup"),
-                subtitle: Text("Completed at 07:55 AM • 32 Students Dropped"),
-              ),
-              ListTile(
-                leading: Icon(Icons.check_circle, color: Color(0xFF10B981)),
-                title: Text("Route 102 - Morning Drop"),
-                subtitle: Text(
-                    "Completed yesterday at 04:30 PM • 28 Students Dropped"),
-              ),
-            ],
-          ),
+          child: completedTrips.isEmpty
+              ? const Padding(
+                  padding: EdgeInsets.symmetric(vertical: 16),
+                  child: Text("No completed trips for the selected date."),
+                )
+              : Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: completedTrips.map((t) {
+                    return ListTile(
+                      leading: const Icon(Icons.check_circle, color: Color(0xFF10B981)),
+                      title: Text("${t['route_code'] ?? ''} - ${t['route_name'] ?? 'Route'}"),
+                      subtitle: Text("${t['duty_type'] ?? ''} • ${t['time_window'] ?? ''}"),
+                    );
+                  }).toList(),
+                ),
         ),
         actions: [
           TextButton(
@@ -721,13 +524,7 @@ class _DriverTimetableScreenState extends ConsumerState<DriverTimetableScreen> {
                       value: _selectedRouteFilter,
                       icon: const Icon(Icons.keyboard_arrow_down,
                           size: 18, color: Color(0xFF64748B)),
-                      items: [
-                        "All Routes",
-                        "Route 101",
-                        "Route 102",
-                        "Route 103",
-                        "Route 104"
-                      ].map((r) {
+                      items: _availableRoutes.map((r) {
                         return DropdownMenuItem(
                             value: r,
                             child: Text(r,
@@ -884,6 +681,24 @@ class _DriverTimetableScreenState extends ConsumerState<DriverTimetableScreen> {
               child: Padding(
                   padding: EdgeInsets.all(40),
                   child: CircularProgressIndicator()))
+        else if (_errorMessage != null)
+          Container(
+            padding: const EdgeInsets.all(24),
+            decoration: BoxDecoration(
+              color: Colors.white,
+              borderRadius: BorderRadius.circular(14),
+              border: Border.all(color: const Color(0xFFFCA5A5)),
+            ),
+            child: Column(
+              children: [
+                const Icon(Icons.error_outline, size: 36, color: Color(0xFFEF4444)),
+                const SizedBox(height: 8),
+                Text(_errorMessage!, style: const TextStyle(color: Color(0xFF64748B))),
+                const SizedBox(height: 12),
+                ElevatedButton(onPressed: _fetchTimetableData, child: const Text('Retry')),
+              ],
+            ),
+          )
         else if (_trips.isEmpty)
           Container(
             padding: const EdgeInsets.all(30),
@@ -974,23 +789,27 @@ class _DriverTimetableScreenState extends ConsumerState<DriverTimetableScreen> {
                                 fontSize: 11,
                                 color: Color(0xFF94A3B8),
                                 fontStyle: FontStyle.italic))
-                        : Wrap(
-                            spacing: 8,
-                            children: _trips.map((t) {
-                              return Chip(
-                                label: Text(
-                                    "${t['route_code']} (${t['time_window']})",
-                                    style: const TextStyle(fontSize: 10)),
-                                backgroundColor: isSelectedDay
-                                    ? const Color(0xFF4F46E5)
-                                    : const Color(0xFFF1F5F9),
-                                labelStyle: TextStyle(
-                                    color: isSelectedDay
-                                        ? Colors.white
-                                        : const Color(0xFF1E293B)),
-                              );
-                            }).toList(),
-                          ),
+                        : isSelectedDay
+                            ? (_trips.isEmpty
+                                ? const Text("No trips scheduled on this day",
+                                    style: TextStyle(fontSize: 11, color: Color(0xFF94A3B8)))
+                                : Wrap(
+                                    spacing: 8,
+                                    children: _trips.map((t) {
+                                      return Chip(
+                                        label: Text(
+                                            "${t['route_code']} (${t['time_window']})",
+                                            style: const TextStyle(fontSize: 10)),
+                                        backgroundColor: const Color(0xFF4F46E5),
+                                        labelStyle: const TextStyle(color: Colors.white),
+                                      );
+                                    }).toList(),
+                                  ))
+                            : const Text("Tap day to load schedule",
+                                style: TextStyle(
+                                    fontSize: 11,
+                                    color: Color(0xFF94A3B8),
+                                    fontStyle: FontStyle.italic)),
                   )
                 ],
               ),
@@ -1201,12 +1020,22 @@ class _DriverTimetableScreenState extends ConsumerState<DriverTimetableScreen> {
                             fontWeight: FontWeight.w900,
                             color: Color(0xFF0F172A)),
                       ),
-                      Text(
-                        "${trip['total_stops'] ?? stops.length} Stops      ${trip['total_students'] ?? 0} Students",
-                        style: const TextStyle(
-                            fontSize: 11,
-                            fontWeight: FontWeight.bold,
-                            color: Color(0xFF64748B)),
+                      Row(
+                        children: [
+                          Text(
+                            "${trip['total_stops'] ?? stops.length} Stops      ${trip['total_students'] ?? 0} Students",
+                            style: const TextStyle(
+                                fontSize: 11,
+                                fontWeight: FontWeight.bold,
+                                color: Color(0xFF64748B)),
+                          ),
+                          const SizedBox(width: 10),
+                          TextButton.icon(
+                            onPressed: () => context.go('/driver/dashboard'),
+                            icon: const Icon(Icons.play_circle_outline, size: 15),
+                            label: const Text('Open Console', style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold)),
+                          ),
+                        ],
                       ),
                     ],
                   ),

@@ -1198,6 +1198,10 @@ class TransportRoute {
   final Map<String, dynamic>? myStopRaw;
   final double? liveLatitude;
   final double? liveLongitude;
+  final String status;
+  final String attendantName;
+  final String attendantPhone;
+  final DateTime? lastUpdated;
 
   TransportRoute({
     required this.id,
@@ -1220,6 +1224,10 @@ class TransportRoute {
     this.myStopRaw,
     this.liveLatitude,
     this.liveLongitude,
+    this.status = 'OFFLINE',
+    this.attendantName = '',
+    this.attendantPhone = '',
+    this.lastUpdated,
   });
 
   factory TransportRoute.fromJson(Map<String, dynamic> json) {
@@ -1265,6 +1273,12 @@ class TransportRoute {
       myStopRaw: json['my_stop'] as Map<String, dynamic>?,
       liveLatitude: liveLat,
       liveLongitude: liveLng,
+      status: (json['status'] ?? 'OFFLINE').toString(),
+      attendantName: (json['attendant_name'] ?? '').toString(),
+      attendantPhone: (json['attendant_phone'] ?? '').toString(),
+      lastUpdated: json['last_updated'] != null
+          ? DateTime.tryParse(json['last_updated'].toString())
+          : null,
     );
   }
 

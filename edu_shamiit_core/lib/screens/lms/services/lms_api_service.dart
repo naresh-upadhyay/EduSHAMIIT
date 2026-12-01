@@ -6,6 +6,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../../../config/app_config.dart';
 import '../../../services/api_service.dart';
 import '../../../utils/download_helper.dart';
+import '../widgets/lms_palette.dart';
 
 /// Enterprise LMS API Service backed strictly by EduSHAMIIT PostgreSQL stored
 /// procedures (`/api/lms/*`) and native upload/download/notification infrastructure.
@@ -20,10 +21,14 @@ class LmsApiService {
   Future<Map<String, String>> _headers() async {
     final prefs = await SharedPreferences.getInstance();
     final token = prefs.getString('auth_token');
+    final schoolId = prefs.getString('school_id') ?? prefs.getString('selected_school_id');
+    if (token != null && token.isNotEmpty) LmsPalette.cachedAuthToken = token;
+    if (schoolId != null && schoolId.isNotEmpty) LmsPalette.cachedSchoolId = schoolId;
     return {
       'Content-Type': 'application/json',
       'Accept': 'application/json',
       if (token != null && token.isNotEmpty) 'Authorization': 'Bearer $token',
+      if (schoolId != null && schoolId.isNotEmpty) 'X-School-Id': schoolId,
     };
   }
 
@@ -434,6 +439,25 @@ class LmsApiService {
   Future<Map<String, dynamic>> runWorkAssignmentOp(String action, {Map<String, dynamic>? payload}) =>
       _send('POST', '/studio/work-assignments/$action', body: payload ?? {});
 
+  Future<Map<String, dynamic>> submitAssignment(
+    String assignmentId, {
+    String? submissionText,
+    String? submissionLink,
+    List<dynamic>? attachments,
+  }) =>
+      runWorkAssignmentOp('submit_assignment', payload: {
+        'work_item_id': assignmentId,
+        if (submissionText != null && submissionText.trim().isNotEmpty) 'submission_text': submissionText.trim(),
+        if (submissionLink != null && submissionLink.trim().isNotEmpty) 'submission_link': submissionLink.trim(),
+        if (attachments != null) 'attachments': attachments,
+      });
+
+  Future<List<Map<String, dynamic>>> myCertificates() async {
+    final res = await _send('POST', '/studio/certificates/my_certificates', body: {});
+    final list = (res['data'] is Map ? res['data']['certificates'] : res['certificates']) as List? ?? [];
+    return list.map((e) => Map<String, dynamic>.from(e as Map)).toList();
+  }
+
   Future<Map<String, dynamic>> importEnrolmentsSpreadsheet(String courseId, Uint8List bytes, String filename) async {
     final res = await ApiService().multipartPostBytes(
       '/lms/studio/enrolments/import',
@@ -599,12 +623,27 @@ class LmsApiService {
     }
   }
 
-  static String courseWebSocketUrl(String courseId) {
+  static String courseWebSocketUrl(String courseId, {String? token, String? schoolId}) {
     final httpBase = AppConfig.baseUrl;
     final wsBase = httpBase.startsWith('https://')
         ? httpBase.replaceFirst('https://', 'wss://')
         : httpBase.replaceFirst('http://', 'ws://');
-    return '$wsBase/api/ws/lms/$courseId';
+    final tok = token ?? LmsPalette.cachedAuthToken;
+    final sch = schoolId ?? LmsPalette.cachedSchoolId;
+    final q = <String>[
+      if (tok != null && tok.isNotEmpty) 'token=${Uri.encodeQueryComponent(tok)}',
+      if (sch != null && sch.isNotEmpty) 'school_id=${Uri.encodeQueryComponent(sch)}',
+    ];
+    return '$wsBase/api/ws/lms/$courseId${q.isNotEmpty ? '?${q.join('&')}' : ''}';
+  }
+
+  static Future<String> courseWebSocketUrlAsync(String courseId) async {
+    final prefs = await SharedPreferences.getInstance();
+    final tok = prefs.getString('auth_token') ?? LmsPalette.cachedAuthToken;
+    final sch = prefs.getString('school_id') ?? prefs.getString('selected_school_id') ?? LmsPalette.cachedSchoolId;
+    if (tok != null && tok.isNotEmpty) LmsPalette.cachedAuthToken = tok;
+    if (sch != null && sch.isNotEmpty) LmsPalette.cachedSchoolId = sch;
+    return courseWebSocketUrl(courseId, token: tok, schoolId: sch);
   }
 
   static bool get supportsEmbeddedWebMedia => kIsWeb;

@@ -882,8 +882,9 @@ class StudioNotifier extends StateNotifier<StudioState> {
   }
 
   void deleteSelectedComponents({bool forceUnlock = false}) {
-    if (state.activeSchema == null || state.selectedComponentIds.isEmpty)
+    if (state.activeSchema == null || state.selectedComponentIds.isEmpty) {
       return;
+    }
     final sch = deepCloneMap(state.activeSchema!);
     final pgs = (sch['pages'] as List).cast<Map<String, dynamic>>();
     final idx = state.activePageIndex.clamp(0, pgs.length - 1);
@@ -916,8 +917,9 @@ class StudioNotifier extends StateNotifier<StudioState> {
   }
 
   void duplicateSelectedComponents() {
-    if (state.activeSchema == null || state.selectedComponentIds.isEmpty)
+    if (state.activeSchema == null || state.selectedComponentIds.isEmpty) {
       return;
+    }
     final sch = deepCloneMap(state.activeSchema!);
     final pgs = (sch['pages'] as List).cast<Map<String, dynamic>>();
     final idx = state.activePageIndex.clamp(0, pgs.length - 1);
@@ -1002,8 +1004,9 @@ class StudioNotifier extends StateNotifier<StudioState> {
   }
 
   void alignSelected(String mode) {
-    if (state.activeSchema == null || state.selectedComponentIds.length < 2)
+    if (state.activeSchema == null || state.selectedComponentIds.length < 2) {
       return;
+    }
     final sch = deepCloneMap(state.activeSchema!);
     final pgs = (sch['pages'] as List).cast<Map<String, dynamic>>();
     final idx = state.activePageIndex.clamp(0, pgs.length - 1);
@@ -1076,8 +1079,9 @@ class StudioNotifier extends StateNotifier<StudioState> {
   }
 
   void groupSelected({bool ungroup = false}) {
-    if (state.activeSchema == null || state.selectedComponentIds.isEmpty)
+    if (state.activeSchema == null || state.selectedComponentIds.isEmpty) {
       return;
+    }
     final sch = deepCloneMap(state.activeSchema!);
     final pgs = (sch['pages'] as List).cast<Map<String, dynamic>>();
     final idx = state.activePageIndex.clamp(0, pgs.length - 1);

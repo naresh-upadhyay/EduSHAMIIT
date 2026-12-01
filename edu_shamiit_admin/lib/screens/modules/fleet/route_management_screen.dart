@@ -1,18 +1,20 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:flutter_map_cancellable_tile_provider/flutter_map_cancellable_tile_provider.dart';
 import 'package:latlong2/latlong.dart' hide Path;
 import 'package:edu_shamiit_core/edu_shamiit_core.dart';
+import 'package:edu_shamiit_core/utils/tab_url_sync.dart';
+import 'package:url_launcher/url_launcher.dart';
 import 'dart:async';
 import 'dart:convert';
 import 'package:http/http.dart' as http;
 import 'dart:math' as math;
 import 'package:edu_shamiit_admin/core/file_download_helper.dart';
 import 'package:flutter/foundation.dart' show kIsWeb;
-import 'dart:html' as html;
 
 class RouteManagementScreen extends ConsumerStatefulWidget {
   final int initialIndex;
@@ -24,6 +26,7 @@ class RouteManagementScreen extends ConsumerStatefulWidget {
 
 class _RouteManagementScreenState extends ConsumerState<RouteManagementScreen> with TickerProviderStateMixin {
   late TabController _tabController;
+  bool _showStopNumbers = true;
   
   // Theme styling constants
   static const _accent = Color(0xFF4F46E5);
@@ -244,8 +247,9 @@ class _RouteManagementScreenState extends ConsumerState<RouteManagementScreen> w
         if (kIsWeb) {
           Future.microtask(() {
             try {
-              html.window.history.replaceState(null, '', '/admin/route-management?tab=${_tabController.index}');
-              html.window.dispatchEvent(html.CustomEvent('tab_changed'));
+              final idx = _tabController.index;
+              updateTabUrl('/admin/route-management?tab=$idx', idx);
+              dispatchTabChanged();
             } catch (_) {}
           });
         }
@@ -282,26 +286,13 @@ class _RouteManagementScreenState extends ConsumerState<RouteManagementScreen> w
 
   void _startAutoRefreshTimer() {
     _autoRefreshTimer?.cancel();
-    _autoRefreshTimer = Timer.periodic(const Duration(seconds: 1), (timer) {
+    _autoRefreshTimer = Timer.periodic(const Duration(seconds: 15), (timer) {
       if (!mounted) {
         timer.cancel();
         return;
       }
       if (_tabController.index == 2) {
-        setState(() {
-          if (_autoRefreshSeconds > 1) {
-            _autoRefreshSeconds--;
-          } else {
-            _autoRefreshSeconds = 15;
-            _loadLiveTrackingData(isSilent: true);
-          }
-        });
-      } else {
-        if (_autoRefreshSeconds != 15) {
-          setState(() {
-            _autoRefreshSeconds = 15;
-          });
-        }
+        _loadLiveTrackingData(isSilent: true);
       }
     });
   }
@@ -323,8 +314,10 @@ class _RouteManagementScreenState extends ConsumerState<RouteManagementScreen> w
     if (widget.initialIndex != oldWidget.initialIndex) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted) {
-          _tabController.animateTo(widget.initialIndex.clamp(0, 5));
-          _loadTabIfNeeded(widget.initialIndex.clamp(0, 5));
+          final idx = widget.initialIndex.clamp(0, 5);
+          _visitedTabs.add(idx);
+          _tabController.animateTo(idx);
+          _loadTabIfNeeded(idx);
         }
       });
     }
@@ -377,7 +370,7 @@ class _RouteManagementScreenState extends ConsumerState<RouteManagementScreen> w
     } catch (e) {
       debugPrint('Error loading tab $tabIndex: $e');
     } finally {
-      if (mounted && _loadedTabs.length == 1) {
+      if (mounted && _isLoading) {
         setState(() => _isLoading = false);
       }
     }
@@ -621,7 +614,7 @@ class _RouteManagementScreenState extends ConsumerState<RouteManagementScreen> w
       String path = '/transport/stops?page_size=200&include_deleted=true';
       if (schoolId != null) path += '&school_id=$schoolId';
       if (_stopsRouteFilter != 'All') path += '&route_id=$_stopsRouteFilter';
-      if (_stopsTypeFilter != 'All') path += '&stop_type=$_stopsTypeFilter';
+      if (_stopsTypeFilter != 'All') path += '&stop_type=${Uri.encodeQueryComponent(_stopsTypeFilter)}';
       if (_stopsSearchQuery.isNotEmpty) path += '&search=${Uri.encodeComponent(_stopsSearchQuery)}';
 
       final res = await ApiService().get(path, useCache: false);
@@ -1037,7 +1030,6 @@ class _RouteManagementScreenState extends ConsumerState<RouteManagementScreen> w
     final mapSearchController = TextEditingController();
 
     String stopType = existing?['stop_type'] ?? 'Pickup';
-    String pickupDropType = existing?['pickup_drop_type'] ?? 'Pickup Only';
     String status = existing?['status'] ?? 'Active';
 
     String selectedAddress = existing?['landmark'] != null && existing['landmark'].toString().isNotEmpty
@@ -1749,39 +1741,11 @@ class _RouteManagementScreenState extends ConsumerState<RouteManagementScreen> w
                                     SnackBar(content: Text(isEdit ? 'Stop updated successfully' : 'Stop created successfully'), backgroundColor: _green),
                                   );
                                 } catch (e) {
-                                  debugPrint('API Error: $e. Falling back to local state update.');
-                                  final newStop = {
-                                    "id": existing?['id'] ?? 'stop_${DateTime.now().millisecondsSinceEpoch}',
-                                    "school_id": schoolId,
-                                    "route_id": selectedRouteId,
-                                    "stop_name": nameController.text,
-                                    "stop_code": codeController.text.isEmpty ? 'ST-${(DateTime.now().millisecondsSinceEpoch % 1000).toString().padLeft(3, '0')}' : codeController.text,
-                                    "latitude": double.tryParse(latController.text) ?? currentLat,
-                                    "longitude": double.tryParse(lngController.text) ?? currentLng,
-                                    "stop_order": int.tryParse(orderController.text) ?? 1,
-                                    "estimated_arrival": timeController.text,
-                                    "stop_type": stopType,
-                                    "pickup_drop_type": pickupDropType,
-                                    "landmark": landmarkController.text.isEmpty ? selectedAddress : landmarkController.text,
-                                    "radius_meters": int.tryParse(radiusController.text) ?? 200,
-                                    "status": status,
-                                  };
-
-                                  setState(() {
-                                    if (isEdit) {
-                                      final idx = _stops.indexWhere((s) => s['id']?.toString() == existing['id']?.toString());
-                                      if (idx != -1) _stops[idx] = newStop;
-                                    } else {
-                                      _stops.insert(0, newStop);
-                                    }
-                                    _selectedStop = newStop;
-                                  });
-
-                                  if (ctx.mounted) Navigator.pop(ctx);
-                                  if (!mounted) return;
-                                  ScaffoldMessenger.of(context).showSnackBar(
-                                    SnackBar(content: Text(isEdit ? 'Stop updated successfully' : 'Stop created successfully'), backgroundColor: _green),
-                                  );
+                                  if (mounted) {
+                                    ScaffoldMessenger.of(context).showSnackBar(
+                                      SnackBar(content: Text('Failed to save stop: $e'), backgroundColor: _red),
+                                    );
+                                  }
                                 }
                               }
                             },
@@ -2971,18 +2935,18 @@ class _RouteManagementScreenState extends ConsumerState<RouteManagementScreen> w
           const SizedBox(height: 12),
           ...top.map((r) {
             final name = r['route_name'] ?? 'Route';
-            const pct = '95.4%';
+            final dist = '${r['distance_km'] ?? 0} km';
             return Padding(
               padding: const EdgeInsets.only(bottom: 8),
               child: Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  Text(name, style: GoogleFonts.inter(fontSize: 11, fontWeight: FontWeight.w500, color: _textPrimary)),
+                  Expanded(child: Text(name, style: GoogleFonts.inter(fontSize: 11, fontWeight: FontWeight.w500, color: _textPrimary), overflow: TextOverflow.ellipsis)),
                   Row(
                     children: [
-                      Text(pct, style: GoogleFonts.inter(fontSize: 11, fontWeight: FontWeight.bold, color: _green)),
+                      Text(dist, style: GoogleFonts.inter(fontSize: 11, fontWeight: FontWeight.bold, color: _green)),
                       const SizedBox(width: 4),
-                      const Icon(Icons.arrow_upward_rounded, size: 12, color: _green),
+                      const Icon(Icons.route_rounded, size: 12, color: _green),
                     ],
                   ),
                 ],
@@ -2998,10 +2962,11 @@ class _RouteManagementScreenState extends ConsumerState<RouteManagementScreen> w
   Widget _buildRouteManagementTab() {
     final filtered = _filteredRoutes;
     final total = filtered.length;
-    final totalPages = (total / _pageSize).ceil();
-    final startIdx = (_currentPage - 1) * _pageSize;
-    final endIdx = startIdx + _pageSize > total ? total : startIdx + _pageSize;
-    final paginatedRoutes = filtered.sublist(startIdx, endIdx);
+    final totalPages = math.max(1, (total / _pageSize).ceil());
+    final safePage = _currentPage.clamp(1, totalPages);
+    final startIdx = (safePage - 1) * _pageSize;
+    final endIdx = math.min(startIdx + _pageSize, total);
+    final paginatedRoutes = startIdx < total ? filtered.sublist(startIdx, endIdx) : <dynamic>[];
 
     // Compute metrics
     final totalRoutes = filtered.length;
@@ -3482,8 +3447,8 @@ class _RouteManagementScreenState extends ConsumerState<RouteManagementScreen> w
                                           Text('Show Stop Numbers', style: GoogleFonts.inter(fontSize: 11, color: _textSecondary)),
                                           const SizedBox(width: 8),
                                           Switch(
-                                            value: true,
-                                            onChanged: (_) {},
+                                            value: _showStopNumbers,
+                                            onChanged: (val) => setState(() => _showStopNumbers = val),
                                             activeThumbColor: _accent,
                                             materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
                                           ),
@@ -3514,7 +3479,9 @@ class _RouteManagementScreenState extends ConsumerState<RouteManagementScreen> w
                                                 ),
                                                 children: [
                                                   TileLayer(
-                                                    urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
+                                                    urlTemplate: _isDark
+                                                        ? 'https://basemaps.cartocdn.com/dark_all/{z}/{x}/{y}.png'
+                                                        : 'https://basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}.png',
                                                     userAgentPackageName: 'com.edushamiit.admin',
                                                     maxZoom: 19,
                                                     tileProvider: CancellableNetworkTileProvider(),
@@ -3542,13 +3509,19 @@ class _RouteManagementScreenState extends ConsumerState<RouteManagementScreen> w
                                                           double.tryParse(stop['latitude'].toString()) ?? 28.62,
                                                           double.tryParse(stop['longitude'].toString()) ?? 77.36
                                                         ),
-                                                        width: 28,
-                                                        height: 28,
+                                                        width: _showStopNumbers ? 28 : 16,
+                                                        height: _showStopNumbers ? 28 : 16,
                                                         child: Container(
-                                                          decoration: const BoxDecoration(color: _accent, shape: BoxShape.circle),
-                                                          child: Center(
-                                                            child: Text('${idx + 1}', style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 11)),
+                                                          decoration: BoxDecoration(
+                                                            color: _accent,
+                                                            shape: BoxShape.circle,
+                                                            border: Border.all(color: Colors.white, width: 2),
                                                           ),
+                                                          child: _showStopNumbers
+                                                              ? Center(
+                                                                  child: Text('${idx + 1}', style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 11)),
+                                                                )
+                                                              : null,
                                                         ),
                                                       );
                                                     }).toList(),
@@ -3584,8 +3557,8 @@ class _RouteManagementScreenState extends ConsumerState<RouteManagementScreen> w
                                             runSpacing: 10,
                                             children: [
                                               _buildRouteInfoItem('Total Distance', '${_selectedRoute['distance_km'] ?? 0.0} km'),
-                                              _buildRouteInfoItem('Total Stops', '${_selectedRoute['stops_count'] ?? 0}'),
-                                              _buildRouteInfoItem('Estimated Time', '52 mins'),
+                                              _buildRouteInfoItem('Total Stops', '${_selectedRoute['stops_count'] ?? _selectedRouteStops.length}'),
+                                              _buildRouteInfoItem('Estimated Time', _computeRouteDuration(_selectedRoute)),
                                               _buildRouteInfoItem('Start Time', _formatTime(_selectedRoute['start_time'])),
                                               _buildRouteInfoItem('End Time', _formatTime(_selectedRoute['end_time'])),
                                             ],
@@ -3604,7 +3577,10 @@ class _RouteManagementScreenState extends ConsumerState<RouteManagementScreen> w
                                                         children: [
                                                           Text('Assigned Bus', style: GoogleFonts.inter(fontSize: 10, color: _textSecondary)),
                                                           Text(
-                                                            (_selectedRoute['bus_routes'] ?? {})['bus_number'] ?? 'Unassigned',
+                                                            (_selectedRoute['vehicles'] ?? _selectedRoute['bus_routes'] ?? {})['vehicle_no'] ??
+                                                            (_selectedRoute['vehicles'] ?? _selectedRoute['bus_routes'] ?? {})['registration_no'] ??
+                                                            (_selectedRoute['vehicles'] ?? _selectedRoute['bus_routes'] ?? {})['bus_number'] ??
+                                                            'Unassigned',
                                                             style: GoogleFonts.inter(fontSize: 12, fontWeight: FontWeight.bold),
                                                             overflow: TextOverflow.ellipsis,
                                                           ),
@@ -3679,7 +3655,7 @@ class _RouteManagementScreenState extends ConsumerState<RouteManagementScreen> w
                                                   idx + 1,
                                                   stop['stop_name'] ?? '',
                                                   _formatTime(stop['estimated_arrival']),
-                                                  _selectedRoute['area_zone'] ?? 'Noida',
+                                                  _selectedRoute['area_zone'] ?? '',
                                                   isLast: idx == _selectedRouteStops.length - 1,
                                                 );
                                               },
@@ -3709,20 +3685,20 @@ class _RouteManagementScreenState extends ConsumerState<RouteManagementScreen> w
                                 crossAxisSpacing: 10,
                                 childAspectRatio: 3.8,
                                 children: [
-                                  _buildQuickActionButton(Icons.add_location_alt_outlined, 'Add Stop', () {
-                                    if (_selectedRoute != null) _showRouteFormDialog(_selectedRoute);
+                                  _buildQuickActionButton(Icons.auto_fix_high_outlined, 'Optimize Route', () {
+                                    if (_selectedRoute != null) _optimizeSelectedRoute(_selectedRoute);
+                                  }),
+                                  _buildQuickActionButton(Icons.swap_horiz_rounded, 'Clone Reverse', () {
+                                    if (_selectedRoute != null) _cloneReverseSelectedRoute(_selectedRoute);
                                   }),
                                   _buildQuickActionButton(Icons.edit_road_outlined, 'Edit Route', () {
                                     if (_selectedRoute != null) _showRouteFormDialog(_selectedRoute);
                                   }),
-                                  _buildQuickActionButton(Icons.directions_bus_filled_outlined, 'Assign Bus', () {
-                                    if (_selectedRoute != null) _showRouteFormDialog(_selectedRoute);
-                                  }),
-                                  _buildQuickActionButton(Icons.assignment_ind_outlined, 'Assign Driver', () {
-                                    if (_selectedRoute != null) _showRouteFormDialog(_selectedRoute);
-                                  }),
                                   _buildQuickActionButton(Icons.copy_all_outlined, 'Duplicate Route', () {
                                     if (_selectedRoute != null) _duplicateRoute(_selectedRoute);
+                                  }),
+                                  _buildQuickActionButton(Icons.directions_bus_filled_outlined, 'Assign Bus / Driver', () {
+                                    if (_selectedRoute != null) _showRouteFormDialog(_selectedRoute);
                                   }),
                                   _buildQuickActionButton(Icons.delete_outline_rounded, 'Delete Route', () {
                                     if (_selectedRoute != null) _deleteRoute(_selectedRoute);
@@ -3742,6 +3718,62 @@ class _RouteManagementScreenState extends ConsumerState<RouteManagementScreen> w
         ],
       ),
     );
+  }
+
+  String _computeRouteDuration(dynamic route) {
+    final s = route?['start_time']?.toString();
+    final e = route?['end_time']?.toString();
+    if (s != null && e != null) {
+      try {
+        final sp = s.split(':');
+        final ep = e.split(':');
+        if (sp.length >= 2 && ep.length >= 2) {
+          final sm = int.parse(sp[0]) * 60 + int.parse(sp[1]);
+          final em = int.parse(ep[0]) * 60 + int.parse(ep[1]);
+          if (em > sm) return '${em - sm} mins';
+        }
+      } catch (_) {}
+    }
+    final km = double.tryParse('${route?['distance_km'] ?? 0}') ?? 0;
+    if (km > 0) return '${(km * 2.5).round()} mins';
+    return '—';
+  }
+
+  Future<void> _optimizeSelectedRoute(dynamic route) async {
+    try {
+      await ApiService().post('/transport/routes/${route['id']}/optimize', {});
+      await _loadData();
+      if (_selectedRoute != null) _loadStopsForRoute(_selectedRoute['id']);
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Route stops re-ordered by nearest sequence.'), backgroundColor: _green),
+        );
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Optimization failed: $e'), backgroundColor: _red),
+        );
+      }
+    }
+  }
+
+  Future<void> _cloneReverseSelectedRoute(dynamic route) async {
+    try {
+      await ApiService().post('/transport/routes/${route['id']}/clone-reverse', {});
+      await _loadData();
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Reversed return route created successfully.'), backgroundColor: _green),
+        );
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Clone reverse failed: $e'), backgroundColor: _red),
+        );
+      }
+    }
   }
 
   // Helper widgets for Route Management
@@ -4697,38 +4729,27 @@ class _RouteManagementScreenState extends ConsumerState<RouteManagementScreen> w
           // Pre-select first tracked vehicle if none is selected
           if (_selectedTrackingVehicle == null && _trackingVehicles.isNotEmpty) {
             _selectedTrackingVehicle = _trackingVehicles.firstWhere(
-              (v) => v['latest_location'] != null,
+              (v) => (v['latest_location'] ?? v['current_location']) != null,
               orElse: () => _trackingVehicles[0],
             );
             _updateTrackingMapForVehicle(_selectedTrackingVehicle);
           }
-          
-          ApiService().post('/transport/diagnostics', {
-            'status': 'success',
-            'summary': _trackingSummary,
-            'alerts_count': _trackingAlerts.length,
-            'vehicles_count': _trackingVehicles.length,
-          });
 
           _isLoadingLiveTracking = false;
         });
       }
-    } catch (e, stack) {
-      print('LIVE TRACKING ERROR: $e\n$stack');
-      ApiService().post('/transport/diagnostics', {
-        'status': 'error',
-        'error': e.toString(),
-        'stack': stack.toString(),
-      });
+    } catch (e) {
       if (mounted) {
         setState(() => _isLoadingLiveTracking = false);
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text('Error loading live tracking: $e'),
-            backgroundColor: _red,
-            duration: const Duration(seconds: 10),
-          ),
-        );
+        if (!isSilent) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: Text('Error loading live tracking: $e'),
+              backgroundColor: _red,
+              duration: const Duration(seconds: 6),
+            ),
+          );
+        }
       }
     }
   }
@@ -4775,9 +4796,10 @@ class _RouteManagementScreenState extends ConsumerState<RouteManagementScreen> w
             _trackingSelectedRouteStops = stops;
             _trackingRoutePoints = osmPoints;
             
-            if (vehicle['latest_location'] != null) {
-              final lat = double.tryParse(vehicle['latest_location']['latitude']?.toString() ?? '0') ?? 0.0;
-              final lng = double.tryParse(vehicle['latest_location']['longitude']?.toString() ?? '0') ?? 0.0;
+            final vehLoc = vehicle['latest_location'] ?? vehicle['current_location'];
+            if (vehLoc != null) {
+              final lat = double.tryParse(vehLoc['latitude']?.toString() ?? '0') ?? 0.0;
+              final lng = double.tryParse(vehLoc['longitude']?.toString() ?? '0') ?? 0.0;
               if (lat != 0.0 && lng != 0.0) {
                 try {
                   _trackingMapController.move(LatLng(lat, lng), 13.0);
@@ -4903,9 +4925,10 @@ class _RouteManagementScreenState extends ConsumerState<RouteManagementScreen> w
 
     // LatLng for Selected vehicle marker & route stops
     LatLng? busLatLng;
-    if (_selectedTrackingVehicle != null && _selectedTrackingVehicle['latest_location'] != null) {
-      final lat = double.tryParse(_selectedTrackingVehicle['latest_location']['latitude']?.toString() ?? '0') ?? 0.0;
-      final lng = double.tryParse(_selectedTrackingVehicle['latest_location']['longitude']?.toString() ?? '0') ?? 0.0;
+    final selLoc = _selectedTrackingVehicle?['latest_location'] ?? _selectedTrackingVehicle?['current_location'];
+    if (selLoc != null) {
+      final lat = double.tryParse(selLoc['latitude']?.toString() ?? '0') ?? 0.0;
+      final lng = double.tryParse(selLoc['longitude']?.toString() ?? '0') ?? 0.0;
       if (lat != 0.0 && lng != 0.0) {
         busLatLng = LatLng(lat, lng);
       }
@@ -5301,22 +5324,32 @@ class _RouteManagementScreenState extends ConsumerState<RouteManagementScreen> w
                                         child: Column(
                                           crossAxisAlignment: CrossAxisAlignment.start,
                                           children: [
-                                            Text(_selectedTrackingVehicle['driver_name'] ?? 'Ramesh Kumar', style: GoogleFonts.inter(fontSize: 11, fontWeight: FontWeight.bold)),
+                                            Text(_selectedTrackingVehicle['driver_name'] ?? 'Unassigned', style: GoogleFonts.inter(fontSize: 11, fontWeight: FontWeight.bold)),
                                             Text('Driver', style: GoogleFonts.inter(fontSize: 9, color: _textSecondary)),
                                           ],
                                         ),
                                       ),
                                       IconButton(
                                         icon: const Icon(Icons.phone_outlined, size: 16, color: _accent),
-                                        onPressed: () {
-                                          final phone = _selectedTrackingVehicle['driver_phone'] ?? _selectedTrackingVehicle['phone'] ?? '+91 98765 43210';
-                                          ScaffoldMessenger.of(context).showSnackBar(
-                                            SnackBar(
-                                              content: Text('Contacting Driver: $phone'),
-                                              backgroundColor: const Color(0xFF4F46E5),
-                                              duration: const Duration(seconds: 3),
-                                            ),
-                                          );
+                                        onPressed: () async {
+                                          final phone = _selectedTrackingVehicle['driver_phone'] ?? _selectedTrackingVehicle['phone'] ?? '';
+                                          final cleaned = phone.toString().replaceAll(RegExp(r'[^0-9+]'), '');
+                                          if (cleaned.isNotEmpty) {
+                                            final uri = Uri(scheme: 'tel', path: cleaned);
+                                            if (await canLaunchUrl(uri)) {
+                                              await launchUrl(uri);
+                                              return;
+                                            }
+                                          }
+                                          if (mounted) {
+                                            ScaffoldMessenger.of(context).showSnackBar(
+                                              SnackBar(
+                                                content: Text(cleaned.isEmpty ? 'Driver phone number not available' : 'Driver Phone: $phone'),
+                                                backgroundColor: const Color(0xFF4F46E5),
+                                                duration: const Duration(seconds: 3),
+                                              ),
+                                            );
+                                          }
                                         },
                                         padding: EdgeInsets.zero,
                                         constraints: const BoxConstraints(),
@@ -5326,10 +5359,27 @@ class _RouteManagementScreenState extends ConsumerState<RouteManagementScreen> w
                                   const SizedBox(height: 16),
 
                                   // Detail fields
-                                  _buildDetailRow('Current Location', _selectedTrackingVehicle['latest_location'] != null ? 'Noida Sector 62' : 'Depot'),
-                                  _buildDetailRow('Speed', '${_selectedTrackingVehicle['latest_location']?['speed'] ?? 0} km/h'),
-                                  _buildDetailRow('Last Updated', _selectedTrackingVehicle['latest_location']?['recorded_at'] != null ? _selectedTrackingVehicle['latest_location']['recorded_at'].toString().split('T')[1].substring(0, 8) : '—'),
-                                  _buildDetailRow('Students on Board', '${_selectedTrackingVehicle['students_on_board'] ?? 0} / ${_selectedTrackingVehicle['total_capacity'] ?? 40}'),
+                                  Builder(builder: (_) {
+                                    final loc = _selectedTrackingVehicle['latest_location'] ?? _selectedTrackingVehicle['current_location'];
+                                    final locText = (loc != null && loc['latitude'] != null && loc['longitude'] != null)
+                                        ? '${double.tryParse('${loc['latitude']}')?.toStringAsFixed(4) ?? loc['latitude']}, ${double.tryParse('${loc['longitude']}')?.toStringAsFixed(4) ?? loc['longitude']}'
+                                        : 'Depot (No GPS)';
+                                    final speedText = '${loc?['speed'] ?? 0} km/h';
+                                    final recRaw = loc?['recorded_at']?.toString();
+                                    String updText = '—';
+                                    if (recRaw != null && recRaw.isNotEmpty) {
+                                      final tPart = recRaw.contains('T') ? recRaw.split('T')[1] : recRaw;
+                                      updText = tPart.length >= 8 ? tPart.substring(0, 8) : tPart;
+                                    }
+                                    return Column(
+                                      children: [
+                                        _buildDetailRow('Current Location', locText),
+                                        _buildDetailRow('Speed', speedText),
+                                        _buildDetailRow('Last Updated', updText),
+                                      ],
+                                    );
+                                  }),
+                                  _buildDetailRow('Students on Board', '${_selectedTrackingVehicle['students_on_board'] ?? 0} / ${_selectedTrackingVehicle['total_capacity'] ?? _selectedTrackingVehicle['seating_capacity'] ?? 40}'),
                                   const SizedBox(height: 16),
 
                                   // Next stops vertical list
@@ -5341,17 +5391,21 @@ class _RouteManagementScreenState extends ConsumerState<RouteManagementScreen> w
                                       child: Text('No stops for this route', style: GoogleFonts.inter(fontSize: 10, color: _textSecondary)),
                                     )
                                   else
-                                    ..._trackingSelectedRouteStops.take(3).map((s) => Container(
-                                      margin: const EdgeInsets.only(bottom: 8),
-                                      child: Row(
-                                        children: [
-                                          const Icon(Icons.location_on, size: 14, color: _accent),
-                                          const SizedBox(width: 8),
-                                          Expanded(child: Text(s['stop_name'] ?? 'Stop', style: GoogleFonts.inter(fontSize: 10, color: _textPrimary))),
-                                          Text(s['estimated_arrival']?.toString().substring(0, 5) ?? '08:00', style: GoogleFonts.inter(fontSize: 9, color: _textSecondary)),
-                                        ],
-                                      ),
-                                    )),
+                                    ..._trackingSelectedRouteStops.take(3).map((s) {
+                                      final arrRaw = s['estimated_arrival']?.toString() ?? '';
+                                      final arrStr = arrRaw.length >= 5 ? arrRaw.substring(0, 5) : (arrRaw.isNotEmpty ? arrRaw : '—');
+                                      return Container(
+                                        margin: const EdgeInsets.only(bottom: 8),
+                                        child: Row(
+                                          children: [
+                                            const Icon(Icons.location_on, size: 14, color: _accent),
+                                            const SizedBox(width: 8),
+                                            Expanded(child: Text(s['stop_name'] ?? 'Stop', style: GoogleFonts.inter(fontSize: 10, color: _textPrimary))),
+                                            Text(arrStr, style: GoogleFonts.inter(fontSize: 9, color: _textSecondary)),
+                                          ],
+                                        ),
+                                      );
+                                    }),
 
                                   const Divider(height: 24),
 
@@ -5360,7 +5414,10 @@ class _RouteManagementScreenState extends ConsumerState<RouteManagementScreen> w
                                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                                     children: [
                                       Text('Recent Alerts', style: GoogleFonts.inter(fontWeight: FontWeight.bold, fontSize: 11, color: _textPrimary)),
-                                      Text('View All', style: GoogleFonts.inter(fontSize: 9, color: _accent, fontWeight: FontWeight.bold)),
+                                      InkWell(
+                                        onTap: () => context.go('/admin/alerts-notifications'),
+                                        child: Text('View All', style: GoogleFonts.inter(fontSize: 9, color: _accent, fontWeight: FontWeight.bold)),
+                                      ),
                                     ],
                                   ),
                                   const SizedBox(height: 8),
@@ -5468,19 +5525,28 @@ class _RouteManagementScreenState extends ConsumerState<RouteManagementScreen> w
                                                 }
                                               },
                                               cells: [
-                                                DataCell(Text(v['bus_number'] ?? 'UP16 ET 1234', style: GoogleFonts.inter(fontSize: 11, fontWeight: FontWeight.bold))),
+                                                DataCell(Text(v['vehicle_no'] ?? v['registration_no'] ?? v['bus_number'] ?? '—', style: GoogleFonts.inter(fontSize: 11, fontWeight: FontWeight.bold))),
                                                 DataCell(Text(routeName, style: GoogleFonts.inter(fontSize: 11))),
-                                                DataCell(Text(v['driver_name'] ?? 'Ramesh Kumar', style: GoogleFonts.inter(fontSize: 11))),
+                                                DataCell(Text(v['driver_name'] ?? 'Unassigned', style: GoogleFonts.inter(fontSize: 11))),
                                                 DataCell(Container(
                                                   padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                                                   decoration: BoxDecoration(color: statusCol.withValues(alpha: 0.1), borderRadius: BorderRadius.circular(4)),
                                                   child: Text(status, style: TextStyle(fontSize: 9, fontWeight: FontWeight.bold, color: statusCol)),
                                                 )),
-                                                DataCell(Text(v['latest_location'] != null ? 'Sector 62, Noida' : 'Depot', style: GoogleFonts.inter(fontSize: 11))),
-                                                DataCell(Text(v['latest_location'] != null ? '${v['latest_location']['speed'] ?? 0} km/h' : '0 km/h', style: GoogleFonts.inter(fontSize: 11))),
+                                                DataCell(Builder(builder: (_) {
+                                                  final loc = v['latest_location'] ?? v['current_location'];
+                                                  final txt = (loc != null && loc['latitude'] != null && loc['longitude'] != null)
+                                                      ? '${double.tryParse('${loc['latitude']}')?.toStringAsFixed(3) ?? loc['latitude']}, ${double.tryParse('${loc['longitude']}')?.toStringAsFixed(3) ?? loc['longitude']}'
+                                                      : 'Depot';
+                                                  return Text(txt, style: GoogleFonts.inter(fontSize: 11));
+                                                })),
+                                                DataCell(Builder(builder: (_) {
+                                                  final loc = v['latest_location'] ?? v['current_location'];
+                                                  return Text(loc != null ? '${loc['speed'] ?? 0} km/h' : '0 km/h', style: GoogleFonts.inter(fontSize: 11));
+                                                })),
                                                 DataCell(Builder(
                                                   builder: (context) {
-                                                    final loc = v['latest_location'];
+                                                    final loc = v['latest_location'] ?? v['current_location'];
                                                     if (loc == null || loc['recorded_at'] == null) return const Text('—', style: TextStyle(fontSize: 11));
                                                     final timeStr = loc['recorded_at'].toString();
                                                     if (timeStr.contains('T')) {
@@ -6192,40 +6258,25 @@ class _RouteManagementScreenState extends ConsumerState<RouteManagementScreen> w
   }
 
   Widget _reportsBuildBarChartWidget() {
-    List<Map<String, dynamic>> barData = [];
-    if (_reportsTrends.isNotEmpty) {
-      final chunkSize = (_reportsTrends.length / 4).ceil();
-      for (int i = 0; i < 4; i++) {
-        final startIdx = i * chunkSize;
-        double dist = 0.0;
-        
-        if (startIdx < _reportsTrends.length) {
-          final endIdx = (i + 1) * chunkSize;
-          final safeEnd = endIdx > _reportsTrends.length ? _reportsTrends.length : endIdx;
-          final sub = _reportsTrends.sublist(startIdx, safeEnd);
-          
-          for (var day in sub) {
-            dist += double.tryParse(day['total_distance']?.toString() ?? '0') ?? 0.0;
-          }
-        }
-        
-        String rangeName = '01-07 Jul';
-        if (i == 1) rangeName = '08-14 Jul';
-        if (i == 2) rangeName = '15-21 Jul';
-        if (i == 3) rangeName = '22-31 Jul';
-        
-        barData.add({
-          "label": rangeName,
-          "value": dist,
-        });
+    if (_reportsTrends.isEmpty) {
+      return Center(
+        child: Text('No distance trend data recorded yet.', style: GoogleFonts.inter(fontSize: 12, color: _textSecondary)),
+      );
+    }
+    final List<Map<String, dynamic>> barData = [];
+    final chunkSize = math.max(1, (_reportsTrends.length / 4).ceil());
+    for (int i = 0; i < 4; i++) {
+      final startIdx = i * chunkSize;
+      if (startIdx >= _reportsTrends.length) break;
+      final endIdx = math.min((i + 1) * chunkSize, _reportsTrends.length);
+      final sub = _reportsTrends.sublist(startIdx, endIdx);
+      double dist = 0.0;
+      for (var day in sub) {
+        dist += double.tryParse(day['total_distance']?.toString() ?? '0') ?? 0.0;
       }
-    } else {
-      barData = [
-        {"label": "01-07 Jul", "value": 4125.0},
-        {"label": "08-14 Jul", "value": 4582.0},
-        {"label": "15-21 Jul", "value": 4916.0},
-        {"label": "22-31 Jul", "value": 4900.0},
-      ];
+      final firstDate = sub.first['date']?.toString() ?? 'W${i + 1}';
+      final label = firstDate.length >= 10 ? firstDate.substring(5, 10) : firstDate;
+      barData.add({"label": label, "value": dist});
     }
 
     return CustomPaint(
@@ -6238,50 +6289,35 @@ class _RouteManagementScreenState extends ConsumerState<RouteManagementScreen> w
   }
 
   Widget _reportsBuildLineChartWidget() {
-    List<Map<String, dynamic>> lineData = [];
-    if (_reportsTrends.isNotEmpty) {
-      final chunkSize = (_reportsTrends.length / 4).ceil();
-      for (int i = 0; i < 4; i++) {
-        final startIdx = i * chunkSize;
-        double onTimeSum = 0.0;
-        double completedSum = 0.0;
-        
-        if (startIdx < _reportsTrends.length) {
-          final endIdx = (i + 1) * chunkSize;
-          final safeEnd = endIdx > _reportsTrends.length ? _reportsTrends.length : endIdx;
-          final sub = _reportsTrends.sublist(startIdx, safeEnd);
-          
-          for (var day in sub) {
-            onTimeSum += double.tryParse(day['on_time_trips']?.toString() ?? '0') ?? 0.0;
-            completedSum += double.tryParse(day['total_trips']?.toString() ?? '0') ?? 0.0;
-          }
-        }
-        
-        final double pct = completedSum > 0 ? (onTimeSum / completedSum * 100) : 90.0;
-        
-        String rangeName = '01-07 Jul';
-        if (i == 1) rangeName = '08-14 Jul';
-        if (i == 2) rangeName = '15-21 Jul';
-        if (i == 3) rangeName = '22-31 Jul';
-        
-        lineData.add({
-          "label": rangeName,
-          "value": pct,
-        });
+    if (_reportsTrends.isEmpty) {
+      return Center(
+        child: Text('No on-time performance trend data yet.', style: GoogleFonts.inter(fontSize: 12, color: _textSecondary)),
+      );
+    }
+    final List<Map<String, dynamic>> lineData = [];
+    final chunkSize = math.max(1, (_reportsTrends.length / 4).ceil());
+    for (int i = 0; i < 4; i++) {
+      final startIdx = i * chunkSize;
+      if (startIdx >= _reportsTrends.length) break;
+      final endIdx = math.min((i + 1) * chunkSize, _reportsTrends.length);
+      final sub = _reportsTrends.sublist(startIdx, endIdx);
+      double onTimeSum = 0.0;
+      double completedSum = 0.0;
+      for (var day in sub) {
+        onTimeSum += double.tryParse(day['on_time_trips']?.toString() ?? '0') ?? 0.0;
+        completedSum += double.tryParse(day['total_trips']?.toString() ?? '0') ?? 0.0;
       }
-    } else {
-      lineData = [
-        {"label": "01-07 Jul", "value": 89.12},
-        {"label": "08-14 Jul", "value": 91.45},
-        {"label": "15-21 Jul", "value": 93.87},
-        {"label": "22-31 Jul", "value": 92.92},
-      ];
+      final double pct = completedSum > 0 ? (onTimeSum / completedSum * 100) : 0.0;
+      final firstDate = sub.first['date']?.toString() ?? 'W${i + 1}';
+      final label = firstDate.length >= 10 ? firstDate.substring(5, 10) : firstDate;
+      lineData.add({"label": label, "value": pct});
     }
 
     return CustomPaint(
       painter: CustomLinePainter(
         data: lineData,
         lineColor: _accent,
+        isDark: _isDark,
       ),
       child: Container(),
     );
@@ -6447,7 +6483,8 @@ class _RouteManagementScreenState extends ConsumerState<RouteManagementScreen> w
                                     itemBuilder: (context, index) {
                                       final stop = routeStops[index];
                                       final stopName = stop['stop_name'] ?? 'Stop';
-                                      final arrival = stop['estimated_arrival']?.toString().substring(0, 5) ?? '—';
+                                      final arrRaw = stop['estimated_arrival']?.toString() ?? '';
+                                      final arrival = arrRaw.length >= 5 ? arrRaw.substring(0, 5) : (arrRaw.isNotEmpty ? arrRaw : '—');
                                       final isLast = index == routeStops.length - 1;
                                       
                                       return Row(
@@ -6912,10 +6949,11 @@ class _RouteManagementScreenState extends ConsumerState<RouteManagementScreen> w
     }).toList();
 
     final total = filtered.length;
-    final totalPages = (total / _stopsPageSize).ceil();
-    final startIdx = (_stopsCurrentPage - 1) * _stopsPageSize;
-    final endIdx = startIdx + _stopsPageSize > total ? total : startIdx + _stopsPageSize;
-    final paginatedStops = filtered.sublist(startIdx, endIdx);
+    final totalPages = math.max(1, (total / _stopsPageSize).ceil());
+    final safePage = _stopsCurrentPage.clamp(1, totalPages);
+    final startIdx = (safePage - 1) * _stopsPageSize;
+    final endIdx = math.min(startIdx + _stopsPageSize, total);
+    final paginatedStops = startIdx < total ? filtered.sublist(startIdx, endIdx) : <dynamic>[];
 
     // Stops stats computation (computed across all fetched stops)
     final activeStops = _stops.where((s) => s['status'] == 'Active').length;
@@ -9071,11 +9109,11 @@ class CustomLinePainter extends CustomPainter {
     }
 
     final List<Offset> points = [];
-    final double stepX = graphWidth / (data.length - 1);
+    final double stepX = data.length > 1 ? graphWidth / (data.length - 1) : 0.0;
 
     for (int i = 0; i < data.length; i++) {
       final double val = double.tryParse(data[i]['value']?.toString() ?? '0') ?? 0.0;
-      final double x = 45 + (i * stepX);
+      final double x = data.length == 1 ? 45 + (graphWidth / 2) : 45 + (i * stepX);
       final double y = graphHeight + 5 - ((val / 100) * (graphHeight - 10));
       points.add(Offset(x, y));
     }

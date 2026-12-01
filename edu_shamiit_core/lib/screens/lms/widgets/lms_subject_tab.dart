@@ -388,7 +388,7 @@ class _LmsSubjectTabState extends State<LmsSubjectTab> {
                 crossAxisCount: cols,
                 crossAxisSpacing: 14,
                 mainAxisSpacing: 14,
-                mainAxisExtent: cols == 1 ? 378 : 348,
+                mainAxisExtent: cols == 1 ? 392 : (cols == 2 ? 378 : 372),
               ),
               itemBuilder: (context, idx) {
                 final item = items[idx];

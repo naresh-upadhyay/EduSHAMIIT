@@ -1,7 +1,10 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:intl/intl.dart';
+import 'package:url_launcher/url_launcher.dart';
 import 'package:edu_shamiit_core/edu_shamiit_core.dart';
 
 class EmergencyScreen extends ConsumerStatefulWidget {
@@ -23,63 +26,24 @@ class _EmergencyScreenState extends ConsumerState<EmergencyScreen>
   bool _isLoading = false;
   bool _isSosTriggering = false;
   bool _autoRefreshLocation = true;
-  
-  List<dynamic> _emergencyContacts = [
-    {"id": "c1", "title": "AC School Admin", "role_name": "School Admin", "phone_number": "+91 98765 43210", "is_primary": true, "icon_type": "admin"},
-    {"id": "c2", "title": "Transport Manager", "role_name": "Fleet Manager", "phone_number": "+91 91234 56789", "is_primary": false, "icon_type": "transport"},
-    {"id": "c3", "title": "Control Room", "role_name": "24x7 Support", "phone_number": "+91 11223 34455", "is_primary": false, "icon_type": "control"},
-    {"id": "c4", "title": "School Principal", "role_name": "Principal", "phone_number": "+91 99887 66554", "is_primary": false, "icon_type": "principal"}
-  ];
+  bool _showAllContacts = false;
+  bool _showAllHistory = false;
+  String? _errorMessage;
 
-  List<dynamic> _emergencyHistory = [
-    {
-      "id": "em-1",
-      "title": "Traffic Incident",
-      "alert_type": "Traffic Incident",
-      "description": "Traffic congestion and minor collision on Sector 71 route",
-      "address": "Sector 71 Crossing",
-      "status": "Resolved",
-      "severity": "High",
-      "created_at": "2024-05-11T08:35:00Z"
-    },
-    {
-      "id": "em-2",
-      "title": "Vehicle Breakdown",
-      "alert_type": "Vehicle Breakdown",
-      "description": "Engine breakdown near Sector 62 Community Center",
-      "address": "Sector 62 Community Center",
-      "status": "Resolved",
-      "severity": "Warning",
-      "created_at": "2024-05-08T19:20:00Z"
-    },
-    {
-      "id": "em-3",
-      "title": "Medical Emergency",
-      "alert_type": "Medical Emergency",
-      "description": "Student feeling unwell at Sector 63 bus stop",
-      "address": "Sector 63 Bus Stop",
-      "status": "Cancelled",
-      "severity": "Info",
-      "created_at": "2024-05-05T09:15:00Z"
-    }
-  ];
+  List<dynamic> _emergencyContacts = [];
+  List<dynamic> _emergencyHistory = [];
 
   Map<String, dynamic> _historySummary = {
-    'total': 3,
+    'total': 0,
     'active': 0,
-    'resolved': 2,
-    'cancelled': 1
+    'resolved': 0,
+    'cancelled': 0,
   };
 
-  Map<String, dynamic> _locationData = {
-    'address': 'Sector 63 Bus Stop, Noida, Uttar Pradesh 201301',
-    'latitude': 28.5863,
-    'longitude': 77.3572,
-    'status': 'Live',
-    'last_updated': '10:24 AM'
-  };
+  Map<String, dynamic> _locationData = {};
 
   late AnimationController _pulseController;
+  Timer? _locationTimer;
 
   @override
   void initState() {
@@ -89,57 +53,96 @@ class _EmergencyScreenState extends ConsumerState<EmergencyScreen>
       duration: const Duration(seconds: 2),
     )..repeat(reverse: true);
     _fetchEmergencyData();
+    _syncLocationTimer();
   }
 
   @override
   void dispose() {
+    _locationTimer?.cancel();
     _pulseController.dispose();
     super.dispose();
   }
 
+  void _syncLocationTimer() {
+    _locationTimer?.cancel();
+    if (_autoRefreshLocation) {
+      _locationTimer = Timer.periodic(const Duration(seconds: 10), (_) {
+        if (mounted) _refreshLocationOnly();
+      });
+    }
+  }
+
+  Future<void> _refreshLocationOnly() async {
+    try {
+      final locationRes = await ApiService().get('/transport/emergency/current-location', useCache: false);
+      if (!mounted) return;
+      if (locationRes['success'] == true) {
+        setState(() {
+          _locationData = (locationRes['data'] as Map<String, dynamic>?) ?? {};
+        });
+      }
+    } catch (_) {}
+  }
+
   Future<void> _fetchEmergencyData() async {
     if (!mounted) return;
-    setState(() => _isLoading = true);
+    setState(() {
+      _isLoading = true;
+      _errorMessage = null;
+    });
+    final List<String> errors = [];
     try {
       final contactsRes = await ApiService().get('/transport/emergency/contacts', useCache: false);
       if (!mounted) return;
-      if (contactsRes['success'] == true && contactsRes['data'] != null && (contactsRes['data'] as List).isNotEmpty) {
+      if (contactsRes['success'] == true) {
         setState(() {
-          _emergencyContacts = contactsRes['data'] as List<dynamic>;
+          _emergencyContacts = (contactsRes['data'] as List<dynamic>?) ?? [];
         });
       }
     } catch (e) {
-      debugPrint('[EMERGENCY_SCREEN] Contacts fetch note: $e');
+      errors.add('Contacts: $e');
     }
 
     try {
       final alertsRes = await ApiService().get('/transport/emergency/alerts', useCache: false);
       if (!mounted) return;
-      if (alertsRes['success'] == true && alertsRes['data'] != null && (alertsRes['data'] as List).isNotEmpty) {
+      if (alertsRes['success'] == true) {
         setState(() {
-          _emergencyHistory = alertsRes['data'] as List<dynamic>;
+          _emergencyHistory = (alertsRes['data'] as List<dynamic>?) ?? [];
           if (alertsRes['summary'] != null) {
-            _historySummary = alertsRes['summary'] as Map<String, dynamic>;
+            _historySummary = Map<String, dynamic>.from(alertsRes['summary'] as Map);
+          } else {
+            _historySummary = {
+              'total': _emergencyHistory.length,
+              'active': _emergencyHistory.where((a) => a['status'] == 'Active').length,
+              'resolved': _emergencyHistory.where((a) => a['status'] == 'Resolved').length,
+              'cancelled': _emergencyHistory.where((a) => a['status'] == 'Cancelled').length,
+            };
           }
         });
       }
     } catch (e) {
-      debugPrint('[EMERGENCY_SCREEN] Alerts fetch note: $e');
+      errors.add('Alerts: $e');
     }
 
     try {
       final locationRes = await ApiService().get('/transport/emergency/current-location', useCache: false);
       if (!mounted) return;
-      if (locationRes['success'] == true && locationRes['data'] != null) {
+      if (locationRes['success'] == true) {
         setState(() {
-          _locationData = locationRes['data'] as Map<String, dynamic>;
+          _locationData = (locationRes['data'] as Map<String, dynamic>?) ?? {};
         });
       }
     } catch (e) {
-      debugPrint('[EMERGENCY_SCREEN] Location fetch note: $e');
+      errors.add('Location: $e');
     } finally {
       if (mounted) {
-        setState(() => _isLoading = false);
+        setState(() {
+          _isLoading = false;
+          if (errors.isNotEmpty) {
+            _errorMessage = 'Some emergency feeds could not be loaded. Check connection and retry.';
+          }
+        });
       }
     }
   }
@@ -183,60 +186,60 @@ class _EmergencyScreenState extends ConsumerState<EmergencyScreen>
 
     setState(() => _isSosTriggering = true);
 
-    Map<String, dynamic> newSosAlert = {
-      "id": "sos-${DateTime.now().millisecondsSinceEpoch}",
-      "title": "Emergency SOS Triggered",
-      "alert_type": "SOS Alert",
-      "description": "Emergency SOS button pressed",
-      "address": _locationData['address'] ?? "Sector 63 Bus Stop, Noida, UP 201301",
-      "latitude": _locationData['latitude'] ?? 28.5863,
-      "longitude": _locationData['longitude'] ?? 77.3572,
-      "status": "Active",
-      "severity": "Critical",
-      "created_at": DateTime.now().toIso8601String()
-    };
-
     try {
       final res = await ApiService().post('/transport/emergency/sos', {
         'alert_type': 'SOS',
         'title': 'Emergency SOS Triggered',
-        'description': 'Emergency alert raised by driver/staff',
-        'address': _locationData['address'],
+        'description': 'Emergency alert raised from emergency console',
+        'address': _locationData['address'] ?? 'Location pending GPS fix',
         'latitude': _locationData['latitude'],
         'longitude': _locationData['longitude'],
         'severity': 'Critical'
       });
+      if (!mounted) return;
       if (res['success'] == true && res['data'] != null) {
-        newSosAlert = res['data'] as Map<String, dynamic>;
+        final savedAlert = Map<String, dynamic>.from(res['data'] as Map);
+        setState(() {
+          _emergencyHistory.insert(0, savedAlert);
+          _historySummary['total'] = (_historySummary['total'] ?? 0) + 1;
+          _historySummary['active'] = (_historySummary['active'] ?? 0) + 1;
+          _isSosTriggering = false;
+        });
+
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            backgroundColor: const Color(0xFFEF4444),
+            content: Row(
+              children: [
+                const Icon(Icons.check_circle_outline, color: Colors.white),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Text(
+                    'SOS Alert Broadcasted! School Admin & Control Room notified.',
+                    style: GoogleFonts.dmSans(fontWeight: FontWeight.bold, color: Colors.white),
+                  ),
+                ),
+              ],
+            ),
+            duration: const Duration(seconds: 4),
+          ),
+        );
+      } else {
+        setState(() => _isSosTriggering = false);
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            backgroundColor: const Color(0xFFEF4444),
+            content: Text(res['detail']?.toString() ?? 'Failed to broadcast SOS alert.'),
+          ),
+        );
       }
     } catch (e) {
-      debugPrint('[EMERGENCY_SOS] API call note: $e');
-    }
-
-    if (mounted) {
-      setState(() {
-        _emergencyHistory.insert(0, newSosAlert);
-        _historySummary['total'] = (_historySummary['total'] ?? _emergencyHistory.length) + 1;
-        _historySummary['active'] = (_historySummary['active'] ?? 0) + 1;
-        _isSosTriggering = false;
-      });
-
+      if (!mounted) return;
+      setState(() => _isSosTriggering = false);
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           backgroundColor: const Color(0xFFEF4444),
-          content: Row(
-            children: [
-              const Icon(Icons.check_circle_outline, color: Colors.white),
-              const SizedBox(width: 10),
-              Expanded(
-                child: Text(
-                  '🚨 SOS Alert Broadcasted! School Admin & Control Room notified.',
-                  style: GoogleFonts.dmSans(fontWeight: FontWeight.bold, color: Colors.white),
-                ),
-              ),
-            ],
-          ),
-          duration: const Duration(seconds: 4),
+          content: Text('SOS broadcast failed: $e'),
         ),
       );
     }
@@ -244,24 +247,30 @@ class _EmergencyScreenState extends ConsumerState<EmergencyScreen>
 
   Future<void> _updateAlertStatus(String alertId, String newStatus) async {
     try {
-      await ApiService().put('/transport/emergency/alerts/$alertId/status', {
+      final res = await ApiService().put('/transport/emergency/alerts/$alertId/status', {
         'status': newStatus,
       });
-    } catch (e) {
-      debugPrint('[EMERGENCY_STATUS] API call note: $e');
-    }
-
-    if (mounted) {
-      setState(() {
-        for (var item in _emergencyHistory) {
-          if (item['id'].toString() == alertId) {
-            item['status'] = newStatus;
+      if (!mounted) return;
+      if (res['success'] == true) {
+        setState(() {
+          for (var item in _emergencyHistory) {
+            if (item['id'].toString() == alertId) {
+              item['status'] = newStatus;
+            }
           }
-        }
-      });
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Alert marked as $newStatus')),
-      );
+          _historySummary['active'] = _emergencyHistory.where((a) => a['status'] == 'Active').length;
+          _historySummary['resolved'] = _emergencyHistory.where((a) => a['status'] == 'Resolved').length;
+        });
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Alert marked as $newStatus')),
+        );
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(backgroundColor: const Color(0xFFEF4444), content: Text('Failed to update alert status: $e')),
+        );
+      }
     }
   }
 
@@ -309,53 +318,95 @@ class _EmergencyScreenState extends ConsumerState<EmergencyScreen>
             onPressed: () async {
               if (titleCtrl.text.isEmpty || phoneCtrl.text.isEmpty) return;
               Navigator.pop(ctx);
-              
-              final newContact = {
-                'id': 'c-${DateTime.now().millisecondsSinceEpoch}',
-                'title': titleCtrl.text,
-                'role_name': roleCtrl.text.isEmpty ? 'Emergency Staff' : roleCtrl.text,
-                'phone_number': phoneCtrl.text,
-                'is_primary': false,
-                'icon_type': 'control'
-              };
 
               try {
-                await ApiService().post('/transport/emergency/contacts', newContact);
-              } catch (e) {
-                debugPrint('[ADD_CONTACT] API call note: $e');
-              }
-
-              if (mounted) {
-                setState(() {
-                  _emergencyContacts.add(newContact);
+                final res = await ApiService().post('/transport/emergency/contacts', {
+                  'title': titleCtrl.text.trim(),
+                  'role_name': roleCtrl.text.trim().isEmpty ? 'Emergency Staff' : roleCtrl.text.trim(),
+                  'phone_number': phoneCtrl.text.trim(),
+                  'is_primary': false,
+                  'icon_type': 'control',
                 });
+                if (mounted && res['success'] == true) {
+                  await _fetchEmergencyData();
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    const SnackBar(content: Text('Emergency contact saved')),
+                  );
+                }
+              } catch (e) {
+                if (mounted) {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    SnackBar(backgroundColor: const Color(0xFFEF4444), content: Text('Failed to save contact: $e')),
+                  );
+                }
               }
             },
             child: const Text('Save Contact'),
           )
         ],
       ),
-    );
+    ).then((_) {
+      titleCtrl.dispose();
+      roleCtrl.dispose();
+      phoneCtrl.dispose();
+    });
   }
 
-  void _makePhoneCall(String name, String phone) {
-    showDialog(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        backgroundColor: _cardBg,
-        title: Row(
-          children: [
-            const Icon(Icons.phone_in_talk_rounded, color: Color(0xFF10B981)),
-            const SizedBox(width: 10),
-            Text('Initiating Call', style: GoogleFonts.outfit(fontWeight: FontWeight.bold, color: _textPrimary)),
+  Future<void> _deleteContact(String contactId, String name) async {
+    try {
+      await ApiService().delete('/transport/emergency/contacts/$contactId');
+      if (mounted) {
+        setState(() {
+          _emergencyContacts.removeWhere((c) => c['id'].toString() == contactId);
+        });
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Removed $name')));
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(backgroundColor: const Color(0xFFEF4444), content: Text('Failed to delete contact: $e')),
+        );
+      }
+    }
+  }
+
+  Future<void> _makePhoneCall(String name, String phone) async {
+    final cleaned = phone.replaceAll(RegExp(r'[^0-9+]'), '');
+    if (cleaned.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('No phone number configured for $name. Please add it in Emergency Contacts.')),
+      );
+      return;
+    }
+    final uri = Uri(scheme: 'tel', path: cleaned);
+    final launched = await canLaunchUrl(uri) && await launchUrl(uri);
+    if (!launched && mounted) {
+      showDialog(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          backgroundColor: _cardBg,
+          title: Row(
+            children: [
+              const Icon(Icons.phone_rounded, color: Color(0xFF10B981)),
+              const SizedBox(width: 10),
+              Text(name, style: GoogleFonts.outfit(fontWeight: FontWeight.bold, color: _textPrimary)),
+            ],
+          ),
+          content: SelectableText('Phone: $phone', style: GoogleFonts.dmSans(color: _textSecondary, fontSize: 15)),
+          actions: [
+            TextButton(
+              onPressed: () {
+                Clipboard.setData(ClipboardData(text: phone));
+                Navigator.pop(ctx);
+                ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Phone number copied')));
+              },
+              child: const Text('Copy Number'),
+            ),
+            TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Close')),
           ],
         ),
-        content: Text('Dialing $name at $phone...\n(Connected via WebRTC / SIP Telephony)', style: GoogleFonts.dmSans(color: _textSecondary)),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('End Call')),
-        ],
-      ),
-    );
+      );
+    }
   }
 
   @override
@@ -376,6 +427,25 @@ class _EmergencyScreenState extends ConsumerState<EmergencyScreen>
                 if (_isLoading) ...[
                   const SizedBox(height: 12),
                   const LinearProgressIndicator(color: Color(0xFFEF4444), minHeight: 3),
+                ],
+                if (_errorMessage != null) ...[
+                  const SizedBox(height: 12),
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFFEF4444).withValues(alpha: 0.1),
+                      borderRadius: BorderRadius.circular(10),
+                      border: Border.all(color: const Color(0xFFEF4444).withValues(alpha: 0.3)),
+                    ),
+                    child: Row(
+                      children: [
+                        const Icon(Icons.error_outline, color: Color(0xFFEF4444), size: 18),
+                        const SizedBox(width: 10),
+                        Expanded(child: Text(_errorMessage!, style: GoogleFonts.dmSans(fontSize: 12, color: _textPrimary))),
+                        TextButton(onPressed: _fetchEmergencyData, child: const Text('Retry')),
+                      ],
+                    ),
+                  ),
                 ],
                 const SizedBox(height: 24),
 
@@ -710,7 +780,19 @@ class _EmergencyScreenState extends ConsumerState<EmergencyScreen>
     );
   }
 
+  String _lookupContactPhone(String keyword) {
+    for (final c in _emergencyContacts) {
+      final hay = '${c['title'] ?? ''} ${c['role_name'] ?? ''} ${c['icon_type'] ?? ''}'.toLowerCase();
+      if (hay.contains(keyword.toLowerCase())) {
+        return c['phone_number']?.toString() ?? '';
+      }
+    }
+    return '';
+  }
+
   Widget _buildQuickActionsRow() {
+    final adminPhone = _lookupContactPhone('admin');
+    final controlPhone = _lookupContactPhone('control');
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -729,13 +811,13 @@ class _EmergencyScreenState extends ConsumerState<EmergencyScreen>
             if (constraints.maxWidth > 750) {
               return Row(
                 children: [
-                  Expanded(child: _buildQuickActionTile('Call School Admin', 'Connect instantly', Icons.phone_outlined, const Color(0xFFEF4444), '+91 98765 43210')),
+                  Expanded(child: _buildQuickActionTile('Call School Admin', adminPhone.isEmpty ? 'Add contact below' : adminPhone, Icons.phone_outlined, const Color(0xFFEF4444), adminPhone)),
                   const SizedBox(width: 16),
-                  Expanded(child: _buildQuickActionTile('Call Control Room', '24x7 Support', Icons.shield_outlined, const Color(0xFF3B82F6), '+91 11223 34455')),
+                  Expanded(child: _buildQuickActionTile('Call Control Room', controlPhone.isEmpty ? 'Add contact below' : controlPhone, Icons.shield_outlined, const Color(0xFF3B82F6), controlPhone)),
                   const SizedBox(width: 16),
-                  Expanded(child: _buildQuickActionTile('Call Ambulance', 'Emergency medical help', Icons.add_box_rounded, const Color(0xFF10B981), '102')),
+                  Expanded(child: _buildQuickActionTile('Call Ambulance', 'Emergency medical (102)', Icons.add_box_rounded, const Color(0xFF10B981), '102')),
                   const SizedBox(width: 16),
-                  Expanded(child: _buildQuickActionTile('Call Police', 'Report to police', Icons.local_police_outlined, const Color(0xFF8B5CF6), '100')),
+                  Expanded(child: _buildQuickActionTile('Call Police', 'Police helpline (100)', Icons.local_police_outlined, const Color(0xFF8B5CF6), '100')),
                 ],
               );
             } else {
@@ -743,10 +825,10 @@ class _EmergencyScreenState extends ConsumerState<EmergencyScreen>
                 spacing: 16,
                 runSpacing: 16,
                 children: [
-                  SizedBox(width: width < 150 ? constraints.maxWidth : width, child: _buildQuickActionTile('Call School Admin', 'Connect instantly', Icons.phone_outlined, const Color(0xFFEF4444), '+91 98765 43210')),
-                  SizedBox(width: width < 150 ? constraints.maxWidth : width, child: _buildQuickActionTile('Call Control Room', '24x7 Support', Icons.shield_outlined, const Color(0xFF3B82F6), '+91 11223 34455')),
-                  SizedBox(width: width < 150 ? constraints.maxWidth : width, child: _buildQuickActionTile('Call Ambulance', 'Emergency medical help', Icons.add_box_rounded, const Color(0xFF10B981), '102')),
-                  SizedBox(width: width < 150 ? constraints.maxWidth : width, child: _buildQuickActionTile('Call Police', 'Report to police', Icons.local_police_outlined, const Color(0xFF8B5CF6), '100')),
+                  SizedBox(width: width < 150 ? constraints.maxWidth : width, child: _buildQuickActionTile('Call School Admin', adminPhone.isEmpty ? 'Add contact below' : adminPhone, Icons.phone_outlined, const Color(0xFFEF4444), adminPhone)),
+                  SizedBox(width: width < 150 ? constraints.maxWidth : width, child: _buildQuickActionTile('Call Control Room', controlPhone.isEmpty ? 'Add contact below' : controlPhone, Icons.shield_outlined, const Color(0xFF3B82F6), controlPhone)),
+                  SizedBox(width: width < 150 ? constraints.maxWidth : width, child: _buildQuickActionTile('Call Ambulance', 'Emergency medical (102)', Icons.add_box_rounded, const Color(0xFF10B981), '102')),
+                  SizedBox(width: width < 150 ? constraints.maxWidth : width, child: _buildQuickActionTile('Call Police', 'Police helpline (100)', Icons.local_police_outlined, const Color(0xFF8B5CF6), '100')),
                 ],
               );
             }
@@ -863,7 +945,7 @@ class _EmergencyScreenState extends ConsumerState<EmergencyScreen>
           ),
           const SizedBox(height: 8),
           Text(
-            _locationData['address'] ?? 'Sector 63 Bus Stop, Noida, Uttar Pradesh 201301',
+            _locationData['address']?.toString() ?? 'No live vehicle GPS available yet',
             style: GoogleFonts.dmSans(
               fontSize: 12,
               color: _textSecondary,
@@ -871,7 +953,7 @@ class _EmergencyScreenState extends ConsumerState<EmergencyScreen>
           ),
           const SizedBox(height: 14),
 
-          // Map Placeholder Image / Graphic
+          // Location Summary Box
           Container(
             height: 140,
             width: double.infinity,
@@ -906,7 +988,8 @@ class _EmergencyScreenState extends ConsumerState<EmergencyScreen>
                         borderRadius: BorderRadius.circular(6),
                       ),
                       child: Text(
-                        'Sector 63',
+                        _locationData['vehicle_no']?.toString() ??
+                            (_locationData['latitude'] != null ? 'Active Telemetry' : 'Awaiting GPS'),
                         style: GoogleFonts.dmSans(fontSize: 10, fontWeight: FontWeight.bold, color: _textPrimary),
                       ),
                     ),
@@ -918,11 +1001,11 @@ class _EmergencyScreenState extends ConsumerState<EmergencyScreen>
           const SizedBox(height: 16),
 
           // Meta location details
-          _buildMetaRow(Icons.location_on_outlined, 'Latitude', '${_locationData['latitude']} N'),
+          _buildMetaRow(Icons.location_on_outlined, 'Latitude', _locationData['latitude'] != null ? '${_locationData['latitude']}' : '—'),
           const Divider(height: 16),
-          _buildMetaRow(Icons.explore_outlined, 'Longitude', '${_locationData['longitude']} E'),
+          _buildMetaRow(Icons.explore_outlined, 'Longitude', _locationData['longitude'] != null ? '${_locationData['longitude']}' : '—'),
           const Divider(height: 16),
-          _buildMetaRow(Icons.access_time_rounded, 'Last Updated', '${_locationData['last_updated']}'),
+          _buildMetaRow(Icons.access_time_rounded, 'Last Updated', _locationData['last_updated']?.toString() ?? 'Never'),
           const Divider(height: 16),
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -937,7 +1020,10 @@ class _EmergencyScreenState extends ConsumerState<EmergencyScreen>
               Switch(
                 value: _autoRefreshLocation,
                 activeThumbColor: const Color(0xFF10B981),
-                onChanged: (val) => setState(() => _autoRefreshLocation = val),
+                onChanged: (val) {
+                  setState(() => _autoRefreshLocation = val);
+                  _syncLocationTimer();
+                },
               ),
             ],
           ),
@@ -955,8 +1041,18 @@ class _EmergencyScreenState extends ConsumerState<EmergencyScreen>
               icon: const Icon(Icons.share_outlined, size: 18),
               label: Text('Share Live Location', style: GoogleFonts.outfit(fontWeight: FontWeight.bold)),
               onPressed: () {
+                final lat = _locationData['latitude'];
+                final lng = _locationData['longitude'];
+                if (lat == null || lng == null) {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    const SnackBar(content: Text('No live GPS coordinates available to share yet.')),
+                  );
+                  return;
+                }
+                final mapsUrl = 'https://maps.google.com/?q=$lat,$lng';
+                Clipboard.setData(ClipboardData(text: mapsUrl));
                 ScaffoldMessenger.of(context).showSnackBar(
-                  const SnackBar(content: Text('Live location URL copied to clipboard & broadcasted to admin.')),
+                  SnackBar(content: Text('Location link copied to clipboard: $mapsUrl')),
                 );
               },
             ),
@@ -1012,36 +1108,56 @@ class _EmergencyScreenState extends ConsumerState<EmergencyScreen>
             ],
           ),
           const SizedBox(height: 12),
-          ListView.separated(
-            shrinkWrap: true,
-            physics: const NeverScrollableScrollPhysics(),
-            itemCount: _emergencyContacts.length,
-            separatorBuilder: (_, __) => const SizedBox(height: 12),
-            itemBuilder: (context, index) {
-              final c = _emergencyContacts[index];
-              return _buildContactTile(
-                c['title'] ?? 'Emergency Contact',
-                c['role_name'] ?? 'Staff',
-                c['phone_number'] ?? '',
-              );
-            },
-          ),
-          const SizedBox(height: 20),
-          Center(
-            child: TextButton.icon(
-              onPressed: () {
-                _showAddContactDialog();
+          if (_emergencyContacts.isEmpty)
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 20),
+              child: Center(
+                child: Text(
+                  'No emergency contacts configured yet. Tap + to add one.',
+                  style: GoogleFonts.dmSans(fontSize: 12, color: _textSecondary),
+                ),
+              ),
+            )
+          else
+            ListView.separated(
+              shrinkWrap: true,
+              physics: const NeverScrollableScrollPhysics(),
+              itemCount: _showAllContacts
+                  ? _emergencyContacts.length
+                  : (_emergencyContacts.length > 4 ? 4 : _emergencyContacts.length),
+              separatorBuilder: (_, __) => const SizedBox(height: 12),
+              itemBuilder: (context, index) {
+                final c = _emergencyContacts[index];
+                return _buildContactTile(
+                  c['id']?.toString() ?? '',
+                  c['title']?.toString() ?? 'Emergency Contact',
+                  c['role_name']?.toString() ?? 'Staff',
+                  c['phone_number']?.toString() ?? '',
+                );
               },
-              icon: const Icon(Icons.keyboard_arrow_right_rounded, color: Color(0xFFEF4444)),
-              label: Text('View All Contacts', style: GoogleFonts.outfit(fontWeight: FontWeight.bold, color: const Color(0xFFEF4444))),
             ),
-          ),
+          if (_emergencyContacts.length > 4) ...[
+            const SizedBox(height: 16),
+            Center(
+              child: TextButton.icon(
+                onPressed: () => setState(() => _showAllContacts = !_showAllContacts),
+                icon: Icon(
+                  _showAllContacts ? Icons.keyboard_arrow_up_rounded : Icons.keyboard_arrow_right_rounded,
+                  color: const Color(0xFFEF4444),
+                ),
+                label: Text(
+                  _showAllContacts ? 'Show Less' : 'View All Contacts (${_emergencyContacts.length})',
+                  style: GoogleFonts.outfit(fontWeight: FontWeight.bold, color: const Color(0xFFEF4444)),
+                ),
+              ),
+            ),
+          ],
         ],
       ),
     );
   }
 
-  Widget _buildContactTile(String name, String phone, String number) {
+  Widget _buildContactTile(String contactId, String name, String role, String number) {
     return Container(
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
@@ -1066,7 +1182,7 @@ class _EmergencyScreenState extends ConsumerState<EmergencyScreen>
               children: [
                 Text(name, style: GoogleFonts.dmSans(fontWeight: FontWeight.bold, fontSize: 13, color: _textPrimary)),
                 const SizedBox(height: 2),
-                Text(number, style: GoogleFonts.dmSans(fontSize: 12, color: _textSecondary)),
+                Text('$role • $number', style: GoogleFonts.dmSans(fontSize: 12, color: _textSecondary)),
               ],
             ),
           ),
@@ -1078,6 +1194,14 @@ class _EmergencyScreenState extends ConsumerState<EmergencyScreen>
             icon: const Icon(Icons.phone_outlined, size: 18, color: Color(0xFF10B981)),
             onPressed: () => _makePhoneCall(name, number),
           ),
+          if (contactId.isNotEmpty) ...[
+            const SizedBox(width: 6),
+            IconButton(
+              icon: const Icon(Icons.delete_outline_rounded, size: 18, color: Color(0xFFEF4444)),
+              tooltip: 'Remove Contact',
+              onPressed: () => _deleteContact(contactId, name),
+            ),
+          ],
         ],
       ),
     );
@@ -1122,15 +1246,31 @@ class _EmergencyScreenState extends ConsumerState<EmergencyScreen>
                   ),
                 ],
               ),
-              TextButton(
-                onPressed: () {},
-                child: Text('View All', style: GoogleFonts.outfit(fontWeight: FontWeight.bold, color: const Color(0xFF4F46E5))),
-              ),
+              if (_emergencyHistory.length > 5)
+                TextButton(
+                  onPressed: () => setState(() => _showAllHistory = !_showAllHistory),
+                  child: Text(
+                    _showAllHistory ? 'Show Recent' : 'View All (${_emergencyHistory.length})',
+                    style: GoogleFonts.outfit(fontWeight: FontWeight.bold, color: const Color(0xFF4F46E5)),
+                  ),
+                ),
             ],
           ),
           const SizedBox(height: 16),
+          if (_emergencyHistory.isEmpty)
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 24),
+              child: Center(
+                child: Text(
+                  'No emergency incidents recorded.',
+                  style: GoogleFonts.dmSans(fontSize: 13, color: _textSecondary),
+                ),
+              ),
+            )
+          else
           LayoutBuilder(
             builder: (context, constraints) {
+              final visibleHistory = _showAllHistory ? _emergencyHistory : _emergencyHistory.take(5).toList();
               return SizedBox(
                 width: constraints.maxWidth,
                 child: SingleChildScrollView(
@@ -1150,11 +1290,14 @@ class _EmergencyScreenState extends ConsumerState<EmergencyScreen>
                         DataColumn(label: Text('Status', style: GoogleFonts.dmSans(fontWeight: FontWeight.bold, color: _textPrimary))),
                         DataColumn(label: Text('Action', style: GoogleFonts.dmSans(fontWeight: FontWeight.bold, color: _textPrimary))),
                       ],
-                      rows: _emergencyHistory.map((item) {
-                        final status = item['status']?.toString() ?? 'Resolved';
-                        final dateStr = item['created_at'] != null
-                            ? DateFormat('dd MMM yyyy, hh:mm a').format(DateTime.tryParse(item['created_at'].toString()) ?? DateTime.now())
-                            : '11 May 2024, 08:35 AM';
+                      rows: visibleHistory.map((item) {
+                        final status = item['status']?.toString() ?? 'Active';
+                        final parsedDate = item['created_at'] != null
+                            ? DateTime.tryParse(item['created_at'].toString())
+                            : null;
+                        final dateStr = parsedDate != null
+                            ? DateFormat('dd MMM yyyy, hh:mm a').format(parsedDate.toLocal())
+                            : '—';
 
                         return DataRow(
                           cells: [
@@ -1172,7 +1315,7 @@ class _EmergencyScreenState extends ConsumerState<EmergencyScreen>
                                 ],
                               ),
                             ),
-                            DataCell(Text(item['address'] ?? 'Sector 71 Crossing', style: GoogleFonts.dmSans(fontSize: 12, color: _textSecondary))),
+                            DataCell(Text(item['address']?.toString() ?? 'Unknown location', style: GoogleFonts.dmSans(fontSize: 12, color: _textSecondary))),
                             DataCell(_buildStatusBadge(status)),
                             DataCell(
                               status == 'Active'

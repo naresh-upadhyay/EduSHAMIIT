@@ -290,12 +290,14 @@ class _StudioCoursesCatalogViewState extends State<StudioCoursesCatalogView> {
       ),
     );
 
-    final filterSidebar = Container(
-      padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(color: p.surface, borderRadius: BorderRadius.circular(16), border: Border.all(color: p.border)),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
+    final filterSidebar = Material(
+      color: p.surface,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16), side: BorderSide(color: p.border)),
+      child: Padding(
+        padding: const EdgeInsets.all(14),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
           Row(
             children: [
               Expanded(child: Text('Filters', style: TextStyle(color: p.text, fontWeight: FontWeight.w800, fontSize: 14.5))),
@@ -372,6 +374,7 @@ class _StudioCoursesCatalogViewState extends State<StudioCoursesCatalogView> {
             );
           }),
         ],
+      ),
       ),
     );
 
@@ -479,6 +482,18 @@ class _StudioCoursesCatalogViewState extends State<StudioCoursesCatalogView> {
                 ElevatedButton.icon(onPressed: () => _openCourseEditor(), icon: const Icon(Icons.add_rounded), label: const Text('Create First Course')),
               ],
             ),
+          )
+        else if (_isGrid)
+          LayoutBuilder(
+            builder: (ctx, c) {
+              final cols = c.maxWidth >= 980 ? 3 : (c.maxWidth >= 600 ? 2 : 1);
+              final cardW = (c.maxWidth - (12 * (cols - 1))) / cols;
+              return Wrap(
+                spacing: 12,
+                runSpacing: 12,
+                children: _items.map((cr) => SizedBox(width: cardW, child: _buildCourseGridCard(cr, p))).toList(),
+              );
+            },
           )
         else
           Column(
@@ -689,6 +704,102 @@ class _StudioCoursesCatalogViewState extends State<StudioCoursesCatalogView> {
               ],
             );
           },
+        ),
+      ),
+    );
+  }
+
+  Widget _buildCourseGridCard(Map<String, dynamic> cr, LmsPalette p) {
+    final cid = cr['id'].toString();
+    final selected = _selectedIds.contains(cid);
+    final pubStatus = (cr['publication_status'] ?? 'draft').toString().toLowerCase();
+    final avgPct = (cr['avg_completion_pct'] as num?)?.toInt() ?? 0;
+
+    Color statusColor = p.textMuted;
+    if (pubStatus == 'published') statusColor = p.success;
+    if (pubStatus == 'pending_approval' || pubStatus == 'in_review') statusColor = p.warning;
+    if (pubStatus == 'archived') statusColor = p.danger;
+
+    return Card(
+      color: p.surface,
+      elevation: 0,
+      margin: EdgeInsets.zero,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14), side: BorderSide(color: selected ? p.primary : p.border, width: selected ? 1.5 : 1)),
+      child: Padding(
+        padding: const EdgeInsets.all(12),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Stack(
+              children: [
+                ClipRRect(
+                  borderRadius: BorderRadius.circular(10),
+                  child: SizedBox(
+                    width: double.infinity,
+                    height: 118,
+                    child: Image.network(
+                      LmsPalette.resolveUrl(cr['thumbnail_url']?.toString()),
+                      fit: BoxFit.cover,
+                      errorBuilder: (_, __, ___) => Container(color: p.surfaceAlt, child: Icon(Icons.menu_book_rounded, color: p.primary, size: 32)),
+                    ),
+                  ),
+                ),
+                Positioned(
+                  top: 6,
+                  left: 6,
+                  child: Container(
+                    decoration: BoxDecoration(color: p.surface.withValues(alpha: 0.9), borderRadius: BorderRadius.circular(6)),
+                    child: Checkbox(
+                      value: selected,
+                      visualDensity: VisualDensity.compact,
+                      onChanged: (v) => setState(() => v == true ? _selectedIds.add(cid) : _selectedIds.remove(cid)),
+                    ),
+                  ),
+                ),
+                Positioned(
+                  top: 8,
+                  right: 8,
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                    decoration: BoxDecoration(color: statusColor.withValues(alpha: 0.92), borderRadius: BorderRadius.circular(999)),
+                    child: Text(pubStatus.replaceAll('_', ' ').toUpperCase(), style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w800, fontSize: 10)),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 10),
+            Text(cr['title']?.toString() ?? '', maxLines: 2, overflow: TextOverflow.ellipsis, style: TextStyle(color: p.text, fontWeight: FontWeight.w800, fontSize: 14.5)),
+            const SizedBox(height: 4),
+            Text('${cr['subject_name'] ?? 'General'} • ${cr['class_name'] ?? 'All Classes'}', maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: p.textMuted, fontSize: 11.5)),
+            const SizedBox(height: 8),
+            Row(
+              children: [
+                Expanded(
+                  child: ClipRRect(
+                    borderRadius: BorderRadius.circular(4),
+                    child: LinearProgressIndicator(value: (avgPct / 100.0).clamp(0.0, 1.0), minHeight: 5, backgroundColor: p.border, valueColor: AlwaysStoppedAnimation(statusColor)),
+                  ),
+                ),
+                const SizedBox(width: 6),
+                Text('$avgPct%', style: TextStyle(color: p.text, fontWeight: FontWeight.w700, fontSize: 11)),
+              ],
+            ),
+            const SizedBox(height: 8),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Text('📖 ${cr['lesson_count'] ?? 0}  •  👥 ${cr['enrolled_count'] ?? 0}', style: TextStyle(color: p.textMuted, fontSize: 11.5)),
+                Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    IconButton(icon: Icon(Icons.edit_outlined, size: 17, color: p.primary), visualDensity: VisualDensity.compact, tooltip: 'Edit Course', onPressed: () => _openCourseEditor(courseId: cid)),
+                    IconButton(icon: const Icon(Icons.visibility_outlined, size: 17), visualDensity: VisualDensity.compact, tooltip: 'Preview as Student', onPressed: () => context.push('${widget.courseRoutePrefix}/$cid')),
+                    IconButton(icon: const Icon(Icons.bar_chart_rounded, size: 17), visualDensity: VisualDensity.compact, tooltip: 'View Analytics', onPressed: () => widget.onOpenAnalyticsForCourse(cid)),
+                  ],
+                ),
+              ],
+            ),
+          ],
         ),
       ),
     );

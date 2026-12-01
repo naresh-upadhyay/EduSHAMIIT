@@ -916,3 +916,267 @@ async def process_message(
 
     yield {"type": "scratchpad", "session_id": session_id, "stage": "done", "title": "Complete", "detail": "Finished response generation."}
     yield {"type": "done", "session_id": session_id}
+
+
+# =============================================================================
+# PUBLIC_SUPPORT_ASSISTANT MODE (Strictly Isolated from Internal ERP Tools/Data)
+# Reuses get_candidate_chain() multi-provider LLM router + streaming + ai_usage_logs
+# =============================================================================
+async def process_public_support_message(
+    *,
+    question: str,
+    school_id: str,
+    history: list[dict],
+    knowledge_chunks: list[dict],
+    ai_config: dict,
+    institution_info: dict,
+    language: str = "English",
+    stream: bool = True,
+    waiting_for_agent: bool = False,
+    availability_note: str = "",
+    visitor_name: str = "",
+) -> AsyncGenerator[dict, None]:
+    """
+    Executes PUBLIC_SUPPORT_ASSISTANT via the shared multi-provider router (get_candidate_chain),
+    with ZERO internal tools bound, strict prompt-injection guard, and public-only KB grounding.
+    """
+    import time as _time
+    from app.agents.prompts import detect_public_security_violation, get_public_support_system_prompt
+    from app.agents.router import get_candidate_chain
+
+    started = _time.perf_counter()
+    violation = detect_public_security_violation(question)
+    if violation:
+        yield {"type": "text", "content": violation}
+        yield {
+            "type": "done",
+            "model_used": "security-policy-guard",
+            "prompt_tokens": 0,
+            "completion_tokens": 0,
+            "latency_ms": int((_time.perf_counter() - started) * 1000),
+            "safety_blocked": True,
+        }
+        return
+
+    sys_prompt = get_public_support_system_prompt(
+        institution_name=institution_info.get("name") or "School ERP",
+        assistant_name=ai_config.get("assistant_name") or "EduAI",
+        tone=ai_config.get("tone") or "Friendly & Professional",
+        response_style=ai_config.get("response_style") or "Concise with clear bullet points",
+        language=language or "English",
+        custom_prompt=ai_config.get("system_prompt") or "",
+        knowledge_chunks=knowledge_chunks,
+        support_email=institution_info.get("support_email") or "support@schoolerp.com",
+        support_phone=institution_info.get("support_phone") or "+91 98765 43210",
+        waiting_for_agent=waiting_for_agent,
+        availability_note=availability_note,
+        visitor_name=visitor_name,
+    )
+
+    chat_msgs = []
+    for h in (history or [])[-16:]:
+        st = (h.get("sender_type") or "").upper()
+        txt = (h.get("body_text") or "").strip()
+        if not txt or st == "SYSTEM":
+            continue
+        if st == "VISITOR":
+            chat_msgs.append(HumanMessage(content=txt))
+        elif st in ("AI", "AGENT"):
+            chat_msgs.append(AIMessage(content=txt))
+
+    prompt = ChatPromptTemplate.from_messages([
+        ("system", "{system_prompt}"),
+        MessagesPlaceholder("chat_history"),
+        ("human", "{input}"),
+    ])
+
+    preferred_model = ai_config.get("model_name") or None
+    candidates = get_candidate_chain(user_id=None, preferred_model=preferred_model)
+
+    full_output = ""
+    used_model = "kb-grounded-fallback"
+    used_provider = "system"
+    prompt_tokens = 0
+    completion_tokens = 0
+
+    for cand in candidates:
+        llm = cand.get("llm")
+        if llm is None:
+            continue
+        try:
+            chain = prompt | llm
+            model_out = ""
+            if stream:
+                async for ev in chain.astream({
+                    "system_prompt": sys_prompt,
+                    "chat_history": chat_msgs,
+                    "input": question,
+                }):
+                    piece = getattr(ev, "content", None)
+                    if isinstance(piece, list):
+                        piece = "".join(str(p.get("text", "") if isinstance(p, dict) else p) for p in piece)
+                    if piece:
+                        s_piece = str(piece)
+                        model_out += s_piece
+                        yield {"type": "text", "content": s_piece}
+                    meta = getattr(ev, "usage_metadata", None) or {}
+                    if isinstance(meta, dict) and meta:
+                        prompt_tokens = int(meta.get("input_tokens") or prompt_tokens)
+                        completion_tokens = int(meta.get("output_tokens") or completion_tokens)
+            else:
+                res = await chain.ainvoke({
+                    "system_prompt": sys_prompt,
+                    "chat_history": chat_msgs,
+                    "input": question,
+                })
+                raw_content = getattr(res, "content", "")
+                if isinstance(raw_content, list):
+                    raw_content = "".join(str(p.get("text", "") if isinstance(p, dict) else p) for p in raw_content)
+                model_out = str(raw_content or "").strip()
+                if model_out:
+                    yield {"type": "text", "content": model_out}
+
+            if model_out.strip():
+                full_output = model_out.strip()
+                used_model = str(cand.get("model") or "llm")
+                used_provider = str(cand.get("provider") or "shared_router")
+                break
+        except Exception as e:
+            print(f"[PUBLIC_SUPPORT_ASSISTANT] Candidate {cand.get('provider')}/{cand.get('model')} failed: {e}", flush=True)
+            continue
+
+    # Grounded fallback strictly from approved Public Knowledge Base if all LLM providers are unavailable/quota-exceeded
+    if not full_output:
+        if knowledge_chunks:
+            top = knowledge_chunks[0]
+            fallback_text = (
+                f"**{top.get('title') or 'Support Information'}**\n\n"
+                f"{top.get('content') or top.get('summary') or ''}\n\n"
+                "Would you like to talk to a human support agent for further details?"
+            )
+        else:
+            fallback_text = (
+                f"Thank you for your question! I could not find an approved public article covering that exact detail. "
+                f"Please click **Talk to a Real Agent** or reach us at {institution_info.get('support_email', 'support@schoolerp.com')}."
+            )
+        full_output = fallback_text
+        yield {"type": "text", "content": full_output}
+
+    latency_ms = int((_time.perf_counter() - started) * 1000)
+
+    # Meter usage into shared ai_usage_logs table (without user PII)
+    try:
+        sb = get_supabase()
+        await sb.table("ai_usage_logs").insert({
+            "school_id": school_id,
+            "user_id": None,
+            "provider": used_provider,
+            "model": used_model,
+            "prompt_tokens": prompt_tokens or max(len(sys_prompt) // 4, 20),
+            "completion_tokens": completion_tokens or max(len(full_output) // 4, 10),
+            "total_tokens": (prompt_tokens + completion_tokens) or max((len(sys_prompt) + len(full_output)) // 4, 30),
+            "duration_ms": latency_ms,
+            "status": "success",
+        }).aexecute()
+    except Exception:
+        pass
+
+    yield {
+        "type": "done",
+        "model_used": used_model,
+        "provider": used_provider,
+        "prompt_tokens": prompt_tokens,
+        "completion_tokens": completion_tokens,
+        "latency_ms": latency_ms,
+        "safety_blocked": False,
+    }
+
+
+async def generate_public_support_summary(messages: list[dict]) -> dict:
+    """Generates a handover summary when transitioning a visitor from EduAI to a Human Agent."""
+    from app.agents.router import get_candidate_chain
+
+    visitor_msgs = [m.get("body_text", "") for m in messages if (m.get("sender_type") or "").upper() == "VISITOR"]
+    ai_msgs = [m.get("body_text", "") for m in messages if (m.get("sender_type") or "").upper() == "AI"]
+    first_q = visitor_msgs[0] if visitor_msgs else "Visitor support enquiry"
+
+    fallback = {
+        "ai_generated": True,
+        "visitor_question": first_q[:300],
+        "summary": f"Visitor asked {len(visitor_msgs)} question(s) and received {len(ai_msgs)} EduAI response(s) before requesting a human support agent.",
+        "requirements": "; ".join(m[:140] for m in visitor_msgs[-2:]) if visitor_msgs else "General assistance",
+        "answered": ai_msgs[-1][:220] if ai_msgs else "Initial AI greeting shown",
+        "unresolved": visitor_msgs[-1][:220] if visitor_msgs else "Requested detailed live agent guidance",
+        "recommended_action": "Review conversation context, greet visitor by name, and assist with requested workflow.",
+    }
+
+    transcript = "\n".join(
+        f"{m.get('sender_type')}: {m.get('body_text', '')[:300]}"
+        for m in messages[-12:]
+        if not m.get("is_internal")
+    )
+    if not transcript.strip():
+        return fallback
+
+    try:
+        candidates = get_candidate_chain(user_id=None)
+        for cand in candidates[:2]:
+            llm = cand.get("llm")
+            if not llm:
+                continue
+            res = await llm.ainvoke(
+                "Summarize this public support chat for an incoming human agent as compact JSON with keys: "
+                "visitor_question, summary, requirements, answered, unresolved, recommended_action.\n\n"
+                + transcript
+            )
+            txt = str(getattr(res, "content", "") or "")
+            m = re.search(r"\{[\s\S]*\}", txt)
+            if m:
+                parsed = json.loads(m.group(0))
+                if isinstance(parsed, dict) and parsed.get("summary"):
+                    return {**fallback, **parsed, "ai_generated": True}
+    except Exception:
+        pass
+    return fallback
+
+
+async def generate_agent_reply_suggestion(
+    *,
+    messages: list[dict],
+    knowledge_chunks: list[dict],
+    visitor_name: str = "Visitor",
+) -> str:
+    """Uses the shared AI engine to draft an editable suggested reply for a human support agent."""
+    from app.agents.router import get_candidate_chain
+
+    last_visitor = next(
+        (m.get("body_text", "") for m in reversed(messages) if (m.get("sender_type") or "").upper() == "VISITOR"),
+        "",
+    )
+    kb_snippet = "\n".join(
+        f"- {c.get('title')}: {(c.get('summary') or c.get('content') or '')[:260]}"
+        for c in (knowledge_chunks or [])[:3]
+    )
+    try:
+        candidates = get_candidate_chain(user_id=None)
+        for cand in candidates[:2]:
+            llm = cand.get("llm")
+            if not llm:
+                continue
+            res = await llm.ainvoke(
+                f"Draft a concise, polite human support reply to {visitor_name} for their latest message: "
+                f"'{last_visitor}'. Use these public KB facts if helpful:\n{kb_snippet}\nReply only with the message body."
+            )
+            txt = str(getattr(res, "content", "") or "").strip()
+            if txt:
+                return txt
+    except Exception:
+        pass
+
+    if knowledge_chunks:
+        return (
+            f"Hello {visitor_name},\n\n"
+            f"{knowledge_chunks[0].get('content') or knowledge_chunks[0].get('summary') or ''}\n\n"
+            "Please let me know if you need any further help!"
+        )
+    return f"Hello {visitor_name}, thank you for contacting support. How can I assist you further with your enquiry?"

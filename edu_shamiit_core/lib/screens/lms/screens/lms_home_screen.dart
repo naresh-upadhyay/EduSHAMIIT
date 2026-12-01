@@ -239,6 +239,12 @@ class _LmsHomeScreenState extends State<LmsHomeScreen> {
                           onTap: () async {
                             if (n['id'] != null) await _api.markNotificationRead(n['id'].toString());
                             if (ctx.mounted) Navigator.pop(ctx);
+                            final refType = (n['reference_type'] ?? '').toString().toLowerCase();
+                            final refId = (n['reference_id'] ?? '').toString();
+                            if (refId.isNotEmpty && (refType == 'lms_course' || refType == 'lms_qa') && mounted) {
+                              context.go('${widget.courseRoutePrefix}/$refId');
+                              return;
+                            }
                             _loadInitial();
                           },
                         );
@@ -462,7 +468,13 @@ class _LmsHomeScreenState extends State<LmsHomeScreen> {
 
                   final xpPanel = InkWell(
                     onTap: () {
-                      final dest = widget.xpRoute ?? (GoRouterState.of(context).uri.path.startsWith('/teacher') ? '/teacher/achievements' : '/student/achievements');
+                      final path = GoRouterState.of(context).uri.path;
+                      final dest = widget.xpRoute ??
+                          (path.startsWith('/admin')
+                              ? '/admin/achievements'
+                              : path.startsWith('/teacher')
+                                  ? '/teacher/achievements'
+                                  : '/student/achievements');
                       context.go(dest);
                     },
                     borderRadius: BorderRadius.circular(14),
@@ -582,6 +594,8 @@ class _LmsHomeScreenState extends State<LmsHomeScreen> {
                               setState(() {
                                 _mode = 'general';
                                 _contentTab = 'all';
+                                _subjectId = null;
+                                _difficulty = null;
                                 _page = 1;
                               });
                               _refreshCatalog();
@@ -663,7 +677,7 @@ class _LmsHomeScreenState extends State<LmsHomeScreen> {
                               const SizedBox(width: 4),
                               Switch.adaptive(
                                 value: _myLearningOnly,
-                                activeColor: p.primary,
+                                activeThumbColor: p.primary,
                                 onChanged: (v) {
                                   _myLearningOnly = v;
                                   _page = 1;
@@ -691,7 +705,7 @@ class _LmsHomeScreenState extends State<LmsHomeScreen> {
                       Icon(Icons.error_outline_rounded, color: p.danger),
                       const SizedBox(width: 10),
                       Expanded(child: Text(_error!, style: TextStyle(color: p.text, fontWeight: FontWeight.w600))),
-                      TextButton(onPressed: _refreshCatalog, child: const Text('Retry')),
+                      TextButton(onPressed: _context.isEmpty ? _loadInitial : _refreshCatalog, child: const Text('Retry')),
                     ],
                   ),
                 ),

@@ -173,8 +173,9 @@ class _StudioThemeTabState extends ConsumerState<StudioThemeTab> {
         _nameCtrl.text.isEmpty &&
         themes.isNotEmpty) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted && _selectedThemeId == null && themes.isNotEmpty)
+        if (mounted && _selectedThemeId == null && themes.isNotEmpty) {
           _loadIntoEditor(themes.first);
+        }
       });
     }
     final isWide = MediaQuery.of(context).size.width >= 1020;
@@ -569,8 +570,9 @@ class _StudioLayoutComponentsTabState
             'text': 'Verified Academic Document',
             'show_page_numbers': true
           };
-    if (_footerTextCtrl.text.isEmpty && footer['text'] != null)
+    if (_footerTextCtrl.text.isEmpty && footer['text'] != null) {
       _footerTextCtrl.text = '${footer['text']}';
+    }
 
     final isWide = MediaQuery.of(context).size.width >= 1000;
     return RaResponsiveSplit(

@@ -235,6 +235,24 @@ export 'screens/lms/studio/lms_question_bank_view.dart';
 export 'screens/lms/studio/lms_paper_builder_view.dart';
 export 'screens/lms/studio/lms_content_hub_container.dart';
 
+// Enterprise Public Contact Us & Contact Management
+export 'screens/contact_management/models/contact_models.dart';
+export 'screens/contact_management/services/contact_api_service.dart';
+export 'screens/contact_management/widgets/contact_reply_composer.dart';
+export 'screens/contact_management/widgets/contact_management_subtabs.dart';
+
+// Live Chat + Public AI Assistant + Human Support System
+export 'widgets/public_support_shell.dart';
+export 'screens/live_chat/models/live_chat_models.dart';
+export 'screens/live_chat/services/live_chat_api_service.dart';
+export 'screens/live_chat/services/live_chat_ring_service.dart';
+export 'screens/live_chat/widgets/live_chat_ring_overlay.dart';
+export 'screens/live_chat/widgets/live_chat_enterprise_grid.dart';
+export 'screens/live_chat/widgets/live_chat_auto_assignment_subtab.dart';
+export 'screens/live_chat/widgets/live_chat_reports_subtab.dart';
+export 'screens/live_chat/widgets/public_support_chat_widget.dart';
+export 'screens/live_chat/widgets/live_chat_admin_subtabs.dart';
+
 
 
 

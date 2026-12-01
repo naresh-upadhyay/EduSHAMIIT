@@ -1524,12 +1524,32 @@ class StudentApiService {
       } else if (response.statusCode == 404) {
         return null; // No transport assigned
       } else {
-        // Fallback to mock data when API fails
-        return TransportRoute.fromJson(MockDataService().getTransportRoute());
+        throw Exception('Failed to load transport route (${response.statusCode})');
       }
     } catch (e) {
-      // Fallback to mock data when API fails
-      return TransportRoute.fromJson(MockDataService().getTransportRoute());
+      rethrow;
+    }
+  }
+
+  /// Report a transport issue from the student portal
+  Future<void> submitTransportIssue({
+    String? routeId,
+    required String title,
+    required String message,
+  }) async {
+    final response = await _client
+        .post(
+          Uri.parse('${AppConfig.apiBaseUrl}/student/transport/issue'),
+          headers: await _headers,
+          body: jsonEncode({
+            if (routeId != null && routeId.isNotEmpty) 'route_id': routeId,
+            'title': title,
+            'message': message,
+          }),
+        )
+        .timeout(AppConfig.apiTimeout);
+    if (response.statusCode >= 400) {
+      throw Exception('Failed to submit transport issue (${response.statusCode})');
     }
   }
 

@@ -943,72 +943,148 @@ Future<bool?> showStudioLessonModal(
             ('interactive', Icons.touch_app_outlined, 'Interactive'),
             ('quiz', Icons.quiz_outlined, 'Quiz'),
           ];
-          return Wrap(
-            spacing: 6,
-            runSpacing: 6,
-            children: items.map((it) {
-              final active = activeType == it.$1;
-              return InkWell(
-                onTap: () {
-                  setSt(() {
-                    activeType = it.$1;
-                    completionCriteriaCode = defaultCriteriaFor(it.$1);
-                  });
-                },
-                borderRadius: BorderRadius.circular(10),
-                child: Container(
-                  width: 78,
-                  padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 4),
-                  decoration: BoxDecoration(
-                    color: active ? p.primary : p.surfaceAlt,
-                    borderRadius: BorderRadius.circular(10),
-                    border: Border.all(color: active ? p.primary : p.border),
-                  ),
-                  child: Column(
-                    children: [
-                      Icon(it.$2, size: 19, color: active ? Colors.white : p.textMuted),
-                      const SizedBox(height: 3),
-                      Text(it.$3, style: TextStyle(color: active ? Colors.white : p.text, fontWeight: FontWeight.w700, fontSize: 11), overflow: TextOverflow.ellipsis),
-                    ],
-                  ),
+          Widget tileFor(({String id, IconData icon, String label}) it) {
+            final active = activeType == it.id;
+            return InkWell(
+              onTap: () {
+                setSt(() {
+                  activeType = it.id;
+                  completionCriteriaCode = defaultCriteriaFor(it.id);
+                });
+              },
+              borderRadius: BorderRadius.circular(11),
+              child: AnimatedContainer(
+                duration: const Duration(milliseconds: 140),
+                padding: const EdgeInsets.symmetric(vertical: 9, horizontal: 4),
+                decoration: BoxDecoration(
+                  color: active ? p.primary : p.surfaceAlt,
+                  borderRadius: BorderRadius.circular(11),
+                  border: Border.all(color: active ? p.primary : p.border),
+                  boxShadow: active
+                      ? [BoxShadow(color: p.primary.withValues(alpha: 0.24), blurRadius: 8, offset: const Offset(0, 3))]
+                      : null,
                 ),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(it.icon, size: 19, color: active ? Colors.white : p.textMuted),
+                    const SizedBox(height: 4),
+                    FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Text(
+                        it.label,
+                        maxLines: 1,
+                        style: TextStyle(
+                          color: active ? Colors.white : p.text,
+                          fontWeight: FontWeight.w700,
+                          fontSize: 11,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            );
+          }
+
+          return LayoutBuilder(
+            builder: (ctx, constraints) {
+              if (constraints.maxWidth >= 430) {
+                return Row(
+                  children: [
+                    for (int i = 0; i < items.length; i++) ...[
+                      Expanded(child: tileFor((id: items[i].$1, icon: items[i].$2, label: items[i].$3))),
+                      if (i < items.length - 1) const SizedBox(width: 6),
+                    ],
+                  ],
+                );
+              }
+              final tileW = ((constraints.maxWidth - 18) / 4).clamp(66.0, 96.0);
+              return Wrap(
+                spacing: 6,
+                runSpacing: 6,
+                children: items
+                    .map((e) => SizedBox(width: tileW, child: tileFor((id: e.$1, icon: e.$2, label: e.$3))))
+                    .toList(),
               );
-            }).toList(),
+            },
           );
         }
 
         Widget buildTypeSpecificEditor() {
+          Widget modeTogglePill(String label, bool selected, VoidCallback onTap) => InkWell(
+            onTap: onTap,
+            borderRadius: BorderRadius.circular(10),
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+              decoration: BoxDecoration(
+                color: selected ? p.primary.withValues(alpha: 0.10) : p.surfaceAlt,
+                borderRadius: BorderRadius.circular(10),
+                border: Border.all(color: selected ? p.primary : p.border),
+              ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(
+                    selected ? Icons.radio_button_checked_rounded : Icons.radio_button_off_rounded,
+                    size: 16,
+                    color: selected ? p.primary : p.textMuted,
+                  ),
+                  const SizedBox(width: 7),
+                  Flexible(
+                    child: Text(
+                      label,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        color: selected ? p.text : p.textMuted,
+                        fontWeight: selected ? FontWeight.w700 : FontWeight.w600,
+                        fontSize: 12.5,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          );
+
           if (activeType == 'video') {
             return Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Wrap(
                   spacing: 8,
+                  runSpacing: 8,
                   children: [
-                    ChoiceChip(label: const Text('Upload Video'), selected: videoSourceMode == 'upload', onSelected: (_) => setSt(() => videoSourceMode = 'upload')),
-                    ChoiceChip(label: const Text('Add Video Link (YouTube / Vimeo / Stream)'), selected: videoSourceMode == 'link', onSelected: (_) => setSt(() => videoSourceMode = 'link')),
+                    modeTogglePill('Upload Video', videoSourceMode == 'upload', () => setSt(() => videoSourceMode = 'upload')),
+                    modeTogglePill('Add Video Link (YouTube / Vimeo / etc.)', videoSourceMode == 'link', () => setSt(() => videoSourceMode = 'link')),
                   ],
                 ),
                 const SizedBox(height: 10),
                 if (videoSourceMode == 'upload')
                   Container(
                     width: double.infinity,
-                    padding: const EdgeInsets.all(16),
+                    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 18),
                     decoration: BoxDecoration(
                       color: p.surfaceAlt,
-                      borderRadius: BorderRadius.circular(12),
+                      borderRadius: BorderRadius.circular(14),
                       border: Border.all(color: p.primary.withValues(alpha: 0.35)),
                     ),
                     child: Column(
                       children: [
-                        Icon(Icons.cloud_upload_outlined, size: 32, color: p.primary),
-                        const SizedBox(height: 6),
-                        Text('Drag and drop video here or click to upload', style: TextStyle(color: p.text, fontWeight: FontWeight.w700, fontSize: 13)),
-                        Text('Supported formats: MP4, WebM, MOV, AVI • Max size: 50 MB', style: TextStyle(color: p.textMuted, fontSize: 11)),
-                        const SizedBox(height: 10),
+                        Container(
+                          padding: const EdgeInsets.all(10),
+                          decoration: BoxDecoration(color: p.primary.withValues(alpha: 0.10), shape: BoxShape.circle),
+                          child: Icon(Icons.cloud_upload_outlined, size: 28, color: p.primary),
+                        ),
+                        const SizedBox(height: 8),
+                        Text('Drag and drop video here or click to upload', style: TextStyle(color: p.text, fontWeight: FontWeight.w700, fontSize: 13), textAlign: TextAlign.center),
+                        const SizedBox(height: 2),
+                        Text('Supported formats: MP4, WebM, MOV, AVI • Max size: 50 MB', style: TextStyle(color: p.textMuted, fontSize: 11), textAlign: TextAlign.center),
+                        const SizedBox(height: 12),
                         Wrap(
                           spacing: 8,
-                          runSpacing: 6,
+                          runSpacing: 8,
                           alignment: WrapAlignment.center,
                           children: [
                             OutlinedButton.icon(
@@ -1020,8 +1096,13 @@ Future<bool?> showStudioLessonModal(
                                           uploadedVideoName = name;
                                         });
                                       }),
-                              icon: uploading ? const SizedBox(width: 15, height: 15, child: CircularProgressIndicator(strokeWidth: 2)) : const Icon(Icons.upload_file_rounded, size: 17),
-                              label: Text(uploading ? 'Uploading...' : 'Choose Video'),
+                              icon: uploading ? const SizedBox(width: 15, height: 15, child: CircularProgressIndicator(strokeWidth: 2)) : Icon(Icons.upload_rounded, size: 17, color: p.primary),
+                              label: Text(uploading ? 'Uploading...' : 'Choose Video', style: TextStyle(color: p.primary, fontWeight: FontWeight.w700)),
+                              style: OutlinedButton.styleFrom(
+                                side: BorderSide(color: p.primary.withValues(alpha: 0.4)),
+                                backgroundColor: p.surface,
+                                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                              ),
                             ),
                             OutlinedButton.icon(
                               onPressed: () async {
@@ -1041,6 +1122,11 @@ Future<bool?> showStudioLessonModal(
                               },
                               icon: const Icon(Icons.folder_copy_outlined, size: 17),
                               label: const Text('Pick from Content Library'),
+                              style: OutlinedButton.styleFrom(
+                                side: BorderSide(color: p.border),
+                                backgroundColor: p.surface,
+                                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                              ),
                             ),
                           ],
                         ),
@@ -1050,62 +1136,260 @@ Future<bool?> showStudioLessonModal(
                 else
                   TextField(
                     controller: mediaCtrl,
-                    decoration: InputDecoration(labelText: 'Video Stream / YouTube / Vimeo URL', border: OutlineInputBorder(borderRadius: BorderRadius.circular(10))),
+                    decoration: InputDecoration(labelText: 'Video Stream / YouTube / Vimeo URL', filled: true, fillColor: p.surfaceAlt, border: OutlineInputBorder(borderRadius: BorderRadius.circular(10))),
                   ),
                 if (mediaCtrl.text.isNotEmpty) ...[
                   const SizedBox(height: 10),
                   Container(
                     padding: const EdgeInsets.all(10),
-                    decoration: BoxDecoration(color: p.surfaceAlt, borderRadius: BorderRadius.circular(10), border: Border.all(color: p.border)),
-                    child: Row(
-                      children: [
-                        Icon(Icons.play_circle_filled_rounded, color: p.primary, size: 28),
-                        const SizedBox(width: 10),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
+                    decoration: BoxDecoration(color: p.surfaceAlt, borderRadius: BorderRadius.circular(12), border: Border.all(color: p.border)),
+                    child: LayoutBuilder(
+                      builder: (_, vc) {
+                        final thumbTile = Container(
+                          width: vc.maxWidth >= 340 ? 92 : 70,
+                          height: vc.maxWidth >= 340 ? 52 : 42,
+                          decoration: BoxDecoration(
+                            borderRadius: BorderRadius.circular(8),
+                            color: p.primary.withValues(alpha: 0.14),
+                            border: Border.all(color: p.border),
+                          ),
+                          clipBehavior: Clip.antiAlias,
+                          child: Stack(
+                            alignment: Alignment.center,
                             children: [
-                              Text(uploadedVideoName.isNotEmpty ? uploadedVideoName : mediaCtrl.text, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: p.text, fontWeight: FontWeight.w700, fontSize: 12.5)),
-                              Text('Ready • Server progress verification active', style: TextStyle(color: p.success, fontSize: 11, fontWeight: FontWeight.w600)),
+                              if (thumbCtrl.text.trim().isNotEmpty)
+                                Positioned.fill(
+                                  child: Image.network(
+                                    LmsPalette.resolveUrl(thumbCtrl.text),
+                                    fit: BoxFit.cover,
+                                    errorBuilder: (_, __, ___) => const SizedBox.shrink(),
+                                  ),
+                                ),
+                              Container(
+                                padding: const EdgeInsets.all(4),
+                                decoration: BoxDecoration(color: Colors.black.withValues(alpha: 0.45), shape: BoxShape.circle),
+                                child: const Icon(Icons.play_arrow_rounded, color: Colors.white, size: 18),
+                              ),
+                              Positioned(
+                                right: 4,
+                                bottom: 3,
+                                child: Container(
+                                  padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1),
+                                  decoration: BoxDecoration(color: Colors.black.withValues(alpha: 0.7), borderRadius: BorderRadius.circular(4)),
+                                  child: Text('${estMins.toString().padLeft(2, '0')}:00', style: const TextStyle(color: Colors.white, fontSize: 9, fontWeight: FontWeight.w700)),
+                                ),
+                              ),
                             ],
                           ),
-                        ),
-                        IconButton(icon: Icon(Icons.delete_outline_rounded, color: p.danger, size: 18), onPressed: () => setSt(() { mediaCtrl.clear(); uploadedVideoName = ''; })),
-                      ],
+                        );
+                        final infoCol = Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(uploadedVideoName.isNotEmpty ? uploadedVideoName : mediaCtrl.text, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: p.text, fontWeight: FontWeight.w700, fontSize: 12.5)),
+                            const SizedBox(height: 2),
+                            Text('Server progress verification active', maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: p.textMuted, fontSize: 11)),
+                          ],
+                        );
+                        final uploadedBadge = Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                          decoration: BoxDecoration(
+                            color: p.success.withValues(alpha: 0.14),
+                            borderRadius: BorderRadius.circular(999),
+                          ),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Icon(Icons.check_circle_rounded, size: 13, color: p.success),
+                              const SizedBox(width: 4),
+                              Text('Uploaded', style: TextStyle(color: p.success, fontWeight: FontWeight.w700, fontSize: 11)),
+                            ],
+                          ),
+                        );
+                        final deleteBtn = InkWell(
+                          onTap: () => setSt(() {
+                            mediaCtrl.clear();
+                            uploadedVideoName = '';
+                          }),
+                          borderRadius: BorderRadius.circular(8),
+                          child: Container(
+                            width: 30,
+                            height: 30,
+                            decoration: BoxDecoration(
+                              color: p.danger.withValues(alpha: 0.10),
+                              borderRadius: BorderRadius.circular(8),
+                              border: Border.all(color: p.danger.withValues(alpha: 0.22)),
+                            ),
+                            child: Icon(Icons.delete_outline_rounded, color: p.danger, size: 16),
+                          ),
+                        );
+
+                        if (vc.maxWidth >= 340) {
+                          return Row(
+                            children: [
+                              thumbTile,
+                              const SizedBox(width: 10),
+                              Expanded(child: infoCol),
+                              const SizedBox(width: 6),
+                              uploadedBadge,
+                              const SizedBox(width: 6),
+                              deleteBtn,
+                            ],
+                          );
+                        }
+                        return Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Row(
+                              children: [
+                                thumbTile,
+                                const SizedBox(width: 10),
+                                Expanded(child: infoCol),
+                              ],
+                            ),
+                            const SizedBox(height: 8),
+                            Row(
+                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                              children: [uploadedBadge, deleteBtn],
+                            ),
+                          ],
+                        );
+                      },
                     ),
                   ),
                 ],
                 const SizedBox(height: 12),
                 Text('Video Settings', style: TextStyle(color: p.text, fontWeight: FontWeight.w800, fontSize: 13)),
                 const SizedBox(height: 8),
-                Row(
-                  children: [
-                    Expanded(
-                      child: OutlinedButton.icon(
-                        onPressed: () => uploadRealFile(setSt, FileType.custom, ['srt', 'vtt', 'txt'], (url, name, _) {
-                          setSt(() => captionsCtrl.text = url);
-                        }),
-                        icon: const Icon(Icons.closed_caption_outlined, size: 17),
-                        label: Text(captionsCtrl.text.isEmpty ? 'Upload Subtitle (SRT/VTT)' : 'Subtitle Attached', overflow: TextOverflow.ellipsis),
-                      ),
-                    ),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: AppSearchableDropdownFormField<String>.fromMenuItems(
+                Container(
+                  padding: const EdgeInsets.all(12),
+                  decoration: BoxDecoration(
+                    color: p.surfaceAlt.withValues(alpha: 0.6),
+                    borderRadius: BorderRadius.circular(12),
+                    border: Border.all(color: p.border),
+                  ),
+                  child: LayoutBuilder(
+                    builder: (_, vsC) {
+                      final captionsCol = Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text('Captions / Subtitles', style: TextStyle(color: p.textMuted, fontWeight: FontWeight.w700, fontSize: 11.5)),
+                          const SizedBox(height: 5),
+                          SizedBox(
+                            height: 38,
+                            width: double.infinity,
+                            child: OutlinedButton.icon(
+                              onPressed: () => uploadRealFile(setSt, FileType.custom, ['srt', 'vtt', 'txt'], (url, name, _) {
+                                setSt(() => captionsCtrl.text = url);
+                              }),
+                              icon: Icon(Icons.closed_caption_outlined, size: 16, color: p.primary),
+                              label: Text(
+                                captionsCtrl.text.isEmpty ? 'Upload Subtitle (SRT/VTT)' : 'Subtitle Attached',
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(color: p.primary, fontWeight: FontWeight.w700, fontSize: 12),
+                              ),
+                              style: OutlinedButton.styleFrom(
+                                side: BorderSide(color: p.border),
+                                backgroundColor: p.surface,
+                                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                              ),
+                            ),
+                          ),
+                        ],
+                      );
+                      final qualityField = AppSearchableDropdownFormField<String>.fromMenuItems(
                         key: ValueKey('vid_q_$videoQuality'),
                         initialValue: videoQuality,
                         isDense: true,
                         isExpanded: true,
-                        decoration: InputDecoration(labelText: 'Video Quality', border: OutlineInputBorder(borderRadius: BorderRadius.circular(10))),
+                        decoration: InputDecoration(labelText: 'Video Quality (Optional)', filled: true, fillColor: p.surface, border: OutlineInputBorder(borderRadius: BorderRadius.circular(10))),
                         items: const [
                           DropdownMenuItem(value: 'Auto (Recommended)', child: Text('Auto (Recommended)', overflow: TextOverflow.ellipsis)),
                           DropdownMenuItem(value: '1080p HD', child: Text('1080p HD', overflow: TextOverflow.ellipsis)),
                           DropdownMenuItem(value: '720p Standard', child: Text('720p Standard', overflow: TextOverflow.ellipsis)),
                         ],
                         onChanged: (v) => setSt(() => videoQuality = v ?? videoQuality),
+                      );
+
+                      return Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          if (vsC.maxWidth >= 340)
+                            Row(
+                              crossAxisAlignment: CrossAxisAlignment.end,
+                              children: [
+                                Expanded(child: captionsCol),
+                                const SizedBox(width: 10),
+                                Expanded(child: qualityField),
+                              ],
+                            )
+                          else ...[
+                            captionsCol,
+                            const SizedBox(height: 10),
+                            qualityField,
+                          ],
+                          const SizedBox(height: 12),
+                          Text('Thumbnail (Optional)', style: TextStyle(color: p.text, fontWeight: FontWeight.w700, fontSize: 12)),
+                          const SizedBox(height: 6),
+                      Row(
+                        children: [
+                          Container(
+                            width: 84,
+                            height: 48,
+                            decoration: BoxDecoration(
+                              borderRadius: BorderRadius.circular(8),
+                              color: p.surface,
+                              border: Border.all(color: p.border),
+                            ),
+                            clipBehavior: Clip.antiAlias,
+                            child: thumbCtrl.text.trim().isEmpty
+                                ? Icon(Icons.image_outlined, size: 22, color: p.textMuted)
+                                : Image.network(
+                                    LmsPalette.resolveUrl(thumbCtrl.text),
+                                    fit: BoxFit.cover,
+                                    errorBuilder: (_, __, ___) => Icon(Icons.image_outlined, size: 22, color: p.textMuted),
+                                  ),
+                          ),
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                SizedBox(
+                                  height: 34,
+                                  child: OutlinedButton.icon(
+                                    onPressed: () => uploadRealFile(setSt, FileType.image, null, (url, name, _) {
+                                      setSt(() => thumbCtrl.text = url);
+                                    }),
+                                    icon: Icon(Icons.upload_rounded, size: 15, color: p.primary),
+                                    label: Text(
+                                      thumbCtrl.text.isEmpty ? 'Upload Thumbnail' : 'Change Thumbnail',
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: TextStyle(color: p.primary, fontWeight: FontWeight.w700, fontSize: 12),
+                                    ),
+                                    style: OutlinedButton.styleFrom(
+                                      side: BorderSide(color: p.border),
+                                      backgroundColor: p.surface,
+                                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(9)),
+                                    ),
+                                  ),
+                                ),
+                                const SizedBox(height: 4),
+                                Text('JPG, PNG (Max 5 MB)', style: TextStyle(color: p.textMuted, fontSize: 10.5)),
+                              ],
+                            ),
+                          ),
+                          if (thumbCtrl.text.isNotEmpty)
+                            IconButton(
+                              onPressed: () => setSt(() => thumbCtrl.clear()),
+                              icon: Icon(Icons.delete_outline_rounded, size: 17, color: p.danger),
+                            ),
+                        ],
                       ),
-                    ),
-                  ],
+                    ],
+                  );
+                    },
+                  ),
                 ),
               ],
             );
@@ -1876,6 +2160,162 @@ Future<bool?> showStudioLessonModal(
           );
         }
 
+        Widget compactCheckRow(String label, String tip, bool val, ValueChanged<bool> onChanged) {
+          return InkWell(
+            onTap: () => onChanged(!val),
+            borderRadius: BorderRadius.circular(7),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(vertical: 4.5, horizontal: 2),
+              child: Row(
+                children: [
+                  Container(
+                    width: 17,
+                    height: 17,
+                    decoration: BoxDecoration(
+                      color: val ? p.primary : Colors.transparent,
+                      borderRadius: BorderRadius.circular(5),
+                      border: Border.all(color: val ? p.primary : p.textMuted.withValues(alpha: 0.6), width: 1.5),
+                    ),
+                    child: val ? const Icon(Icons.check_rounded, size: 13, color: Colors.white) : null,
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      label,
+                      style: TextStyle(color: p.text, fontSize: 12, fontWeight: FontWeight.w600),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ),
+                  const SizedBox(width: 4),
+                  Tooltip(
+                    message: tip,
+                    child: Icon(Icons.info_outline_rounded, size: 13.5, color: p.textMuted.withValues(alpha: 0.75)),
+                  ),
+                ],
+              ),
+            ),
+          );
+        }
+
+        void applyDescFmt(String before, String after, String placeholder) {
+          final val = descCtrl.value;
+          final sel = val.selection;
+          final text = val.text;
+          final start = sel.isValid ? sel.start : text.length;
+          final end = sel.isValid ? sel.end : text.length;
+          final selected = start < end ? text.substring(start, end) : placeholder;
+          final inserted = '$before$selected$after';
+          descCtrl.value = TextEditingValue(
+            text: text.replaceRange(start, end, inserted),
+            selection: TextSelection.collapsed(offset: start + inserted.length),
+          );
+        }
+
+        Widget descMiniBtn(Widget child, String tip, VoidCallback onTap) => Tooltip(
+          message: tip,
+          child: InkWell(
+            onTap: onTap,
+            borderRadius: BorderRadius.circular(6),
+            child: Container(width: 26, height: 24, alignment: Alignment.center, child: child),
+          ),
+        );
+
+        final learningCol = Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text('Learning Settings', style: TextStyle(color: p.text, fontWeight: FontWeight.w800, fontSize: 13)),
+            const SizedBox(height: 6),
+            compactCheckRow('Make this lesson active', 'Visible to enrolled learners when course is published', isActive, (v) => setSt(() => isActive = v)),
+            compactCheckRow('Track completion', 'Record learner progress percentage and completed status', trackCompletion, (v) => setSt(() => trackCompletion = v)),
+            compactCheckRow('Award XP on completion', 'Grant XP points automatically once completion criteria is met', awardXp, (v) => setSt(() => awardXp = v)),
+          ],
+        );
+
+        final criteriaAndXpCol = Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            AppSearchableDropdownFormField<String>.fromMenuItems(
+              key: ValueKey('crit_${activeType}_$completionCriteriaCode'),
+              initialValue: criteriaList.any((cr) => cr['code']?.toString() == completionCriteriaCode) ? completionCriteriaCode : null,
+              isDense: true,
+              isExpanded: true,
+              decoration: InputDecoration(labelText: 'Completion Criteria *', filled: true, fillColor: p.surfaceAlt, border: OutlineInputBorder(borderRadius: BorderRadius.circular(10))),
+              items: criteriaList.map((cr) => DropdownMenuItem(value: cr['code']?.toString(), child: Text(cr['label']?.toString() ?? '', overflow: TextOverflow.ellipsis))).toList(),
+              onChanged: (v) => setSt(() => completionCriteriaCode = v ?? completionCriteriaCode),
+            ),
+            const SizedBox(height: 10),
+            TextField(
+              controller: xpCtrl,
+              keyboardType: TextInputType.number,
+              decoration: InputDecoration(
+                labelText: 'XP Reward *',
+                isDense: true,
+                filled: true,
+                fillColor: p.surfaceAlt,
+                prefixIcon: const Icon(Icons.star_rounded, color: Color(0xFFF59E0B), size: 18),
+                border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
+              ),
+            ),
+          ],
+        );
+
+        final optionsCol = Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text('Additional Options', style: TextStyle(color: p.text, fontWeight: FontWeight.w800, fontSize: 13)),
+            const SizedBox(height: 6),
+            compactCheckRow('Allow comments / discussion', 'Enable student comments and lesson discussions', allowComments, (v) => setSt(() => allowComments = v)),
+            compactCheckRow('Allow student notes', 'Let students save timestamped personal study notes', allowNotes, (v) => setSt(() => allowNotes = v)),
+            compactCheckRow('Allow bookmarks', 'Let students bookmark this lesson for quick revision', allowBookmarks, (v) => setSt(() => allowBookmarks = v)),
+            compactCheckRow('Allow downloads', 'Allow downloading attached resources or media offline', allowDownloads, (v) => setSt(() => allowDownloads = v)),
+            compactCheckRow('Set as preview (free) lesson', 'Allow non-enrolled visitors to preview this lesson', isFreePreview, (v) => setSt(() => isFreePreview = v)),
+          ],
+        );
+
+        final prereqCol = Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Flexible(
+                  child: Text(
+                    'Prerequisite Lesson',
+                    style: TextStyle(color: p.text, fontWeight: FontWeight.w700, fontSize: 12),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ),
+                const SizedBox(width: 4),
+                Tooltip(
+                  message: 'Require learners to finish a previous lesson before unlocking this one',
+                  child: Icon(Icons.info_outline_rounded, size: 13.5, color: p.textMuted),
+                ),
+              ],
+            ),
+            const SizedBox(height: 6),
+            AppSearchableDropdownFormField<String?>.fromMenuItems(
+              key: ValueKey('les_prereq_${prereqTopicId ?? 'none'}'),
+              initialValue: siblingLessons.any((l) => l['id']?.toString() == prereqTopicId) ? prereqTopicId : null,
+              isDense: true,
+              allowClear: true,
+              decoration: InputDecoration(
+                hintText: 'Select a lesson (optional)',
+                filled: true,
+                fillColor: p.surfaceAlt,
+                border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
+              ),
+              items: [
+                const DropdownMenuItem(value: null, child: Text('No Prerequisite')),
+                ...siblingLessons
+                    .where((l) => l['id']?.toString() != existingLesson?['id']?.toString())
+                    .map((l) => DropdownMenuItem(value: l['id']?.toString(), child: Text(l['title']?.toString() ?? '', overflow: TextOverflow.ellipsis))),
+              ],
+              onChanged: (v) => setSt(() => prereqTopicId = v),
+            ),
+          ],
+        );
+
         final leftDetails = Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -1886,112 +2326,160 @@ Future<bool?> showStudioLessonModal(
               decoration: InputDecoration(labelText: 'Lesson Title *', isDense: true, filled: true, fillColor: p.surfaceAlt, border: OutlineInputBorder(borderRadius: BorderRadius.circular(10))),
             ),
             const SizedBox(height: 10),
-            Row(
-              children: [
-                Expanded(
-                  child: AppSearchableDropdownFormField<String>.fromMenuItems(
-                    key: ValueKey('les_type_$activeType'),
-                    initialValue: lessonTypes.any((l) => l['code']?.toString().toLowerCase() == activeType) ? activeType : null,
-                    isDense: true,
-                    isExpanded: true,
-                    decoration: InputDecoration(labelText: 'Lesson Type *', border: OutlineInputBorder(borderRadius: BorderRadius.circular(10))),
-                    items: lessonTypes.map((l) => DropdownMenuItem(value: l['code']?.toString().toLowerCase(), child: Text(l['label']?.toString() ?? '', overflow: TextOverflow.ellipsis))).toList(),
-                    onChanged: (v) {
-                      if (v != null) {
-                        setSt(() {
-                          activeType = v;
-                          completionCriteriaCode = defaultCriteriaFor(v);
-                        });
-                      }
-                    },
-                  ),
-                ),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: _StepperBox(
-                    p: p,
-                    label: '$estMins mins',
-                    onMinus: estMins > 1 ? () => setSt(() => estMins -= 1) : null,
-                    onPlus: () => setSt(() => estMins += 1),
-                  ),
-                ),
-                const SizedBox(width: 8),
-                SizedBox(
-                  width: 88,
-                  child: _StepperBox(
-                    p: p,
-                    label: '#$seqOrder',
-                    onMinus: seqOrder > 1 ? () => setSt(() => seqOrder--) : null,
-                    onPlus: () => setSt(() => seqOrder++),
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 10),
-            TextField(
-              controller: descCtrl,
-              maxLines: 3,
-              decoration: InputDecoration(labelText: 'Lesson Description', filled: true, fillColor: p.surfaceAlt, border: OutlineInputBorder(borderRadius: BorderRadius.circular(10))),
+            LayoutBuilder(
+              builder: (_, rowC) {
+                final typeField = AppSearchableDropdownFormField<String>.fromMenuItems(
+                  key: ValueKey('les_type_$activeType'),
+                  initialValue: lessonTypes.any((l) => l['code']?.toString().toLowerCase() == activeType) ? activeType : null,
+                  isDense: true,
+                  isExpanded: true,
+                  decoration: InputDecoration(labelText: 'Lesson Type *', filled: true, fillColor: p.surfaceAlt, border: OutlineInputBorder(borderRadius: BorderRadius.circular(10))),
+                  items: lessonTypes.map((l) => DropdownMenuItem(value: l['code']?.toString().toLowerCase(), child: Text(l['label']?.toString() ?? '', overflow: TextOverflow.ellipsis))).toList(),
+                  onChanged: (v) {
+                    if (v != null) {
+                      setSt(() {
+                        activeType = v;
+                        completionCriteriaCode = defaultCriteriaFor(v);
+                      });
+                    }
+                  },
+                );
+                final durBox = _StepperBox(
+                  p: p,
+                  label: '$estMins mins',
+                  onMinus: estMins > 1 ? () => setSt(() => estMins -= 1) : null,
+                  onPlus: () => setSt(() => estMins += 1),
+                );
+                final ordBox = _StepperBox(
+                  p: p,
+                  label: '#$seqOrder',
+                  onMinus: seqOrder > 1 ? () => setSt(() => seqOrder--) : null,
+                  onPlus: () => setSt(() => seqOrder++),
+                );
+                if (rowC.maxWidth >= 340) {
+                  return Row(
+                    children: [
+                      Expanded(flex: 5, child: typeField),
+                      const SizedBox(width: 8),
+                      Expanded(flex: 4, child: durBox),
+                      const SizedBox(width: 8),
+                      SizedBox(width: 88, child: ordBox),
+                    ],
+                  );
+                }
+                return Column(
+                  children: [
+                    typeField,
+                    const SizedBox(height: 8),
+                    Row(
+                      children: [
+                        Expanded(flex: 3, child: durBox),
+                        const SizedBox(width: 8),
+                        Expanded(flex: 2, child: ordBox),
+                      ],
+                    ),
+                  ],
+                );
+              },
             ),
             const SizedBox(height: 12),
-            Text('Learning Settings', style: TextStyle(color: p.text, fontWeight: FontWeight.w800, fontSize: 13.5)),
-            CheckboxListTile(contentPadding: EdgeInsets.zero, dense: true, controlAffinity: ListTileControlAffinity.leading, value: isActive, onChanged: (v) => setSt(() => isActive = v ?? true), title: Text('Make this lesson active', style: TextStyle(color: p.text, fontSize: 12.5))),
-            CheckboxListTile(contentPadding: EdgeInsets.zero, dense: true, controlAffinity: ListTileControlAffinity.leading, value: trackCompletion, onChanged: (v) => setSt(() => trackCompletion = v ?? true), title: Text('Track completion', style: TextStyle(color: p.text, fontSize: 12.5))),
-            CheckboxListTile(contentPadding: EdgeInsets.zero, dense: true, controlAffinity: ListTileControlAffinity.leading, value: awardXp, onChanged: (v) => setSt(() => awardXp = v ?? true), title: Text('Award XP on completion', style: TextStyle(color: p.text, fontSize: 12.5))),
+            Text('Lesson Description', style: TextStyle(color: p.text, fontWeight: FontWeight.w700, fontSize: 12.5)),
             const SizedBox(height: 6),
-            Row(
-              children: [
-                Expanded(
-                  flex: 2,
-                  child: AppSearchableDropdownFormField<String>.fromMenuItems(
-                    key: ValueKey('crit_${activeType}_$completionCriteriaCode'),
-                    initialValue: criteriaList.any((cr) => cr['code']?.toString() == completionCriteriaCode) ? completionCriteriaCode : null,
-                    isDense: true,
-                    isExpanded: true,
-                    decoration: InputDecoration(labelText: 'Completion Criteria *', border: OutlineInputBorder(borderRadius: BorderRadius.circular(10))),
-                    items: criteriaList.map((cr) => DropdownMenuItem(value: cr['code']?.toString(), child: Text(cr['label']?.toString() ?? '', overflow: TextOverflow.ellipsis))).toList(),
-                    onChanged: (v) => setSt(() => completionCriteriaCode = v ?? completionCriteriaCode),
-                  ),
-                ),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: TextField(
-                    controller: xpCtrl,
-                    keyboardType: TextInputType.number,
-                    decoration: InputDecoration(labelText: 'XP Reward', isDense: true, prefixIcon: const Icon(Icons.star_rounded, color: Color(0xFFF59E0B), size: 18), border: OutlineInputBorder(borderRadius: BorderRadius.circular(10))),
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 12),
-            Text('Additional Options', style: TextStyle(color: p.text, fontWeight: FontWeight.w800, fontSize: 13.5)),
-            Wrap(
-              spacing: 10,
-              children: [
-                FilterChip(label: const Text('Allow Comments / Q&A'), selected: allowComments, onSelected: (v) => setSt(() => allowComments = v)),
-                FilterChip(label: const Text('Allow Student Notes'), selected: allowNotes, onSelected: (v) => setSt(() => allowNotes = v)),
-                FilterChip(label: const Text('Allow Bookmarks'), selected: allowBookmarks, onSelected: (v) => setSt(() => allowBookmarks = v)),
-                FilterChip(label: const Text('Allow Downloads'), selected: allowDownloads, onSelected: (v) => setSt(() => allowDownloads = v)),
-                FilterChip(label: const Text('Free Preview Lesson'), selected: isFreePreview, onSelected: (v) => setSt(() => isFreePreview = v)),
-              ],
-            ),
-            if (siblingLessons.isNotEmpty) ...[
-              const SizedBox(height: 10),
-              AppSearchableDropdownFormField<String?>.fromMenuItems(
-                key: ValueKey('les_prereq_${prereqTopicId ?? 'none'}'),
-                initialValue: siblingLessons.any((l) => l['id']?.toString() == prereqTopicId) ? prereqTopicId : null,
-                isDense: true,
-                allowClear: true,
-                decoration: InputDecoration(labelText: 'Prerequisite Lesson (Optional)', border: OutlineInputBorder(borderRadius: BorderRadius.circular(10))),
-                items: [
-                  const DropdownMenuItem(value: null, child: Text('No Prerequisite')),
-                  ...siblingLessons
-                      .where((l) => l['id']?.toString() != existingLesson?['id']?.toString())
-                      .map((l) => DropdownMenuItem(value: l['id']?.toString(), child: Text(l['title']?.toString() ?? '', overflow: TextOverflow.ellipsis))),
-                ],
-                onChanged: (v) => setSt(() => prereqTopicId = v),
+            Container(
+              decoration: BoxDecoration(
+                color: p.surfaceAlt,
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(color: p.border),
               ),
-            ],
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
+                    decoration: BoxDecoration(
+                      color: p.surface.withValues(alpha: 0.7),
+                      borderRadius: const BorderRadius.vertical(top: Radius.circular(11)),
+                      border: Border(bottom: BorderSide(color: p.border)),
+                    ),
+                    child: SingleChildScrollView(
+                      scrollDirection: Axis.horizontal,
+                      child: Row(
+                        children: [
+                          descMiniBtn(Text('B', style: TextStyle(color: p.text, fontWeight: FontWeight.w900, fontSize: 12.5)), 'Bold', () => applyDescFmt('**', '**', 'bold')),
+                          descMiniBtn(Text('I', style: TextStyle(color: p.text, fontStyle: FontStyle.italic, fontWeight: FontWeight.w700, fontSize: 12.5)), 'Italic', () => applyDescFmt('*', '*', 'italic')),
+                          descMiniBtn(Text('U', style: TextStyle(color: p.text, decoration: TextDecoration.underline, fontWeight: FontWeight.w700, fontSize: 12.5)), 'Underline', () => applyDescFmt('<u>', '</u>', 'underline')),
+                          Container(width: 1, height: 14, margin: const EdgeInsets.symmetric(horizontal: 4), color: p.border),
+                          descMiniBtn(Icon(Icons.format_list_bulleted_rounded, size: 15, color: p.textMuted), 'Bulleted list', () => applyDescFmt('\n- ', '', 'item')),
+                          descMiniBtn(Icon(Icons.format_list_numbered_rounded, size: 15, color: p.textMuted), 'Numbered list', () => applyDescFmt('\n1. ', '', 'item')),
+                          Container(width: 1, height: 14, margin: const EdgeInsets.symmetric(horizontal: 4), color: p.border),
+                          descMiniBtn(Icon(Icons.link_rounded, size: 15, color: p.textMuted), 'Insert link', () => applyDescFmt('[', '](https://)', 'link')),
+                          descMiniBtn(Icon(Icons.image_outlined, size: 15, color: p.textMuted), 'Insert image', () => applyDescFmt('![', '](https://)', 'image')),
+                          descMiniBtn(Icon(Icons.table_chart_outlined, size: 14.5, color: p.textMuted), 'Insert table', () => applyDescFmt('\n| Col A | Col B |\n| --- | --- |\n| ', ' | Val |\n', 'Item')),
+                        ],
+                      ),
+                    ),
+                  ),
+                  TextField(
+                    controller: descCtrl,
+                    maxLines: 3,
+                    minLines: 3,
+                    style: TextStyle(color: p.text, fontSize: 12.5, height: 1.4),
+                    decoration: InputDecoration(
+                      hintText: 'Summarize what learners will master in this lesson...',
+                      hintStyle: TextStyle(color: p.textMuted, fontSize: 12),
+                      border: InputBorder.none,
+                      enabledBorder: InputBorder.none,
+                      focusedBorder: InputBorder.none,
+                      contentPadding: const EdgeInsets.all(11),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 14),
+            LayoutBuilder(
+              builder: (_, lc) {
+                if (lc.maxWidth >= 380) {
+                  return Column(
+                    children: [
+                      Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Expanded(flex: 5, child: learningCol),
+                          const SizedBox(width: 12),
+                          Expanded(flex: 5, child: criteriaAndXpCol),
+                        ],
+                      ),
+                      const SizedBox(height: 14),
+                      Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Expanded(flex: 5, child: optionsCol),
+                          if (siblingLessons.isNotEmpty) ...[
+                            const SizedBox(width: 12),
+                            Expanded(flex: 5, child: prereqCol),
+                          ],
+                        ],
+                      ),
+                    ],
+                  );
+                }
+                return Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    learningCol,
+                    const SizedBox(height: 10),
+                    criteriaAndXpCol,
+                    const SizedBox(height: 12),
+                    optionsCol,
+                    if (siblingLessons.isNotEmpty) ...[
+                      const SizedBox(height: 10),
+                      prereqCol,
+                    ],
+                  ],
+                );
+              },
+            ),
           ],
         );
 
@@ -2136,29 +2624,41 @@ Future<bool?> showStudioLessonModal(
         return AlertDialog(
           backgroundColor: p.surface,
           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
-          titlePadding: const EdgeInsets.fromLTRB(20, 14, 12, 10),
-          title: Row(
+          titlePadding: const EdgeInsets.fromLTRB(22, 16, 14, 10),
+          title: Column(
             children: [
-              Container(
-                padding: const EdgeInsets.all(8),
-                decoration: BoxDecoration(color: p.primary.withValues(alpha: 0.12), borderRadius: BorderRadius.circular(10)),
-                child: Icon(Icons.play_lesson_outlined, color: p.primary),
+              Row(
+                children: [
+                  Container(
+                    padding: const EdgeInsets.all(8),
+                    decoration: BoxDecoration(color: p.primary.withValues(alpha: 0.12), borderRadius: BorderRadius.circular(10)),
+                    child: Icon(Icons.play_lesson_outlined, color: p.primary, size: 20),
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(existingLesson == null ? 'Create New Lesson' : 'Edit Lesson', style: TextStyle(color: p.text, fontWeight: FontWeight.w800, fontSize: 17)),
+                        Text(
+                          '${existingLesson == null ? 'Add a new lesson to' : 'Editing in'} $chapterTitle',
+                          style: TextStyle(color: p.textMuted, fontSize: 12),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ],
+                    ),
+                  ),
+                  IconButton(icon: const Icon(Icons.close_rounded), onPressed: () => Navigator.pop(ctx, false)),
+                ],
               ),
-              const SizedBox(width: 10),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(existingLesson == null ? 'Create New Lesson' : 'Edit Lesson', style: TextStyle(color: p.text, fontWeight: FontWeight.w800, fontSize: 17)),
-                    Text('Module: $chapterTitle', style: TextStyle(color: p.textMuted, fontSize: 12)),
-                  ],
-                ),
-              ),
-              IconButton(icon: const Icon(Icons.close_rounded), onPressed: () => Navigator.pop(ctx, false)),
+              const SizedBox(height: 10),
+              Divider(height: 1, color: p.border),
             ],
           ),
+          contentPadding: const EdgeInsets.fromLTRB(22, 14, 22, 8),
           content: SizedBox(
-            width: isWide ? 1040 : (sz.width * 0.92).clamp(320, 740),
+            width: isWide ? 1080 : (sz.width * 0.92).clamp(320, 740),
             height: sz.height * 0.72,
             child: SingleChildScrollView(
               child: isWide
@@ -2166,7 +2666,7 @@ Future<bool?> showStudioLessonModal(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Expanded(flex: 46, child: leftDetails),
-                        const SizedBox(width: 18),
+                        const SizedBox(width: 20),
                         Expanded(
                           flex: 54,
                           child: Column(
@@ -2196,17 +2696,47 @@ Future<bool?> showStudioLessonModal(
                     ),
             ),
           ),
+          actionsPadding: const EdgeInsets.fromLTRB(22, 8, 22, 16),
           actions: [
-            TextButton(onPressed: saving ? null : () => Navigator.pop(ctx, false), child: const Text('Cancel')),
+            OutlinedButton(
+              onPressed: saving ? null : () => Navigator.pop(ctx, false),
+              style: OutlinedButton.styleFrom(
+                side: BorderSide(color: p.border),
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+              ),
+              child: const Text('Cancel'),
+            ),
             TextButton.icon(onPressed: saving ? null : () => submitLesson(isDraft: false, addAnother: false, openPreview: true), icon: const Icon(Icons.visibility_outlined, size: 17), label: const Text('Preview')),
-            OutlinedButton.icon(onPressed: saving ? null : () => submitLesson(isDraft: true, addAnother: false, openPreview: false), icon: const Icon(Icons.save_outlined, size: 17), label: const Text('Save as Draft')),
+            OutlinedButton.icon(
+              onPressed: saving ? null : () => submitLesson(isDraft: true, addAnother: false, openPreview: false),
+              style: OutlinedButton.styleFrom(
+                side: BorderSide(color: p.border),
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+              ),
+              icon: const Icon(Icons.save_outlined, size: 17),
+              label: const Text('Save as Draft'),
+            ),
             if (existingLesson == null)
-              OutlinedButton.icon(onPressed: saving ? null : () => submitLesson(isDraft: false, addAnother: true, openPreview: false), icon: const Icon(Icons.add_rounded, size: 17), label: const Text('Create & Add Another')),
+              OutlinedButton.icon(
+                onPressed: saving ? null : () => submitLesson(isDraft: false, addAnother: true, openPreview: false),
+                style: OutlinedButton.styleFrom(
+                  side: BorderSide(color: p.border),
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                ),
+                icon: const Icon(Icons.add_rounded, size: 17),
+                label: const Text('Create & Add Another'),
+              ),
             ElevatedButton.icon(
               onPressed: saving ? null : () => submitLesson(isDraft: false, addAnother: false, openPreview: false),
-              style: ElevatedButton.styleFrom(backgroundColor: p.primary, foregroundColor: Colors.white),
+              style: ElevatedButton.styleFrom(
+                backgroundColor: p.primary,
+                foregroundColor: Colors.white,
+                elevation: 0,
+                padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+              ),
               icon: saving ? const SizedBox(width: 15, height: 15, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white)) : const Icon(Icons.check_rounded, size: 17),
-              label: Text(existingLesson == null ? 'Create Lesson' : 'Save Lesson'),
+              label: Text(existingLesson == null ? 'Create Lesson' : 'Save Lesson', style: const TextStyle(fontWeight: FontWeight.w700)),
             ),
           ],
         );
@@ -2399,14 +2929,33 @@ class _StepperBox extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    Widget stepBtn(IconData icon, VoidCallback? onTap) => InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(7),
+      child: SizedBox(
+        width: 24,
+        height: 36,
+        child: Icon(
+          icon,
+          size: 15,
+          color: onTap == null ? p.textMuted.withValues(alpha: 0.4) : p.textMuted,
+        ),
+      ),
+    );
     return Container(
       height: 40,
+      padding: const EdgeInsets.symmetric(horizontal: 2),
       decoration: BoxDecoration(color: p.surfaceAlt, borderRadius: BorderRadius.circular(10), border: Border.all(color: p.border)),
       child: Row(
         children: [
-          IconButton(icon: const Icon(Icons.remove_rounded, size: 16), onPressed: onMinus, visualDensity: VisualDensity.compact),
-          Expanded(child: Center(child: Text(label, style: TextStyle(color: p.text, fontWeight: FontWeight.w700, fontSize: 12.5)))),
-          IconButton(icon: const Icon(Icons.add_rounded, size: 16), onPressed: onPlus, visualDensity: VisualDensity.compact),
+          stepBtn(Icons.remove_rounded, onMinus),
+          Expanded(
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Text(label, style: TextStyle(color: p.text, fontWeight: FontWeight.w700, fontSize: 12.5)),
+            ),
+          ),
+          stepBtn(Icons.add_rounded, onPlus),
         ],
       ),
     );

@@ -22,7 +22,8 @@ class StudioQuestionBankV2View extends StatefulWidget {
   });
 
   @override
-  State<StudioQuestionBankV2View> createState() => _StudioQuestionBankV2ViewState();
+  State<StudioQuestionBankV2View> createState() =>
+      _StudioQuestionBankV2ViewState();
 }
 
 class _StudioQuestionBankV2ViewState extends State<StudioQuestionBankV2View> {
@@ -53,7 +54,17 @@ class _StudioQuestionBankV2ViewState extends State<StudioQuestionBankV2View> {
   String? _createdBy;
 
   final Set<String> _selectedIds = {};
-  final Set<String> _visibleCols = {'type', 'difficulty', 'subject', 'course', 'module', 'marks', 'status', 'usage', 'created'};
+  final Set<String> _visibleCols = {
+    'type',
+    'difficulty',
+    'subject',
+    'course',
+    'module',
+    'marks',
+    'status',
+    'usage',
+    'created'
+  };
 
   Map<String, dynamic> _kpis = {};
   List<Map<String, dynamic>> _items = [];
@@ -97,13 +108,17 @@ class _StudioQuestionBankV2ViewState extends State<StudioQuestionBankV2View> {
       _error = null;
     });
     try {
-      final res = await _api.runStudioQbOp('overview', payload: _buildPayload());
+      final res =
+          await _api.runStudioQbOp('overview', payload: _buildPayload());
       if (!mounted) return;
       setState(() {
         _kpis = Map<String, dynamic>.from(res['kpis'] as Map? ?? {});
-        _items = ((res['items'] as List?) ?? []).map((e) => Map<String, dynamic>.from(e as Map)).toList();
+        _items = ((res['items'] as List?) ?? [])
+            .map((e) => Map<String, dynamic>.from(e as Map))
+            .toList();
         _total = (res['total'] as num?)?.toInt() ?? 0;
-        _selectedIds.removeWhere((id) => !_items.any((e) => e['id']?.toString() == id));
+        _selectedIds
+            .removeWhere((id) => !_items.any((e) => e['id']?.toString() == id));
         _loading = false;
       });
     } catch (e) {
@@ -134,7 +149,8 @@ class _StudioQuestionBankV2ViewState extends State<StudioQuestionBankV2View> {
     _load();
   }
 
-  Future<void> _openQuestionEditor({Map<String, dynamic>? existing, String? initialType}) async {
+  Future<void> _openQuestionEditor(
+      {Map<String, dynamic>? existing, String? initialType}) async {
     final saved = await showDialog<bool>(
       context: context,
       barrierDismissible: false,
@@ -154,7 +170,8 @@ class _StudioQuestionBankV2ViewState extends State<StudioQuestionBankV2View> {
   Future<void> _previewQuestion(Map<String, dynamic> q) async {
     final p = LmsPalette.of(context);
     bool mobileView = false;
-    final opts = (q['options'] as List? ?? []).map((e) => e.toString()).toList();
+    final opts =
+        (q['options'] as List? ?? []).map((e) => e.toString()).toList();
     await showDialog(
       context: context,
       builder: (ctx) => StatefulBuilder(
@@ -162,11 +179,20 @@ class _StudioQuestionBankV2ViewState extends State<StudioQuestionBankV2View> {
           backgroundColor: p.surface,
           title: Row(
             children: [
-              Expanded(child: Text('Student Question Preview', style: TextStyle(color: p.text, fontWeight: FontWeight.w800))),
+              Expanded(
+                  child: Text('Student Question Preview',
+                      style: TextStyle(
+                          color: p.text, fontWeight: FontWeight.w800))),
               SegmentedButton<bool>(
                 segments: const [
-                  ButtonSegment(value: false, icon: Icon(Icons.desktop_windows_outlined, size: 16), label: Text('Desktop')),
-                  ButtonSegment(value: true, icon: Icon(Icons.smartphone_outlined, size: 16), label: Text('Mobile')),
+                  ButtonSegment(
+                      value: false,
+                      icon: Icon(Icons.desktop_windows_outlined, size: 16),
+                      label: Text('Desktop')),
+                  ButtonSegment(
+                      value: true,
+                      icon: Icon(Icons.smartphone_outlined, size: 16),
+                      label: Text('Mobile')),
                 ],
                 selected: {mobileView},
                 onSelectionChanged: (v) => setSt(() => mobileView = v.first),
@@ -178,47 +204,75 @@ class _StudioQuestionBankV2ViewState extends State<StudioQuestionBankV2View> {
             child: SingleChildScrollView(
               child: Container(
                 padding: const EdgeInsets.all(16),
-                decoration: BoxDecoration(color: p.surfaceAlt, borderRadius: BorderRadius.circular(14), border: Border.all(color: p.border)),
+                decoration: BoxDecoration(
+                    color: p.surfaceAlt,
+                    borderRadius: BorderRadius.circular(14),
+                    border: Border.all(color: p.border)),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Wrap(
                       spacing: 8,
                       children: [
-                        LmsStatusBadge(q['question_type']?.toString().toUpperCase() ?? 'MCQ', p.primary),
-                        LmsStatusBadge(q['difficulty']?.toString().toUpperCase() ?? 'MEDIUM', p.warning),
+                        LmsStatusBadge(
+                            q['question_type']?.toString().toUpperCase() ??
+                                'MCQ',
+                            p.primary),
+                        LmsStatusBadge(
+                            q['difficulty']?.toString().toUpperCase() ??
+                                'MEDIUM',
+                            p.warning),
                         LmsStatusBadge('${q['marks'] ?? 1} Marks', p.success),
                       ],
                     ),
                     const SizedBox(height: 12),
                     Text(
-                      MathFormatter.cleanMathExpressions(q['question_text']?.toString() ?? ''),
-                      style: TextStyle(color: p.text, fontWeight: FontWeight.w700, fontSize: 15),
+                      MathFormatter.cleanMathExpressions(
+                          q['question_text']?.toString() ?? ''),
+                      style: TextStyle(
+                          color: p.text,
+                          fontWeight: FontWeight.w700,
+                          fontSize: 15),
                     ),
                     if (opts.isNotEmpty) ...[
                       const SizedBox(height: 12),
                       ...opts.asMap().entries.map((e) => Container(
                             width: double.infinity,
                             margin: const EdgeInsets.only(bottom: 6),
-                            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-                            decoration: BoxDecoration(color: p.surface, borderRadius: BorderRadius.circular(10), border: Border.all(color: p.border)),
-                            child: Text('${String.fromCharCode(65 + e.key)})  ${MathFormatter.cleanMathExpressions(e.value)}', style: TextStyle(color: p.text, fontSize: 13.5)),
+                            padding: const EdgeInsets.symmetric(
+                                horizontal: 12, vertical: 10),
+                            decoration: BoxDecoration(
+                                color: p.surface,
+                                borderRadius: BorderRadius.circular(10),
+                                border: Border.all(color: p.border)),
+                            child: Text(
+                                '${String.fromCharCode(65 + e.key)})  ${MathFormatter.cleanMathExpressions(e.value)}',
+                                style:
+                                    TextStyle(color: p.text, fontSize: 13.5)),
                           )),
                     ],
                     if ((q['correct_answer']?.toString() ?? '').isNotEmpty) ...[
                       const SizedBox(height: 10),
-                      Text('Answer Key: ${q['correct_answer']}', style: TextStyle(color: p.success, fontWeight: FontWeight.w700, fontSize: 12.5)),
+                      Text('Answer Key: ${q['correct_answer']}',
+                          style: TextStyle(
+                              color: p.success,
+                              fontWeight: FontWeight.w700,
+                              fontSize: 12.5)),
                     ],
                     if ((q['explanation']?.toString() ?? '').isNotEmpty) ...[
                       const SizedBox(height: 6),
-                      Text('Explanation: ${q['explanation']}', style: TextStyle(color: p.textMuted, fontSize: 12)),
+                      Text('Explanation: ${q['explanation']}',
+                          style: TextStyle(color: p.textMuted, fontSize: 12)),
                     ],
                   ],
                 ),
               ),
             ),
           ),
-          actions: [TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Close'))],
+          actions: [
+            TextButton(
+                onPressed: () => Navigator.pop(ctx), child: const Text('Close'))
+          ],
         ),
       ),
     );
@@ -226,68 +280,103 @@ class _StudioQuestionBankV2ViewState extends State<StudioQuestionBankV2View> {
 
   Future<void> _showUsageDialog(Map<String, dynamic> q) async {
     final p = LmsPalette.of(context);
-    final res = await _api.runStudioQbOp('usage_history', payload: {'question_id': q['id']});
-    final usages = ((res['usages'] as List?) ?? []).map((e) => Map<String, dynamic>.from(e as Map)).toList();
+    final res = await _api
+        .runStudioQbOp('usage_history', payload: {'question_id': q['id']});
+    final usages = ((res['usages'] as List?) ?? [])
+        .map((e) => Map<String, dynamic>.from(e as Map))
+        .toList();
     if (!mounted) return;
     await showDialog(
       context: context,
       builder: (ctx) => AlertDialog(
         backgroundColor: p.surface,
-        title: Text('Assessment Usage History', style: TextStyle(color: p.text, fontWeight: FontWeight.w800)),
+        title: Text('Assessment Usage History',
+            style: TextStyle(color: p.text, fontWeight: FontWeight.w800)),
         content: SizedBox(
           width: 580,
           height: 360,
           child: usages.isEmpty
-              ? Center(child: Text('This question has not been used in any quizzes or papers yet.', style: TextStyle(color: p.textMuted)))
+              ? Center(
+                  child: Text(
+                      'This question has not been used in any quizzes or papers yet.',
+                      style: TextStyle(color: p.textMuted)))
               : ListView.separated(
                   itemCount: usages.length,
                   separatorBuilder: (_, __) => const Divider(height: 1),
                   itemBuilder: (_, i) {
                     final u = usages[i];
                     return ListTile(
-                      leading: Icon(Icons.fact_check_outlined, color: p.primary),
-                      title: Text(u['title']?.toString() ?? '', style: TextStyle(color: p.text, fontWeight: FontWeight.w700, fontSize: 13)),
-                      subtitle: Text('${u['assessment_type'].toString().toUpperCase()} • ${u['subject_name']} • Attempts: ${u['attempt_count']}',
+                      leading:
+                          Icon(Icons.fact_check_outlined, color: p.primary),
+                      title: Text(u['title']?.toString() ?? '',
+                          style: TextStyle(
+                              color: p.text,
+                              fontWeight: FontWeight.w700,
+                              fontSize: 13)),
+                      subtitle: Text(
+                          '${u['assessment_type'].toString().toUpperCase()} • ${u['subject_name']} • Attempts: ${u['attempt_count']}',
                           style: TextStyle(color: p.textMuted, fontSize: 11.5)),
-                      trailing: LmsStatusBadge(u['status']?.toString() ?? 'Draft', p.info),
+                      trailing: LmsStatusBadge(
+                          u['status']?.toString() ?? 'Draft', p.info),
                     );
                   },
                 ),
         ),
-        actions: [TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Close'))],
+        actions: [
+          TextButton(
+              onPressed: () => Navigator.pop(ctx), child: const Text('Close'))
+        ],
       ),
     );
   }
 
   Future<void> _showVersionHistoryDialog(Map<String, dynamic> q) async {
     final p = LmsPalette.of(context);
-    final res = await _api.runStudioQbOp('version_history', payload: {'question_id': q['id']});
-    final versions = ((res['versions'] as List?) ?? []).map((e) => Map<String, dynamic>.from(e as Map)).toList();
+    final res = await _api
+        .runStudioQbOp('version_history', payload: {'question_id': q['id']});
+    final versions = ((res['versions'] as List?) ?? [])
+        .map((e) => Map<String, dynamic>.from(e as Map))
+        .toList();
     if (!mounted) return;
     await showDialog(
       context: context,
       builder: (ctx) => AlertDialog(
         backgroundColor: p.surface,
-        title: Text('Question Version History (v${q['version_number'] ?? 1})', style: TextStyle(color: p.text, fontWeight: FontWeight.w800)),
+        title: Text('Question Version History (v${q['version_number'] ?? 1})',
+            style: TextStyle(color: p.text, fontWeight: FontWeight.w800)),
         content: SizedBox(
           width: 560,
           height: 340,
           child: versions.isEmpty
-              ? Center(child: Text('Currently on initial v1.', style: TextStyle(color: p.textMuted)))
+              ? Center(
+                  child: Text('Currently on initial v1.',
+                      style: TextStyle(color: p.textMuted)))
               : ListView.separated(
                   itemCount: versions.length,
                   separatorBuilder: (_, __) => const Divider(height: 1),
                   itemBuilder: (_, i) {
                     final v = versions[i];
                     return ListTile(
-                      leading: CircleAvatar(child: Text('v${v['version_number']}')),
-                      title: Text(v['question_text']?.toString() ?? '', maxLines: 2, overflow: TextOverflow.ellipsis, style: TextStyle(color: p.text, fontWeight: FontWeight.w600, fontSize: 12.5)),
-                      subtitle: Text('${v['change_summary']} • ${v['changed_by']} • ${v['created_at']?.toString().substring(0, 10) ?? ''}', style: TextStyle(color: p.textMuted, fontSize: 11)),
+                      leading:
+                          CircleAvatar(child: Text('v${v['version_number']}')),
+                      title: Text(v['question_text']?.toString() ?? '',
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                              color: p.text,
+                              fontWeight: FontWeight.w600,
+                              fontSize: 12.5)),
+                      subtitle: Text(
+                          '${v['change_summary']} • ${v['changed_by']} • ${v['created_at']?.toString().substring(0, 10) ?? ''}',
+                          style: TextStyle(color: p.textMuted, fontSize: 11)),
                     );
                   },
                 ),
         ),
-        actions: [TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Close'))],
+        actions: [
+          TextButton(
+              onPressed: () => Navigator.pop(ctx), child: const Text('Close'))
+        ],
       ),
     );
   }
@@ -304,14 +393,16 @@ class _StudioQuestionBankV2ViewState extends State<StudioQuestionBankV2View> {
       builder: (ctx) => StatefulBuilder(
         builder: (c, setSt) => AlertDialog(
           backgroundColor: p.surface,
-          title: Text('Import Questions (Excel / CSV)', style: TextStyle(color: p.text, fontWeight: FontWeight.w800)),
+          title: Text('Import Questions (Excel / CSV)',
+              style: TextStyle(color: p.text, fontWeight: FontWeight.w800)),
           content: SizedBox(
             width: 620,
             height: 430,
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text('Supported columns: question_text, question_type, difficulty, marks, option_a, option_b, option_c, option_d, correct_answer, chapter, explanation.',
+                Text(
+                    'Supported columns: question_text, question_type, difficulty, marks, option_a, option_b, option_c, option_d, correct_answer, chapter, explanation.',
                     style: TextStyle(color: p.textMuted, fontSize: 12)),
                 const SizedBox(height: 10),
                 Row(
@@ -320,49 +411,86 @@ class _StudioQuestionBankV2ViewState extends State<StudioQuestionBankV2View> {
                       onPressed: busy
                           ? null
                           : () async {
-                              final f = await FilePicker.platform.pickFiles(type: FileType.custom, allowedExtensions: ['csv', 'xlsx', 'xls'], withData: true);
-                              if (f == null || f.files.single.bytes == null) return;
+                              final f = await FilePicker.platform.pickFiles(
+                                  type: FileType.custom,
+                                  allowedExtensions: ['csv', 'xlsx', 'xls'],
+                                  withData: true);
+                              if (f == null || f.files.single.bytes == null) {
+                                return;
+                              }
                               pickedFile = f.files.single;
-                              setSt(() { busy = true; err = null; });
+                              setSt(() {
+                                busy = true;
+                                err = null;
+                              });
                               try {
-                                final prev = await _api.importStudioQuestionsSpreadsheet(
+                                final prev =
+                                    await _api.importStudioQuestionsSpreadsheet(
                                   pickedFile!.bytes!,
                                   pickedFile!.name,
                                   action: 'preview',
                                   courseId: _courseId,
                                   subjectId: _subjectId,
                                 );
-                                if (c.mounted) setSt(() { previewRes = prev; busy = false; });
+                                if (c.mounted) {
+                                  setSt(() {
+                                    previewRes = prev;
+                                    busy = false;
+                                  });
+                                }
                               } catch (e) {
-                                if (c.mounted) setSt(() { err = e.toString().replaceFirst('Exception: ', ''); busy = false; });
+                                if (c.mounted) {
+                                  setSt(() {
+                                    err = e
+                                        .toString()
+                                        .replaceFirst('Exception: ', '');
+                                    busy = false;
+                                  });
+                                }
                               }
                             },
                       icon: const Icon(Icons.upload_file_rounded, size: 17),
-                      label: Text(pickedFile == null ? 'Choose CSV / Excel' : pickedFile!.name),
+                      label: Text(pickedFile == null
+                          ? 'Choose CSV / Excel'
+                          : pickedFile!.name),
                     ),
                   ],
                 ),
                 const SizedBox(height: 12),
                 if (busy) const LinearProgressIndicator(),
-                if (err != null) Text(err!, style: TextStyle(color: p.danger, fontSize: 12)),
+                if (err != null)
+                  Text(err!, style: TextStyle(color: p.danger, fontSize: 12)),
                 if (previewRes != null) ...[
                   Wrap(
                     spacing: 8,
                     children: [
-                      LmsStatusBadge('Total: ${previewRes!['total_rows'] ?? 0}', p.info),
-                      LmsStatusBadge('Valid: ${previewRes!['valid_count'] ?? 0}', p.success),
-                      LmsStatusBadge('Duplicates: ${previewRes!['duplicate_count'] ?? 0}', p.warning),
-                      LmsStatusBadge('Failed: ${previewRes!['failed_count'] ?? 0}', p.danger),
+                      LmsStatusBadge(
+                          'Total: ${previewRes!['total_rows'] ?? 0}', p.info),
+                      LmsStatusBadge(
+                          'Valid: ${previewRes!['valid_count'] ?? 0}',
+                          p.success),
+                      LmsStatusBadge(
+                          'Duplicates: ${previewRes!['duplicate_count'] ?? 0}',
+                          p.warning),
+                      LmsStatusBadge(
+                          'Failed: ${previewRes!['failed_count'] ?? 0}',
+                          p.danger),
                     ],
                   ),
                   const SizedBox(height: 8),
                   Expanded(
                     child: ListView(
-                      children: ((previewRes!['preview'] as List?) ?? []).map((r) => ListTile(
-                        dense: true,
-                        title: Text(r['question_text']?.toString() ?? '', maxLines: 1, overflow: TextOverflow.ellipsis),
-                        subtitle: Text('${r['question_type']} • ${r['difficulty']} • ${r['marks']} marks • Ans: ${r['correct_answer']}'),
-                      )).toList(),
+                      children: ((previewRes!['preview'] as List?) ?? [])
+                          .map((r) => ListTile(
+                                dense: true,
+                                title: Text(
+                                    r['question_text']?.toString() ?? '',
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis),
+                                subtitle: Text(
+                                    '${r['question_type']} • ${r['difficulty']} • ${r['marks']} marks • Ans: ${r['correct_answer']}'),
+                              ))
+                          .toList(),
                     ),
                   ),
                 ],
@@ -370,7 +498,9 @@ class _StudioQuestionBankV2ViewState extends State<StudioQuestionBankV2View> {
             ),
           ),
           actions: [
-            TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Close')),
+            TextButton(
+                onPressed: () => Navigator.pop(ctx),
+                child: const Text('Close')),
             if (pickedFile != null && (previewRes?['valid_count'] ?? 0) > 0)
               ElevatedButton(
                 onPressed: busy
@@ -387,8 +517,10 @@ class _StudioQuestionBankV2ViewState extends State<StudioQuestionBankV2View> {
                         if (ctx.mounted) Navigator.pop(ctx);
                         _load();
                       },
-                style: ElevatedButton.styleFrom(backgroundColor: p.primary, foregroundColor: Colors.white),
-                child: Text('Import ${previewRes?['valid_count'] ?? 0} Questions'),
+                style: ElevatedButton.styleFrom(
+                    backgroundColor: p.primary, foregroundColor: Colors.white),
+                child:
+                    Text('Import ${previewRes?['valid_count'] ?? 0} Questions'),
               ),
           ],
         ),
@@ -405,7 +537,8 @@ class _StudioQuestionBankV2ViewState extends State<StudioQuestionBankV2View> {
       builder: (c) => StatefulBuilder(
         builder: (ctx, setSt) => AlertDialog(
           backgroundColor: p.surface,
-          title: Text('Export Question Bank', style: TextStyle(color: p.text, fontWeight: FontWeight.w800)),
+          title: Text('Export Question Bank',
+              style: TextStyle(color: p.text, fontWeight: FontWeight.w800)),
           content: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
@@ -422,16 +555,20 @@ class _StudioQuestionBankV2ViewState extends State<StudioQuestionBankV2View> {
                 contentPadding: EdgeInsets.zero,
                 value: includeAnswers,
                 title: const Text('Include Answer Key & Explanations'),
-                subtitle: const Text('Keep disabled when sharing draft sheets externally.'),
+                subtitle: const Text(
+                    'Keep disabled when sharing draft sheets externally.'),
                 onChanged: (v) => setSt(() => includeAnswers = v),
               ),
             ],
           ),
           actions: [
-            TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('Cancel')),
+            TextButton(
+                onPressed: () => Navigator.pop(c, false),
+                child: const Text('Cancel')),
             ElevatedButton(
               onPressed: () => Navigator.pop(c, true),
-              style: ElevatedButton.styleFrom(backgroundColor: p.primary, foregroundColor: Colors.white),
+              style: ElevatedButton.styleFrom(
+                  backgroundColor: p.primary, foregroundColor: Colors.white),
               child: const Text('Download'),
             ),
           ],
@@ -439,7 +576,8 @@ class _StudioQuestionBankV2ViewState extends State<StudioQuestionBankV2View> {
       ),
     );
     if (ok == true) {
-      await _api.exportStudioQuestions(fmt, includeAnswers: includeAnswers, payload: _buildPayload());
+      await _api.exportStudioQuestions(fmt,
+          includeAnswers: includeAnswers, payload: _buildPayload());
     }
   }
 
@@ -469,7 +607,10 @@ class _StudioQuestionBankV2ViewState extends State<StudioQuestionBankV2View> {
         Container(
           width: double.infinity,
           padding: const EdgeInsets.all(16),
-          decoration: BoxDecoration(color: p.surface, borderRadius: BorderRadius.circular(16), border: Border.all(color: p.border)),
+          decoration: BoxDecoration(
+              color: p.surface,
+              borderRadius: BorderRadius.circular(16),
+              border: Border.all(color: p.border)),
           child: Wrap(
             spacing: 12,
             runSpacing: 10,
@@ -481,16 +622,25 @@ class _StudioQuestionBankV2ViewState extends State<StudioQuestionBankV2View> {
                 children: [
                   Container(
                     padding: const EdgeInsets.all(10),
-                    decoration: BoxDecoration(color: p.primary.withValues(alpha: 0.12), borderRadius: BorderRadius.circular(12)),
-                    child: Icon(Icons.quiz_outlined, color: p.primary, size: 22),
+                    decoration: BoxDecoration(
+                        color: p.primary.withValues(alpha: 0.12),
+                        borderRadius: BorderRadius.circular(12)),
+                    child:
+                        Icon(Icons.quiz_outlined, color: p.primary, size: 22),
                   ),
                   const SizedBox(width: 12),
                   Flexible(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text('Question Bank', style: TextStyle(color: p.text, fontWeight: FontWeight.w900, fontSize: 17)),
-                        Text('Unified ERP repository of reusable questions shared across quizzes, papers and examinations.', style: TextStyle(color: p.textMuted, fontSize: 12)),
+                        Text('Question Bank',
+                            style: TextStyle(
+                                color: p.text,
+                                fontWeight: FontWeight.w900,
+                                fontSize: 17)),
+                        Text(
+                            'Unified ERP repository of reusable questions shared across quizzes, papers and examinations.',
+                            style: TextStyle(color: p.textMuted, fontSize: 12)),
                       ],
                     ),
                   ),
@@ -500,30 +650,56 @@ class _StudioQuestionBankV2ViewState extends State<StudioQuestionBankV2View> {
                 spacing: 8,
                 runSpacing: 8,
                 children: [
-                  OutlinedButton.icon(onPressed: _openImportWizard, icon: const Icon(Icons.upload_rounded, size: 17), label: const Text('Import')),
-                  OutlinedButton.icon(onPressed: _openExportDialog, icon: const Icon(Icons.download_rounded, size: 17), label: const Text('Export')),
                   OutlinedButton.icon(
-                    onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const QuestionBankScreen())).then((_) => _load()),
+                      onPressed: _openImportWizard,
+                      icon: const Icon(Icons.upload_rounded, size: 17),
+                      label: const Text('Import')),
+                  OutlinedButton.icon(
+                      onPressed: _openExportDialog,
+                      icon: const Icon(Icons.download_rounded, size: 17),
+                      label: const Text('Export')),
+                  OutlinedButton.icon(
+                    onPressed: () => Navigator.of(context)
+                        .push(MaterialPageRoute(
+                            builder: (_) => const QuestionBankScreen()))
+                        .then((_) => _load()),
                     icon: const Icon(Icons.open_in_new_rounded, size: 16),
                     label: const Text('ERP Full QB'),
                   ),
                   PopupMenuButton<String>(
                     onSelected: (qt) => _openQuestionEditor(initialType: qt),
                     itemBuilder: (_) {
-                      final qtypes = (widget.filters['question_types'] as List? ?? []).map((e) => Map<String, dynamic>.from(e as Map)).toList();
-                      return qtypes.take(10).map((qt) => PopupMenuItem(value: qt['code'].toString(), child: Text('New ${qt['label']}'))).toList();
+                      final qtypes =
+                          (widget.filters['question_types'] as List? ?? [])
+                              .map((e) => Map<String, dynamic>.from(e as Map))
+                              .toList();
+                      return qtypes
+                          .take(10)
+                          .map((qt) => PopupMenuItem(
+                              value: qt['code'].toString(),
+                              child: Text('New ${qt['label']}')))
+                          .toList();
                     },
                     child: Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
-                      decoration: BoxDecoration(gradient: p.primaryGradient, borderRadius: BorderRadius.circular(10)),
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 14, vertical: 9),
+                      decoration: BoxDecoration(
+                          gradient: p.primaryGradient,
+                          borderRadius: BorderRadius.circular(10)),
                       child: const Row(
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          Icon(Icons.add_rounded, color: Colors.white, size: 18),
+                          Icon(Icons.add_rounded,
+                              color: Colors.white, size: 18),
                           SizedBox(width: 5),
-                          Text('Add Question', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w800, fontSize: 12.5)),
+                          Text('Add Question',
+                              style: TextStyle(
+                                  color: Colors.white,
+                                  fontWeight: FontWeight.w800,
+                                  fontSize: 12.5)),
                           SizedBox(width: 3),
-                          Icon(Icons.arrow_drop_down_rounded, color: Colors.white, size: 18),
+                          Icon(Icons.arrow_drop_down_rounded,
+                              color: Colors.white, size: 18),
                         ],
                       ),
                     ),
@@ -538,11 +714,52 @@ class _StudioQuestionBankV2ViewState extends State<StudioQuestionBankV2View> {
         // KPI Strip
         LmsStudioKpiStrip(
           items: [
-            LmsKpiItem(icon: Icons.help_outline_rounded, value: '${_kpis['total_questions'] ?? 0}', label: 'Total Questions', color: p.primary, onTap: () => setState(() { _tab = 'all'; _page = 1; _load(); })),
-            LmsKpiItem(icon: Icons.check_circle_outline, value: '${_kpis['published'] ?? 0}', label: 'Published / Active', color: p.success, onTap: () => setState(() { _tab = 'published'; _page = 1; _load(); })),
-            LmsKpiItem(icon: Icons.edit_note_rounded, value: '${_kpis['draft'] ?? 0}', label: 'Draft Questions', color: p.warning, onTap: () => setState(() { _tab = 'draft'; _page = 1; _load(); })),
-            LmsKpiItem(icon: Icons.archive_outlined, value: '${_kpis['archived'] ?? 0}', label: 'Archived', color: p.purple, onTap: () => setState(() { _tab = 'archived'; _page = 1; _load(); })),
-            LmsKpiItem(icon: Icons.analytics_outlined, value: '${_kpis['usage_rate_pct'] ?? 0}%', label: 'Usage Rate', sublabel: '${_kpis['subjects_covered'] ?? 0} Subjects', color: p.teal),
+            LmsKpiItem(
+                icon: Icons.help_outline_rounded,
+                value: '${_kpis['total_questions'] ?? 0}',
+                label: 'Total Questions',
+                color: p.primary,
+                onTap: () => setState(() {
+                      _tab = 'all';
+                      _page = 1;
+                      _load();
+                    })),
+            LmsKpiItem(
+                icon: Icons.check_circle_outline,
+                value: '${_kpis['published'] ?? 0}',
+                label: 'Published / Active',
+                color: p.success,
+                onTap: () => setState(() {
+                      _tab = 'published';
+                      _page = 1;
+                      _load();
+                    })),
+            LmsKpiItem(
+                icon: Icons.edit_note_rounded,
+                value: '${_kpis['draft'] ?? 0}',
+                label: 'Draft Questions',
+                color: p.warning,
+                onTap: () => setState(() {
+                      _tab = 'draft';
+                      _page = 1;
+                      _load();
+                    })),
+            LmsKpiItem(
+                icon: Icons.archive_outlined,
+                value: '${_kpis['archived'] ?? 0}',
+                label: 'Archived',
+                color: p.purple,
+                onTap: () => setState(() {
+                      _tab = 'archived';
+                      _page = 1;
+                      _load();
+                    })),
+            LmsKpiItem(
+                icon: Icons.analytics_outlined,
+                value: '${_kpis['usage_rate_pct'] ?? 0}%',
+                label: 'Usage Rate',
+                sublabel: '${_kpis['subjects_covered'] ?? 0} Subjects',
+                color: p.teal),
           ],
         ),
         const SizedBox(height: 14),
@@ -560,7 +777,10 @@ class _StudioQuestionBankV2ViewState extends State<StudioQuestionBankV2View> {
                   selected: active,
                   selectedColor: p.primary,
                   showCheckmark: false,
-                  labelStyle: TextStyle(color: active ? Colors.white : p.text, fontWeight: FontWeight.w700, fontSize: 12.5),
+                  labelStyle: TextStyle(
+                      color: active ? Colors.white : p.text,
+                      fontWeight: FontWeight.w700,
+                      fontSize: 12.5),
                   onSelected: (_) {
                     setState(() {
                       _tab = t.$1;
@@ -585,7 +805,10 @@ class _StudioQuestionBankV2ViewState extends State<StudioQuestionBankV2View> {
               children: [
                 Container(
                   padding: const EdgeInsets.all(12),
-                  decoration: BoxDecoration(color: p.surface, borderRadius: BorderRadius.circular(14), border: Border.all(color: p.border)),
+                  decoration: BoxDecoration(
+                      color: p.surface,
+                      borderRadius: BorderRadius.circular(14),
+                      border: Border.all(color: p.border)),
                   child: Column(
                     children: [
                       Wrap(
@@ -598,9 +821,13 @@ class _StudioQuestionBankV2ViewState extends State<StudioQuestionBankV2View> {
                               onPressed: () => showModalBottomSheet(
                                 context: context,
                                 isScrollControlled: true,
-                                builder: (_) => Padding(padding: const EdgeInsets.all(16), child: SingleChildScrollView(child: filterCard)),
+                                builder: (_) => Padding(
+                                    padding: const EdgeInsets.all(16),
+                                    child: SingleChildScrollView(
+                                        child: filterCard)),
                               ),
-                              icon: const Icon(Icons.filter_list_rounded, size: 17),
+                              icon: const Icon(Icons.filter_list_rounded,
+                                  size: 17),
                               label: const Text('Filters'),
                             ),
                           SizedBox(
@@ -609,31 +836,57 @@ class _StudioQuestionBankV2ViewState extends State<StudioQuestionBankV2View> {
                               controller: _searchCtrl,
                               onChanged: (_) {
                                 _debounce?.cancel();
-                                _debounce = Timer(const Duration(milliseconds: 350), () { _page = 1; _load(); });
+                                _debounce = Timer(
+                                    const Duration(milliseconds: 350), () {
+                                  _page = 1;
+                                  _load();
+                                });
                               },
                               decoration: InputDecoration(
-                                hintText: 'Search questions by text, topic or tag...',
+                                hintText:
+                                    'Search questions by text, topic or tag...',
                                 isDense: true,
-                                prefixIcon: const Icon(Icons.search_rounded, size: 18),
-                                border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
+                                prefixIcon:
+                                    const Icon(Icons.search_rounded, size: 18),
+                                border: OutlineInputBorder(
+                                    borderRadius: BorderRadius.circular(10)),
                               ),
                             ),
                           ),
                           SizedBox(
                             width: 180,
-                            child: AppSearchableDropdownFormField<String>.fromMenuItems(
+                            child: AppSearchableDropdownFormField<
+                                String>.fromMenuItems(
                               key: ValueKey('qb_sort_$_sort'),
                               initialValue: _sort,
                               isDense: true,
-                              decoration: InputDecoration(labelText: 'Sort by', isDense: true, border: OutlineInputBorder(borderRadius: BorderRadius.circular(10))),
+                              decoration: InputDecoration(
+                                  labelText: 'Sort by',
+                                  isDense: true,
+                                  border: OutlineInputBorder(
+                                      borderRadius: BorderRadius.circular(10))),
                               items: const [
-                                DropdownMenuItem(value: 'recently_added', child: Text('Recently Added')),
-                                DropdownMenuItem(value: 'most_used', child: Text('Most Used')),
-                                DropdownMenuItem(value: 'marks_desc', child: Text('Highest Marks')),
-                                DropdownMenuItem(value: 'difficulty', child: Text('Difficulty')),
+                                DropdownMenuItem(
+                                    value: 'recently_added',
+                                    child: Text('Recently Added')),
+                                DropdownMenuItem(
+                                    value: 'most_used',
+                                    child: Text('Most Used')),
+                                DropdownMenuItem(
+                                    value: 'marks_desc',
+                                    child: Text('Highest Marks')),
+                                DropdownMenuItem(
+                                    value: 'difficulty',
+                                    child: Text('Difficulty')),
                               ],
                               onChanged: (v) {
-                                if (v != null) { setState(() { _sort = v; _page = 1; }); _load(); }
+                                if (v != null) {
+                                  setState(() {
+                                    _sort = v;
+                                    _page = 1;
+                                  });
+                                  _load();
+                                }
                               },
                             ),
                           ),
@@ -641,20 +894,44 @@ class _StudioQuestionBankV2ViewState extends State<StudioQuestionBankV2View> {
                             tooltip: 'Column Visibility',
                             icon: const Icon(Icons.view_column_outlined),
                             onSelected: (col) => setState(() {
-                              if (_visibleCols.contains(col)) _visibleCols.remove(col); else _visibleCols.add(col);
+                              if (_visibleCols.contains(col)) {
+                                _visibleCols.remove(col);
+                              } else {
+                                _visibleCols.add(col);
+                              }
                             }),
                             itemBuilder: (_) => [
-                              for (final col in ['type', 'difficulty', 'subject', 'course', 'module', 'marks', 'status', 'usage', 'created'])
-                                CheckedPopupMenuItem(value: col, checked: _visibleCols.contains(col), child: Text(col.toUpperCase())),
+                              for (final col in [
+                                'type',
+                                'difficulty',
+                                'subject',
+                                'course',
+                                'module',
+                                'marks',
+                                'status',
+                                'usage',
+                                'created'
+                              ])
+                                CheckedPopupMenuItem(
+                                    value: col,
+                                    checked: _visibleCols.contains(col),
+                                    child: Text(col.toUpperCase())),
                             ],
                           ),
                           SegmentedButton<bool>(
                             segments: const [
-                              ButtonSegment(value: true, icon: Icon(Icons.grid_view_rounded, size: 17)),
-                              ButtonSegment(value: false, icon: Icon(Icons.view_list_rounded, size: 17)),
+                              ButtonSegment(
+                                  value: true,
+                                  icon:
+                                      Icon(Icons.grid_view_rounded, size: 17)),
+                              ButtonSegment(
+                                  value: false,
+                                  icon:
+                                      Icon(Icons.view_list_rounded, size: 17)),
                             ],
                             selected: {_gridMode},
-                            onSelectionChanged: (v) => setState(() => _gridMode = v.first),
+                            onSelectionChanged: (v) =>
+                                setState(() => _gridMode = v.first),
                           ),
                         ],
                       ),
@@ -662,25 +939,59 @@ class _StudioQuestionBankV2ViewState extends State<StudioQuestionBankV2View> {
                         const SizedBox(height: 10),
                         Container(
                           width: double.infinity,
-                          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                          decoration: BoxDecoration(color: p.primary.withValues(alpha: 0.08), borderRadius: BorderRadius.circular(10)),
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 12, vertical: 8),
+                          decoration: BoxDecoration(
+                              color: p.primary.withValues(alpha: 0.08),
+                              borderRadius: BorderRadius.circular(10)),
                           child: Wrap(
                             spacing: 8,
                             runSpacing: 6,
                             crossAxisAlignment: WrapCrossAlignment.center,
                             children: [
-                              Text('${_selectedIds.length} selected', style: TextStyle(color: p.primary, fontWeight: FontWeight.w800, fontSize: 12.5)),
+                              Text('${_selectedIds.length} selected',
+                                  style: TextStyle(
+                                      color: p.primary,
+                                      fontWeight: FontWeight.w800,
+                                      fontSize: 12.5)),
                               OutlinedButton(
-                                onPressed: () async { await _api.runStudioQbOp('bulk_action', payload: {'bulk_op': 'publish', 'question_ids': _selectedIds.toList()}); setState(() => _selectedIds.clear()); _load(); },
+                                onPressed: () async {
+                                  await _api.runStudioQbOp('bulk_action',
+                                      payload: {
+                                        'bulk_op': 'publish',
+                                        'question_ids': _selectedIds.toList()
+                                      });
+                                  setState(() => _selectedIds.clear());
+                                  _load();
+                                },
                                 child: const Text('Publish'),
                               ),
                               OutlinedButton(
-                                onPressed: () async { await _api.runStudioQbOp('bulk_action', payload: {'bulk_op': 'review', 'question_ids': _selectedIds.toList()}); setState(() => _selectedIds.clear()); _load(); },
+                                onPressed: () async {
+                                  await _api.runStudioQbOp('bulk_action',
+                                      payload: {
+                                        'bulk_op': 'review',
+                                        'question_ids': _selectedIds.toList()
+                                      });
+                                  setState(() => _selectedIds.clear());
+                                  _load();
+                                },
                                 child: const Text('Submit Review'),
                               ),
                               OutlinedButton(
-                                onPressed: () async { await _api.runStudioQbOp('bulk_action', payload: {'bulk_op': _tab == 'archived' ? 'restore' : 'archive', 'question_ids': _selectedIds.toList()}); setState(() => _selectedIds.clear()); _load(); },
-                                child: Text(_tab == 'archived' ? 'Restore' : 'Archive'),
+                                onPressed: () async {
+                                  await _api
+                                      .runStudioQbOp('bulk_action', payload: {
+                                    'bulk_op': _tab == 'archived'
+                                        ? 'restore'
+                                        : 'archive',
+                                    'question_ids': _selectedIds.toList()
+                                  });
+                                  setState(() => _selectedIds.clear());
+                                  _load();
+                                },
+                                child: Text(
+                                    _tab == 'archived' ? 'Restore' : 'Archive'),
                               ),
                             ],
                           ),
@@ -690,22 +1001,39 @@ class _StudioQuestionBankV2ViewState extends State<StudioQuestionBankV2View> {
                   ),
                 ),
                 const SizedBox(height: 12),
-
                 if (_error != null)
-                  Container(width: double.infinity, padding: const EdgeInsets.all(14), decoration: BoxDecoration(color: p.danger.withValues(alpha: 0.1), borderRadius: BorderRadius.circular(12)), child: Text(_error!, style: TextStyle(color: p.danger, fontWeight: FontWeight.w700)))
+                  Container(
+                      width: double.infinity,
+                      padding: const EdgeInsets.all(14),
+                      decoration: BoxDecoration(
+                          color: p.danger.withValues(alpha: 0.1),
+                          borderRadius: BorderRadius.circular(12)),
+                      child: Text(_error!,
+                          style: TextStyle(
+                              color: p.danger, fontWeight: FontWeight.w700)))
                 else if (_loading)
-                  const Padding(padding: EdgeInsets.all(40), child: Center(child: CircularProgressIndicator()))
+                  const Padding(
+                      padding: EdgeInsets.all(40),
+                      child: Center(child: CircularProgressIndicator()))
                 else if (_items.isEmpty)
                   Container(
                     width: double.infinity,
                     padding: const EdgeInsets.all(36),
-                    decoration: BoxDecoration(color: p.surface, borderRadius: BorderRadius.circular(16), border: Border.all(color: p.border)),
+                    decoration: BoxDecoration(
+                        color: p.surface,
+                        borderRadius: BorderRadius.circular(16),
+                        border: Border.all(color: p.border)),
                     child: Column(
                       children: [
                         Icon(Icons.quiz_outlined, size: 48, color: p.textMuted),
                         const SizedBox(height: 10),
-                        Text('No questions match your filters.', style: TextStyle(color: p.text, fontWeight: FontWeight.w700)),
-                        TextButton.icon(onPressed: _resetFilters, icon: const Icon(Icons.refresh_rounded), label: const Text('Reset Filters')),
+                        Text('No questions match your filters.',
+                            style: TextStyle(
+                                color: p.text, fontWeight: FontWeight.w700)),
+                        TextButton.icon(
+                            onPressed: _resetFilters,
+                            icon: const Icon(Icons.refresh_rounded),
+                            label: const Text('Reset Filters')),
                       ],
                     ),
                   )
@@ -713,7 +1041,6 @@ class _StudioQuestionBankV2ViewState extends State<StudioQuestionBankV2View> {
                   _buildGrid(p)
                 else
                   _buildTable(p),
-
                 const SizedBox(height: 12),
                 LmsServerPaginationBar(
                   page: _page,
@@ -722,7 +1049,10 @@ class _StudioQuestionBankV2ViewState extends State<StudioQuestionBankV2View> {
                   visibleCount: _items.length,
                   pageSize: _pageSize,
                   itemLabel: 'questions',
-                  onPageChanged: (pg) { setState(() => _page = pg); _load(); },
+                  onPageChanged: (pg) {
+                    setState(() => _page = pg);
+                    _load();
+                  },
                 ),
               ],
             );
@@ -745,19 +1075,41 @@ class _StudioQuestionBankV2ViewState extends State<StudioQuestionBankV2View> {
   }
 
   Widget _buildFiltersSidebar(LmsPalette p) {
-    final sessions = (widget.filters['academic_sessions'] as List? ?? []).map((e) => (e['code'].toString(), e['label'].toString())).toList();
-    final courses = (widget.filters['courses'] as List? ?? []).map((e) => (e['id'].toString(), e['title'].toString())).toList();
-    final subjects = (widget.filters['subjects'] as List? ?? []).map((e) => (e['id'].toString(), e['name'].toString())).toList();
-    final modules = (widget.filters['modules'] as List? ?? []).where((m) => _courseId == null || m['course_id']?.toString() == _courseId).map((e) => (e['id'].toString(), e['title'].toString())).toList();
-    final qtypes = (widget.filters['question_types'] as List? ?? []).map((e) => (e['code'].toString(), e['label'].toString())).toList();
-    final diffs = (widget.filters['question_difficulties'] as List? ?? []).map((e) => (e['code'].toString(), e['label'].toString())).toList();
-    final cats = (widget.filters['question_categories'] as List? ?? []).map((e) => (e['code'].toString(), e['label'].toString())).toList();
-    final statuses = (widget.filters['question_statuses'] as List? ?? []).map((e) => (e['code'].toString(), e['label'].toString())).toList();
-    final instructors = (widget.filters['instructors'] as List? ?? []).map((e) => (e['id'].toString(), e['name'].toString())).toList();
+    final sessions = (widget.filters['academic_sessions'] as List? ?? [])
+        .map((e) => (e['code'].toString(), e['label'].toString()))
+        .toList();
+    final courses = (widget.filters['courses'] as List? ?? [])
+        .map((e) => (e['id'].toString(), e['title'].toString()))
+        .toList();
+    final subjects = (widget.filters['subjects'] as List? ?? [])
+        .map((e) => (e['id'].toString(), e['name'].toString()))
+        .toList();
+    final modules = (widget.filters['modules'] as List? ?? [])
+        .where(
+            (m) => _courseId == null || m['course_id']?.toString() == _courseId)
+        .map((e) => (e['id'].toString(), e['title'].toString()))
+        .toList();
+    final qtypes = (widget.filters['question_types'] as List? ?? [])
+        .map((e) => (e['code'].toString(), e['label'].toString()))
+        .toList();
+    final diffs = (widget.filters['question_difficulties'] as List? ?? [])
+        .map((e) => (e['code'].toString(), e['label'].toString()))
+        .toList();
+    final cats = (widget.filters['question_categories'] as List? ?? [])
+        .map((e) => (e['code'].toString(), e['label'].toString()))
+        .toList();
+    final statuses = (widget.filters['question_statuses'] as List? ?? [])
+        .map((e) => (e['code'].toString(), e['label'].toString()))
+        .toList();
+    final instructors = (widget.filters['instructors'] as List? ?? [])
+        .map((e) => (e['id'].toString(), e['name'].toString()))
+        .toList();
 
     return Material(
       color: p.surface,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16), side: BorderSide(color: p.border)),
+      shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(16),
+          side: BorderSide(color: p.border)),
       child: Padding(
         padding: const EdgeInsets.all(14),
         child: Column(
@@ -765,52 +1117,175 @@ class _StudioQuestionBankV2ViewState extends State<StudioQuestionBankV2View> {
           children: [
             Row(
               children: [
-                Expanded(child: Text('Filters', style: TextStyle(color: p.text, fontWeight: FontWeight.w800, fontSize: 15), overflow: TextOverflow.ellipsis)),
+                Expanded(
+                    child: Text('Filters',
+                        style: TextStyle(
+                            color: p.text,
+                            fontWeight: FontWeight.w800,
+                            fontSize: 15),
+                        overflow: TextOverflow.ellipsis)),
                 TextButton(
-                  style: TextButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 8), minimumSize: Size.zero, tapTargetSize: MaterialTapTargetSize.shrinkWrap),
+                  style: TextButton.styleFrom(
+                      padding: const EdgeInsets.symmetric(horizontal: 8),
+                      minimumSize: Size.zero,
+                      tapTargetSize: MaterialTapTargetSize.shrinkWrap),
                   onPressed: _resetFilters,
                   child: const Text('Reset All'),
                 ),
               ],
             ),
-          const Divider(height: 12),
-          LmsSearchableFilterDropdown(label: 'Academic Session', value: _academicSession, items: sessions, onChanged: (v) { setState(() { _academicSession = v; _page = 1; }); _load(); }),
-          LmsSearchableFilterDropdown(label: 'Course', value: _courseId, items: courses, onChanged: (v) { setState(() { _courseId = v; _chapterId = null; _page = 1; }); _load(); }),
-          LmsSearchableFilterDropdown(label: 'Subject', value: _subjectId, items: subjects, onChanged: (v) { setState(() { _subjectId = v; _page = 1; }); _load(); }),
-          LmsSearchableFilterDropdown(label: 'Module', value: _chapterId, items: modules, onChanged: (v) { setState(() { _chapterId = v; _page = 1; }); _load(); }),
-          LmsSearchableFilterDropdown(label: 'Question Type', value: _questionType, items: qtypes, onChanged: (v) { setState(() { _questionType = v; _page = 1; }); _load(); }),
-          LmsSearchableFilterDropdown(label: 'Difficulty Level', value: _difficulty, items: diffs, onChanged: (v) { setState(() { _difficulty = v; _page = 1; }); _load(); }),
-          LmsSearchableFilterDropdown(label: 'Category', value: _categoryCode, items: cats, onChanged: (v) { setState(() { _categoryCode = v; _page = 1; }); _load(); }),
-          LmsSearchableFilterDropdown(label: 'Status', value: _status, items: statuses, onChanged: (v) { setState(() { _status = v; _page = 1; }); _load(); }),
-          LmsSearchableFilterDropdown(
-            label: 'Usage Scope',
-            value: _usedFilter == 'all' ? null : _usedFilter,
-            items: const [('used', 'Used in Assessments'), ('unused', 'Unused Questions')],
-            onChanged: (v) { setState(() { _usedFilter = v ?? 'all'; _page = 1; }); _load(); },
-          ),
-          LmsSearchableFilterDropdown(label: 'Created By', value: _createdBy, items: instructors, onChanged: (v) { setState(() { _createdBy = v; _page = 1; }); _load(); }),
-          TextField(
-            controller: _tagCtrl,
-            decoration: InputDecoration(labelText: 'Tags', hintText: 'Search tags...', isDense: true, border: OutlineInputBorder(borderRadius: BorderRadius.circular(10))),
-            onSubmitted: (_) { _page = 1; _load(); },
-          ),
-          const SizedBox(height: 12),
-          Row(
-            children: [
-              Expanded(
-                child: ElevatedButton.icon(
-                  onPressed: () { _page = 1; _load(); },
-                  style: ElevatedButton.styleFrom(backgroundColor: p.primary, foregroundColor: Colors.white),
-                  icon: const Icon(Icons.filter_alt_outlined, size: 16),
-                  label: const Text('Apply'),
+            const Divider(height: 12),
+            LmsSearchableFilterDropdown(
+                label: 'Academic Session',
+                value: _academicSession,
+                items: sessions,
+                onChanged: (v) {
+                  setState(() {
+                    _academicSession = v;
+                    _page = 1;
+                  });
+                  _load();
+                }),
+            LmsSearchableFilterDropdown(
+                label: 'Course',
+                value: _courseId,
+                items: courses,
+                onChanged: (v) {
+                  setState(() {
+                    _courseId = v;
+                    _chapterId = null;
+                    _page = 1;
+                  });
+                  _load();
+                }),
+            LmsSearchableFilterDropdown(
+                label: 'Subject',
+                value: _subjectId,
+                items: subjects,
+                onChanged: (v) {
+                  setState(() {
+                    _subjectId = v;
+                    _page = 1;
+                  });
+                  _load();
+                }),
+            LmsSearchableFilterDropdown(
+                label: 'Module',
+                value: _chapterId,
+                items: modules,
+                onChanged: (v) {
+                  setState(() {
+                    _chapterId = v;
+                    _page = 1;
+                  });
+                  _load();
+                }),
+            LmsSearchableFilterDropdown(
+                label: 'Question Type',
+                value: _questionType,
+                items: qtypes,
+                onChanged: (v) {
+                  setState(() {
+                    _questionType = v;
+                    _page = 1;
+                  });
+                  _load();
+                }),
+            LmsSearchableFilterDropdown(
+                label: 'Difficulty Level',
+                value: _difficulty,
+                items: diffs,
+                onChanged: (v) {
+                  setState(() {
+                    _difficulty = v;
+                    _page = 1;
+                  });
+                  _load();
+                }),
+            LmsSearchableFilterDropdown(
+                label: 'Category',
+                value: _categoryCode,
+                items: cats,
+                onChanged: (v) {
+                  setState(() {
+                    _categoryCode = v;
+                    _page = 1;
+                  });
+                  _load();
+                }),
+            LmsSearchableFilterDropdown(
+                label: 'Status',
+                value: _status,
+                items: statuses,
+                onChanged: (v) {
+                  setState(() {
+                    _status = v;
+                    _page = 1;
+                  });
+                  _load();
+                }),
+            LmsSearchableFilterDropdown(
+              label: 'Usage Scope',
+              value: _usedFilter == 'all' ? null : _usedFilter,
+              items: const [
+                ('used', 'Used in Assessments'),
+                ('unused', 'Unused Questions')
+              ],
+              onChanged: (v) {
+                setState(() {
+                  _usedFilter = v ?? 'all';
+                  _page = 1;
+                });
+                _load();
+              },
+            ),
+            LmsSearchableFilterDropdown(
+                label: 'Created By',
+                value: _createdBy,
+                items: instructors,
+                onChanged: (v) {
+                  setState(() {
+                    _createdBy = v;
+                    _page = 1;
+                  });
+                  _load();
+                }),
+            TextField(
+              controller: _tagCtrl,
+              decoration: InputDecoration(
+                  labelText: 'Tags',
+                  hintText: 'Search tags...',
+                  isDense: true,
+                  border: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(10))),
+              onSubmitted: (_) {
+                _page = 1;
+                _load();
+              },
+            ),
+            const SizedBox(height: 12),
+            Row(
+              children: [
+                Expanded(
+                  child: ElevatedButton.icon(
+                    onPressed: () {
+                      _page = 1;
+                      _load();
+                    },
+                    style: ElevatedButton.styleFrom(
+                        backgroundColor: p.primary,
+                        foregroundColor: Colors.white),
+                    icon: const Icon(Icons.filter_alt_outlined, size: 16),
+                    label: const Text('Apply'),
+                  ),
                 ),
-              ),
-              const SizedBox(width: 8),
-              OutlinedButton(onPressed: _resetFilters, child: const Text('Clear')),
-            ],
-          ),
-        ],
-      ),
+                const SizedBox(width: 8),
+                OutlinedButton(
+                    onPressed: _resetFilters, child: const Text('Clear')),
+              ],
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -823,32 +1298,58 @@ class _StudioQuestionBankV2ViewState extends State<StudioQuestionBankV2View> {
           shrinkWrap: true,
           physics: const NeverScrollableScrollPhysics(),
           itemCount: _items.length,
-          gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount: cols, crossAxisSpacing: 12, mainAxisSpacing: 12, mainAxisExtent: 175),
+          gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+              crossAxisCount: cols,
+              crossAxisSpacing: 12,
+              mainAxisSpacing: 12,
+              mainAxisExtent: 175),
           itemBuilder: (_, i) {
             final it = _items[i];
             final st = it['status']?.toString() ?? 'approved';
             final diff = it['difficulty']?.toString() ?? 'medium';
             return Container(
               padding: const EdgeInsets.all(14),
-              decoration: BoxDecoration(color: p.surface, borderRadius: BorderRadius.circular(14), border: Border.all(color: p.border)),
+              decoration: BoxDecoration(
+                  color: p.surface,
+                  borderRadius: BorderRadius.circular(14),
+                  border: Border.all(color: p.border)),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Row(
                     children: [
-                      LmsStatusBadge(it['question_type']?.toString().toUpperCase() ?? 'MCQ', p.primary),
+                      LmsStatusBadge(
+                          it['question_type']?.toString().toUpperCase() ??
+                              'MCQ',
+                          p.primary),
                       const SizedBox(width: 6),
-                      LmsStatusBadge(diff.toUpperCase(), diff == 'hard' ? p.danger : (diff == 'medium' ? p.warning : p.success)),
+                      LmsStatusBadge(
+                          diff.toUpperCase(),
+                          diff == 'hard'
+                              ? p.danger
+                              : (diff == 'medium' ? p.warning : p.success)),
                       const Spacer(),
-                      LmsStatusBadge(st == 'approved' ? 'ACTIVE' : st.toUpperCase(), st == 'approved' ? p.success : p.warning),
+                      LmsStatusBadge(
+                          st == 'approved' ? 'ACTIVE' : st.toUpperCase(),
+                          st == 'approved' ? p.success : p.warning),
                     ],
                   ),
                   const SizedBox(height: 8),
-                  Text(MathFormatter.cleanMathExpressions(it['question_text']?.toString() ?? ''), maxLines: 2, overflow: TextOverflow.ellipsis, style: TextStyle(color: p.text, fontWeight: FontWeight.w700, fontSize: 13.5)),
+                  Text(
+                      MathFormatter.cleanMathExpressions(
+                          it['question_text']?.toString() ?? ''),
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                          color: p.text,
+                          fontWeight: FontWeight.w700,
+                          fontSize: 13.5)),
                   const Spacer(),
                   Row(
                     children: [
-                      Text('${it['subject_name']} • ${it['marks'] ?? 1} marks • Used ${it['usage_count'] ?? 0}×', style: TextStyle(color: p.textMuted, fontSize: 11.5)),
+                      Text(
+                          '${it['subject_name']} • ${it['marks'] ?? 1} marks • Used ${it['usage_count'] ?? 0}×',
+                          style: TextStyle(color: p.textMuted, fontSize: 11.5)),
                       const Spacer(),
                       ..._rowActions(p, it),
                     ],
@@ -863,10 +1364,14 @@ class _StudioQuestionBankV2ViewState extends State<StudioQuestionBankV2View> {
   }
 
   Widget _buildTable(LmsPalette p) {
-    final allChecked = _items.isNotEmpty && _items.every((e) => _selectedIds.contains(e['id'].toString()));
+    final allChecked = _items.isNotEmpty &&
+        _items.every((e) => _selectedIds.contains(e['id'].toString()));
     return Container(
       width: double.infinity,
-      decoration: BoxDecoration(color: p.surface, borderRadius: BorderRadius.circular(14), border: Border.all(color: p.border)),
+      decoration: BoxDecoration(
+          color: p.surface,
+          borderRadius: BorderRadius.circular(14),
+          border: Border.all(color: p.border)),
       child: SingleChildScrollView(
         scrollDirection: Axis.horizontal,
         child: DataTable(
@@ -876,21 +1381,56 @@ class _StudioQuestionBankV2ViewState extends State<StudioQuestionBankV2View> {
               label: Checkbox(
                 value: allChecked,
                 onChanged: (v) => setState(() {
-                  if (v == true) _selectedIds.addAll(_items.map((e) => e['id'].toString())); else _selectedIds.clear();
+                  if (v == true) {
+                    _selectedIds.addAll(_items.map((e) => e['id'].toString()));
+                  } else {
+                    _selectedIds.clear();
+                  }
                 }),
               ),
             ),
-            const DataColumn(label: Text('Question', style: TextStyle(fontWeight: FontWeight.w800))),
-            if (_visibleCols.contains('type')) const DataColumn(label: Text('Type', style: TextStyle(fontWeight: FontWeight.w800))),
-            if (_visibleCols.contains('difficulty')) const DataColumn(label: Text('Difficulty', style: TextStyle(fontWeight: FontWeight.w800))),
-            if (_visibleCols.contains('subject')) const DataColumn(label: Text('Subject', style: TextStyle(fontWeight: FontWeight.w800))),
-            if (_visibleCols.contains('course')) const DataColumn(label: Text('Course', style: TextStyle(fontWeight: FontWeight.w800))),
-            if (_visibleCols.contains('module')) const DataColumn(label: Text('Module', style: TextStyle(fontWeight: FontWeight.w800))),
-            if (_visibleCols.contains('marks')) const DataColumn(label: Text('Marks', style: TextStyle(fontWeight: FontWeight.w800))),
-            if (_visibleCols.contains('status')) const DataColumn(label: Text('Status', style: TextStyle(fontWeight: FontWeight.w800))),
-            if (_visibleCols.contains('usage')) const DataColumn(label: Text('Usage', style: TextStyle(fontWeight: FontWeight.w800))),
-            if (_visibleCols.contains('created')) const DataColumn(label: Text('Created On', style: TextStyle(fontWeight: FontWeight.w800))),
-            const DataColumn(label: Text('Actions', style: TextStyle(fontWeight: FontWeight.w800))),
+            const DataColumn(
+                label: Text('Question',
+                    style: TextStyle(fontWeight: FontWeight.w800))),
+            if (_visibleCols.contains('type'))
+              const DataColumn(
+                  label: Text('Type',
+                      style: TextStyle(fontWeight: FontWeight.w800))),
+            if (_visibleCols.contains('difficulty'))
+              const DataColumn(
+                  label: Text('Difficulty',
+                      style: TextStyle(fontWeight: FontWeight.w800))),
+            if (_visibleCols.contains('subject'))
+              const DataColumn(
+                  label: Text('Subject',
+                      style: TextStyle(fontWeight: FontWeight.w800))),
+            if (_visibleCols.contains('course'))
+              const DataColumn(
+                  label: Text('Course',
+                      style: TextStyle(fontWeight: FontWeight.w800))),
+            if (_visibleCols.contains('module'))
+              const DataColumn(
+                  label: Text('Module',
+                      style: TextStyle(fontWeight: FontWeight.w800))),
+            if (_visibleCols.contains('marks'))
+              const DataColumn(
+                  label: Text('Marks',
+                      style: TextStyle(fontWeight: FontWeight.w800))),
+            if (_visibleCols.contains('status'))
+              const DataColumn(
+                  label: Text('Status',
+                      style: TextStyle(fontWeight: FontWeight.w800))),
+            if (_visibleCols.contains('usage'))
+              const DataColumn(
+                  label: Text('Usage',
+                      style: TextStyle(fontWeight: FontWeight.w800))),
+            if (_visibleCols.contains('created'))
+              const DataColumn(
+                  label: Text('Created On',
+                      style: TextStyle(fontWeight: FontWeight.w800))),
+            const DataColumn(
+                label: Text('Actions',
+                    style: TextStyle(fontWeight: FontWeight.w800))),
           ],
           rows: _items.map((it) {
             final id = it['id'].toString();
@@ -900,29 +1440,84 @@ class _StudioQuestionBankV2ViewState extends State<StudioQuestionBankV2View> {
             return DataRow(
               selected: _selectedIds.contains(id),
               cells: [
-                DataCell(Checkbox(value: _selectedIds.contains(id), onChanged: (v) => setState(() { if (v == true) _selectedIds.add(id); else _selectedIds.remove(id); }))),
+                DataCell(Checkbox(
+                    value: _selectedIds.contains(id),
+                    onChanged: (v) => setState(() {
+                          if (v == true) {
+                            _selectedIds.add(id);
+                          } else {
+                            _selectedIds.remove(id);
+                          }
+                        }))),
                 DataCell(SizedBox(
                   width: 245,
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
-                      Text(MathFormatter.cleanMathExpressions(it['question_text']?.toString() ?? ''), maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: p.text, fontWeight: FontWeight.w700, fontSize: 13)),
+                      Text(
+                          MathFormatter.cleanMathExpressions(
+                              it['question_text']?.toString() ?? ''),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                              color: p.text,
+                              fontWeight: FontWeight.w700,
+                              fontSize: 13)),
                       if ((it['topic']?.toString() ?? '').isNotEmpty)
-                        Text(it['topic'].toString(), maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: p.textMuted, fontSize: 11)),
+                        Text(it['topic'].toString(),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(color: p.textMuted, fontSize: 11)),
                     ],
                   ),
                 )),
-                if (_visibleCols.contains('type')) DataCell(LmsStatusBadge(it['question_type']?.toString().toUpperCase() ?? 'MCQ', p.primary)),
-                if (_visibleCols.contains('difficulty')) DataCell(LmsStatusBadge(diff.toUpperCase(), diff == 'hard' ? p.danger : (diff == 'medium' ? p.warning : p.success))),
-                if (_visibleCols.contains('subject')) DataCell(Text(it['subject_name']?.toString() ?? 'General', style: TextStyle(color: p.text, fontSize: 12.5))),
-                if (_visibleCols.contains('course')) DataCell(Text((it['course_title']?.toString() ?? '').isEmpty ? '-' : it['course_title'].toString(), style: TextStyle(color: p.textMuted, fontSize: 12))),
-                if (_visibleCols.contains('module')) DataCell(Text((it['module_title']?.toString() ?? '').isEmpty ? '-' : it['module_title'].toString(), style: TextStyle(color: p.textMuted, fontSize: 12))),
-                if (_visibleCols.contains('marks')) DataCell(Text('${it['marks'] ?? 1}', style: TextStyle(color: p.text, fontWeight: FontWeight.w700))),
-                if (_visibleCols.contains('status')) DataCell(LmsStatusBadge(stLbl, st == 'approved' ? p.success : (st == 'archived' ? p.textMuted : p.warning))),
-                if (_visibleCols.contains('usage')) DataCell(Text('${it['usage_count'] ?? 0}', style: TextStyle(color: p.text, fontWeight: FontWeight.w700))),
-                if (_visibleCols.contains('created')) DataCell(Text(it['created_at']?.toString().substring(0, 10) ?? '', style: TextStyle(color: p.textMuted, fontSize: 11.5))),
-                DataCell(Row(mainAxisSize: MainAxisSize.min, children: _rowActions(p, it))),
+                if (_visibleCols.contains('type'))
+                  DataCell(LmsStatusBadge(
+                      it['question_type']?.toString().toUpperCase() ?? 'MCQ',
+                      p.primary)),
+                if (_visibleCols.contains('difficulty'))
+                  DataCell(LmsStatusBadge(
+                      diff.toUpperCase(),
+                      diff == 'hard'
+                          ? p.danger
+                          : (diff == 'medium' ? p.warning : p.success))),
+                if (_visibleCols.contains('subject'))
+                  DataCell(Text(it['subject_name']?.toString() ?? 'General',
+                      style: TextStyle(color: p.text, fontSize: 12.5))),
+                if (_visibleCols.contains('course'))
+                  DataCell(Text(
+                      (it['course_title']?.toString() ?? '').isEmpty
+                          ? '-'
+                          : it['course_title'].toString(),
+                      style: TextStyle(color: p.textMuted, fontSize: 12))),
+                if (_visibleCols.contains('module'))
+                  DataCell(Text(
+                      (it['module_title']?.toString() ?? '').isEmpty
+                          ? '-'
+                          : it['module_title'].toString(),
+                      style: TextStyle(color: p.textMuted, fontSize: 12))),
+                if (_visibleCols.contains('marks'))
+                  DataCell(Text('${it['marks'] ?? 1}',
+                      style: TextStyle(
+                          color: p.text, fontWeight: FontWeight.w700))),
+                if (_visibleCols.contains('status'))
+                  DataCell(LmsStatusBadge(
+                      stLbl,
+                      st == 'approved'
+                          ? p.success
+                          : (st == 'archived' ? p.textMuted : p.warning))),
+                if (_visibleCols.contains('usage'))
+                  DataCell(Text('${it['usage_count'] ?? 0}',
+                      style: TextStyle(
+                          color: p.text, fontWeight: FontWeight.w700))),
+                if (_visibleCols.contains('created'))
+                  DataCell(Text(
+                      it['created_at']?.toString().substring(0, 10) ?? '',
+                      style: TextStyle(color: p.textMuted, fontSize: 11.5))),
+                DataCell(Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: _rowActions(p, it))),
               ],
             );
           }).toList(),
@@ -934,24 +1529,39 @@ class _StudioQuestionBankV2ViewState extends State<StudioQuestionBankV2View> {
   List<Widget> _rowActions(LmsPalette p, Map<String, dynamic> it) {
     final st = it['status']?.toString() ?? 'approved';
     return [
-      IconButton(tooltip: 'Preview', icon: const Icon(Icons.visibility_outlined, size: 18), onPressed: () => _previewQuestion(it)),
-      IconButton(tooltip: 'Edit', icon: const Icon(Icons.edit_outlined, size: 18), onPressed: () => _openQuestionEditor(existing: it)),
+      IconButton(
+          tooltip: 'Preview',
+          icon: const Icon(Icons.visibility_outlined, size: 18),
+          onPressed: () => _previewQuestion(it)),
+      IconButton(
+          tooltip: 'Edit',
+          icon: const Icon(Icons.edit_outlined, size: 18),
+          onPressed: () => _openQuestionEditor(existing: it)),
       IconButton(
         tooltip: 'Duplicate',
         icon: const Icon(Icons.copy_rounded, size: 17),
-        onPressed: () async { await _api.runStudioQbOp('duplicate', payload: {'question_id': it['id']}); _load(); },
+        onPressed: () async {
+          await _api
+              .runStudioQbOp('duplicate', payload: {'question_id': it['id']});
+          _load();
+        },
       ),
       PopupMenuButton<String>(
         icon: const Icon(Icons.more_horiz_rounded, size: 18),
         onSelected: (v) async {
           if (v == 'publish') {
-            await _api.runStudioQbOp('change_status', payload: {'question_id': it['id'], 'status': 'approved'});
+            await _api.runStudioQbOp('change_status',
+                payload: {'question_id': it['id'], 'status': 'approved'});
             _load();
           } else if (v == 'review') {
-            await _api.runStudioQbOp('change_status', payload: {'question_id': it['id'], 'status': 'under_review'});
+            await _api.runStudioQbOp('change_status',
+                payload: {'question_id': it['id'], 'status': 'under_review'});
             _load();
           } else if (v == 'archive' || v == 'restore') {
-            await _api.runStudioQbOp('change_status', payload: {'question_id': it['id'], 'status': v == 'archive' ? 'archived' : 'draft'});
+            await _api.runStudioQbOp('change_status', payload: {
+              'question_id': it['id'],
+              'status': v == 'archive' ? 'archived' : 'draft'
+            });
             _load();
           } else if (v == 'usage') {
             _showUsageDialog(it);
@@ -959,20 +1569,61 @@ class _StudioQuestionBankV2ViewState extends State<StudioQuestionBankV2View> {
             _showVersionHistoryDialog(it);
           } else if (v == 'delete') {
             try {
-              await _api.runStudioQbOp('delete', payload: {'question_id': it['id']});
+              await _api
+                  .runStudioQbOp('delete', payload: {'question_id': it['id']});
               _load();
             } catch (e) {
-              if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.toString().replaceFirst('Exception: ', '')), backgroundColor: p.danger));
+              if (mounted) {
+                ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+                    content: Text(e.toString().replaceFirst('Exception: ', '')),
+                    backgroundColor: p.danger));
+              }
             }
           }
         },
         itemBuilder: (_) => [
-          const PopupMenuItem(value: 'publish', child: ListTile(dense: true, leading: Icon(Icons.publish_rounded, size: 18), title: Text('Publish Question'))),
-          const PopupMenuItem(value: 'review', child: ListTile(dense: true, leading: Icon(Icons.rate_review_outlined, size: 18), title: Text('Submit for Review'))),
-          const PopupMenuItem(value: 'usage', child: ListTile(dense: true, leading: Icon(Icons.account_tree_outlined, size: 18), title: Text('Usage History'))),
-          const PopupMenuItem(value: 'versions', child: ListTile(dense: true, leading: Icon(Icons.history_rounded, size: 18), title: Text('Version History'))),
-          PopupMenuItem(value: st == 'archived' ? 'restore' : 'archive', child: ListTile(dense: true, leading: Icon(st == 'archived' ? Icons.restore_rounded : Icons.archive_outlined, size: 18), title: Text(st == 'archived' ? 'Restore to Draft' : 'Archive'))),
-          PopupMenuItem(value: 'delete', child: ListTile(dense: true, leading: Icon(Icons.delete_outline, color: p.danger, size: 18), title: Text('Delete', style: TextStyle(color: p.danger)))),
+          const PopupMenuItem(
+              value: 'publish',
+              child: ListTile(
+                  dense: true,
+                  leading: Icon(Icons.publish_rounded, size: 18),
+                  title: Text('Publish Question'))),
+          const PopupMenuItem(
+              value: 'review',
+              child: ListTile(
+                  dense: true,
+                  leading: Icon(Icons.rate_review_outlined, size: 18),
+                  title: Text('Submit for Review'))),
+          const PopupMenuItem(
+              value: 'usage',
+              child: ListTile(
+                  dense: true,
+                  leading: Icon(Icons.account_tree_outlined, size: 18),
+                  title: Text('Usage History'))),
+          const PopupMenuItem(
+              value: 'versions',
+              child: ListTile(
+                  dense: true,
+                  leading: Icon(Icons.history_rounded, size: 18),
+                  title: Text('Version History'))),
+          PopupMenuItem(
+              value: st == 'archived' ? 'restore' : 'archive',
+              child: ListTile(
+                  dense: true,
+                  leading: Icon(
+                      st == 'archived'
+                          ? Icons.restore_rounded
+                          : Icons.archive_outlined,
+                      size: 18),
+                  title:
+                      Text(st == 'archived' ? 'Restore to Draft' : 'Archive'))),
+          PopupMenuItem(
+              value: 'delete',
+              child: ListTile(
+                  dense: true,
+                  leading:
+                      Icon(Icons.delete_outline, color: p.danger, size: 18),
+                  title: Text('Delete', style: TextStyle(color: p.danger)))),
         ],
       ),
     ];
@@ -985,13 +1636,19 @@ class _LmsQuestionEditorDialog extends StatefulWidget {
   final Map<String, dynamic>? existing;
   final String? initialType;
 
-  const _LmsQuestionEditorDialog({required this.filters, required this.api, this.existing, this.initialType});
+  const _LmsQuestionEditorDialog(
+      {required this.filters,
+      required this.api,
+      this.existing,
+      this.initialType});
 
   @override
-  State<_LmsQuestionEditorDialog> createState() => _LmsQuestionEditorDialogState();
+  State<_LmsQuestionEditorDialog> createState() =>
+      _LmsQuestionEditorDialogState();
 }
 
-class _LmsQuestionEditorDialogState extends State<_LmsQuestionEditorDialog> with SingleTickerProviderStateMixin {
+class _LmsQuestionEditorDialogState extends State<_LmsQuestionEditorDialog>
+    with SingleTickerProviderStateMixin {
   late TabController _tabs;
   late TextEditingController _titleCtrl;
   late TextEditingController _promptCtrl;
@@ -1027,7 +1684,9 @@ class _LmsQuestionEditorDialogState extends State<_LmsQuestionEditorDialog> with
     super.initState();
     _tabs = TabController(length: 4, vsync: this);
     final e = widget.existing;
-    _qType = e?['question_type']?.toString().toLowerCase() ?? widget.initialType?.toLowerCase() ?? 'mcq';
+    _qType = e?['question_type']?.toString().toLowerCase() ??
+        widget.initialType?.toLowerCase() ??
+        'mcq';
     _difficulty = e?['difficulty']?.toString().toLowerCase() ?? 'medium';
     _subjectId = e?['subject_id']?.toString();
     _courseId = e?['course_id']?.toString();
@@ -1035,23 +1694,36 @@ class _LmsQuestionEditorDialogState extends State<_LmsQuestionEditorDialog> with
     _categoryCode = e?['category_code']?.toString();
     if (_categoryCode != null && _categoryCode!.isEmpty) _categoryCode = null;
     _language = e?['language_code']?.toString() ?? 'EN';
-    _evalMethod = e?['evaluation_method']?.toString() ?? (['short_answer', 'long_answer'].contains(_qType) ? 'manual' : 'auto');
+    _evalMethod = e?['evaluation_method']?.toString() ??
+        (['short_answer', 'long_answer'].contains(_qType) ? 'manual' : 'auto');
     _caseSensitive = e?['case_sensitive'] == true;
 
     _titleCtrl = TextEditingController(text: e?['title']?.toString() ?? '');
-    _promptCtrl = TextEditingController(text: e?['question_text']?.toString() ?? '');
+    _promptCtrl =
+        TextEditingController(text: e?['question_text']?.toString() ?? '');
     _topicCtrl = TextEditingController(text: e?['topic']?.toString() ?? '');
-    _outcomeCtrl = TextEditingController(text: e?['learning_outcome']?.toString() ?? '');
-    _tagsCtrl = TextEditingController(text: ((e?['tags'] as List?) ?? []).join(', '));
+    _outcomeCtrl =
+        TextEditingController(text: e?['learning_outcome']?.toString() ?? '');
+    _tagsCtrl =
+        TextEditingController(text: ((e?['tags'] as List?) ?? []).join(', '));
     _marksCtrl = TextEditingController(text: (e?['marks'] ?? 1).toString());
-    _negMarksCtrl = TextEditingController(text: (e?['negative_marks'] ?? 0).toString());
-    _partialMarksCtrl = TextEditingController(text: (e?['partial_marks'] ?? 0).toString());
-    _explCtrl = TextEditingController(text: e?['explanation']?.toString() ?? '');
-    _modelAnsCtrl = TextEditingController(text: e?['correct_answer']?.toString() ?? e?['model_answer']?.toString() ?? '');
-    _numTolCtrl = TextEditingController(text: (e?['numeric_tolerance'] ?? 0.01).toString());
-    _numUnitCtrl = TextEditingController(text: e?['numeric_unit']?.toString() ?? '');
+    _negMarksCtrl =
+        TextEditingController(text: (e?['negative_marks'] ?? 0).toString());
+    _partialMarksCtrl =
+        TextEditingController(text: (e?['partial_marks'] ?? 0).toString());
+    _explCtrl =
+        TextEditingController(text: e?['explanation']?.toString() ?? '');
+    _modelAnsCtrl = TextEditingController(
+        text: e?['correct_answer']?.toString() ??
+            e?['model_answer']?.toString() ??
+            '');
+    _numTolCtrl = TextEditingController(
+        text: (e?['numeric_tolerance'] ?? 0.01).toString());
+    _numUnitCtrl =
+        TextEditingController(text: e?['numeric_unit']?.toString() ?? '');
 
-    final existingOpts = (e?['options'] as List? ?? []).map((o) => o.toString()).toList();
+    final existingOpts =
+        (e?['options'] as List? ?? []).map((o) => o.toString()).toList();
     if (existingOpts.isNotEmpty) {
       for (var i = 0; i < existingOpts.length; i++) {
         _optionCtrls.add(TextEditingController(text: existingOpts[i]));
@@ -1059,23 +1731,44 @@ class _LmsQuestionEditorDialogState extends State<_LmsQuestionEditorDialog> with
       final ans = e?['correct_answer']?.toString() ?? '';
       _correctIndices.clear();
       for (var i = 0; i < existingOpts.length; i++) {
-        if (ans == existingOpts[i] || ans.split(',').map((s) => s.trim()).contains(existingOpts[i]) || ans == String.fromCharCode(65 + i)) {
+        if (ans == existingOpts[i] ||
+            ans.split(',').map((s) => s.trim()).contains(existingOpts[i]) ||
+            ans == String.fromCharCode(65 + i)) {
           _correctIndices.add(i);
         }
       }
       if (_correctIndices.isEmpty) _correctIndices.add(0);
     } else if (_qType == 'true_false') {
-      _optionCtrls.addAll([TextEditingController(text: 'True'), TextEditingController(text: 'False')]);
+      _optionCtrls.addAll([
+        TextEditingController(text: 'True'),
+        TextEditingController(text: 'False')
+      ]);
     } else {
       for (var i = 0; i < 4; i++) {
         _optionCtrls.add(TextEditingController());
       }
     }
 
-    _matchPairs.addAll([
-      (TextEditingController(text: 'Item 1'), TextEditingController(text: 'Match 1')),
-      (TextEditingController(text: 'Item 2'), TextEditingController(text: 'Match 2')),
-    ]);
+    final rawPairs = e?['options'] as List? ?? [];
+    final loadedPairs = <Map<String, dynamic>>[];
+    for (final rp in rawPairs) {
+      if (rp is Map && (rp['left'] != null || rp['right'] != null)) {
+        loadedPairs.add(Map<String, dynamic>.from(rp));
+      }
+    }
+    if (loadedPairs.isNotEmpty) {
+      for (final pr in loadedPairs) {
+        _matchPairs.add((
+          TextEditingController(text: pr['left']?.toString() ?? ''),
+          TextEditingController(text: pr['right']?.toString() ?? ''),
+        ));
+      }
+    } else {
+      _matchPairs.addAll([
+        (TextEditingController(), TextEditingController()),
+        (TextEditingController(), TextEditingController()),
+      ]);
+    }
   }
 
   @override
@@ -1093,14 +1786,20 @@ class _LmsQuestionEditorDialogState extends State<_LmsQuestionEditorDialog> with
     _modelAnsCtrl.dispose();
     _numTolCtrl.dispose();
     _numUnitCtrl.dispose();
-    for (final c in _optionCtrls) c.dispose();
-    for (final pr in _matchPairs) { pr.$1.dispose(); pr.$2.dispose(); }
+    for (final c in _optionCtrls) {
+      c.dispose();
+    }
+    for (final pr in _matchPairs) {
+      pr.$1.dispose();
+      pr.$2.dispose();
+    }
     super.dispose();
   }
 
   Future<void> _save(String status) async {
     if (_promptCtrl.text.trim().length < 3) {
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Please enter the question content.')));
+      ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Please enter the question content.')));
       return;
     }
     setState(() => _saving = true);
@@ -1108,13 +1807,30 @@ class _LmsQuestionEditorDialogState extends State<_LmsQuestionEditorDialog> with
       List<dynamic> opts = [];
       String correctAns = _modelAnsCtrl.text.trim();
 
-      if (['mcq', 'multi_select', 'true_false', 'assertion_reason', 'image_based', 'audio_based'].contains(_qType)) {
-        opts = _optionCtrls.map((c) => c.text.trim()).where((s) => s.isNotEmpty).toList();
-        final picked = _correctIndices.where((idx) => idx < opts.length).map((idx) => opts[idx].toString()).toList();
+      if ([
+        'mcq',
+        'multi_select',
+        'true_false',
+        'assertion_reason',
+        'image_based',
+        'audio_based'
+      ].contains(_qType)) {
+        opts = _optionCtrls
+            .map((c) => c.text.trim())
+            .where((s) => s.isNotEmpty)
+            .toList();
+        final picked = _correctIndices
+            .where((idx) => idx < opts.length)
+            .map((idx) => opts[idx].toString())
+            .toList();
         if (picked.isNotEmpty) correctAns = picked.join(', ');
       } else if (_qType == 'match_following') {
-        opts = _matchPairs.map((m) => {'left': m.$1.text.trim(), 'right': m.$2.text.trim()}).toList();
-        correctAns = _matchPairs.map((m) => '${m.$1.text.trim()}=${m.$2.text.trim()}').join('; ');
+        opts = _matchPairs
+            .map((m) => {'left': m.$1.text.trim(), 'right': m.$2.text.trim()})
+            .toList();
+        correctAns = _matchPairs
+            .map((m) => '${m.$1.text.trim()}=${m.$2.text.trim()}')
+            .join('; ');
       }
 
       await widget.api.runStudioQbOp('save_question', payload: {
@@ -1130,7 +1846,11 @@ class _LmsQuestionEditorDialogState extends State<_LmsQuestionEditorDialog> with
         'category_code': _categoryCode,
         'language_code': _language,
         'learning_outcome': _outcomeCtrl.text.trim(),
-        'tags': _tagsCtrl.text.split(',').map((e) => e.trim()).where((e) => e.isNotEmpty).toList(),
+        'tags': _tagsCtrl.text
+            .split(',')
+            .map((e) => e.trim())
+            .where((e) => e.isNotEmpty)
+            .toList(),
         'options': opts,
         'correct_answer': correctAns,
         'model_answer': _modelAnsCtrl.text.trim(),
@@ -1148,7 +1868,9 @@ class _LmsQuestionEditorDialogState extends State<_LmsQuestionEditorDialog> with
     } catch (e) {
       if (mounted) {
         setState(() => _saving = false);
-        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.toString().replaceFirst('Exception: ', '')), backgroundColor: Colors.redAccent));
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+            content: Text(e.toString().replaceFirst('Exception: ', '')),
+            backgroundColor: Colors.redAccent));
       }
     }
   }
@@ -1156,12 +1878,26 @@ class _LmsQuestionEditorDialogState extends State<_LmsQuestionEditorDialog> with
   @override
   Widget build(BuildContext context) {
     final p = LmsPalette.of(context);
-    final qtypes = (widget.filters['question_types'] as List? ?? []).map((e) => (e['code'].toString(), e['label'].toString())).toList();
-    final diffs = (widget.filters['question_difficulties'] as List? ?? []).map((e) => (e['code'].toString(), e['label'].toString())).toList();
-    final cats = (widget.filters['question_categories'] as List? ?? []).map((e) => (e['code'].toString(), e['label'].toString())).toList();
-    final subjects = (widget.filters['subjects'] as List? ?? []).map((e) => (e['id'].toString(), e['name'].toString())).toList();
-    final courses = (widget.filters['courses'] as List? ?? []).map((e) => (e['id'].toString(), e['title'].toString())).toList();
-    final modules = (widget.filters['modules'] as List? ?? []).where((m) => _courseId == null || m['course_id']?.toString() == _courseId).map((e) => (e['id'].toString(), e['title'].toString())).toList();
+    final qtypes = (widget.filters['question_types'] as List? ?? [])
+        .map((e) => (e['code'].toString(), e['label'].toString()))
+        .toList();
+    final diffs = (widget.filters['question_difficulties'] as List? ?? [])
+        .map((e) => (e['code'].toString(), e['label'].toString()))
+        .toList();
+    final cats = (widget.filters['question_categories'] as List? ?? [])
+        .map((e) => (e['code'].toString(), e['label'].toString()))
+        .toList();
+    final subjects = (widget.filters['subjects'] as List? ?? [])
+        .map((e) => (e['id'].toString(), e['name'].toString()))
+        .toList();
+    final courses = (widget.filters['courses'] as List? ?? [])
+        .map((e) => (e['id'].toString(), e['title'].toString()))
+        .toList();
+    final modules = (widget.filters['modules'] as List? ?? [])
+        .where(
+            (m) => _courseId == null || m['course_id']?.toString() == _courseId)
+        .map((e) => (e['id'].toString(), e['title'].toString()))
+        .toList();
 
     return Dialog(
       backgroundColor: p.surface,
@@ -1178,8 +1914,18 @@ class _LmsQuestionEditorDialogState extends State<_LmsQuestionEditorDialog> with
                 children: [
                   Icon(Icons.quiz_rounded, color: p.primary),
                   const SizedBox(width: 10),
-                  Expanded(child: Text(widget.existing == null ? 'Create Question' : 'Edit Question (Preserves Historical Attempts)', style: TextStyle(color: p.text, fontWeight: FontWeight.w800, fontSize: 16))),
-                  IconButton(onPressed: () => Navigator.pop(context, false), icon: const Icon(Icons.close_rounded)),
+                  Expanded(
+                      child: Text(
+                          widget.existing == null
+                              ? 'Create Question'
+                              : 'Edit Question (Preserves Historical Attempts)',
+                          style: TextStyle(
+                              color: p.text,
+                              fontWeight: FontWeight.w800,
+                              fontSize: 16))),
+                  IconButton(
+                      onPressed: () => Navigator.pop(context, false),
+                      icon: const Icon(Icons.close_rounded)),
                 ],
               ),
             ),
@@ -1203,35 +1949,92 @@ class _LmsQuestionEditorDialogState extends State<_LmsQuestionEditorDialog> with
                     padding: const EdgeInsets.all(16),
                     child: Column(
                       children: [
-                        TextField(controller: _titleCtrl, decoration: const InputDecoration(labelText: 'Question Title / Reference (Optional)', border: OutlineInputBorder())),
+                        TextField(
+                            controller: _titleCtrl,
+                            decoration: const InputDecoration(
+                                labelText:
+                                    'Question Title / Reference (Optional)',
+                                border: OutlineInputBorder())),
                         const SizedBox(height: 10),
                         Row(
                           children: [
-                            Expanded(child: LmsSearchableFilterDropdown(label: 'Question Type', value: _qType, items: qtypes, onChanged: (v) => setState(() => _qType = v ?? 'mcq'))),
+                            Expanded(
+                                child: LmsSearchableFilterDropdown(
+                                    label: 'Question Type',
+                                    value: _qType,
+                                    items: qtypes,
+                                    onChanged: (v) =>
+                                        setState(() => _qType = v ?? 'mcq'))),
                             const SizedBox(width: 8),
-                            Expanded(child: LmsSearchableFilterDropdown(label: 'Difficulty', value: _difficulty, items: diffs, onChanged: (v) => setState(() => _difficulty = v ?? 'medium'))),
+                            Expanded(
+                                child: LmsSearchableFilterDropdown(
+                                    label: 'Difficulty',
+                                    value: _difficulty,
+                                    items: diffs,
+                                    onChanged: (v) => setState(
+                                        () => _difficulty = v ?? 'medium'))),
                             const SizedBox(width: 8),
-                            Expanded(child: LmsSearchableFilterDropdown(label: 'Category', value: _categoryCode, items: cats, onChanged: (v) => setState(() => _categoryCode = v))),
+                            Expanded(
+                                child: LmsSearchableFilterDropdown(
+                                    label: 'Category',
+                                    value: _categoryCode,
+                                    items: cats,
+                                    onChanged: (v) =>
+                                        setState(() => _categoryCode = v))),
                           ],
                         ),
                         Row(
                           children: [
-                            Expanded(child: LmsSearchableFilterDropdown(label: 'Subject', value: _subjectId, items: subjects, onChanged: (v) => setState(() => _subjectId = v))),
+                            Expanded(
+                                child: LmsSearchableFilterDropdown(
+                                    label: 'Subject',
+                                    value: _subjectId,
+                                    items: subjects,
+                                    onChanged: (v) =>
+                                        setState(() => _subjectId = v))),
                             const SizedBox(width: 8),
-                            Expanded(child: LmsSearchableFilterDropdown(label: 'Course', value: _courseId, items: courses, onChanged: (v) => setState(() { _courseId = v; _chapterId = null; }))),
+                            Expanded(
+                                child: LmsSearchableFilterDropdown(
+                                    label: 'Course',
+                                    value: _courseId,
+                                    items: courses,
+                                    onChanged: (v) => setState(() {
+                                          _courseId = v;
+                                          _chapterId = null;
+                                        }))),
                             const SizedBox(width: 8),
-                            Expanded(child: LmsSearchableFilterDropdown(label: 'Module', value: _chapterId, items: modules, onChanged: (v) => setState(() => _chapterId = v))),
+                            Expanded(
+                                child: LmsSearchableFilterDropdown(
+                                    label: 'Module',
+                                    value: _chapterId,
+                                    items: modules,
+                                    onChanged: (v) =>
+                                        setState(() => _chapterId = v))),
                           ],
                         ),
                         Row(
                           children: [
-                            Expanded(child: TextField(controller: _topicCtrl, decoration: const InputDecoration(labelText: 'Topic', border: OutlineInputBorder()))),
+                            Expanded(
+                                child: TextField(
+                                    controller: _topicCtrl,
+                                    decoration: const InputDecoration(
+                                        labelText: 'Topic',
+                                        border: OutlineInputBorder()))),
                             const SizedBox(width: 8),
-                            Expanded(child: TextField(controller: _tagsCtrl, decoration: const InputDecoration(labelText: 'Tags (comma-separated)', border: OutlineInputBorder()))),
+                            Expanded(
+                                child: TextField(
+                                    controller: _tagsCtrl,
+                                    decoration: const InputDecoration(
+                                        labelText: 'Tags (comma-separated)',
+                                        border: OutlineInputBorder()))),
                           ],
                         ),
                         const SizedBox(height: 10),
-                        TextField(controller: _outcomeCtrl, decoration: const InputDecoration(labelText: 'Learning Outcome', border: OutlineInputBorder())),
+                        TextField(
+                            controller: _outcomeCtrl,
+                            decoration: const InputDecoration(
+                                labelText: 'Learning Outcome',
+                                border: OutlineInputBorder())),
                       ],
                     ),
                   ),
@@ -1245,14 +2048,38 @@ class _LmsQuestionEditorDialogState extends State<_LmsQuestionEditorDialog> with
                         Wrap(
                           spacing: 6,
                           runSpacing: 6,
-                          children: ['√', '∑', '∫', 'π', 'θ', 'α', 'β', '±', '×', '÷', '≤', '≥', '≠', '^{2}', '_{2}', r'\frac{a}{b}', 'H₂O', 'CO₂']
+                          children: [
+                            '√',
+                            '∑',
+                            '∫',
+                            'π',
+                            'θ',
+                            'α',
+                            'β',
+                            '±',
+                            '×',
+                            '÷',
+                            '≤',
+                            '≥',
+                            '≠',
+                            '^{2}',
+                            '_{2}',
+                            r'\frac{a}{b}',
+                            'H₂O',
+                            'CO₂'
+                          ]
                               .map((sym) => ActionChip(
-                                    label: Text(sym, style: const TextStyle(fontWeight: FontWeight.w700)),
+                                    label: Text(sym,
+                                        style: const TextStyle(
+                                            fontWeight: FontWeight.w700)),
                                     onPressed: () {
                                       final sel = _promptCtrl.selection;
                                       final txt = _promptCtrl.text;
-                                      final pos = sel.isValid ? sel.start : txt.length;
-                                      _promptCtrl.text = txt.substring(0, pos) + sym + txt.substring(pos);
+                                      final pos =
+                                          sel.isValid ? sel.start : txt.length;
+                                      _promptCtrl.text = txt.substring(0, pos) +
+                                          sym +
+                                          txt.substring(pos);
                                       setState(() {});
                                     },
                                   ))
@@ -1262,19 +2089,34 @@ class _LmsQuestionEditorDialogState extends State<_LmsQuestionEditorDialog> with
                         TextField(
                           controller: _promptCtrl,
                           maxLines: 8,
-                          decoration: const InputDecoration(labelText: 'Question Prompt * (supports LaTeX/Math symbols & Markdown)', alignLabelWithHint: true, border: OutlineInputBorder()),
+                          decoration: const InputDecoration(
+                              labelText:
+                                  'Question Prompt * (supports LaTeX/Math symbols & Markdown)',
+                              alignLabelWithHint: true,
+                              border: OutlineInputBorder()),
                         ),
                         const SizedBox(height: 10),
                         OutlinedButton.icon(
                           onPressed: () async {
-                            final f = await FilePicker.platform.pickFiles(withData: true);
-                            if (f == null || f.files.single.bytes == null) return;
-                            final up = await widget.api.uploadContentLibraryResource(f.files.single.bytes!, f.files.single.name, fields: {'title': 'QB Attachment: ${f.files.single.name}'});
-                            _promptCtrl.text = '${_promptCtrl.text}\n\n![diagram](${up['file_url']})';
+                            final f = await FilePicker.platform
+                                .pickFiles(withData: true);
+                            if (f == null || f.files.single.bytes == null) {
+                              return;
+                            }
+                            final up = await widget.api
+                                .uploadContentLibraryResource(
+                                    f.files.single.bytes!, f.files.single.name,
+                                    fields: {
+                                  'title':
+                                      'QB Attachment: ${f.files.single.name}'
+                                });
+                            _promptCtrl.text =
+                                '${_promptCtrl.text}\n\n![diagram](${up['file_url']})';
                             setState(() {});
                           },
                           icon: const Icon(Icons.image_outlined, size: 18),
-                          label: const Text('Attach Diagram / Audio via Content Library'),
+                          label: const Text(
+                              'Attach Diagram / Audio via Content Library'),
                         ),
                       ],
                     ),
@@ -1286,13 +2128,28 @@ class _LmsQuestionEditorDialogState extends State<_LmsQuestionEditorDialog> with
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        if (['mcq', 'multi_select', 'true_false', 'assertion_reason', 'image_based', 'audio_based'].contains(_qType)) ...[
+                        if ([
+                          'mcq',
+                          'multi_select',
+                          'true_false',
+                          'assertion_reason',
+                          'image_based',
+                          'audio_based'
+                        ].contains(_qType)) ...[
                           Row(
                             mainAxisAlignment: MainAxisAlignment.spaceBetween,
                             children: [
-                              Text('Options (Mark correct answer${_qType == 'multi_select' ? 's' : ''})', style: TextStyle(color: p.text, fontWeight: FontWeight.w800)),
+                              Text(
+                                  'Options (Mark correct answer${_qType == 'multi_select' ? 's' : ''})',
+                                  style: TextStyle(
+                                      color: p.text,
+                                      fontWeight: FontWeight.w800)),
                               if (_qType != 'true_false')
-                                TextButton.icon(onPressed: () => setState(() => _optionCtrls.add(TextEditingController())), icon: const Icon(Icons.add_rounded), label: const Text('Add Option')),
+                                TextButton.icon(
+                                    onPressed: () => setState(() => _optionCtrls
+                                        .add(TextEditingController())),
+                                    icon: const Icon(Icons.add_rounded),
+                                    label: const Text('Add Option')),
                             ],
                           ),
                           ..._optionCtrls.asMap().entries.map((e) {
@@ -1306,61 +2163,176 @@ class _LmsQuestionEditorDialogState extends State<_LmsQuestionEditorDialog> with
                                     value: isCorrect,
                                     onChanged: (v) => setState(() {
                                       if (_qType == 'multi_select') {
-                                        if (v == true) _correctIndices.add(idx); else _correctIndices.remove(idx);
+                                        if (v == true) {
+                                          _correctIndices.add(idx);
+                                        } else {
+                                          _correctIndices.remove(idx);
+                                        }
                                       } else {
-                                        _correctIndices..clear()..add(idx);
+                                        _correctIndices
+                                          ..clear()
+                                          ..add(idx);
                                       }
                                     }),
                                   ),
-                                  Expanded(child: TextField(controller: e.value, decoration: InputDecoration(labelText: 'Option ${String.fromCharCode(65 + idx)}', isDense: true, border: const OutlineInputBorder()))),
-                                  if (_optionCtrls.length > 2 && _qType != 'true_false')
-                                    IconButton(icon: const Icon(Icons.remove_circle_outline), onPressed: () => setState(() { _optionCtrls.removeAt(idx); })),
+                                  Expanded(
+                                      child: TextField(
+                                          controller: e.value,
+                                          decoration: InputDecoration(
+                                              labelText:
+                                                  'Option ${String.fromCharCode(65 + idx)}',
+                                              isDense: true,
+                                              border:
+                                                  const OutlineInputBorder()))),
+                                  if (_optionCtrls.length > 2 &&
+                                      _qType != 'true_false')
+                                    IconButton(
+                                        icon: const Icon(
+                                            Icons.remove_circle_outline),
+                                        onPressed: () => setState(() {
+                                              _optionCtrls.removeAt(idx);
+                                            })),
                                 ],
                               ),
                             );
                           }),
                         ] else if (_qType == 'match_following') ...[
-                          Text('Match the Following Pairs', style: TextStyle(color: p.text, fontWeight: FontWeight.w800)),
+                          Row(
+                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                            children: [
+                              Text('Match the Following Pairs',
+                                  style: TextStyle(
+                                      color: p.text,
+                                      fontWeight: FontWeight.w800)),
+                              TextButton.icon(
+                                onPressed: () =>
+                                    setState(() => _matchPairs.add((
+                                          TextEditingController(),
+                                          TextEditingController(),
+                                        ))),
+                                icon: const Icon(Icons.add_rounded, size: 17),
+                                label: const Text('Add Pair'),
+                              ),
+                            ],
+                          ),
                           const SizedBox(height: 8),
                           ..._matchPairs.asMap().entries.map((e) => Padding(
                                 padding: const EdgeInsets.only(bottom: 8),
                                 child: Row(
                                   children: [
-                                    Expanded(child: TextField(controller: e.value.$1, decoration: InputDecoration(labelText: 'Left ${e.key + 1}', isDense: true, border: const OutlineInputBorder()))),
+                                    Expanded(
+                                        child: TextField(
+                                            controller: e.value.$1,
+                                            decoration: InputDecoration(
+                                                labelText: 'Left ${e.key + 1}',
+                                                hintText: 'Prompt item',
+                                                isDense: true,
+                                                border:
+                                                    const OutlineInputBorder()))),
                                     const SizedBox(width: 8),
                                     const Icon(Icons.arrow_forward_rounded),
                                     const SizedBox(width: 8),
-                                    Expanded(child: TextField(controller: e.value.$2, decoration: InputDecoration(labelText: 'Right ${e.key + 1}', isDense: true, border: const OutlineInputBorder()))),
+                                    Expanded(
+                                        child: TextField(
+                                            controller: e.value.$2,
+                                            decoration: InputDecoration(
+                                                labelText: 'Right ${e.key + 1}',
+                                                hintText: 'Matching pair',
+                                                isDense: true,
+                                                border:
+                                                    const OutlineInputBorder()))),
+                                    if (_matchPairs.length > 2)
+                                      IconButton(
+                                        icon: const Icon(
+                                            Icons.remove_circle_outline),
+                                        onPressed: () {
+                                          final removed =
+                                              _matchPairs.removeAt(e.key);
+                                          removed.$1.dispose();
+                                          removed.$2.dispose();
+                                          setState(() {});
+                                        },
+                                      ),
                                   ],
                                 ),
                               )),
                         ] else if (_qType == 'numerical') ...[
                           Row(
                             children: [
-                              Expanded(child: TextField(controller: _modelAnsCtrl, decoration: const InputDecoration(labelText: 'Expected Numerical Value *', border: OutlineInputBorder()))),
+                              Expanded(
+                                  child: TextField(
+                                      controller: _modelAnsCtrl,
+                                      decoration: const InputDecoration(
+                                          labelText:
+                                              'Expected Numerical Value *',
+                                          border: OutlineInputBorder()))),
                               const SizedBox(width: 8),
-                              Expanded(child: TextField(controller: _numTolCtrl, decoration: const InputDecoration(labelText: 'Tolerance (+/-)', border: OutlineInputBorder()))),
+                              Expanded(
+                                  child: TextField(
+                                      controller: _numTolCtrl,
+                                      decoration: const InputDecoration(
+                                          labelText: 'Tolerance (+/-)',
+                                          border: OutlineInputBorder()))),
                               const SizedBox(width: 8),
-                              Expanded(child: TextField(controller: _numUnitCtrl, decoration: const InputDecoration(labelText: 'Unit (optional)', border: OutlineInputBorder()))),
+                              Expanded(
+                                  child: TextField(
+                                      controller: _numUnitCtrl,
+                                      decoration: const InputDecoration(
+                                          labelText: 'Unit (optional)',
+                                          border: OutlineInputBorder()))),
                             ],
                           ),
                         ] else ...[
-                          TextField(controller: _modelAnsCtrl, maxLines: 3, decoration: const InputDecoration(labelText: 'Expected / Accepted Answer(s) or Model Rubric *', border: OutlineInputBorder())),
+                          TextField(
+                              controller: _modelAnsCtrl,
+                              maxLines: 3,
+                              decoration: const InputDecoration(
+                                  labelText:
+                                      'Expected / Accepted Answer(s) or Model Rubric *',
+                                  border: OutlineInputBorder())),
                           if (_qType == 'fill_blanks')
-                            CheckboxListTile(contentPadding: EdgeInsets.zero, value: _caseSensitive, title: const Text('Case Sensitive Match'), onChanged: (v) => setState(() => _caseSensitive = v ?? false)),
+                            CheckboxListTile(
+                                contentPadding: EdgeInsets.zero,
+                                value: _caseSensitive,
+                                title: const Text('Case Sensitive Match'),
+                                onChanged: (v) => setState(
+                                    () => _caseSensitive = v ?? false)),
                         ],
                         const Divider(height: 22),
                         Row(
                           children: [
-                            Expanded(child: TextField(controller: _marksCtrl, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'Marks', border: OutlineInputBorder()))),
+                            Expanded(
+                                child: TextField(
+                                    controller: _marksCtrl,
+                                    keyboardType: TextInputType.number,
+                                    decoration: const InputDecoration(
+                                        labelText: 'Marks',
+                                        border: OutlineInputBorder()))),
                             const SizedBox(width: 8),
-                            Expanded(child: TextField(controller: _negMarksCtrl, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'Negative Marks', border: OutlineInputBorder()))),
+                            Expanded(
+                                child: TextField(
+                                    controller: _negMarksCtrl,
+                                    keyboardType: TextInputType.number,
+                                    decoration: const InputDecoration(
+                                        labelText: 'Negative Marks',
+                                        border: OutlineInputBorder()))),
                             const SizedBox(width: 8),
-                            Expanded(child: TextField(controller: _partialMarksCtrl, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'Partial Marks', border: OutlineInputBorder()))),
+                            Expanded(
+                                child: TextField(
+                                    controller: _partialMarksCtrl,
+                                    keyboardType: TextInputType.number,
+                                    decoration: const InputDecoration(
+                                        labelText: 'Partial Marks',
+                                        border: OutlineInputBorder()))),
                           ],
                         ),
                         const SizedBox(height: 10),
-                        TextField(controller: _explCtrl, maxLines: 3, decoration: const InputDecoration(labelText: 'Detailed Solution Explanation', border: OutlineInputBorder())),
+                        TextField(
+                            controller: _explCtrl,
+                            maxLines: 3,
+                            decoration: const InputDecoration(
+                                labelText: 'Detailed Solution Explanation',
+                                border: OutlineInputBorder())),
                       ],
                     ),
                   ),
@@ -1371,30 +2343,55 @@ class _LmsQuestionEditorDialogState extends State<_LmsQuestionEditorDialog> with
                     child: Column(
                       children: [
                         SegmentedButton<bool>(
-                          segments: const [ButtonSegment(value: false, label: Text('Desktop Preview')), ButtonSegment(value: true, label: Text('Mobile Preview'))],
+                          segments: const [
+                            ButtonSegment(
+                                value: false, label: Text('Desktop Preview')),
+                            ButtonSegment(
+                                value: true, label: Text('Mobile Preview'))
+                          ],
                           selected: {_mobilePreview},
-                          onSelectionChanged: (v) => setState(() => _mobilePreview = v.first),
+                          onSelectionChanged: (v) =>
+                              setState(() => _mobilePreview = v.first),
                         ),
                         const SizedBox(height: 12),
                         Center(
                           child: Container(
                             width: _mobilePreview ? 360 : 720,
                             padding: const EdgeInsets.all(16),
-                            decoration: BoxDecoration(color: p.surfaceAlt, borderRadius: BorderRadius.circular(14), border: Border.all(color: p.border)),
+                            decoration: BoxDecoration(
+                                color: p.surfaceAlt,
+                                borderRadius: BorderRadius.circular(14),
+                                border: Border.all(color: p.border)),
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
-                                Text(MathFormatter.cleanMathExpressions(_promptCtrl.text), style: TextStyle(color: p.text, fontWeight: FontWeight.w700, fontSize: 15)),
+                                Text(
+                                    MathFormatter.cleanMathExpressions(
+                                        _promptCtrl.text),
+                                    style: TextStyle(
+                                        color: p.text,
+                                        fontWeight: FontWeight.w700,
+                                        fontSize: 15)),
                                 const SizedBox(height: 10),
-                                ..._optionCtrls.map((c) => c.text.trim()).where((s) => s.isNotEmpty).map((opt) => Padding(
-                                      padding: const EdgeInsets.only(bottom: 6),
-                                      child: Container(
-                                        width: double.infinity,
-                                        padding: const EdgeInsets.all(10),
-                                        decoration: BoxDecoration(color: p.surface, borderRadius: BorderRadius.circular(8), border: Border.all(color: p.border)),
-                                        child: Text(MathFormatter.cleanMathExpressions(opt)),
-                                      ),
-                                    )),
+                                ..._optionCtrls
+                                    .map((c) => c.text.trim())
+                                    .where((s) => s.isNotEmpty)
+                                    .map((opt) => Padding(
+                                          padding:
+                                              const EdgeInsets.only(bottom: 6),
+                                          child: Container(
+                                            width: double.infinity,
+                                            padding: const EdgeInsets.all(10),
+                                            decoration: BoxDecoration(
+                                                color: p.surface,
+                                                borderRadius:
+                                                    BorderRadius.circular(8),
+                                                border: Border.all(
+                                                    color: p.border)),
+                                            child: Text(MathFormatter
+                                                .cleanMathExpressions(opt)),
+                                          ),
+                                        )),
                               ],
                             ),
                           ),
@@ -1412,12 +2409,21 @@ class _LmsQuestionEditorDialogState extends State<_LmsQuestionEditorDialog> with
                 spacing: 8,
                 alignment: WrapAlignment.end,
                 children: [
-                  TextButton(onPressed: _saving ? null : () => Navigator.pop(context, false), child: const Text('Cancel')),
-                  OutlinedButton(onPressed: _saving ? null : () => _save('draft'), child: const Text('Save Draft')),
-                  OutlinedButton(onPressed: _saving ? null : () => _save('under_review'), child: const Text('Submit Review')),
+                  TextButton(
+                      onPressed:
+                          _saving ? null : () => Navigator.pop(context, false),
+                      child: const Text('Cancel')),
+                  OutlinedButton(
+                      onPressed: _saving ? null : () => _save('draft'),
+                      child: const Text('Save Draft')),
+                  OutlinedButton(
+                      onPressed: _saving ? null : () => _save('under_review'),
+                      child: const Text('Submit Review')),
                   ElevatedButton(
                     onPressed: _saving ? null : () => _save('approved'),
-                    style: ElevatedButton.styleFrom(backgroundColor: p.primary, foregroundColor: Colors.white),
+                    style: ElevatedButton.styleFrom(
+                        backgroundColor: p.primary,
+                        foregroundColor: Colors.white),
                     child: Text(_saving ? 'Saving...' : 'Save & Publish'),
                   ),
                 ],

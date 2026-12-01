@@ -37,7 +37,8 @@ class LmsStudioKpiStrip extends StatelessWidget {
               final it = e.value;
               return Expanded(
                 child: Padding(
-                  padding: EdgeInsets.only(right: e.key < items.length - 1 ? 10 : 0),
+                  padding:
+                      EdgeInsets.only(right: e.key < items.length - 1 ? 10 : 0),
                   child: _KpiTile(item: it, p: p),
                 ),
               );
@@ -47,10 +48,12 @@ class LmsStudioKpiStrip extends StatelessWidget {
         return Wrap(
           spacing: 10,
           runSpacing: 10,
-          children: items.map((it) => SizedBox(
-            width: (c.maxWidth < 520) ? (c.maxWidth - 10) / 2 : 185,
-            child: _KpiTile(item: it, p: p),
-          )).toList(),
+          children: items
+              .map((it) => SizedBox(
+                    width: (c.maxWidth < 520) ? (c.maxWidth - 10) / 2 : 185,
+                    child: _KpiTile(item: it, p: p),
+                  ))
+              .toList(),
         );
       },
     );
@@ -100,18 +103,27 @@ class _KpiTile extends StatelessWidget {
                 children: [
                   Text(
                     item.value,
-                    style: TextStyle(color: p.text, fontWeight: FontWeight.w900, fontSize: 16.5),
+                    style: TextStyle(
+                        color: p.text,
+                        fontWeight: FontWeight.w900,
+                        fontSize: 16.5),
                     overflow: TextOverflow.ellipsis,
                   ),
                   Text(
                     item.label,
-                    style: TextStyle(color: p.textMuted, fontSize: 11, fontWeight: FontWeight.w600),
+                    style: TextStyle(
+                        color: p.textMuted,
+                        fontSize: 11,
+                        fontWeight: FontWeight.w600),
                     overflow: TextOverflow.ellipsis,
                   ),
                   if (item.sublabel != null)
                     Text(
                       item.sublabel!,
-                      style: TextStyle(color: item.color, fontSize: 10, fontWeight: FontWeight.w700),
+                      style: TextStyle(
+                          color: item.color,
+                          fontSize: 10,
+                          fontWeight: FontWeight.w700),
                       overflow: TextOverflow.ellipsis,
                     ),
                 ],
@@ -148,7 +160,8 @@ class LmsStatusBadge extends StatelessWidget {
           ],
           Text(
             label,
-            style: TextStyle(color: color, fontWeight: FontWeight.w800, fontSize: 11),
+            style: TextStyle(
+                color: color, fontWeight: FontWeight.w800, fontSize: 11),
           ),
         ],
       ),
@@ -191,21 +204,46 @@ class LmsServerPaginationBar extends StatelessWidget {
         children: [
           Text(
             'Showing $start–$end of $totalCount $itemLabel',
-            style: TextStyle(color: p.textMuted, fontSize: 12.5, fontWeight: FontWeight.w600),
+            style: TextStyle(
+                color: p.textMuted,
+                fontSize: 12.5,
+                fontWeight: FontWeight.w600),
           ),
           Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              _PgBtn(icon: Icons.first_page_rounded, enabled: page > 1, p: p, onTap: () => onPageChanged(1)),
-              _PgBtn(icon: Icons.chevron_left_rounded, enabled: page > 1, p: p, onTap: () => onPageChanged(page - 1)),
+              _PgBtn(
+                  icon: Icons.first_page_rounded,
+                  enabled: page > 1,
+                  p: p,
+                  onTap: () => onPageChanged(1)),
+              _PgBtn(
+                  icon: Icons.chevron_left_rounded,
+                  enabled: page > 1,
+                  p: p,
+                  onTap: () => onPageChanged(page - 1)),
               Container(
                 margin: const EdgeInsets.symmetric(horizontal: 6),
-                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-                decoration: BoxDecoration(color: p.primary, borderRadius: BorderRadius.circular(8)),
-                child: Text('$page / $totalPages', style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w800, fontSize: 12)),
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                decoration: BoxDecoration(
+                    color: p.primary, borderRadius: BorderRadius.circular(8)),
+                child: Text('$page / $totalPages',
+                    style: const TextStyle(
+                        color: Colors.white,
+                        fontWeight: FontWeight.w800,
+                        fontSize: 12)),
               ),
-              _PgBtn(icon: Icons.chevron_right_rounded, enabled: page < totalPages, p: p, onTap: () => onPageChanged(page + 1)),
-              _PgBtn(icon: Icons.last_page_rounded, enabled: page < totalPages, p: p, onTap: () => onPageChanged(totalPages)),
+              _PgBtn(
+                  icon: Icons.chevron_right_rounded,
+                  enabled: page < totalPages,
+                  p: p,
+                  onTap: () => onPageChanged(page + 1)),
+              _PgBtn(
+                  icon: Icons.last_page_rounded,
+                  enabled: page < totalPages,
+                  p: p,
+                  onTap: () => onPageChanged(totalPages)),
             ],
           ),
         ],
@@ -219,7 +257,11 @@ class _PgBtn extends StatelessWidget {
   final bool enabled;
   final LmsPalette p;
   final VoidCallback onTap;
-  const _PgBtn({required this.icon, required this.enabled, required this.p, required this.onTap});
+  const _PgBtn(
+      {required this.icon,
+      required this.enabled,
+      required this.p,
+      required this.onTap});
 
   @override
   Widget build(BuildContext context) {
@@ -235,7 +277,9 @@ class _PgBtn extends StatelessWidget {
             borderRadius: BorderRadius.circular(8),
             border: Border.all(color: p.border),
           ),
-          child: Icon(icon, size: 17, color: enabled ? p.text : p.textMuted.withValues(alpha: 0.4)),
+          child: Icon(icon,
+              size: 17,
+              color: enabled ? p.text : p.textMuted.withValues(alpha: 0.4)),
         ),
       ),
     );
@@ -262,8 +306,18 @@ class LmsExportDropdownButton extends StatelessWidget {
         if (v == 'csv') onExportCsv();
       },
       itemBuilder: (_) => const [
-        PopupMenuItem(value: 'xlsx', child: ListTile(dense: true, leading: Icon(Icons.table_view_rounded, size: 18), title: Text('Export to Excel (.xlsx)'))),
-        PopupMenuItem(value: 'csv', child: ListTile(dense: true, leading: Icon(Icons.download_rounded, size: 18), title: Text('Export to CSV (.csv)'))),
+        PopupMenuItem(
+            value: 'xlsx',
+            child: ListTile(
+                dense: true,
+                leading: Icon(Icons.table_view_rounded, size: 18),
+                title: Text('Export to Excel (.xlsx)'))),
+        PopupMenuItem(
+            value: 'csv',
+            child: ListTile(
+                dense: true,
+                leading: Icon(Icons.download_rounded, size: 18),
+                title: Text('Export to CSV (.csv)'))),
       ],
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
@@ -276,9 +330,14 @@ class LmsExportDropdownButton extends StatelessWidget {
           children: [
             const Icon(Icons.download_rounded, color: Colors.white, size: 17),
             const SizedBox(width: 6),
-            Text(label, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700, fontSize: 12.5)),
+            Text(label,
+                style: const TextStyle(
+                    color: Colors.white,
+                    fontWeight: FontWeight.w700,
+                    fontSize: 12.5)),
             const SizedBox(width: 4),
-            const Icon(Icons.arrow_drop_down_rounded, color: Colors.white, size: 18),
+            const Icon(Icons.arrow_drop_down_rounded,
+                color: Colors.white, size: 18),
           ],
         ),
       ),
@@ -291,7 +350,11 @@ class LmsDonutSegment {
   final String label;
   final double value;
   final Color color;
-  const LmsDonutSegment({required this.key, required this.label, required this.value, required this.color});
+  const LmsDonutSegment(
+      {required this.key,
+      required this.label,
+      required this.value,
+      required this.color});
 }
 
 class LmsDonutChartCard extends StatelessWidget {
@@ -317,11 +380,16 @@ class LmsDonutChartCard extends StatelessWidget {
     final safeTotal = total <= 0 ? 1.0 : total;
     return Container(
       padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(color: p.surface, borderRadius: BorderRadius.circular(16), border: Border.all(color: p.border)),
+      decoration: BoxDecoration(
+          color: p.surface,
+          borderRadius: BorderRadius.circular(16),
+          border: Border.all(color: p.border)),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(title, style: TextStyle(color: p.text, fontWeight: FontWeight.w800, fontSize: 14.5)),
+          Text(title,
+              style: TextStyle(
+                  color: p.text, fontWeight: FontWeight.w800, fontSize: 14.5)),
           const SizedBox(height: 12),
           Row(
             children: [
@@ -337,27 +405,49 @@ class LmsDonutChartCard extends StatelessWidget {
                         sectionsSpace: 2,
                         pieTouchData: PieTouchData(
                           touchCallback: (ev, resp) {
-                            if (ev is FlTapUpEvent && resp?.touchedSection != null && onSegmentTap != null) {
-                              final idx = resp!.touchedSection!.touchedSectionIndex;
-                              if (idx >= 0 && idx < segments.length) onSegmentTap!(segments[idx].key);
+                            if (ev is FlTapUpEvent &&
+                                resp?.touchedSection != null &&
+                                onSegmentTap != null) {
+                              final idx =
+                                  resp!.touchedSection!.touchedSectionIndex;
+                              if (idx >= 0 && idx < segments.length) {
+                                onSegmentTap!(segments[idx].key);
+                              }
                             }
                           },
                         ),
                         sections: total <= 0
-                            ? [PieChartSectionData(value: 1, color: p.border, radius: 22, showTitle: false)]
-                            : segments.map((s) => PieChartSectionData(
-                                  value: s.value <= 0 ? 0.01 : s.value,
-                                  color: s.color,
-                                  radius: 22,
-                                  showTitle: false,
-                                )).toList(),
+                            ? [
+                                PieChartSectionData(
+                                    value: 1,
+                                    color: p.border,
+                                    radius: 22,
+                                    showTitle: false)
+                              ]
+                            : segments
+                                .map((s) => PieChartSectionData(
+                                      value: s.value <= 0 ? 0.01 : s.value,
+                                      color: s.color,
+                                      radius: 22,
+                                      showTitle: false,
+                                    ))
+                                .toList(),
                       ),
                     ),
                     Column(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        Text(centerPrimary, style: TextStyle(color: p.text, fontWeight: FontWeight.w900, fontSize: 17)),
-                        Text(centerSecondary, style: TextStyle(color: p.textMuted, fontSize: 10.5, fontWeight: FontWeight.w600), textAlign: TextAlign.center),
+                        Text(centerPrimary,
+                            style: TextStyle(
+                                color: p.text,
+                                fontWeight: FontWeight.w900,
+                                fontSize: 17)),
+                        Text(centerSecondary,
+                            style: TextStyle(
+                                color: p.textMuted,
+                                fontSize: 10.5,
+                                fontWeight: FontWeight.w600),
+                            textAlign: TextAlign.center),
                       ],
                     ),
                   ],
@@ -370,16 +460,34 @@ class LmsDonutChartCard extends StatelessWidget {
                   children: segments.map((s) {
                     final pct = ((s.value / safeTotal) * 100).round();
                     return InkWell(
-                      onTap: onSegmentTap != null ? () => onSegmentTap!(s.key) : null,
+                      onTap: onSegmentTap != null
+                          ? () => onSegmentTap!(s.key)
+                          : null,
                       borderRadius: BorderRadius.circular(6),
                       child: Padding(
-                        padding: const EdgeInsets.symmetric(vertical: 4, horizontal: 4),
+                        padding: const EdgeInsets.symmetric(
+                            vertical: 4, horizontal: 4),
                         child: Row(
                           children: [
-                            Container(width: 10, height: 10, decoration: BoxDecoration(color: s.color, borderRadius: BorderRadius.circular(3))),
+                            Container(
+                                width: 10,
+                                height: 10,
+                                decoration: BoxDecoration(
+                                    color: s.color,
+                                    borderRadius: BorderRadius.circular(3))),
                             const SizedBox(width: 7),
-                            Expanded(child: Text(s.label, style: TextStyle(color: p.text, fontSize: 12, fontWeight: FontWeight.w600), overflow: TextOverflow.ellipsis)),
-                            Text('${s.value.round()} ($pct%)', style: TextStyle(color: p.textMuted, fontSize: 11.5, fontWeight: FontWeight.w700)),
+                            Expanded(
+                                child: Text(s.label,
+                                    style: TextStyle(
+                                        color: p.text,
+                                        fontSize: 12,
+                                        fontWeight: FontWeight.w600),
+                                    overflow: TextOverflow.ellipsis)),
+                            Text('${s.value.round()} ($pct%)',
+                                style: TextStyle(
+                                    color: p.textMuted,
+                                    fontSize: 11.5,
+                                    fontWeight: FontWeight.w700)),
                           ],
                         ),
                       ),
@@ -424,18 +532,32 @@ class LmsTrendLineChartCard extends StatelessWidget {
 
     return Container(
       padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(color: p.surface, borderRadius: BorderRadius.circular(16), border: Border.all(color: p.border)),
+      decoration: BoxDecoration(
+          color: p.surface,
+          borderRadius: BorderRadius.circular(16),
+          border: Border.all(color: p.border)),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
             children: [
-              Expanded(child: Text(title, style: TextStyle(color: p.text, fontWeight: FontWeight.w800, fontSize: 14.5))),
+              Expanded(
+                  child: Text(title,
+                      style: TextStyle(
+                          color: p.text,
+                          fontWeight: FontWeight.w800,
+                          fontSize: 14.5))),
               if (points.isNotEmpty)
                 Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                  decoration: BoxDecoration(color: clr, borderRadius: BorderRadius.circular(8)),
-                  child: Text('${points.last['value']}$suffix', style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w800, fontSize: 11)),
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                  decoration: BoxDecoration(
+                      color: clr, borderRadius: BorderRadius.circular(8)),
+                  child: Text('${points.last['value']}$suffix',
+                      style: const TextStyle(
+                          color: Colors.white,
+                          fontWeight: FontWeight.w800,
+                          fontSize: 11)),
                 ),
             ],
           ),
@@ -449,17 +571,21 @@ class LmsTrendLineChartCard extends StatelessWidget {
                 gridData: FlGridData(
                   show: true,
                   drawVerticalLine: false,
-                  getDrawingHorizontalLine: (_) => FlLine(color: p.border.withValues(alpha: 0.6), strokeWidth: 0.8),
+                  getDrawingHorizontalLine: (_) => FlLine(
+                      color: p.border.withValues(alpha: 0.6), strokeWidth: 0.8),
                 ),
                 borderData: FlBorderData(show: false),
                 titlesData: FlTitlesData(
-                  topTitles: const AxisTitles(sideTitles: SideTitles(showTitles: false)),
-                  rightTitles: const AxisTitles(sideTitles: SideTitles(showTitles: false)),
+                  topTitles: const AxisTitles(
+                      sideTitles: SideTitles(showTitles: false)),
+                  rightTitles: const AxisTitles(
+                      sideTitles: SideTitles(showTitles: false)),
                   leftTitles: AxisTitles(
                     sideTitles: SideTitles(
                       showTitles: true,
                       reservedSize: 34,
-                      getTitlesWidget: (v, _) => Text('${v.round()}$suffix', style: TextStyle(color: p.textMuted, fontSize: 9.5)),
+                      getTitlesWidget: (v, _) => Text('${v.round()}$suffix',
+                          style: TextStyle(color: p.textMuted, fontSize: 9.5)),
                     ),
                   ),
                   bottomTitles: AxisTitles(
@@ -468,10 +594,14 @@ class LmsTrendLineChartCard extends StatelessWidget {
                       interval: 1,
                       getTitlesWidget: (v, _) {
                         final i = v.toInt();
-                        if (i < 0 || i >= points.length) return const SizedBox.shrink();
+                        if (i < 0 || i >= points.length) {
+                          return const SizedBox.shrink();
+                        }
                         return Padding(
                           padding: const EdgeInsets.only(top: 5),
-                          child: Text(points[i]['label']?.toString() ?? '', style: TextStyle(color: p.textMuted, fontSize: 9.5)),
+                          child: Text(points[i]['label']?.toString() ?? '',
+                              style:
+                                  TextStyle(color: p.textMuted, fontSize: 9.5)),
                         );
                       },
                     ),
@@ -483,13 +613,16 @@ class LmsTrendLineChartCard extends StatelessWidget {
                     isCurved: true,
                     color: clr,
                     barWidth: 2.8,
-                    dotData: FlDotData(show: true),
+                    dotData: const FlDotData(show: true),
                     belowBarData: BarAreaData(
                       show: true,
                       gradient: LinearGradient(
                         begin: Alignment.topCenter,
                         end: Alignment.bottomCenter,
-                        colors: [clr.withValues(alpha: 0.28), clr.withValues(alpha: 0.0)],
+                        colors: [
+                          clr.withValues(alpha: 0.28),
+                          clr.withValues(alpha: 0.0)
+                        ],
                       ),
                     ),
                   ),
@@ -526,29 +659,46 @@ class LmsBarChartCard extends StatelessWidget {
 
     return Container(
       padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(color: p.surface, borderRadius: BorderRadius.circular(16), border: Border.all(color: p.border)),
+      decoration: BoxDecoration(
+          color: p.surface,
+          borderRadius: BorderRadius.circular(16),
+          border: Border.all(color: p.border)),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(title, style: TextStyle(color: p.text, fontWeight: FontWeight.w800, fontSize: 14.5)),
+          Text(title,
+              style: TextStyle(
+                  color: p.text, fontWeight: FontWeight.w800, fontSize: 14.5)),
           const SizedBox(height: 12),
           SizedBox(
             height: 146,
             child: bars.isEmpty
-                ? Center(child: Text('No analytics data for current filters', style: TextStyle(color: p.textMuted, fontSize: 12)))
+                ? Center(
+                    child: Text('No analytics data for current filters',
+                        style: TextStyle(color: p.textMuted, fontSize: 12)))
                 : BarChart(
                     BarChartData(
                       maxY: maxY,
-                      gridData: FlGridData(show: true, drawVerticalLine: false, getDrawingHorizontalLine: (_) => FlLine(color: p.border.withValues(alpha: 0.6), strokeWidth: 0.8)),
+                      gridData: FlGridData(
+                          show: true,
+                          drawVerticalLine: false,
+                          getDrawingHorizontalLine: (_) => FlLine(
+                              color: p.border.withValues(alpha: 0.6),
+                              strokeWidth: 0.8)),
                       borderData: FlBorderData(show: false),
                       titlesData: FlTitlesData(
-                        topTitles: const AxisTitles(sideTitles: SideTitles(showTitles: false)),
-                        rightTitles: const AxisTitles(sideTitles: SideTitles(showTitles: false)),
+                        topTitles: const AxisTitles(
+                            sideTitles: SideTitles(showTitles: false)),
+                        rightTitles: const AxisTitles(
+                            sideTitles: SideTitles(showTitles: false)),
                         leftTitles: AxisTitles(
                           sideTitles: SideTitles(
                             showTitles: true,
                             reservedSize: 34,
-                            getTitlesWidget: (v, _) => Text('${v.round()}$suffix', style: TextStyle(color: p.textMuted, fontSize: 9.5)),
+                            getTitlesWidget: (v, _) => Text(
+                                '${v.round()}$suffix',
+                                style: TextStyle(
+                                    color: p.textMuted, fontSize: 9.5)),
                           ),
                         ),
                         bottomTitles: AxisTitles(
@@ -556,12 +706,17 @@ class LmsBarChartCard extends StatelessWidget {
                             showTitles: true,
                             getTitlesWidget: (v, _) {
                               final i = v.toInt();
-                              if (i < 0 || i >= bars.length) return const SizedBox.shrink();
+                              if (i < 0 || i >= bars.length) {
+                                return const SizedBox.shrink();
+                              }
                               return Padding(
                                 padding: const EdgeInsets.only(top: 5),
                                 child: Text(
                                   bars[i]['label']?.toString() ?? '',
-                                  style: TextStyle(color: p.textMuted, fontSize: 9.5, fontWeight: FontWeight.w600),
+                                  style: TextStyle(
+                                      color: p.textMuted,
+                                      fontSize: 9.5,
+                                      fontWeight: FontWeight.w600),
                                   overflow: TextOverflow.ellipsis,
                                 ),
                               );
@@ -571,14 +726,17 @@ class LmsBarChartCard extends StatelessWidget {
                       ),
                       barGroups: List.generate(bars.length, (i) {
                         final v = (bars[i]['value'] as num?)?.toDouble() ?? 0.0;
-                        final c = bars[i]['color'] is Color ? bars[i]['color'] as Color : p.primary;
+                        final c = bars[i]['color'] is Color
+                            ? bars[i]['color'] as Color
+                            : p.primary;
                         return BarChartGroupData(
                           x: i,
                           barRods: [
                             BarChartRodData(
                               toY: v,
                               width: 24,
-                              borderRadius: const BorderRadius.vertical(top: Radius.circular(6)),
+                              borderRadius: const BorderRadius.vertical(
+                                  top: Radius.circular(6)),
                               gradient: LinearGradient(
                                 begin: Alignment.topCenter,
                                 end: Alignment.bottomCenter,
@@ -626,8 +784,11 @@ class LmsSearchableFilterDropdown extends StatelessWidget {
           border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
         ),
         items: [
-          DropdownMenuItem(value: null, child: Text('All $label', overflow: TextOverflow.ellipsis)),
-          ...items.map((e) => DropdownMenuItem(value: e.$1, child: Text(e.$2, overflow: TextOverflow.ellipsis))),
+          DropdownMenuItem(
+              value: null,
+              child: Text('All $label', overflow: TextOverflow.ellipsis)),
+          ...items.map((e) => DropdownMenuItem(
+              value: e.$1, child: Text(e.$2, overflow: TextOverflow.ellipsis))),
         ],
         onChanged: onChanged,
       ),

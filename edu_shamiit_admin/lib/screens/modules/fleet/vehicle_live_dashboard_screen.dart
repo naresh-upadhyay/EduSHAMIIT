@@ -2,10 +2,13 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:flutter_map_cancellable_tile_provider/flutter_map_cancellable_tile_provider.dart';
+import 'package:go_router/go_router.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:intl/intl.dart';
 import 'package:latlong2/latlong.dart' hide Path;
+import 'package:qr_flutter/qr_flutter.dart';
 import 'package:edu_shamiit_core/edu_shamiit_core.dart';
+import 'package:edu_shamiit_core/utils/fullscreen_helper.dart';
 
 class VehicleLiveDashboardScreen extends StatefulWidget {
   const VehicleLiveDashboardScreen({super.key});
@@ -20,11 +23,16 @@ class _VehicleLiveDashboardScreenState
   // ═══════════════════ State ═══════════════════
   Map<String, dynamic> _summary = {};
   List<dynamic> _vehicles = [];
+  List<dynamic> _routes = [];
   List<dynamic> _alerts = [];
   List<dynamic> _trips = [];
   List<dynamic> _topDelayed = [];
   bool _isLoading = true;
   bool _isRefreshing = false;
+  bool _isSatellite = false;
+  bool _isFullscreen = false;
+  String? _selectedRouteId;
+  String? _errorMessage;
   dynamic _popupVehicle; // vehicle shown in map popup
   DateTime _lastUpdated = DateTime.now();
   Timer? _refreshTimer;
@@ -47,38 +55,103 @@ class _VehicleLiveDashboardScreenState
     super.dispose();
   }
 
+  List<dynamic> _extractList(dynamic raw, List<String> nestedKeys) {
+    if (raw is List) return raw;
+    if (raw is Map) {
+      for (final k in nestedKeys) {
+        if (raw[k] is List) return raw[k] as List<dynamic>;
+      }
+    }
+    return [];
+  }
+
+  Map<String, dynamic>? _vehicleLocation(dynamic v) {
+    if (v is! Map) return null;
+    final loc = v['latest_location'] ?? v['current_location'];
+    if (loc is Map) return Map<String, dynamic>.from(loc);
+    final lat = v['current_lat'];
+    final lng = v['current_lng'];
+    if (lat != null && lng != null) {
+      return {
+        'latitude': lat,
+        'longitude': lng,
+        'speed': v['speed'] ?? 0,
+        'heading': v['heading'] ?? 0,
+        'recorded_at': v['last_ping_at'],
+      };
+    }
+    return null;
+  }
+
+  LatLng? _vehiclePoint(dynamic v) {
+    final loc = _vehicleLocation(v);
+    if (loc == null) return null;
+    final lat = loc['latitude'] is num
+        ? (loc['latitude'] as num).toDouble()
+        : double.tryParse('${loc['latitude']}');
+    final lng = loc['longitude'] is num
+        ? (loc['longitude'] as num).toDouble()
+        : double.tryParse('${loc['longitude']}');
+    if (lat == null || lng == null || (lat == 0 && lng == 0)) return null;
+    return LatLng(lat, lng);
+  }
+
   // ═══════════════════ Data ═══════════════════
   Future<void> _loadAll({bool silent = false}) async {
-    if (!silent) setState(() => _isLoading = true);
-    if (silent) setState(() => _isRefreshing = true);
+    if (!silent) {
+      setState(() {
+        _isLoading = true;
+        _errorMessage = null;
+      });
+    } else {
+      setState(() => _isRefreshing = true);
+    }
     try {
       final results = await Future.wait([
         _fetch('/transport/dashboard/summary'),
         _fetch('/transport/vehicles?page_size=100'),
         _fetch('/transport/alerts?is_resolved=false&page_size=50'),
-        _fetch('/transport/trips?page_size=50'),
+        _fetch('/transport/trips?page_size=50&today=true'),
         _fetch('/transport/top-delayed?limit=5'),
+        _fetch('/transport/routes?page_size=100'),
       ]);
       if (!mounted) return;
+      final bool allFailed = results.every((r) => r == null);
+      final parsedVehicles =
+          _extractList(results[1]?['data'], ['vehicles', 'items']);
+      final parsedRoutes =
+          _extractList(results[5]?['data'], ['routes', 'items']);
       setState(() {
         _summary = (results[0]?['data'] as Map<String, dynamic>?) ?? {};
-        _vehicles =
-            (results[1]?['data']?['vehicles'] as List<dynamic>?) ?? [];
-        _alerts = (results[2]?['data']?['alerts'] as List<dynamic>?) ?? [];
-        _trips = (results[3]?['data']?['trips'] as List<dynamic>?) ?? [];
-        _topDelayed = (results[4]?['data'] as List<dynamic>?) ?? [];
+        _vehicles = parsedVehicles;
+        _alerts = _extractList(results[2]?['data'], ['alerts', 'items']);
+        _trips = _extractList(results[3]?['data'], ['trips', 'items']);
+        _topDelayed = _extractList(results[4]?['data'], ['vehicles', 'items']);
+        _routes = parsedRoutes;
         _isLoading = false;
         _isRefreshing = false;
         _lastUpdated = DateTime.now();
-        if (_popupVehicle == null && _vehicles.isNotEmpty) {
-          _popupVehicle = _vehicles.first;
+        _errorMessage = allFailed
+            ? 'Could not reach transport telemetry service. Pull down or tap Retry.'
+            : null;
+        if (_popupVehicle != null) {
+          final updated = _vehicles.cast<dynamic>().firstWhere(
+                (v) => v['id'] == _popupVehicle['id'],
+                orElse: () => null,
+              );
+          _popupVehicle = updated;
         }
+        _popupVehicle ??= _vehicles.cast<dynamic>().firstWhere(
+              (v) => _vehiclePoint(v) != null,
+              orElse: () => _vehicles.isNotEmpty ? _vehicles.first : null,
+            );
       });
-    } catch (_) {
+    } catch (e) {
       if (mounted) {
         setState(() {
           _isLoading = false;
           _isRefreshing = false;
+          _errorMessage = 'Failed to load live dashboard: $e';
         });
       }
     }
@@ -96,8 +169,50 @@ class _VehicleLiveDashboardScreenState
     try {
       await ApiService()
           .put('/transport/alerts/$id/resolve', {'resolved_by': 'Admin'});
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Alert marked as resolved')),
+        );
+      }
       _loadAll(silent: true);
-    } catch (_) {}
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+              backgroundColor: _red,
+              content: Text('Failed to resolve alert: $e')),
+        );
+      }
+    }
+  }
+
+  List<dynamic> get _filteredVehicles {
+    if (_selectedRouteId == null) return _vehicles;
+    final routeObj = _routes.cast<dynamic>().firstWhere(
+          (r) => r['id']?.toString() == _selectedRouteId,
+          orElse: () => null,
+        );
+    final routeVehicleId = routeObj?['vehicle_id']?.toString();
+    return _vehicles.where((v) {
+      final matchesDirect = v['route_id']?.toString() == _selectedRouteId;
+      final matchesRouteVeh =
+          routeVehicleId != null && v['id']?.toString() == routeVehicleId;
+      return matchesDirect || matchesRouteVeh;
+    }).toList();
+  }
+
+  List<dynamic> get _filteredTrips {
+    if (_selectedRouteId == null) return _trips;
+    return _trips
+        .where((t) => t['route_id']?.toString() == _selectedRouteId)
+        .toList();
+  }
+
+  List<dynamic> get _filteredAlerts {
+    if (_selectedRouteId == null) return _alerts;
+    return _alerts
+        .where((a) => a['route_id']?.toString() == _selectedRouteId)
+        .toList();
   }
 
   // ═══════════════════ Computed ═══════════════════
@@ -110,11 +225,11 @@ class _VehicleLiveDashboardScreenState
   int get _studentsOnBoard => _asInt(_summary['students_on_board']);
 
   List<dynamic> get _upcomingTrips =>
-      _trips.where((t) => t['status'] == 'scheduled').toList();
+      _filteredTrips.where((t) => t['status'] == 'scheduled').toList();
   List<dynamic> get _completedTrips =>
-      _trips.where((t) => t['status'] == 'completed').toList();
+      _filteredTrips.where((t) => t['status'] == 'completed').toList();
   List<dynamic> get _ongoingTrips =>
-      _trips.where((t) => t['status'] == 'in_progress').toList();
+      _filteredTrips.where((t) => t['status'] == 'in_progress').toList();
 
   int _asInt(dynamic v) => (v is int) ? v : int.tryParse('$v') ?? 0;
 
@@ -135,7 +250,8 @@ class _VehicleLiveDashboardScreenState
   Color get _cardBg => _isDark ? const Color(0xFF1E293B) : Colors.white;
   Color get _border => _isDark ? Colors.white10 : const Color(0xFFE2E8F0);
   Color get _textPrimary => _isDark ? Colors.white : const Color(0xFF0F172A);
-  Color get _textSecondary => _isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B);
+  Color get _textSecondary =>
+      _isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B);
 
   Color _statusColor(String? s) {
     switch (s) {
@@ -210,6 +326,31 @@ class _VehicleLiveDashboardScreenState
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               _buildHeader(isMobile),
+              if (_errorMessage != null) ...[
+                const SizedBox(height: 12),
+                Container(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                  decoration: BoxDecoration(
+                    color: _red.withValues(alpha: 0.1),
+                    borderRadius: BorderRadius.circular(10),
+                    border: Border.all(color: _red.withValues(alpha: 0.3)),
+                  ),
+                  child: Row(
+                    children: [
+                      const Icon(Icons.error_outline_rounded,
+                          color: _red, size: 18),
+                      const SizedBox(width: 10),
+                      Expanded(
+                          child: Text(_errorMessage!,
+                              style: GoogleFonts.inter(
+                                  fontSize: 12, color: _textPrimary))),
+                      TextButton(
+                          onPressed: _loadAll, child: const Text('Retry')),
+                    ],
+                  ),
+                ),
+              ],
               const SizedBox(height: 20),
               _buildMetricsRow(w),
               const SizedBox(height: 20),
@@ -268,6 +409,64 @@ class _VehicleLiveDashboardScreenState
   }
 
   // ─────── HEADER ───────
+  Widget _routeFilterDropdown() {
+    final validSelected =
+        _routes.any((r) => r['id']?.toString() == _selectedRouteId)
+            ? _selectedRouteId
+            : null;
+    return Container(
+      height: 36,
+      padding: const EdgeInsets.symmetric(horizontal: 10),
+      decoration: BoxDecoration(
+        border: Border.all(color: _border),
+        borderRadius: BorderRadius.circular(8),
+        color: _cardBg,
+      ),
+      child: DropdownButtonHideUnderline(
+        child: DropdownButton<String?>(
+          value: validSelected,
+          dropdownColor: _cardBg,
+          icon: Icon(Icons.keyboard_arrow_down_rounded,
+              size: 18, color: _textSecondary),
+          style: GoogleFonts.inter(fontSize: 13, color: _textPrimary),
+          items: [
+            DropdownMenuItem<String?>(
+              value: null,
+              child: Text('All Routes',
+                  style: GoogleFonts.inter(fontSize: 13, color: _textPrimary)),
+            ),
+            ..._routes.map((r) => DropdownMenuItem<String?>(
+                  value: r['id']?.toString(),
+                  child: Text(
+                    r['route_name']?.toString() ??
+                        r['route_code']?.toString() ??
+                        'Route',
+                    style: GoogleFonts.inter(fontSize: 13, color: _textPrimary),
+                  ),
+                )),
+          ],
+          onChanged: (val) {
+            setState(() {
+              _selectedRouteId = val;
+              final list = _filteredVehicles;
+              _popupVehicle = list.cast<dynamic>().firstWhere(
+                    (v) => _vehiclePoint(v) != null,
+                    orElse: () => list.isNotEmpty ? list.first : null,
+                  );
+            });
+            final pt =
+                _popupVehicle != null ? _vehiclePoint(_popupVehicle) : null;
+            if (pt != null) {
+              WidgetsBinding.instance.addPostFrameCallback((_) {
+                if (mounted) _mapController.move(pt, 13.0);
+              });
+            }
+          },
+        ),
+      ),
+    );
+  }
+
   Widget _buildHeader(bool isMobile) {
     final lastStr = DateFormat('hh:mm:ss a').format(_lastUpdated);
     if (isMobile) {
@@ -283,19 +482,24 @@ class _VehicleLiveDashboardScreenState
           Text('Real-time overview of all vehicles and transport operations',
               style: GoogleFonts.inter(fontSize: 12, color: _textSecondary)),
           const SizedBox(height: 12),
-          Row(children: [
-            _refreshButton(),
-            const SizedBox(width: 8),
-            if (_isRefreshing)
-              const SizedBox(
-                  width: 16,
-                  height: 16,
-                  child:
-                      CircularProgressIndicator(strokeWidth: 2, color: _accent)),
-            const Spacer(),
-            Text('Last updated: $lastStr',
-                style: GoogleFonts.inter(fontSize: 10, color: _textSecondary)),
-          ]),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              _routeFilterDropdown(),
+              _refreshButton(),
+              if (_isRefreshing)
+                const SizedBox(
+                    width: 16,
+                    height: 16,
+                    child: CircularProgressIndicator(
+                        strokeWidth: 2, color: _accent)),
+              Text('Last updated: $lastStr',
+                  style:
+                      GoogleFonts.inter(fontSize: 10, color: _textSecondary)),
+            ],
+          ),
         ],
       );
     }
@@ -318,23 +522,18 @@ class _VehicleLiveDashboardScreenState
             ],
           ),
         ),
-        Container(
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-          decoration: BoxDecoration(
-            border: Border.all(color: _border),
-            borderRadius: BorderRadius.circular(8),
-            color: _cardBg,
-          ),
-          child: Row(children: [
-            Text('All Routes',
-                style: GoogleFonts.inter(fontSize: 13, color: _textPrimary)),
-            const SizedBox(width: 6),
-            Icon(Icons.keyboard_arrow_down_rounded,
-                size: 18, color: _textSecondary),
-          ]),
-        ),
+        _routeFilterDropdown(),
         const SizedBox(width: 8),
-        _iconBtn(Icons.fullscreen_rounded),
+        _iconBtn(
+          _isFullscreen
+              ? Icons.fullscreen_exit_rounded
+              : Icons.fullscreen_rounded,
+          tooltip: _isFullscreen ? 'Exit Fullscreen' : 'Fullscreen',
+          onPressed: () {
+            setState(() => _isFullscreen = !_isFullscreen);
+            toggleBrowserFullscreen(_isFullscreen);
+          },
+        ),
         const SizedBox(width: 8),
         _refreshButton(),
         const SizedBox(width: 12),
@@ -368,7 +567,7 @@ class _VehicleLiveDashboardScreenState
     );
   }
 
-  Widget _iconBtn(IconData icon) {
+  Widget _iconBtn(IconData icon, {VoidCallback? onPressed, String? tooltip}) {
     return Container(
       width: 36,
       height: 36,
@@ -378,7 +577,8 @@ class _VehicleLiveDashboardScreenState
         color: _cardBg,
       ),
       child: IconButton(
-        onPressed: () {},
+        onPressed: onPressed,
+        tooltip: tooltip,
         icon: Icon(icon, size: 18, color: _textSecondary),
         padding: EdgeInsets.zero,
       ),
@@ -425,7 +625,8 @@ class _VehicleLiveDashboardScreenState
     return Wrap(
       spacing: spacing,
       runSpacing: spacing,
-      children: allCards.map((c) => SizedBox(width: cardWidth, child: c)).toList(),
+      children:
+          allCards.map((c) => SizedBox(width: cardWidth, child: c)).toList(),
     );
   }
 
@@ -473,8 +674,8 @@ class _VehicleLiveDashboardScreenState
                 ),
                 const SizedBox(height: 3),
                 Text(m.label,
-                    style: GoogleFonts.inter(
-                        fontSize: 10, color: _textSecondary),
+                    style:
+                        GoogleFonts.inter(fontSize: 10, color: _textSecondary),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis),
               ],
@@ -510,20 +711,23 @@ class _VehicleLiveDashboardScreenState
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
                 Text('Students on Board',
-                    style: GoogleFonts.inter(
-                        fontSize: 10, color: _textSecondary)),
+                    style:
+                        GoogleFonts.inter(fontSize: 10, color: _textSecondary)),
                 Text(NumberFormat('#,###').format(_studentsOnBoard),
                     style: GoogleFonts.inter(
                         fontSize: 22,
                         fontWeight: FontWeight.w700,
                         color: _accent,
                         height: 1.2)),
-                Text('View details',
-                    style: GoogleFonts.inter(
-                        fontSize: 10,
-                        color: _accent,
-                        fontWeight: FontWeight.w600,
-                        decoration: TextDecoration.underline)),
+                InkWell(
+                  onTap: _showStudentsOnBoardDialog,
+                  child: Text('View details',
+                      style: GoogleFonts.inter(
+                          fontSize: 10,
+                          color: _accent,
+                          fontWeight: FontWeight.w600,
+                          decoration: TextDecoration.underline)),
+                ),
               ],
             ),
           ),
@@ -532,47 +736,50 @@ class _VehicleLiveDashboardScreenState
     );
   }
 
-  // ─────── LIVE MAP (OSM) ───────
-  Widget _buildMapPanel(double height) {
-    // Gather LatLng points from vehicles for map bounds
+  String get _tileUrlTemplate => _isSatellite
+      ? 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}'
+      : (_isDark
+          ? 'https://basemaps.cartocdn.com/dark_all/{z}/{x}/{y}.png'
+          : 'https://basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}.png');
+
+  List<Marker> _buildMarkers(List<dynamic> list) {
     final markers = <Marker>[];
-    double latSum = 0, lngSum = 0;
-    int gpsCount = 0;
-    for (int i = 0; i < _vehicles.length; i++) {
-      final v = _vehicles[i];
-      final loc = v['latest_location'];
+    for (final v in list) {
+      final pt = _vehiclePoint(v);
+      if (pt == null) continue;
       final color = _statusColor(v['live_status']);
-      double lat, lng;
-      if (loc != null && loc['latitude'] != null && loc['longitude'] != null) {
-        lat = (loc['latitude'] is num)
-            ? (loc['latitude'] as num).toDouble()
-            : double.tryParse('${loc['latitude']}') ?? 28.58;
-        lng = (loc['longitude'] is num)
-            ? (loc['longitude'] as num).toDouble()
-            : double.tryParse('${loc['longitude']}') ?? 77.33;
-      } else {
-        // Fallback: spread vehicles across Noida
-        lat = 28.53 + (i * 0.015);
-        lng = 77.33 + ((i % 4) * 0.03);
-      }
-      latSum += lat;
-      lngSum += lng;
-      gpsCount++;
       markers.add(Marker(
-        point: LatLng(lat, lng),
+        point: pt,
         width: 36,
         height: 44,
         child: GestureDetector(
-          onTap: () => setState(() => _popupVehicle = v),
+          onTap: () {
+            setState(() => _popupVehicle = v);
+            _mapController.move(pt, _mapController.camera.zoom);
+          },
           child: _VehiclePin(
-              color: color,
-              isSelected: _popupVehicle?['id'] == v['id']),
+              color: color, isSelected: _popupVehicle?['id'] == v['id']),
         ),
       ));
     }
-    final center = gpsCount > 0
-        ? LatLng(latSum / gpsCount, lngSum / gpsCount)
-        : const LatLng(28.5855, 77.3910); // default Noida
+    return markers;
+  }
+
+  LatLng _computeMapCenter(List<Marker> markers) {
+    if (markers.isEmpty) return const LatLng(20.5937, 78.9629);
+    double latSum = 0, lngSum = 0;
+    for (final m in markers) {
+      latSum += m.point.latitude;
+      lngSum += m.point.longitude;
+    }
+    return LatLng(latSum / markers.length, lngSum / markers.length);
+  }
+
+  // ─────── LIVE MAP ───────
+  Widget _buildMapPanel(double height) {
+    final visibleVehicles = _filteredVehicles;
+    final markers = _buildMarkers(visibleVehicles);
+    final center = _computeMapCenter(markers);
 
     return Container(
       height: height,
@@ -587,20 +794,27 @@ class _VehicleLiveDashboardScreenState
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
             child: Row(children: [
-              Text('Live Map - All Vehicles',
-                  style: GoogleFonts.inter(
-                      fontSize: 14,
-                      fontWeight: FontWeight.w700,
-                      color: _textPrimary)),
+              Text(
+                _selectedRouteId == null
+                    ? 'Live Map - All Vehicles'
+                    : 'Live Map - Filtered Route',
+                style: GoogleFonts.inter(
+                    fontSize: 14,
+                    fontWeight: FontWeight.w700,
+                    color: _textPrimary),
+              ),
               const SizedBox(width: 12),
-              _mapTab('Map', true),
-              _mapTab('Satellite', false),
+              _mapTab('Map', !_isSatellite,
+                  () => setState(() => _isSatellite = false)),
+              _mapTab('Satellite', _isSatellite,
+                  () => setState(() => _isSatellite = true)),
               const Spacer(),
-              _iconBtn(Icons.fullscreen_rounded),
+              _iconBtn(Icons.fullscreen_rounded,
+                  tooltip: 'Expand Map', onPressed: _showFullscreenMapDialog),
             ]),
           ),
           Divider(height: 1, color: _border),
-          // OSM Map content
+          // Map content
           Expanded(
             child: Stack(
               children: [
@@ -612,14 +826,13 @@ class _VehicleLiveDashboardScreenState
                     mapController: _mapController,
                     options: MapOptions(
                       initialCenter: center,
-                      initialZoom: 13.0,
+                      initialZoom: markers.isEmpty ? 5.0 : 13.0,
                       maxZoom: 18.0,
-                      minZoom: 5.0,
+                      minZoom: 3.0,
                     ),
                     children: [
                       TileLayer(
-                        urlTemplate:
-                            'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
+                        urlTemplate: _tileUrlTemplate,
                         userAgentPackageName: 'com.edushamiit.admin',
                         maxZoom: 19,
                         tileProvider: CancellableNetworkTileProvider(),
@@ -628,6 +841,35 @@ class _VehicleLiveDashboardScreenState
                     ],
                   ),
                 ),
+                if (markers.isEmpty)
+                  Positioned(
+                    top: 12,
+                    left: 16,
+                    right: 16,
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 12, vertical: 8),
+                      decoration: BoxDecoration(
+                        color: _cardBg.withValues(alpha: 0.94),
+                        borderRadius: BorderRadius.circular(8),
+                        border: Border.all(color: _border),
+                      ),
+                      child: Row(
+                        children: [
+                          const Icon(Icons.gps_off_rounded,
+                              size: 16, color: _orange),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: Text(
+                              'No active GPS coordinates reported yet (${visibleVehicles.length} vehicles offline). Pins appear live once trips start.',
+                              style: GoogleFonts.inter(
+                                  fontSize: 11, color: _textSecondary),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
                 // Vehicle info popup card
                 if (_popupVehicle != null) _buildVehiclePopup(),
                 // Legend bar at bottom
@@ -640,20 +882,17 @@ class _VehicleLiveDashboardScreenState
                         const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
                     decoration: BoxDecoration(
                       color: _cardBg.withValues(alpha: 0.92),
-                      border:
-                          Border(top: BorderSide(color: _border)),
+                      border: Border(top: BorderSide(color: _border)),
                     ),
-                    child: Row(
-                      mainAxisAlignment: MainAxisAlignment.center,
+                    child: Wrap(
+                      alignment: WrapAlignment.center,
+                      spacing: 16,
+                      runSpacing: 4,
                       children: [
                         _legendDot(_green, 'On Route'),
-                        const SizedBox(width: 16),
                         _legendDot(_blue, 'Arrived'),
-                        const SizedBox(width: 16),
                         _legendDot(_orange, 'Returning'),
-                        const SizedBox(width: 16),
                         _legendDot(_red, 'Delayed'),
-                        const SizedBox(width: 16),
                         _legendDot(_gray, 'Offline'),
                       ],
                     ),
@@ -667,20 +906,24 @@ class _VehicleLiveDashboardScreenState
     );
   }
 
-  Widget _mapTab(String label, bool active) {
-    return Container(
-      margin: const EdgeInsets.only(right: 4),
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
-      decoration: BoxDecoration(
-        color: active ? _accent : Colors.transparent,
-        borderRadius: BorderRadius.circular(6),
-        border: Border.all(color: active ? _accent : _border),
+  Widget _mapTab(String label, bool active, VoidCallback onTap) {
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(6),
+      child: Container(
+        margin: const EdgeInsets.only(right: 4),
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
+        decoration: BoxDecoration(
+          color: active ? _accent : Colors.transparent,
+          borderRadius: BorderRadius.circular(6),
+          border: Border.all(color: active ? _accent : _border),
+        ),
+        child: Text(label,
+            style: GoogleFonts.inter(
+                fontSize: 11,
+                fontWeight: FontWeight.w600,
+                color: active ? Colors.white : _textSecondary)),
       ),
-      child: Text(label,
-          style: GoogleFonts.inter(
-              fontSize: 11,
-              fontWeight: FontWeight.w600,
-              color: active ? Colors.white : _textSecondary)),
     );
   }
 
@@ -698,8 +941,11 @@ class _VehicleLiveDashboardScreenState
 
   Widget _buildVehiclePopup() {
     final v = _popupVehicle!;
-    final loc = v['latest_location'];
+    final loc = _vehicleLocation(v);
     final color = _statusColor(v['live_status']);
+    final speedNum = loc?['speed'] is num
+        ? (loc?['speed'] as num).toDouble()
+        : double.tryParse('${loc?['speed']}') ?? 0.0;
     return Positioned(
       left: 20,
       bottom: 48,
@@ -724,15 +970,17 @@ class _VehicleLiveDashboardScreenState
             Row(children: [
               Expanded(
                 child: Text(
-                    v['registration_no'] ?? v['bus_number'] ?? 'Vehicle',
+                    v['vehicle_no'] ??
+                        v['registration_no'] ??
+                        v['bus_number'] ??
+                        'Vehicle',
                     style: GoogleFonts.inter(
                         fontSize: 13,
                         fontWeight: FontWeight.w700,
                         color: _textPrimary)),
               ),
               Container(
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                 decoration: BoxDecoration(
                     color: color, borderRadius: BorderRadius.circular(12)),
                 child: Text(_statusLabel(v['live_status']),
@@ -741,25 +989,33 @@ class _VehicleLiveDashboardScreenState
                         fontWeight: FontWeight.w700,
                         color: Colors.white)),
               ),
+              const SizedBox(width: 4),
+              InkWell(
+                onTap: () => setState(() => _popupVehicle = null),
+                child:
+                    Icon(Icons.close_rounded, size: 15, color: _textSecondary),
+              ),
             ]),
             const SizedBox(height: 6),
             _popupRow('Route', v['route_name'] ?? '—'),
             _popupRow('Driver', v['driver_name'] ?? '—'),
-            _popupRow(
-                'Speed', '${loc?['speed']?.toStringAsFixed(0) ?? '0'} km/h'),
+            _popupRow('Speed', '${speedNum.toStringAsFixed(0)} km/h'),
             _popupRow(
                 'ETA',
                 loc?['eta_minutes'] != null
-                    ? '${loc['eta_minutes']} min'
+                    ? '${loc!['eta_minutes']} min'
                     : '—'),
             _popupRow('Students', '${v['students_on_board'] ?? 0}'),
             const SizedBox(height: 6),
-            Text('View Details',
-                style: GoogleFonts.inter(
-                    fontSize: 11,
-                    color: _accent,
-                    fontWeight: FontWeight.w600,
-                    decoration: TextDecoration.underline)),
+            InkWell(
+              onTap: () => _showVehicleDetailsDialog(v),
+              child: Text('View Details',
+                  style: GoogleFonts.inter(
+                      fontSize: 11,
+                      color: _accent,
+                      fontWeight: FontWeight.w600,
+                      decoration: TextDecoration.underline)),
+            ),
           ],
         ),
       ),
@@ -789,10 +1045,10 @@ class _VehicleLiveDashboardScreenState
 
   // ─────── LIVE ALERTS ───────
   Widget _buildAlertsPanel() {
+    final visibleAlerts = _filteredAlerts;
     return _card(
       header: Row(children: [
-        const Icon(Icons.notifications_active_rounded,
-            size: 16, color: _red),
+        const Icon(Icons.notifications_active_rounded, size: 16, color: _red),
         const SizedBox(width: 6),
         Text('Live Alerts & Notifications',
             style: GoogleFonts.inter(
@@ -800,33 +1056,30 @@ class _VehicleLiveDashboardScreenState
                 fontWeight: FontWeight.w700,
                 color: _textPrimary)),
         const Spacer(),
-        Text('View All',
-            style: GoogleFonts.inter(
-                fontSize: 12,
-                color: _accent,
-                fontWeight: FontWeight.w600)),
+        InkWell(
+          onTap: _showAllAlertsDialog,
+          child: Text('View All',
+              style: GoogleFonts.inter(
+                  fontSize: 12, color: _accent, fontWeight: FontWeight.w600)),
+        ),
       ]),
-      child: _alerts.isEmpty
+      child: visibleAlerts.isEmpty
           ? Padding(
               padding: const EdgeInsets.all(20),
               child: Center(
-                child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      const Icon(Icons.check_circle_outline_rounded,
-                          color: _green, size: 28),
-                      const SizedBox(height: 6),
-                      Text('All clear',
-                          style: GoogleFonts.inter(
-                              color: _textSecondary, fontSize: 12)),
-                    ]),
+                child: Column(mainAxisSize: MainAxisSize.min, children: [
+                  const Icon(Icons.check_circle_outline_rounded,
+                      color: _green, size: 28),
+                  const SizedBox(height: 6),
+                  Text('All clear',
+                      style: GoogleFonts.inter(
+                          color: _textSecondary, fontSize: 12)),
+                ]),
               ),
             )
           : Column(
-              children: _alerts
-                  .take(4)
-                  .map((a) => _alertTile(a))
-                  .toList()),
+              children:
+                  visibleAlerts.take(4).map((a) => _alertTile(a)).toList()),
     );
   }
 
@@ -834,8 +1087,9 @@ class _VehicleLiveDashboardScreenState
     final sev = a['severity'] ?? 'info';
     final sevColor =
         sev == 'critical' ? _red : (sev == 'warning' ? _orange : _blue);
+    final routeObj = a['transport_routes'] ?? a['bus_routes'];
     return InkWell(
-      onTap: () => _resolveAlert(a['id']),
+      onTap: () => _confirmResolveAlert(a),
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
         decoration: BoxDecoration(
@@ -865,8 +1119,7 @@ class _VehicleLiveDashboardScreenState
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis),
                     const SizedBox(height: 2),
-                    Text(
-                        a['bus_routes']?['route_name'] ?? a['message'] ?? '',
+                    Text(routeObj?['route_name'] ?? a['message'] ?? '',
                         style: GoogleFonts.inter(
                             fontSize: 10, color: _textSecondary),
                         maxLines: 1,
@@ -899,11 +1152,12 @@ class _VehicleLiveDashboardScreenState
                 fontWeight: FontWeight.w700,
                 color: _textPrimary)),
         const Spacer(),
-        Text('View Report',
-            style: GoogleFonts.inter(
-                fontSize: 12,
-                color: _accent,
-                fontWeight: FontWeight.w600)),
+        InkWell(
+          onTap: () => context.go('/admin/route-management?tab=3'),
+          child: Text('View Report',
+              style: GoogleFonts.inter(
+                  fontSize: 12, color: _accent, fontWeight: FontWeight.w600)),
+        ),
       ]),
       child: Padding(
         padding: const EdgeInsets.all(14),
@@ -946,25 +1200,21 @@ class _VehicleLiveDashboardScreenState
                                 width: 8,
                                 height: 8,
                                 decoration: BoxDecoration(
-                                    color: s.color,
-                                    shape: BoxShape.circle)),
+                                    color: s.color, shape: BoxShape.circle)),
                             const SizedBox(width: 6),
                             Expanded(
                                 child: Text(s.label,
                                     style: GoogleFonts.inter(
-                                        fontSize: 11,
-                                        color: _textSecondary))),
+                                        fontSize: 11, color: _textSecondary))),
                             Text('${s.value}',
                                 style: GoogleFonts.inter(
                                     fontSize: 11,
                                     fontWeight: FontWeight.w700,
                                     color: _textPrimary)),
                             const SizedBox(width: 4),
-                            Text(
-                                '(${_pct(s.value, _totalVehicles)})',
+                            Text('(${_pct(s.value, _totalVehicles)})',
                                 style: GoogleFonts.inter(
-                                    fontSize: 10,
-                                    color: _textSecondary)),
+                                    fontSize: 10, color: _textSecondary)),
                           ]),
                         ))
                     .toList(),
@@ -991,9 +1241,7 @@ class _VehicleLiveDashboardScreenState
     return _card(
       header: Text('Quick Actions',
           style: GoogleFonts.inter(
-              fontSize: 14,
-              fontWeight: FontWeight.w700,
-              color: _textPrimary)),
+              fontSize: 14, fontWeight: FontWeight.w700, color: _textPrimary)),
       child: Padding(
         padding: const EdgeInsets.all(12),
         child: GridView.count(
@@ -1005,12 +1253,7 @@ class _VehicleLiveDashboardScreenState
           mainAxisSpacing: 8,
           children: actions
               .map((a) => InkWell(
-                    onTap: () {
-                      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-                          content: Text('${a.label} — Coming soon'),
-                          behavior: SnackBarBehavior.floating,
-                          duration: const Duration(seconds: 1)));
-                    },
+                    onTap: () => _handleQuickAction(a.label),
                     borderRadius: BorderRadius.circular(8),
                     child: Container(
                       decoration: BoxDecoration(
@@ -1045,15 +1288,13 @@ class _VehicleLiveDashboardScreenState
     return _card(
       header: Text('Top Delayed Vehicles',
           style: GoogleFonts.inter(
-              fontSize: 14,
-              fontWeight: FontWeight.w700,
-              color: _textPrimary)),
+              fontSize: 14, fontWeight: FontWeight.w700, color: _textPrimary)),
       child: _topDelayed.isEmpty
           ? Padding(
               padding: const EdgeInsets.all(16),
               child: Text('No delays detected 🎉',
-                  style: GoogleFonts.inter(
-                      color: _textSecondary, fontSize: 12)))
+                  style:
+                      GoogleFonts.inter(color: _textSecondary, fontSize: 12)))
           : Column(
               children: [
                 Padding(
@@ -1084,8 +1325,8 @@ class _VehicleLiveDashboardScreenState
                 ..._topDelayed.take(3).map((v) {
                   final delay = v['delay_minutes'] ?? 0;
                   return Container(
-                    padding: const EdgeInsets.symmetric(
-                        horizontal: 14, vertical: 8),
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
                     decoration: BoxDecoration(
                         border: Border(
                             top: BorderSide(color: _border, width: 0.5))),
@@ -1093,7 +1334,8 @@ class _VehicleLiveDashboardScreenState
                       Expanded(
                           flex: 2,
                           child: Text(
-                              v['registration_no'] ??
+                              v['vehicle_no'] ??
+                                  v['registration_no'] ??
                                   v['bus_number'] ??
                                   '—',
                               style: GoogleFonts.inter(
@@ -1127,7 +1369,7 @@ class _VehicleLiveDashboardScreenState
 
   // ─────── TRIPS SUMMARY ───────
   Widget _buildTripsSummary() {
-    final totalTrips = _trips.length;
+    final totalTrips = _filteredTrips.length;
     final completed = _completedTrips.length;
     final ongoing = _ongoingTrips.length;
     final upcoming = _upcomingTrips.length;
@@ -1139,11 +1381,12 @@ class _VehicleLiveDashboardScreenState
                 fontWeight: FontWeight.w700,
                 color: _textPrimary)),
         const Spacer(),
-        Text('View All',
-            style: GoogleFonts.inter(
-                fontSize: 12,
-                color: _accent,
-                fontWeight: FontWeight.w600)),
+        InkWell(
+          onTap: _showAllTripsDialog,
+          child: Text('View All',
+              style: GoogleFonts.inter(
+                  fontSize: 12, color: _accent, fontWeight: FontWeight.w600)),
+        ),
       ]),
       child: Padding(
         padding: const EdgeInsets.all(14),
@@ -1170,13 +1413,18 @@ class _VehicleLiveDashboardScreenState
                 Container(
                   width: 60,
                   height: 60,
+                  padding: const EdgeInsets.all(4),
                   decoration: BoxDecoration(
-                    color: _cardBg,
+                    color: Colors.white,
                     borderRadius: BorderRadius.circular(6),
                     border: Border.all(color: _border),
                   ),
-                  child: const Icon(Icons.qr_code_2_rounded,
-                      size: 40, color: _accent),
+                  child: QrImageView(
+                    data: '${AppConfig.baseUrl}/transport',
+                    version: QrVersions.auto,
+                    size: 52,
+                    padding: EdgeInsets.zero,
+                  ),
                 ),
                 const SizedBox(width: 12),
                 Expanded(
@@ -1188,8 +1436,7 @@ class _VehicleLiveDashboardScreenState
                               fontSize: 13,
                               fontWeight: FontWeight.w700,
                               color: _textPrimary)),
-                      Text(
-                          'Scan to download the driver / parent mobile app',
+                      Text('Scan to open the driver / student transport portal',
                           style: GoogleFonts.inter(
                               fontSize: 10, color: _textSecondary)),
                     ],
@@ -1211,13 +1458,11 @@ class _VehicleLiveDashboardScreenState
         Container(
             width: 8,
             height: 8,
-            decoration:
-                BoxDecoration(color: color, shape: BoxShape.circle)),
+            decoration: BoxDecoration(color: color, shape: BoxShape.circle)),
         const SizedBox(width: 10),
         Expanded(
             child: Text(label,
-                style: GoogleFonts.inter(
-                    fontSize: 12, color: _textSecondary))),
+                style: GoogleFonts.inter(fontSize: 12, color: _textSecondary))),
         Text('$value',
             style: GoogleFonts.inter(
                 fontSize: 14,
@@ -1227,9 +1472,7 @@ class _VehicleLiveDashboardScreenState
           const SizedBox(width: 8),
           Text(pct,
               style: GoogleFonts.inter(
-                  fontSize: 11,
-                  fontWeight: FontWeight.w600,
-                  color: color)),
+                  fontSize: 11, fontWeight: FontWeight.w600, color: color)),
         ],
       ]),
     );
@@ -1251,18 +1494,19 @@ class _VehicleLiveDashboardScreenState
                 fontWeight: FontWeight.w700,
                 color: _textPrimary)),
         const Spacer(),
-        Text('View All',
-            style: GoogleFonts.inter(
-                fontSize: 12,
-                color: _accent,
-                fontWeight: FontWeight.w600)),
+        InkWell(
+          onTap: _showAllTripsDialog,
+          child: Text('View All',
+              style: GoogleFonts.inter(
+                  fontSize: 12, color: _accent, fontWeight: FontWeight.w600)),
+        ),
       ]),
       child: allUpcoming.isEmpty
           ? Padding(
               padding: const EdgeInsets.all(16),
               child: Text('No upcoming trips',
-                  style: GoogleFonts.inter(
-                      color: _textSecondary, fontSize: 12)))
+                  style:
+                      GoogleFonts.inter(color: _textSecondary, fontSize: 12)))
           : SingleChildScrollView(
               scrollDirection: Axis.horizontal,
               child: DataTable(
@@ -1275,8 +1519,8 @@ class _VehicleLiveDashboardScreenState
                     fontSize: 10,
                     fontWeight: FontWeight.w700,
                     color: _textSecondary),
-                dataTextStyle: GoogleFonts.inter(
-                    fontSize: 11, color: _textPrimary),
+                dataTextStyle:
+                    GoogleFonts.inter(fontSize: 11, color: _textPrimary),
                 columns: const [
                   DataColumn(label: Text('Route')),
                   DataColumn(label: Text('Vehicle')),
@@ -1285,17 +1529,16 @@ class _VehicleLiveDashboardScreenState
                   DataColumn(label: Text('Status')),
                 ],
                 rows: allUpcoming.map((t) {
-                  final route = t['bus_routes'];
+                  final route = t['transport_routes'] ?? t['bus_routes'];
                   final status = t['status'] ?? 'scheduled';
                   final isStarting = status == 'in_progress';
                   return DataRow(cells: [
                     DataCell(Text(route?['route_name'] ?? '—',
-                        style: GoogleFonts.inter(
-                            fontWeight: FontWeight.w600))),
-                    DataCell(Text(
+                        style: GoogleFonts.inter(fontWeight: FontWeight.w600))),
+                    DataCell(Text(route?['vehicle_no'] ??
                         route?['registration_no'] ??
-                            route?['bus_number'] ??
-                            '—')),
+                        route?['bus_number'] ??
+                        '—')),
                     DataCell(Text(route?['driver_name'] ?? '—')),
                     DataCell(Text(_fmtTime(t['scheduled_start']))),
                     DataCell(
@@ -1308,13 +1551,11 @@ class _VehicleLiveDashboardScreenState
                               : _blue.withValues(alpha: 0.1),
                           borderRadius: BorderRadius.circular(12),
                         ),
-                        child: Text(
-                            isStarting ? 'Starting Soon' : 'Scheduled',
+                        child: Text(isStarting ? 'Starting Soon' : 'Scheduled',
                             style: GoogleFonts.inter(
                                 fontSize: 10,
                                 fontWeight: FontWeight.w600,
-                                color:
-                                    isStarting ? _orange : _blue)),
+                                color: isStarting ? _orange : _blue)),
                       ),
                     ),
                   ]);
@@ -1354,6 +1595,462 @@ class _VehicleLiveDashboardScreenState
           Divider(height: 1, color: _border),
           child,
         ],
+      ),
+    );
+  }
+
+  // ─────── ACTIONS & MODALS ───────
+  void _handleQuickAction(String label) {
+    switch (label) {
+      case 'Add Vehicle':
+        context.go('/admin/fleet');
+        break;
+      case 'Add Driver':
+        context.go('/admin/driver-management');
+        break;
+      case 'Add Route':
+        context.go('/admin/route-management');
+        break;
+      case 'Add Stop':
+        context.go('/admin/route-management?tab=1');
+        break;
+      case 'Send Notification':
+        _showBroadcastAlertDialog();
+        break;
+      case 'Create Trip':
+        _showCreateTripDialog();
+        break;
+      case 'View Reports':
+        context.go('/admin/route-management?tab=3');
+        break;
+      case 'Emergency Alert':
+        context.go('/admin/emergency');
+        break;
+    }
+  }
+
+  void _confirmResolveAlert(dynamic alert) {
+    showDialog(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        backgroundColor: _cardBg,
+        title: Text(alert['title']?.toString() ?? 'Resolve Alert',
+            style: GoogleFonts.inter(
+                fontWeight: FontWeight.w700, color: _textPrimary)),
+        content: Text(
+          alert['message']?.toString().isNotEmpty == true
+              ? alert['message'].toString()
+              : 'Mark this transport alert as resolved?',
+          style: GoogleFonts.inter(color: _textSecondary, fontSize: 13),
+        ),
+        actions: [
+          TextButton(
+              onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
+          ElevatedButton(
+            style: ElevatedButton.styleFrom(
+                backgroundColor: _green, foregroundColor: Colors.white),
+            onPressed: () {
+              Navigator.pop(ctx);
+              _resolveAlert(alert['id'].toString());
+            },
+            child: const Text('Mark Resolved'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  void _showAllAlertsDialog() {
+    showDialog(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        backgroundColor: _cardBg,
+        title: Text('Live Alerts (${_filteredAlerts.length})',
+            style: GoogleFonts.inter(
+                fontWeight: FontWeight.w700, color: _textPrimary)),
+        content: SizedBox(
+          width: 480,
+          child: _filteredAlerts.isEmpty
+              ? Text('All clear — no unresolved alerts.',
+                  style: GoogleFonts.inter(color: _textSecondary))
+              : ConstrainedBox(
+                  constraints: const BoxConstraints(maxHeight: 360),
+                  child: ListView(
+                    shrinkWrap: true,
+                    children: _filteredAlerts.map((a) {
+                      return ListTile(
+                        dense: true,
+                        title: Text(a['title']?.toString() ?? 'Alert',
+                            style: GoogleFonts.inter(
+                                fontWeight: FontWeight.w600,
+                                color: _textPrimary)),
+                        subtitle: Text(a['message']?.toString() ?? '',
+                            style: GoogleFonts.inter(
+                                fontSize: 11, color: _textSecondary)),
+                        trailing: TextButton(
+                          onPressed: () {
+                            Navigator.pop(ctx);
+                            _resolveAlert(a['id'].toString());
+                          },
+                          child: const Text('Resolve'),
+                        ),
+                      );
+                    }).toList(),
+                  ),
+                ),
+        ),
+        actions: [
+          TextButton(
+              onPressed: () => Navigator.pop(ctx), child: const Text('Close'))
+        ],
+      ),
+    );
+  }
+
+  void _showAllTripsDialog() {
+    showDialog(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        backgroundColor: _cardBg,
+        title: Text("Today's Trips (${_filteredTrips.length})",
+            style: GoogleFonts.inter(
+                fontWeight: FontWeight.w700, color: _textPrimary)),
+        content: SizedBox(
+          width: 520,
+          child: _filteredTrips.isEmpty
+              ? Text('No trips scheduled today.',
+                  style: GoogleFonts.inter(color: _textSecondary))
+              : ConstrainedBox(
+                  constraints: const BoxConstraints(maxHeight: 380),
+                  child: ListView(
+                    shrinkWrap: true,
+                    children: _filteredTrips.map((t) {
+                      final r = t['transport_routes'] ?? t['bus_routes'];
+                      return ListTile(
+                        dense: true,
+                        title: Text(r?['route_name']?.toString() ?? 'Route',
+                            style: GoogleFonts.inter(
+                                fontWeight: FontWeight.w600,
+                                color: _textPrimary)),
+                        subtitle: Text(
+                            '${r?['vehicle_no'] ?? r?['registration_no'] ?? 'Unassigned'} • ${_fmtTime(t['scheduled_start'])}',
+                            style: GoogleFonts.inter(
+                                fontSize: 11, color: _textSecondary)),
+                        trailing: Chip(
+                          label: Text(t['status']?.toString() ?? 'scheduled',
+                              style: const TextStyle(fontSize: 10)),
+                        ),
+                      );
+                    }).toList(),
+                  ),
+                ),
+        ),
+        actions: [
+          TextButton(
+              onPressed: () => Navigator.pop(ctx), child: const Text('Close'))
+        ],
+      ),
+    );
+  }
+
+  void _showStudentsOnBoardDialog() {
+    final activeWithStudents = _filteredVehicles
+        .where((v) =>
+            _asInt(v['students_on_board']) > 0 ||
+            v['live_status'] == 'on_route')
+        .toList();
+    showDialog(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        backgroundColor: _cardBg,
+        title: Text('Students On Board ($_studentsOnBoard)',
+            style: GoogleFonts.inter(
+                fontWeight: FontWeight.w700, color: _textPrimary)),
+        content: SizedBox(
+          width: 440,
+          child: activeWithStudents.isEmpty
+              ? Text('No students currently onboard active buses.',
+                  style: GoogleFonts.inter(color: _textSecondary))
+              : ConstrainedBox(
+                  constraints: const BoxConstraints(maxHeight: 340),
+                  child: ListView(
+                    shrinkWrap: true,
+                    children: activeWithStudents
+                        .map((v) => ListTile(
+                              dense: true,
+                              leading: const Icon(Icons.directions_bus_rounded,
+                                  color: _accent),
+                              title: Text(
+                                  v['vehicle_no'] ??
+                                      v['registration_no'] ??
+                                      'Bus',
+                                  style: GoogleFonts.inter(
+                                      fontWeight: FontWeight.w600,
+                                      color: _textPrimary)),
+                              subtitle: Text(
+                                  'Route: ${v['route_name'] ?? '—'} • Driver: ${v['driver_name'] ?? '—'}',
+                                  style: GoogleFonts.inter(
+                                      fontSize: 11, color: _textSecondary)),
+                              trailing: Text(
+                                  '${_asInt(v['students_on_board'])} onboard',
+                                  style: GoogleFonts.inter(
+                                      fontWeight: FontWeight.w700,
+                                      color: _accent)),
+                            ))
+                        .toList(),
+                  ),
+                ),
+        ),
+        actions: [
+          TextButton(
+              onPressed: () => Navigator.pop(ctx), child: const Text('Close'))
+        ],
+      ),
+    );
+  }
+
+  void _showVehicleDetailsDialog(dynamic v) {
+    final loc = _vehicleLocation(v);
+    showDialog(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        backgroundColor: _cardBg,
+        title: Text(
+            v['vehicle_no'] ?? v['registration_no'] ?? 'Vehicle Telemetry',
+            style: GoogleFonts.inter(
+                fontWeight: FontWeight.w700, color: _textPrimary)),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            _popupRow('Status', _statusLabel(v['live_status'])),
+            _popupRow('Model', v['make_model']?.toString() ?? '—'),
+            _popupRow('Route', v['route_name']?.toString() ?? '—'),
+            _popupRow('Driver', v['driver_name']?.toString() ?? '—'),
+            _popupRow('Students', '${v['students_on_board'] ?? 0}'),
+            _popupRow('Latitude', '${loc?['latitude'] ?? 'No GPS'}'),
+            _popupRow('Longitude', '${loc?['longitude'] ?? 'No GPS'}'),
+            _popupRow('Last Ping', _fmtTime(loc?['recorded_at']?.toString())),
+          ],
+        ),
+        actions: [
+          TextButton(
+              onPressed: () => Navigator.pop(ctx), child: const Text('Close')),
+          ElevatedButton(
+            onPressed: () {
+              Navigator.pop(ctx);
+              context.go('/admin/fleet');
+            },
+            child: const Text('Open Fleet'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  void _showFullscreenMapDialog() {
+    final markers = _buildMarkers(_filteredVehicles);
+    final center = _computeMapCenter(markers);
+    showDialog(
+      context: context,
+      builder: (ctx) => Dialog(
+        insetPadding: const EdgeInsets.all(20),
+        backgroundColor: _cardBg,
+        child: Column(
+          children: [
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+              child: Row(children: [
+                Text('Fullscreen Live Fleet Map',
+                    style: GoogleFonts.inter(
+                        fontSize: 16,
+                        fontWeight: FontWeight.w700,
+                        color: _textPrimary)),
+                const Spacer(),
+                IconButton(
+                    onPressed: () => Navigator.pop(ctx),
+                    icon: const Icon(Icons.close_rounded)),
+              ]),
+            ),
+            Divider(height: 1, color: _border),
+            Expanded(
+              child: FlutterMap(
+                options: MapOptions(
+                  initialCenter: center,
+                  initialZoom: markers.isEmpty ? 5.0 : 13.0,
+                ),
+                children: [
+                  TileLayer(
+                    urlTemplate: _tileUrlTemplate,
+                    userAgentPackageName: 'com.edushamiit.admin',
+                    maxZoom: 19,
+                    tileProvider: CancellableNetworkTileProvider(),
+                  ),
+                  MarkerLayer(markers: markers),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  void _showBroadcastAlertDialog() {
+    final titleCtrl = TextEditingController();
+    final msgCtrl = TextEditingController();
+    String severity = 'info';
+    showDialog(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setDlgState) => AlertDialog(
+          backgroundColor: _cardBg,
+          title: Text('Broadcast Transport Notification',
+              style: GoogleFonts.inter(
+                  fontWeight: FontWeight.w700, color: _textPrimary)),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              TextField(
+                  controller: titleCtrl,
+                  decoration: const InputDecoration(
+                      labelText: 'Title', border: OutlineInputBorder())),
+              const SizedBox(height: 12),
+              TextField(
+                  controller: msgCtrl,
+                  maxLines: 3,
+                  decoration: const InputDecoration(
+                      labelText: 'Message', border: OutlineInputBorder())),
+              const SizedBox(height: 12),
+              DropdownButtonFormField<String>(
+                initialValue: severity,
+                decoration: const InputDecoration(
+                    labelText: 'Severity', border: OutlineInputBorder()),
+                items: const [
+                  DropdownMenuItem(value: 'info', child: Text('Info')),
+                  DropdownMenuItem(value: 'warning', child: Text('Warning')),
+                  DropdownMenuItem(value: 'critical', child: Text('Critical')),
+                ],
+                onChanged: (v) => setDlgState(() => severity = v ?? 'info'),
+              ),
+            ],
+          ),
+          actions: [
+            TextButton(
+                onPressed: () => Navigator.pop(ctx),
+                child: const Text('Cancel')),
+            ElevatedButton(
+              onPressed: () async {
+                if (titleCtrl.text.trim().isEmpty) return;
+                Navigator.pop(ctx);
+                try {
+                  await ApiService().post('/transport/alerts', {
+                    'title': titleCtrl.text.trim(),
+                    'message': msgCtrl.text.trim(),
+                    'severity': severity,
+                    'alert_type': 'broadcast',
+                    if (_selectedRouteId != null) 'route_id': _selectedRouteId,
+                  });
+                  _loadAll(silent: true);
+                } catch (e) {
+                  if (mounted) {
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      SnackBar(
+                          backgroundColor: _red,
+                          content: Text('Failed to send alert: $e')),
+                    );
+                  }
+                }
+              },
+              child: const Text('Send Alert'),
+            ),
+          ],
+        ),
+      ),
+    ).then((_) {
+      titleCtrl.dispose();
+      msgCtrl.dispose();
+    });
+  }
+
+  void _showCreateTripDialog() {
+    String? routeId =
+        _routes.isNotEmpty ? _routes.first['id']?.toString() : null;
+    String tripType = 'pickup';
+    showDialog(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setDlgState) => AlertDialog(
+          backgroundColor: _cardBg,
+          title: Text('Schedule New Trip',
+              style: GoogleFonts.inter(
+                  fontWeight: FontWeight.w700, color: _textPrimary)),
+          content: _routes.isEmpty
+              ? const Text(
+                  'No routes found. Create a route first in Route Management.')
+              : Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    DropdownButtonFormField<String>(
+                      initialValue: routeId,
+                      decoration: const InputDecoration(
+                          labelText: 'Route', border: OutlineInputBorder()),
+                      items: _routes
+                          .map((r) => DropdownMenuItem<String>(
+                                value: r['id']?.toString(),
+                                child: Text(
+                                    r['route_name']?.toString() ?? 'Route'),
+                              ))
+                          .toList(),
+                      onChanged: (v) => setDlgState(() => routeId = v),
+                    ),
+                    const SizedBox(height: 12),
+                    DropdownButtonFormField<String>(
+                      initialValue: tripType,
+                      decoration: const InputDecoration(
+                          labelText: 'Trip Type', border: OutlineInputBorder()),
+                      items: const [
+                        DropdownMenuItem(
+                            value: 'pickup', child: Text('Morning Pickup')),
+                        DropdownMenuItem(
+                            value: 'drop', child: Text('Afternoon Drop')),
+                      ],
+                      onChanged: (v) =>
+                          setDlgState(() => tripType = v ?? 'pickup'),
+                    ),
+                  ],
+                ),
+          actions: [
+            TextButton(
+                onPressed: () => Navigator.pop(ctx),
+                child: const Text('Cancel')),
+            if (_routes.isNotEmpty)
+              ElevatedButton(
+                onPressed: () async {
+                  if (routeId == null) return;
+                  Navigator.pop(ctx);
+                  try {
+                    await ApiService().post('/transport/trips', {
+                      'route_id': routeId,
+                      'trip_type': tripType,
+                      'status': 'scheduled',
+                      'scheduled_start': DateTime.now().toIso8601String(),
+                    });
+                    _loadAll(silent: true);
+                  } catch (e) {
+                    if (mounted) {
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        SnackBar(
+                            backgroundColor: _red,
+                            content: Text('Failed to create trip: $e')),
+                      );
+                    }
+                  }
+                },
+                child: const Text('Create Trip'),
+              ),
+          ],
+        ),
       ),
     );
   }
@@ -1443,7 +2140,8 @@ class _DonutChartPainter extends CustomPainter {
   final List<_DonutSeg> segments;
   final int total;
   final bool isDark;
-  _DonutChartPainter({required this.segments, required this.total, this.isDark = false});
+  _DonutChartPainter(
+      {required this.segments, required this.total, this.isDark = false});
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -1486,4 +2184,3 @@ class _DonutChartPainter extends CustomPainter {
   @override
   bool shouldRepaint(covariant CustomPainter old) => true;
 }
-

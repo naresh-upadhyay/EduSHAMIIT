@@ -170,7 +170,7 @@ class _LmsGeneralTabState extends State<LmsGeneralTab> {
                   children: [
                     _HeroMetric(Icons.menu_book_rounded, '$lessons Lessons'),
                     _HeroMetric(Icons.schedule_rounded, LmsPalette.formatMinutes(mins)),
-                    _HeroMetric(Icons.bar_chart_rounded, '${diff[0].toUpperCase()}${diff.substring(1)} to Advance'),
+                    _HeroMetric(Icons.bar_chart_rounded, '${diff.isEmpty ? 'Basic' : '${diff[0].toUpperCase()}${diff.substring(1)}'} to Advance'),
                     ElevatedButton.icon(
                       onPressed: () => widget.onOpenCourse(fc['id'].toString()),
                       style: ElevatedButton.styleFrom(
@@ -374,7 +374,7 @@ class _LmsGeneralTabState extends State<LmsGeneralTab> {
         crossAxisCount: cols,
         crossAxisSpacing: 14,
         mainAxisSpacing: 14,
-        mainAxisExtent: cols == 1 ? 378 : 348,
+        mainAxisExtent: cols == 1 ? 392 : (cols == 2 ? 378 : 372),
       ),
       itemBuilder: (context, idx) {
         final item = items[idx];

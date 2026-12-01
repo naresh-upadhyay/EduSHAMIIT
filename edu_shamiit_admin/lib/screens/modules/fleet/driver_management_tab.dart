@@ -2,9 +2,10 @@ import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:intl/intl.dart';
 import 'package:edu_shamiit_core/edu_shamiit_core.dart';
+import 'package:edu_shamiit_admin/core/file_download_helper.dart';
 import 'package:fl_chart/fl_chart.dart';
-import 'package:image_picker/image_picker.dart';
-import 'dart:html' as html;
+import 'package:file_picker/file_picker.dart';
+import 'package:url_launcher/url_launcher.dart';
 import 'dart:convert';
 import 'dart:math' as math;
 import 'package:flutter/foundation.dart' show kIsWeb;
@@ -18,7 +19,8 @@ class DriverManagementTab extends StatefulWidget {
   State<DriverManagementTab> createState() => DriverManagementTabState();
 }
 
-class DriverManagementTabState extends State<DriverManagementTab> with TickerProviderStateMixin {
+class DriverManagementTabState extends State<DriverManagementTab>
+    with TickerProviderStateMixin {
   // ═══════════════════ State ═══════════════════
   late TabController _tabController;
   List<dynamic> _drivers = [];
@@ -89,8 +91,10 @@ class DriverManagementTabState extends State<DriverManagementTab> with TickerPro
   Color get _cardBg => _isDark ? const Color(0xFF1E293B) : Colors.white;
   Color get _border => _isDark ? Colors.white10 : const Color(0xFFE2E8F0);
   Color get _textPrimary => _isDark ? Colors.white : const Color(0xFF0F172A);
-  Color get _textSecondary => _isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B);
-  Color get _inputBg => _isDark ? const Color(0xFF0F172A) : const Color(0xFFF1F5F9);
+  Color get _textSecondary =>
+      _isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B);
+  Color get _inputBg =>
+      _isDark ? const Color(0xFF0F172A) : const Color(0xFFF1F5F9);
 
   final Set<int> _loadedTabs = {};
   final Set<int> _visitedTabs = {};
@@ -100,15 +104,17 @@ class DriverManagementTabState extends State<DriverManagementTab> with TickerPro
     super.initState();
     final initIdx = widget.initialTab.clamp(0, 4);
     _visitedTabs.add(initIdx);
-    _tabController = TabController(length: 5, vsync: this, initialIndex: initIdx);
+    _tabController =
+        TabController(length: 5, vsync: this, initialIndex: initIdx);
     _tabController.addListener(() {
       if (mounted && !_tabController.indexIsChanging) {
         _loadTabIfNeeded(_tabController.index);
         if (kIsWeb) {
           Future.microtask(() {
             try {
-              html.window.history.replaceState(null, '', '/admin/driver-management?tab=${_tabController.index}');
-              html.window.dispatchEvent(html.CustomEvent('tab_changed'));
+              final idx = _tabController.index;
+              updateTabUrl('/admin/driver-management?tab=$idx', idx);
+              dispatchTabChanged();
             } catch (_) {}
           });
         }
@@ -169,7 +175,8 @@ class DriverManagementTabState extends State<DriverManagementTab> with TickerPro
     await _loadTabIfNeeded(_tabController.index, forceReload: true);
   }
 
-  Future<void> _loadTabIfNeeded(int tabIndex, {bool forceReload = false}) async {
+  Future<void> _loadTabIfNeeded(int tabIndex,
+      {bool forceReload = false}) async {
     if (!mounted) return;
     if (!forceReload && _loadedTabs.contains(tabIndex)) return;
 
@@ -184,7 +191,9 @@ class DriverManagementTabState extends State<DriverManagementTab> with TickerPro
 
       switch (tabIndex) {
         case 0: // Drivers
-          final drvEndpoint = schoolId != null ? '/transport/drivers?school_id=$schoolId' : '/transport/drivers';
+          final drvEndpoint = schoolId != null
+              ? '/transport/drivers?school_id=$schoolId'
+              : '/transport/drivers';
           final drvRes = await ApiService().get(drvEndpoint, useCache: false);
           final rawDrivers = drvRes['data'];
           _drivers = (rawDrivers is List) ? rawDrivers : [];
@@ -193,25 +202,34 @@ class DriverManagementTabState extends State<DriverManagementTab> with TickerPro
           }
           break;
         case 1: // Documents
-          final docsEndpoint = schoolId != null ? '/transport/drivers/documents?school_id=$schoolId' : '/transport/drivers/documents';
+          final docsEndpoint = schoolId != null
+              ? '/transport/drivers/documents?school_id=$schoolId'
+              : '/transport/drivers/documents';
           final docsRes = await ApiService().get(docsEndpoint, useCache: false);
           final rawDocs = docsRes['data'];
           _driverDocuments = (rawDocs is List) ? rawDocs : [];
           break;
         case 2: // Performance
-          final perfEndpoint = schoolId != null ? '/transport/drivers/performance?school_id=$schoolId' : '/transport/drivers/performance';
+          final perfEndpoint = schoolId != null
+              ? '/transport/drivers/performance?school_id=$schoolId'
+              : '/transport/drivers/performance';
           final perfRes = await ApiService().get(perfEndpoint, useCache: false);
           final rawPerf = perfRes['data'];
           _driverPerformance = (rawPerf is List) ? rawPerf : [];
           break;
         case 3: // Training
-          final trainEndpoint = schoolId != null ? '/transport/drivers/training?school_id=$schoolId' : '/transport/drivers/training';
-          final trainRes = await ApiService().get(trainEndpoint, useCache: false);
+          final trainEndpoint = schoolId != null
+              ? '/transport/drivers/training?school_id=$schoolId'
+              : '/transport/drivers/training';
+          final trainRes =
+              await ApiService().get(trainEndpoint, useCache: false);
           final rawTrain = trainRes['data'];
           _driverTrainings = (rawTrain is List) ? rawTrain : [];
           break;
         case 4: // Violations
-          final violEndpoint = schoolId != null ? '/transport/drivers/violations?school_id=$schoolId' : '/transport/drivers/violations';
+          final violEndpoint = schoolId != null
+              ? '/transport/drivers/violations?school_id=$schoolId'
+              : '/transport/drivers/violations';
           final violRes = await ApiService().get(violEndpoint, useCache: false);
           final rawViol = violRes['data'];
           _driverViolations = (rawViol is List) ? rawViol : [];
@@ -226,16 +244,29 @@ class DriverManagementTabState extends State<DriverManagementTab> with TickerPro
   }
 
   Future<void> _ensureLookupsLoaded({bool forceReload = false}) async {
-    if (!forceReload && _vehicles.isNotEmpty && _routes.isNotEmpty && _drivers.isNotEmpty) {
+    if (!forceReload &&
+        _vehicles.isNotEmpty &&
+        _routes.isNotEmpty &&
+        _drivers.isNotEmpty) {
       return;
     }
     final schoolId = widget.schoolId;
     try {
-      final drvEndpoint = schoolId != null ? '/transport/drivers?school_id=$schoolId' : '/transport/drivers';
+      final drvEndpoint = schoolId != null
+          ? '/transport/drivers?school_id=$schoolId'
+          : '/transport/drivers';
       final lookups = await Future.wait([
-        (_vehicles.isEmpty || forceReload) ? ApiService().get('/transport/vehicles?page_size=100', useCache: !forceReload) : Future.value(null),
-        (_routes.isEmpty || forceReload) ? ApiService().get('/transport/routes?page_size=100', useCache: !forceReload) : Future.value(null),
-        (_drivers.isEmpty || forceReload) ? ApiService().get(drvEndpoint, useCache: !forceReload) : Future.value(null),
+        (_vehicles.isEmpty || forceReload)
+            ? ApiService().get('/transport/vehicles?page_size=100',
+                useCache: !forceReload)
+            : Future.value(null),
+        (_routes.isEmpty || forceReload)
+            ? ApiService()
+                .get('/transport/routes?page_size=100', useCache: !forceReload)
+            : Future.value(null),
+        (_drivers.isEmpty || forceReload)
+            ? ApiService().get(drvEndpoint, useCache: !forceReload)
+            : Future.value(null),
       ]);
 
       final vRes = lookups[0];
@@ -271,36 +302,43 @@ class DriverManagementTabState extends State<DriverManagementTab> with TickerPro
     }
   }
 
+  String _safeInitial(dynamic name) {
+    final s = (name ?? '').toString().trim();
+    return s.isNotEmpty ? s.substring(0, 1).toUpperCase() : 'D';
+  }
+
+  double _toDouble(dynamic v, [double fallback = 0.0]) =>
+      double.tryParse('${v ?? ''}') ?? fallback;
+
+  int _toInt(dynamic v, [int fallback = 0]) =>
+      int.tryParse('${v ?? ''}') ?? fallback;
+
   // ═══════════════════ Document File Download ═══════════════════
-  void _downloadDocumentFile(dynamic doc) {
+  Future<void> _downloadDocumentFile(dynamic doc) async {
     if (doc == null) return;
-    final fileName = (doc['file_name'] ?? '${doc['document_type'] ?? "document"}.pdf').toString();
+    final fileName =
+        (doc['file_name'] ?? '${doc['document_type'] ?? "document"}.txt')
+            .toString();
     final fileUrl = doc['file_url']?.toString();
 
-    if (fileUrl != null && fileUrl.trim().isNotEmpty && (fileUrl.startsWith('http://') || fileUrl.startsWith('https://') || fileUrl.startsWith('data:'))) {
-      try {
-        final anchor = html.document.createElement('a') as html.AnchorElement
-          ..href = fileUrl
-          ..style.display = 'none'
-          ..target = '_blank'
-          ..download = fileName;
-        html.document.body!.children.add(anchor);
-        anchor.click();
-        html.document.body!.children.remove(anchor);
-      } catch (_) {
-        html.window.open(fileUrl, '_blank');
+    if (fileUrl != null &&
+        fileUrl.trim().isNotEmpty &&
+        (fileUrl.startsWith('http://') || fileUrl.startsWith('https://'))) {
+      final uri = Uri.tryParse(fileUrl);
+      if (uri != null && await canLaunchUrl(uri)) {
+        await launchUrl(uri, mode: LaunchMode.externalApplication);
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+                content: Text('Opening $fileName...'),
+                backgroundColor: _green,
+                behavior: SnackBarBehavior.floating),
+          );
+        }
+        return;
       }
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text('Downloading $fileName...'),
-          backgroundColor: _green,
-          behavior: SnackBarBehavior.floating,
-        ),
-      );
-      return;
     }
 
-    // Generate and trigger download for PDF document containing document details
     try {
       final drv = doc['drivers'] ?? {};
       final drvName = (drv['name'] ?? 'Driver').toString();
@@ -308,9 +346,13 @@ class DriverManagementTabState extends State<DriverManagementTab> with TickerPro
       final docNo = (doc['document_no'] ?? '—').toString();
       final issueDate = _formatDate(doc['issued_date']);
       final expiryDate = _formatDate(doc['expiry_date']);
-      final authority = (doc['issuing_authority'] ?? 'Transport Department').toString();
+      final authority =
+          (doc['issuing_authority'] ?? 'Transport Department').toString();
       final status = (doc['status'] ?? 'Valid').toString();
-      final effectiveFileName = fileName.endsWith('.pdf') ? fileName : '$fileName.pdf';
+      final effectiveFileName =
+          fileName.endsWith('.txt') || fileName.endsWith('.pdf')
+              ? '${fileName.replaceAll('.pdf', '')}.txt'
+              : '$fileName.txt';
 
       final content = '''
 ================================================================================
@@ -327,43 +369,38 @@ Issuing Authority:    $authority
 Verification Status:  $status
 
 --------------------------------------------------------------------------------
-This is an official digital record copy of the driver document.
 Generated on: ${DateFormat('yyyy-MM-dd HH:mm:ss').format(DateTime.now())}
 ================================================================================
 ''';
 
-      final bytes = utf8.encode(content);
-      final blob = html.Blob([bytes], 'application/pdf');
-      final url = html.Url.createObjectUrlFromBlob(blob);
-      final anchor = html.document.createElement('a') as html.AnchorElement
-        ..href = url
-        ..style.display = 'none'
-        ..download = effectiveFileName;
-      html.document.body!.children.add(anchor);
-      anchor.click();
-      html.document.body!.children.remove(anchor);
-      html.Url.revokeObjectUrl(url);
+      downloadBytes(utf8.encode(content), effectiveFileName,
+          mimeType: 'text/plain');
 
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text('Downloaded PDF: $effectiveFileName'),
-          backgroundColor: _green,
-          behavior: SnackBarBehavior.floating,
-        ),
-      );
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('Downloaded $effectiveFileName'),
+            backgroundColor: _green,
+            behavior: SnackBarBehavior.floating,
+          ),
+        );
+      }
     } catch (e) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text('Failed to download document: $e'),
-          backgroundColor: _red,
-          behavior: SnackBarBehavior.floating,
-        ),
-      );
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('Failed to download document: $e'),
+            backgroundColor: _red,
+            behavior: SnackBarBehavior.floating,
+          ),
+        );
+      }
     }
   }
 
   // Helper date selection
-  Future<void> _selectDate(BuildContext context, TextEditingController controller) async {
+  Future<void> _selectDate(
+      BuildContext context, TextEditingController controller) async {
     final DateTime? picked = await showDatePicker(
       context: context,
       initialDate: DateTime.tryParse(controller.text) ?? DateTime.now(),
@@ -385,7 +422,10 @@ Generated on: ${DateFormat('yyyy-MM-dd HH:mm:ss').format(DateTime.now())}
         final code = (driver['driver_code'] ?? '').toLowerCase();
         final phone = (driver['phone'] ?? '').toLowerCase();
         final lic = (driver['license_no'] ?? '').toLowerCase();
-        if (!name.contains(query) && !code.contains(query) && !phone.contains(query) && !lic.contains(query)) {
+        if (!name.contains(query) &&
+            !code.contains(query) &&
+            !phone.contains(query) &&
+            !lic.contains(query)) {
           return false;
         }
       }
@@ -416,8 +456,6 @@ Generated on: ${DateFormat('yyyy-MM-dd HH:mm:ss').format(DateTime.now())}
       return true;
     }).toList();
   }
-
-
 
   List<dynamic> get _filteredTrainings {
     return _driverTrainings.where((train) {
@@ -483,35 +521,54 @@ Generated on: ${DateFormat('yyyy-MM-dd HH:mm:ss').format(DateTime.now())}
 
   // ═══════════════════ build ═══════════════════
   String _getMonthName(int month) {
-    const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+    const months = [
+      'Jan',
+      'Feb',
+      'Mar',
+      'Apr',
+      'May',
+      'Jun',
+      'Jul',
+      'Aug',
+      'Sep',
+      'Oct',
+      'Nov',
+      'Dec'
+    ];
     if (month >= 1 && month <= 12) return months[month - 1];
     return '';
   }
 
   Widget _buildHeader() {
     String title = 'Driver List';
-    String desc = 'Manage driver information, profiles, licenses, and performance.';
+    String desc =
+        'Manage driver information, profiles, licenses, and performance.';
 
     switch (_tabController.index) {
       case 0:
         title = 'Driver List';
-        desc = 'Manage driver information, profiles, licenses, and performance.';
+        desc =
+            'Manage driver information, profiles, licenses, and performance.';
         break;
       case 1:
         title = 'License & Documents';
-        desc = 'Track driver licenses, badges, medical certificates, and expiry dates.';
+        desc =
+            'Track driver licenses, badges, medical certificates, and expiry dates.';
         break;
       case 2:
         title = 'Driver Performance';
-        desc = 'Monitor driver behavior, safety ratings, and performance metrics.';
+        desc =
+            'Monitor driver behavior, safety ratings, and performance metrics.';
         break;
       case 3:
         title = 'Training & Certifications';
-        desc = 'Manage driver training programs, safety certifications, and retrainings.';
+        desc =
+            'Manage driver training programs, safety certifications, and retrainings.';
         break;
       case 4:
         title = 'Violations & Incidents';
-        desc = 'Log, review, and track traffic violations and incident reports.';
+        desc =
+            'Log, review, and track traffic violations and incident reports.';
         break;
     }
 
@@ -554,7 +611,8 @@ Generated on: ${DateFormat('yyyy-MM-dd HH:mm:ss').format(DateTime.now())}
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Icon(Icons.calendar_today_rounded, size: 14, color: _textSecondary),
+              Icon(Icons.calendar_today_rounded,
+                  size: 14, color: _textSecondary),
               const SizedBox(width: 8),
               Text(
                 dateStr,
@@ -565,7 +623,8 @@ Generated on: ${DateFormat('yyyy-MM-dd HH:mm:ss').format(DateTime.now())}
                 ),
               ),
               const SizedBox(width: 4),
-              Icon(Icons.keyboard_arrow_down_rounded, size: 16, color: _textSecondary),
+              Icon(Icons.keyboard_arrow_down_rounded,
+                  size: 16, color: _textSecondary),
             ],
           ),
         ),
@@ -580,7 +639,8 @@ Generated on: ${DateFormat('yyyy-MM-dd HH:mm:ss').format(DateTime.now())}
       return const Padding(
         padding: EdgeInsets.all(40),
         child: Center(
-          child: CircularProgressIndicator(valueColor: AlwaysStoppedAnimation<Color>(_accent)),
+          child: CircularProgressIndicator(
+              valueColor: AlwaysStoppedAnimation<Color>(_accent)),
         ),
       );
     }
@@ -638,13 +698,18 @@ Generated on: ${DateFormat('yyyy-MM-dd HH:mm:ss').format(DateTime.now())}
           isScrollable: true,
           tabAlignment: TabAlignment.start,
           padding: EdgeInsets.zero,
-          labelColor: _isDark ? const Color(0xFF818CF8) : const Color(0xFF4F46E5), // Indigo 400 / 600
+          labelColor: _isDark
+              ? const Color(0xFF818CF8)
+              : const Color(0xFF4F46E5), // Indigo 400 / 600
           unselectedLabelColor: _textSecondary,
-          indicatorColor: _isDark ? const Color(0xFF818CF8) : const Color(0xFF4F46E5),
+          indicatorColor:
+              _isDark ? const Color(0xFF818CF8) : const Color(0xFF4F46E5),
           indicatorWeight: 2.5,
           indicatorSize: TabBarIndicatorSize.tab,
-          labelStyle: GoogleFonts.inter(fontSize: 13, fontWeight: FontWeight.w600),
-          unselectedLabelStyle: GoogleFonts.inter(fontSize: 13, fontWeight: FontWeight.w500),
+          labelStyle:
+              GoogleFonts.inter(fontSize: 13, fontWeight: FontWeight.w600),
+          unselectedLabelStyle:
+              GoogleFonts.inter(fontSize: 13, fontWeight: FontWeight.w500),
           tabs: [
             _buildTabItem(Icons.person_outline_rounded, 'Driver List'),
             _buildTabItem(Icons.description_outlined, 'License & Documents'),
@@ -677,11 +742,21 @@ Generated on: ${DateFormat('yyyy-MM-dd HH:mm:ss').format(DateTime.now())}
     return IndexedStack(
       index: activeIdx,
       children: [
-        _visitedTabs.contains(0) ? _buildDriverListTab(isDesktop, availableWidth) : const SizedBox.shrink(),
-        _visitedTabs.contains(1) ? _buildLicenseDocumentsTab(availableWidth) : const SizedBox.shrink(),
-        _visitedTabs.contains(2) ? _buildPerformanceTab(availableWidth) : const SizedBox.shrink(),
-        _visitedTabs.contains(3) ? _buildTrainingTab(availableWidth) : const SizedBox.shrink(),
-        _visitedTabs.contains(4) ? _buildViolationsTab(availableWidth) : const SizedBox.shrink(),
+        _visitedTabs.contains(0)
+            ? _buildDriverListTab(isDesktop, availableWidth)
+            : const SizedBox.shrink(),
+        _visitedTabs.contains(1)
+            ? _buildLicenseDocumentsTab(availableWidth)
+            : const SizedBox.shrink(),
+        _visitedTabs.contains(2)
+            ? _buildPerformanceTab(availableWidth)
+            : const SizedBox.shrink(),
+        _visitedTabs.contains(3)
+            ? _buildTrainingTab(availableWidth)
+            : const SizedBox.shrink(),
+        _visitedTabs.contains(4)
+            ? _buildViolationsTab(availableWidth)
+            : const SizedBox.shrink(),
       ],
     );
   }
@@ -690,15 +765,28 @@ Generated on: ${DateFormat('yyyy-MM-dd HH:mm:ss').format(DateTime.now())}
   Widget _buildDriverListTab(bool isDesktop, double availableWidth) {
     // Stats calculation
     final totalDrivers = _drivers.length;
-    final activeCount = _drivers.where((d) => ['active', 'on duty', 'on leave'].contains((d['status'] ?? '').toLowerCase())).length;
-    final onDutyCount = _drivers.where((d) => (d['status'] ?? '').toLowerCase() == 'on duty').length;
-    final onLeaveCount = _drivers.where((d) => (d['status'] ?? '').toLowerCase() == 'on leave').length;
-    final inactiveCount = _drivers.where((d) => (d['status'] ?? '').toLowerCase() == 'inactive').length;
+    final activeCount = _drivers
+        .where((d) => ['active', 'on duty', 'on leave']
+            .contains((d['status'] ?? '').toLowerCase()))
+        .length;
+    final onDutyCount = _drivers
+        .where((d) => (d['status'] ?? '').toLowerCase() == 'on duty')
+        .length;
+    final onLeaveCount = _drivers
+        .where((d) => (d['status'] ?? '').toLowerCase() == 'on leave')
+        .length;
+    final inactiveCount = _drivers
+        .where((d) => (d['status'] ?? '').toLowerCase() == 'inactive')
+        .length;
 
-    final activePct = totalDrivers > 0 ? (activeCount / totalDrivers * 100) : 0.0;
-    final onDutyPct = totalDrivers > 0 ? (onDutyCount / totalDrivers * 100) : 0.0;
-    final onLeavePct = totalDrivers > 0 ? (onLeaveCount / totalDrivers * 100) : 0.0;
-    final inactivePct = totalDrivers > 0 ? (inactiveCount / totalDrivers * 100) : 0.0;
+    final activePct =
+        totalDrivers > 0 ? (activeCount / totalDrivers * 100) : 0.0;
+    final onDutyPct =
+        totalDrivers > 0 ? (onDutyCount / totalDrivers * 100) : 0.0;
+    final onLeavePct =
+        totalDrivers > 0 ? (onLeaveCount / totalDrivers * 100) : 0.0;
+    final inactivePct =
+        totalDrivers > 0 ? (inactiveCount / totalDrivers * 100) : 0.0;
 
     return SingleChildScrollView(
       padding: const EdgeInsets.fromLTRB(24, 0, 24, 24),
@@ -707,11 +795,36 @@ Generated on: ${DateFormat('yyyy-MM-dd HH:mm:ss').format(DateTime.now())}
         children: [
           // 1. Responsive Grid KPI Row
           _buildKpiSection([
-            _buildKpiCard('Total Drivers', '$totalDrivers', 'All drivers', const Color(0xFF8B5CF6), Icons.people_outline),
-            _buildKpiCard('Active Drivers', '$activeCount', '${activePct.toStringAsFixed(2)}%', const Color(0xFF10B981), Icons.verified_user_outlined, _green),
-            _buildKpiCard('On Duty', '$onDutyCount', '${onDutyPct.toStringAsFixed(2)}%', const Color(0xFFF59E0B), Icons.directions_bus_filled_outlined, _orange),
-            _buildKpiCard('On Leave', '$onLeaveCount', '${onLeavePct.toStringAsFixed(2)}%', const Color(0xFFEF4444), Icons.time_to_leave_outlined, _red),
-            _buildKpiCard('Inactive Drivers', '$inactiveCount', '${inactivePct.toStringAsFixed(2)}%', const Color(0xFF94A3B8), Icons.block_flipped, _gray),
+            _buildKpiCard('Total Drivers', '$totalDrivers', 'All drivers',
+                const Color(0xFF8B5CF6), Icons.people_outline),
+            _buildKpiCard(
+                'Active Drivers',
+                '$activeCount',
+                '${activePct.toStringAsFixed(2)}%',
+                const Color(0xFF10B981),
+                Icons.verified_user_outlined,
+                _green),
+            _buildKpiCard(
+                'On Duty',
+                '$onDutyCount',
+                '${onDutyPct.toStringAsFixed(2)}%',
+                const Color(0xFFF59E0B),
+                Icons.directions_bus_filled_outlined,
+                _orange),
+            _buildKpiCard(
+                'On Leave',
+                '$onLeaveCount',
+                '${onLeavePct.toStringAsFixed(2)}%',
+                const Color(0xFFEF4444),
+                Icons.time_to_leave_outlined,
+                _red),
+            _buildKpiCard(
+                'Inactive Drivers',
+                '$inactiveCount',
+                '${inactivePct.toStringAsFixed(2)}%',
+                const Color(0xFF94A3B8),
+                Icons.block_flipped,
+                _gray),
           ]),
           const SizedBox(height: 20),
 
@@ -784,18 +897,23 @@ Generated on: ${DateFormat('yyyy-MM-dd HH:mm:ss').format(DateTime.now())}
         } else if (width < 1300) {
           columns = 3;
         }
-        final cardWidth = ((width - ((columns - 1) * 12)) / columns).floorToDouble();
+        final cardWidth =
+            ((width - ((columns - 1) * 12)) / columns).floorToDouble();
         return Wrap(
           spacing: 12,
           runSpacing: 12,
-          children: cards.map((card) => SizedBox(width: cardWidth, child: card)).toList(),
+          children: cards
+              .map((card) => SizedBox(width: cardWidth, child: card))
+              .toList(),
         );
       },
     );
   }
 
   // ═══════════════════ KPI Card Widget ═══════════════════
-  Widget _buildKpiCard(String title, String value, String subtitle, Color color, IconData icon, [Color? valueColor, double? width]) {
+  Widget _buildKpiCard(
+      String title, String value, String subtitle, Color color, IconData icon,
+      [Color? valueColor, double? width]) {
     return Container(
       width: width,
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
@@ -822,7 +940,10 @@ Generated on: ${DateFormat('yyyy-MM-dd HH:mm:ss').format(DateTime.now())}
               children: [
                 Text(
                   title,
-                  style: GoogleFonts.inter(fontSize: 12, fontWeight: FontWeight.w600, color: _textSecondary),
+                  style: GoogleFonts.inter(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w600,
+                      color: _textSecondary),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                 ),
@@ -833,13 +954,19 @@ Generated on: ${DateFormat('yyyy-MM-dd HH:mm:ss').format(DateTime.now())}
                   children: [
                     Text(
                       value,
-                      style: GoogleFonts.inter(fontSize: 18, fontWeight: FontWeight.bold, color: _textPrimary),
+                      style: GoogleFonts.inter(
+                          fontSize: 18,
+                          fontWeight: FontWeight.bold,
+                          color: _textPrimary),
                     ),
                     const SizedBox(width: 6),
                     Expanded(
                       child: Text(
                         subtitle,
-                        style: GoogleFonts.inter(fontSize: 10, fontWeight: FontWeight.bold, color: valueColor ?? _textSecondary),
+                        style: GoogleFonts.inter(
+                            fontSize: 10,
+                            fontWeight: FontWeight.bold,
+                            color: valueColor ?? _textSecondary),
                         overflow: TextOverflow.ellipsis,
                       ),
                     ),
@@ -885,7 +1012,8 @@ Generated on: ${DateFormat('yyyy-MM-dd HH:mm:ss').format(DateTime.now())}
                 isExpanded: true,
                 isDense: true,
                 dropdownColor: _cardBg,
-                icon: Icon(Icons.keyboard_arrow_down_rounded, size: 18, color: _textSecondary),
+                icon: Icon(Icons.keyboard_arrow_down_rounded,
+                    size: 18, color: _textSecondary),
                 style: GoogleFonts.inter(fontSize: 13, color: _textPrimary),
                 items: items,
                 onChanged: onChanged,
@@ -898,7 +1026,8 @@ Generated on: ${DateFormat('yyyy-MM-dd HH:mm:ss').format(DateTime.now())}
   }
 
   /// Uniform 36px-tall search field matching route management standard
-  Widget _uSearch({required TextEditingController controller, String hint = 'Search...'}) {
+  Widget _uSearch(
+      {required TextEditingController controller, String hint = 'Search...'}) {
     return SizedBox(
       height: _kCtrlH,
       child: TextField(
@@ -908,7 +1037,8 @@ Generated on: ${DateFormat('yyyy-MM-dd HH:mm:ss').format(DateTime.now())}
         decoration: InputDecoration(
           hintText: hint,
           hintStyle: GoogleFonts.inter(fontSize: 12, color: _textSecondary),
-          prefixIcon: Icon(Icons.search_rounded, size: 18, color: _textSecondary),
+          prefixIcon:
+              Icon(Icons.search_rounded, size: 18, color: _textSecondary),
           filled: true,
           fillColor: _inputBg,
           isDense: true,
@@ -924,20 +1054,29 @@ Generated on: ${DateFormat('yyyy-MM-dd HH:mm:ss').format(DateTime.now())}
             borderRadius: _kRadius,
             borderSide: const BorderSide(color: Color(0xFF4F46E5), width: 1.5),
           ),
-          contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+          contentPadding:
+              const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
         ),
       ),
     );
   }
 
   /// Uniform 36px primary button (accent / custom colour)
-  Widget _uBtn({required String label, required IconData icon, required VoidCallback onPressed, Color? color}) {
+  Widget _uBtn(
+      {required String label,
+      required IconData icon,
+      required VoidCallback onPressed,
+      Color? color}) {
     return SizedBox(
       height: _kCtrlH,
       child: ElevatedButton.icon(
         onPressed: onPressed,
         icon: Icon(icon, size: 16, color: Colors.white),
-        label: Text(label, style: GoogleFonts.inter(fontSize: 13, fontWeight: FontWeight.w600, color: Colors.white)),
+        label: Text(label,
+            style: GoogleFonts.inter(
+                fontSize: 13,
+                fontWeight: FontWeight.w600,
+                color: Colors.white)),
         style: ElevatedButton.styleFrom(
           backgroundColor: color ?? _accent,
           elevation: 0,
@@ -956,7 +1095,9 @@ Generated on: ${DateFormat('yyyy-MM-dd HH:mm:ss').format(DateTime.now())}
       child: OutlinedButton.icon(
         onPressed: onPressed,
         icon: const Icon(Icons.filter_list_rounded, size: 15),
-        label: Text('Reset', style: GoogleFonts.inter(fontSize: 13, fontWeight: FontWeight.w500)),
+        label: Text('Reset',
+            style:
+                GoogleFonts.inter(fontSize: 13, fontWeight: FontWeight.w500)),
         style: OutlinedButton.styleFrom(
           foregroundColor: _textSecondary,
           side: BorderSide(color: _border),
@@ -975,11 +1116,14 @@ Generated on: ${DateFormat('yyyy-MM-dd HH:mm:ss').format(DateTime.now())}
       height: _kCtrlH,
       child: Material(
         color: _cardBg,
-        shape: RoundedRectangleBorder(borderRadius: _kRadius, side: BorderSide(color: _border)),
+        shape: RoundedRectangleBorder(
+            borderRadius: _kRadius, side: BorderSide(color: _border)),
         child: InkWell(
           borderRadius: _kRadius,
           onTap: onPressed,
-          child: Center(child: Icon(Icons.refresh_rounded, size: 18, color: _textSecondary)),
+          child: Center(
+              child:
+                  Icon(Icons.refresh_rounded, size: 18, color: _textSecondary)),
         ),
       ),
     );
@@ -990,7 +1134,11 @@ Generated on: ${DateFormat('yyyy-MM-dd HH:mm:ss').format(DateTime.now())}
     return DataColumn(
       label: Text(
         label,
-        style: GoogleFonts.inter(fontWeight: FontWeight.w600, fontSize: 12, color: _textSecondary, letterSpacing: 0.2),
+        style: GoogleFonts.inter(
+            fontWeight: FontWeight.w600,
+            fontSize: 12,
+            color: _textSecondary,
+            letterSpacing: 0.2),
         overflow: TextOverflow.ellipsis,
         maxLines: 1,
       ),
@@ -999,24 +1147,50 @@ Generated on: ${DateFormat('yyyy-MM-dd HH:mm:ss').format(DateTime.now())}
 
   // ═══════════════════ Tab 0 Filters Row ═══════════════════
   Widget _buildFiltersSection(double availableWidth) {
-    final searchField = _uSearch(controller: _searchController, hint: 'Search by name, phone, license...');
+    final searchField = _uSearch(
+        controller: _searchController,
+        hint: 'Search by name, phone, license...');
 
     final statusFilter = _uDropdown(
       value: _statusFilter,
-      items: ['All', 'On Duty', 'On Leave', 'Inactive', 'Active'].map((s) => DropdownMenuItem(value: s, child: Text(s == 'All' ? 'All Status' : s, overflow: TextOverflow.ellipsis))).toList(),
-      onChanged: (val) => setState(() { _statusFilter = val!; _currentPage = 1; }),
+      items: ['All', 'On Duty', 'On Leave', 'Inactive', 'Active']
+          .map((s) => DropdownMenuItem(
+              value: s,
+              child: Text(s == 'All' ? 'All Status' : s,
+                  overflow: TextOverflow.ellipsis)))
+          .toList(),
+      onChanged: (val) => setState(() {
+        _statusFilter = val!;
+        _currentPage = 1;
+      }),
     );
 
     final categoryFilter = _uDropdown(
       value: _licenseTypeFilter,
-      items: ['All', 'LMV', 'HMV'].map((s) => DropdownMenuItem(value: s, child: Text(s == 'All' ? 'All Categories' : s, overflow: TextOverflow.ellipsis))).toList(),
-      onChanged: (val) => setState(() { _licenseTypeFilter = val!; _currentPage = 1; }),
+      items: ['All', 'LMV', 'HMV']
+          .map((s) => DropdownMenuItem(
+              value: s,
+              child: Text(s == 'All' ? 'All Categories' : s,
+                  overflow: TextOverflow.ellipsis)))
+          .toList(),
+      onChanged: (val) => setState(() {
+        _licenseTypeFilter = val!;
+        _currentPage = 1;
+      }),
     );
 
     final assignmentFilter = _uDropdown(
       value: _assignmentFilter,
-      items: ['All', 'Assigned', 'Unassigned'].map((s) => DropdownMenuItem(value: s, child: Text(s == 'All' ? 'All Assignments' : s, overflow: TextOverflow.ellipsis))).toList(),
-      onChanged: (val) => setState(() { _assignmentFilter = val!; _currentPage = 1; }),
+      items: ['All', 'Assigned', 'Unassigned']
+          .map((s) => DropdownMenuItem(
+              value: s,
+              child: Text(s == 'All' ? 'All Assignments' : s,
+                  overflow: TextOverflow.ellipsis)))
+          .toList(),
+      onChanged: (val) => setState(() {
+        _assignmentFilter = val!;
+        _currentPage = 1;
+      }),
     );
 
     final resetButton = _uResetBtn(() {
@@ -1030,26 +1204,32 @@ Generated on: ${DateFormat('yyyy-MM-dd HH:mm:ss').format(DateTime.now())}
     });
 
     final refreshButton = _uRefreshBtn(_loadData, 'Refresh Drivers Data');
+    final addDriverBtn = _uBtn(
+        label: 'Add Driver',
+        icon: Icons.person_add_alt_1_rounded,
+        onPressed: showAddDriverDialog);
 
     return Padding(
       padding: const EdgeInsets.all(16),
       child: LayoutBuilder(
         builder: (context, constraints) {
           final w = constraints.maxWidth;
-          if (w >= 900) {
+          if (w >= 960) {
             return Row(
               children: [
                 Expanded(child: searchField),
                 const SizedBox(width: 10),
-                SizedBox(width: 130, child: statusFilter),
+                SizedBox(width: 120, child: statusFilter),
                 const SizedBox(width: 8),
-                SizedBox(width: 140, child: categoryFilter),
+                SizedBox(width: 130, child: categoryFilter),
                 const SizedBox(width: 8),
-                SizedBox(width: 150, child: assignmentFilter),
+                SizedBox(width: 140, child: assignmentFilter),
                 const SizedBox(width: 8),
                 resetButton,
                 const SizedBox(width: 6),
                 refreshButton,
+                const SizedBox(width: 8),
+                addDriverBtn,
               ],
             );
           }
@@ -1068,6 +1248,7 @@ Generated on: ${DateFormat('yyyy-MM-dd HH:mm:ss').format(DateTime.now())}
                   SizedBox(width: 150, child: assignmentFilter),
                   resetButton,
                   refreshButton,
+                  addDriverBtn,
                 ],
               ),
             ],
@@ -1093,7 +1274,8 @@ Generated on: ${DateFormat('yyyy-MM-dd HH:mm:ss').format(DateTime.now())}
             constraints: const BoxConstraints(minWidth: 1000),
             child: DataTable(
               showCheckboxColumn: false,
-              headingRowColor: WidgetStateProperty.all(_isDark ? const Color(0xFF0F172A) : const Color(0xFFF8FAFC)),
+              headingRowColor: WidgetStateProperty.all(
+                  _isDark ? const Color(0xFF0F172A) : const Color(0xFFF8FAFC)),
               horizontalMargin: 16,
               columnSpacing: 20,
               dataRowMinHeight: 52,
@@ -1108,7 +1290,8 @@ Generated on: ${DateFormat('yyyy-MM-dd HH:mm:ss').format(DateTime.now())}
                 _dataCol('Actions'),
               ],
               rows: paginated.map((dev) {
-                final isSelected = _selectedDriver != null && _selectedDriver['id'] == dev['id'];
+                final isSelected = _selectedDriver != null &&
+                    _selectedDriver['id'] == dev['id'];
                 final status = (dev['status'] ?? 'Inactive').toString();
                 final experience = '${dev['experience_years'] ?? 0} Yrs';
 
@@ -1134,9 +1317,17 @@ Generated on: ${DateFormat('yyyy-MM-dd HH:mm:ss').format(DateTime.now())}
                 }
 
                 // Assignment details
-                final veh = dev['bus_routes'];
-                final vehicleText = veh != null ? (veh['registration_no'] ?? veh['bus_number'] ?? 'Assigned') : '—';
-                final vehicleType = veh != null ? (veh['vehicle_type'] ?? 'Bus') : '';
+                final veh = dev['transport_routes'] ??
+                    dev['bus_routes'] ??
+                    dev['vehicle'];
+                final vehicleText = veh != null
+                    ? (veh['vehicle_no'] ??
+                        veh['registration_no'] ??
+                        veh['bus_number'] ??
+                        'Assigned')
+                    : '—';
+                final vehicleType =
+                    veh != null ? (veh['vehicle_type'] ?? 'Bus') : '';
 
                 return DataRow(
                   selected: isSelected,
@@ -1155,10 +1346,16 @@ Generated on: ${DateFormat('yyyy-MM-dd HH:mm:ss').format(DateTime.now())}
                             CircleAvatar(
                               radius: 16,
                               backgroundColor: _accent.withValues(alpha: 0.1),
-                              backgroundImage: dev['photo_url'] != null ? NetworkImage(dev['photo_url']) : null,
-                              child: dev['photo_url'] == null 
-                                ? Text(dev['name'].toString().substring(0, 1).toUpperCase(), style: GoogleFonts.inter(color: _accent, fontWeight: FontWeight.bold, fontSize: 13))
-                                : null,
+                              backgroundImage: dev['photo_url'] != null
+                                  ? NetworkImage(dev['photo_url'])
+                                  : null,
+                              child: dev['photo_url'] == null
+                                  ? Text(_safeInitial(dev['name']),
+                                      style: GoogleFonts.inter(
+                                          color: _accent,
+                                          fontWeight: FontWeight.bold,
+                                          fontSize: 13))
+                                  : null,
                             ),
                             const SizedBox(width: 10),
                             Expanded(
@@ -1166,8 +1363,16 @@ Generated on: ${DateFormat('yyyy-MM-dd HH:mm:ss').format(DateTime.now())}
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 mainAxisAlignment: MainAxisAlignment.center,
                                 children: [
-                                  Text(dev['name'] ?? 'Driver', style: GoogleFonts.inter(fontSize: 13, fontWeight: FontWeight.w600, color: _textPrimary), overflow: TextOverflow.ellipsis),
-                                  Text(dev['driver_code'] ?? 'Code', style: GoogleFonts.inter(fontSize: 10, color: _textSecondary), overflow: TextOverflow.ellipsis),
+                                  Text(dev['name'] ?? 'Driver',
+                                      style: GoogleFonts.inter(
+                                          fontSize: 13,
+                                          fontWeight: FontWeight.w600,
+                                          color: _textPrimary),
+                                      overflow: TextOverflow.ellipsis),
+                                  Text(dev['driver_code'] ?? 'Code',
+                                      style: GoogleFonts.inter(
+                                          fontSize: 10, color: _textSecondary),
+                                      overflow: TextOverflow.ellipsis),
                                 ],
                               ),
                             ),
@@ -1183,8 +1388,14 @@ Generated on: ${DateFormat('yyyy-MM-dd HH:mm:ss').format(DateTime.now())}
                           crossAxisAlignment: CrossAxisAlignment.start,
                           mainAxisAlignment: MainAxisAlignment.center,
                           children: [
-                            Text(dev['license_no'] ?? '—', style: GoogleFonts.inter(fontSize: 12, fontWeight: FontWeight.w500), overflow: TextOverflow.ellipsis),
-                            Text(dev['license_type'] ?? '—', style: GoogleFonts.inter(fontSize: 10, color: _textSecondary), overflow: TextOverflow.ellipsis),
+                            Text(dev['license_no'] ?? '—',
+                                style: GoogleFonts.inter(
+                                    fontSize: 12, fontWeight: FontWeight.w500),
+                                overflow: TextOverflow.ellipsis),
+                            Text(dev['license_type'] ?? '—',
+                                style: GoogleFonts.inter(
+                                    fontSize: 10, color: _textSecondary),
+                                overflow: TextOverflow.ellipsis),
                           ],
                         ),
                       ),
@@ -1197,8 +1408,14 @@ Generated on: ${DateFormat('yyyy-MM-dd HH:mm:ss').format(DateTime.now())}
                           crossAxisAlignment: CrossAxisAlignment.start,
                           mainAxisAlignment: MainAxisAlignment.center,
                           children: [
-                            Text(dev['phone'] ?? '—', style: GoogleFonts.inter(fontSize: 12, fontWeight: FontWeight.w500), overflow: TextOverflow.ellipsis),
-                            Text(dev['email'] ?? '—', style: GoogleFonts.inter(fontSize: 10, color: _textSecondary), overflow: TextOverflow.ellipsis),
+                            Text(dev['phone'] ?? '—',
+                                style: GoogleFonts.inter(
+                                    fontSize: 12, fontWeight: FontWeight.w500),
+                                overflow: TextOverflow.ellipsis),
+                            Text(dev['email'] ?? '—',
+                                style: GoogleFonts.inter(
+                                    fontSize: 10, color: _textSecondary),
+                                overflow: TextOverflow.ellipsis),
                           ],
                         ),
                       ),
@@ -1207,7 +1424,8 @@ Generated on: ${DateFormat('yyyy-MM-dd HH:mm:ss').format(DateTime.now())}
                     DataCell(
                       SizedBox(
                         width: 90,
-                        child: Text(experience, style: GoogleFonts.inter(fontSize: 12)),
+                        child: Text(experience,
+                            style: GoogleFonts.inter(fontSize: 12)),
                       ),
                     ),
                     // Status
@@ -1215,7 +1433,8 @@ Generated on: ${DateFormat('yyyy-MM-dd HH:mm:ss').format(DateTime.now())}
                       SizedBox(
                         width: 95,
                         child: Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 8, vertical: 6),
                           decoration: BoxDecoration(
                             color: statusBg,
                             borderRadius: BorderRadius.circular(16),
@@ -1257,9 +1476,15 @@ Generated on: ${DateFormat('yyyy-MM-dd HH:mm:ss').format(DateTime.now())}
                           crossAxisAlignment: CrossAxisAlignment.start,
                           mainAxisAlignment: MainAxisAlignment.center,
                           children: [
-                            Text(vehicleText, style: GoogleFonts.inter(fontSize: 12, fontWeight: FontWeight.w600), overflow: TextOverflow.ellipsis),
+                            Text(vehicleText,
+                                style: GoogleFonts.inter(
+                                    fontSize: 12, fontWeight: FontWeight.w600),
+                                overflow: TextOverflow.ellipsis),
                             if (vehicleType.isNotEmpty)
-                              Text(vehicleType, style: GoogleFonts.inter(fontSize: 10, color: _textSecondary), overflow: TextOverflow.ellipsis),
+                              Text(vehicleType,
+                                  style: GoogleFonts.inter(
+                                      fontSize: 10, color: _textSecondary),
+                                  overflow: TextOverflow.ellipsis),
                           ],
                         ),
                       ),
@@ -1270,7 +1495,8 @@ Generated on: ${DateFormat('yyyy-MM-dd HH:mm:ss').format(DateTime.now())}
                         mainAxisSize: MainAxisSize.min,
                         children: [
                           IconButton(
-                            icon: Icon(Icons.remove_red_eye_outlined, size: 16, color: _textSecondary),
+                            icon: Icon(Icons.remove_red_eye_outlined,
+                                size: 16, color: _textSecondary),
                             onPressed: () {
                               setState(() {
                                 _selectedDriver = dev;
@@ -1282,12 +1508,14 @@ Generated on: ${DateFormat('yyyy-MM-dd HH:mm:ss').format(DateTime.now())}
                             tooltip: 'View Details',
                           ),
                           IconButton(
-                            icon: const Icon(Icons.edit_outlined, size: 16, color: _accent),
+                            icon: const Icon(Icons.edit_outlined,
+                                size: 16, color: _accent),
                             onPressed: () => showEditDriverDialog(dev),
                             tooltip: 'Edit Driver',
                           ),
                           IconButton(
-                            icon: const Icon(Icons.delete_outline, size: 16, color: _red),
+                            icon: const Icon(Icons.delete_outline,
+                                size: 16, color: _red),
                             onPressed: () => _deleteDriver(dev),
                             tooltip: 'Delete Driver',
                           ),
@@ -1300,7 +1528,6 @@ Generated on: ${DateFormat('yyyy-MM-dd HH:mm:ss').format(DateTime.now())}
             ),
           ),
         ),
-
         _buildPaginationRow(
           totalCount,
           startIndex,
@@ -1343,7 +1570,7 @@ Generated on: ${DateFormat('yyyy-MM-dd HH:mm:ss').format(DateTime.now())}
         statusBg = _blue.withValues(alpha: 0.12);
     }
 
-    final veh = dev['bus_routes'];
+    final veh = dev['transport_routes'] ?? dev['bus_routes'] ?? dev['vehicle'];
 
     return Container(
       decoration: BoxDecoration(
@@ -1361,26 +1588,44 @@ Generated on: ${DateFormat('yyyy-MM-dd HH:mm:ss').format(DateTime.now())}
               CircleAvatar(
                 radius: 28,
                 backgroundColor: _accent.withValues(alpha: 0.1),
-                backgroundImage: dev['photo_url'] != null ? NetworkImage(dev['photo_url']) : null,
-                child: dev['photo_url'] == null 
-                  ? Text(dev['name'].toString().substring(0, 1).toUpperCase(), style: GoogleFonts.inter(color: _accent, fontWeight: FontWeight.bold, fontSize: 22))
-                  : null,
+                backgroundImage: dev['photo_url'] != null
+                    ? NetworkImage(dev['photo_url'])
+                    : null,
+                child: dev['photo_url'] == null
+                    ? Text(_safeInitial(dev['name']),
+                        style: GoogleFonts.inter(
+                            color: _accent,
+                            fontWeight: FontWeight.bold,
+                            fontSize: 22))
+                    : null,
               ),
               const SizedBox(width: 16),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(dev['name'] ?? 'Driver', style: GoogleFonts.inter(fontSize: 16, fontWeight: FontWeight.bold, color: _textPrimary)),
+                    Text(dev['name'] ?? 'Driver',
+                        style: GoogleFonts.inter(
+                            fontSize: 16,
+                            fontWeight: FontWeight.bold,
+                            color: _textPrimary)),
                     const SizedBox(height: 2),
-                    Text(dev['driver_code'] ?? 'Code', style: GoogleFonts.inter(fontSize: 12, color: _textSecondary)),
+                    Text(dev['driver_code'] ?? 'Code',
+                        style: GoogleFonts.inter(
+                            fontSize: 12, color: _textSecondary)),
                   ],
                 ),
               ),
               Container(
-                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-                decoration: BoxDecoration(color: statusBg, borderRadius: BorderRadius.circular(20)),
-                child: Text(status, style: GoogleFonts.inter(fontSize: 11, fontWeight: FontWeight.bold, color: statusColor)),
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                decoration: BoxDecoration(
+                    color: statusBg, borderRadius: BorderRadius.circular(20)),
+                child: Text(status,
+                    style: GoogleFonts.inter(
+                        fontSize: 11,
+                        fontWeight: FontWeight.bold,
+                        color: statusColor)),
               ),
               const SizedBox(width: 8),
               IconButton(
@@ -1399,24 +1644,38 @@ Generated on: ${DateFormat('yyyy-MM-dd HH:mm:ss').format(DateTime.now())}
           const SizedBox(height: 16),
 
           // License Section
-          Text('License Details', style: GoogleFonts.inter(fontSize: 14, fontWeight: FontWeight.bold, color: _textPrimary)),
+          Text('License Details',
+              style: GoogleFonts.inter(
+                  fontSize: 14,
+                  fontWeight: FontWeight.bold,
+                  color: _textPrimary)),
           const SizedBox(height: 8),
           Container(
             padding: const EdgeInsets.all(12),
-            decoration: BoxDecoration(color: _bg, borderRadius: BorderRadius.circular(8), border: Border.all(color: _border)),
+            decoration: BoxDecoration(
+                color: _bg,
+                borderRadius: BorderRadius.circular(8),
+                border: Border.all(color: _border)),
             child: Column(
               children: [
                 _buildDetailRow('License Number', dev['license_no'] ?? '—'),
                 _buildDetailRow('License Type', dev['license_type'] ?? '—'),
-                _buildDetailRow('Issue Date', _formatDate(dev['license_issue_date'])),
-                _buildDetailRow('Expiry Date', _formatDate(dev['license_expiry_date'])),
+                _buildDetailRow(
+                    'Issue Date', _formatDate(dev['license_issue_date'])),
+                _buildDetailRow(
+                    'Expiry Date', _formatDate(dev['license_expiry_date'])),
                 _buildDetailRow('Authority', dev['issuing_authority'] ?? '—'),
                 const SizedBox(height: 6),
                 Row(
                   children: [
-                    const Icon(Icons.check_circle_outline, color: _green, size: 14),
+                    const Icon(Icons.check_circle_outline,
+                        color: _green, size: 14),
                     const SizedBox(width: 6),
-                    Text('License is valid', style: GoogleFonts.inter(fontSize: 11, color: _green, fontWeight: FontWeight.bold)),
+                    Text('License is valid',
+                        style: GoogleFonts.inter(
+                            fontSize: 11,
+                            color: _green,
+                            fontWeight: FontWeight.bold)),
                   ],
                 ),
               ],
@@ -1425,48 +1684,78 @@ Generated on: ${DateFormat('yyyy-MM-dd HH:mm:ss').format(DateTime.now())}
           const SizedBox(height: 20),
 
           // Personal Section
-          Text('Other Details', style: GoogleFonts.inter(fontSize: 14, fontWeight: FontWeight.bold, color: _textPrimary)),
+          Text('Other Details',
+              style: GoogleFonts.inter(
+                  fontSize: 14,
+                  fontWeight: FontWeight.bold,
+                  color: _textPrimary)),
           const SizedBox(height: 8),
           _buildDetailRow('Date of Birth', _formatDate(dev['date_of_birth'])),
-          _buildDetailRow('Experience', '${dev['experience_years'] ?? 0} Years'),
+          _buildDetailRow(
+              'Experience', '${dev['experience_years'] ?? 0} Years'),
           _buildDetailRow('Blood Group', dev['blood_group'] ?? '—'),
           _buildDetailRow('Aadhar Number', dev['aadhar_no'] ?? '—'),
           _buildDetailRow('Address', dev['address'] ?? '—'),
           const Divider(height: 32),
 
           // Assigned vehicle details
-          Text('Current Assignment', style: GoogleFonts.inter(fontSize: 14, fontWeight: FontWeight.bold, color: _textPrimary)),
+          Text('Current Assignment',
+              style: GoogleFonts.inter(
+                  fontSize: 14,
+                  fontWeight: FontWeight.bold,
+                  color: _textPrimary)),
           const SizedBox(height: 8),
           if (veh != null) ...[
             Container(
               padding: const EdgeInsets.all(12),
-              decoration: BoxDecoration(color: _accent.withValues(alpha: 0.04), borderRadius: BorderRadius.circular(8), border: Border.all(color: _accent.withValues(alpha: 0.2))),
+              decoration: BoxDecoration(
+                  color: _accent.withValues(alpha: 0.04),
+                  borderRadius: BorderRadius.circular(8),
+                  border: Border.all(color: _accent.withValues(alpha: 0.2))),
               child: Row(
                 children: [
-                  const Icon(Icons.directions_bus_outlined, color: _accent, size: 24),
+                  const Icon(Icons.directions_bus_outlined,
+                      color: _accent, size: 24),
                   const SizedBox(width: 12),
                   Expanded(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text(veh['registration_no'] ?? 'Assigned Vehicle', style: GoogleFonts.inter(fontSize: 13, fontWeight: FontWeight.bold, color: _textPrimary)),
-                        Text(veh['vehicle_type'] ?? 'Bus', style: GoogleFonts.inter(fontSize: 11, color: _textSecondary)),
+                        Text(veh['registration_no'] ?? 'Assigned Vehicle',
+                            style: GoogleFonts.inter(
+                                fontSize: 13,
+                                fontWeight: FontWeight.bold,
+                                color: _textPrimary)),
+                        Text(veh['vehicle_type'] ?? 'Bus',
+                            style: GoogleFonts.inter(
+                                fontSize: 11, color: _textSecondary)),
                       ],
                     ),
                   ),
                   TextButton(
                     onPressed: () {
                       ScaffoldMessenger.of(context).showSnackBar(
-                        const SnackBar(content: Text('Navigating to vehicle live dashboard...'), backgroundColor: _accent),
+                        const SnackBar(
+                            content:
+                                Text('Navigating to vehicle live dashboard...'),
+                            backgroundColor: _accent),
                       );
                     },
-                    child: Text('View Vehicle', style: GoogleFonts.inter(fontSize: 12, fontWeight: FontWeight.bold, color: _accent)),
+                    child: Text('View Vehicle',
+                        style: GoogleFonts.inter(
+                            fontSize: 12,
+                            fontWeight: FontWeight.bold,
+                            color: _accent)),
                   ),
                 ],
               ),
             ),
           ] else ...[
-            Text('Unassigned', style: GoogleFonts.inter(fontSize: 12, color: _textSecondary, fontStyle: FontStyle.italic)),
+            Text('Unassigned',
+                style: GoogleFonts.inter(
+                    fontSize: 12,
+                    color: _textSecondary,
+                    fontStyle: FontStyle.italic)),
           ],
           const SizedBox(height: 24),
 
@@ -1475,18 +1764,16 @@ Generated on: ${DateFormat('yyyy-MM-dd HH:mm:ss').format(DateTime.now())}
             children: [
               Expanded(
                 child: OutlinedButton(
-                  onPressed: () {
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      const SnackBar(content: Text('Opening Full Profile...'), backgroundColor: _accent),
-                    );
-                  },
+                  onPressed: () => _showDriverDetailsDialog(dev),
                   style: OutlinedButton.styleFrom(
                     foregroundColor: _accent,
                     side: const BorderSide(color: _accent),
                     padding: const EdgeInsets.symmetric(vertical: 12),
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                    shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(8)),
                   ),
-                  child: Text('View Full Profile', style: GoogleFonts.inter(fontWeight: FontWeight.bold)),
+                  child: Text('View Full Profile',
+                      style: GoogleFonts.inter(fontWeight: FontWeight.bold)),
                 ),
               ),
               const SizedBox(width: 12),
@@ -1497,9 +1784,11 @@ Generated on: ${DateFormat('yyyy-MM-dd HH:mm:ss').format(DateTime.now())}
                     backgroundColor: _accent,
                     foregroundColor: Colors.white,
                     padding: const EdgeInsets.symmetric(vertical: 12),
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                    shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(8)),
                   ),
-                  child: Text('Edit Driver', style: GoogleFonts.inter(fontWeight: FontWeight.bold)),
+                  child: Text('Edit Driver',
+                      style: GoogleFonts.inter(fontWeight: FontWeight.bold)),
                 ),
               ),
             ],
@@ -1515,12 +1804,16 @@ Generated on: ${DateFormat('yyyy-MM-dd HH:mm:ss').format(DateTime.now())}
       child: Row(
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
-          Text(label, style: GoogleFonts.inter(fontSize: 12, color: _textSecondary)),
+          Text(label,
+              style: GoogleFonts.inter(fontSize: 12, color: _textSecondary)),
           const SizedBox(width: 16),
           Expanded(
             child: Text(
               value,
-              style: GoogleFonts.inter(fontSize: 12, fontWeight: FontWeight.w600, color: valueColor ?? _textPrimary),
+              style: GoogleFonts.inter(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w600,
+                  color: valueColor ?? _textPrimary),
               textAlign: TextAlign.right,
               overflow: TextOverflow.ellipsis,
               maxLines: 2,
@@ -1551,23 +1844,32 @@ Generated on: ${DateFormat('yyyy-MM-dd HH:mm:ss').format(DateTime.now())}
       }
       if (_docStatusFilter != 'All') {
         final status = doc['status'] ?? 'Valid';
-        if (status.toString().toLowerCase() != _docStatusFilter.toLowerCase()) return false;
+        if (status.toString().toLowerCase() != _docStatusFilter.toLowerCase())
+          return false;
       }
       return true;
     }).toList();
 
     // 2. Summary stats from ALL documents
     final totalDocs = _driverDocuments.length;
-    final validDocs = _driverDocuments.where((d) => ['valid', 'permanent'].contains(d['status']?.toString().toLowerCase())).length;
-    final expiringDocs = _driverDocuments.where((d) => d['status']?.toString().toLowerCase() == 'expiring soon').length;
-    final expiredDocs = _driverDocuments.where((d) => d['status']?.toString().toLowerCase() == 'expired').length;
-    
+    final validDocs = _driverDocuments
+        .where((d) => ['valid', 'permanent']
+            .contains(d['status']?.toString().toLowerCase()))
+        .length;
+    final expiringDocs = _driverDocuments
+        .where((d) => d['status']?.toString().toLowerCase() == 'expiring soon')
+        .length;
+    final expiredDocs = _driverDocuments
+        .where((d) => d['status']?.toString().toLowerCase() == 'expired')
+        .length;
+
     // Drivers with all valid docs
     final allDriverIds = _drivers.map((d) => d['id']).toSet();
     int driversWithAllValid = 0;
     for (final drvId in allDriverIds) {
       final drvDocs = _driverDocuments.where((d) => d['driver_id'] == drvId);
-      final hasIssues = drvDocs.any((d) => ['expired', 'expiring soon'].contains(d['status']?.toString().toLowerCase()));
+      final hasIssues = drvDocs.any((d) => ['expired', 'expiring soon']
+          .contains(d['status']?.toString().toLowerCase()));
       if (drvDocs.isNotEmpty && !hasIssues) {
         driversWithAllValid++;
       }
@@ -1576,10 +1878,12 @@ Generated on: ${DateFormat('yyyy-MM-dd HH:mm:ss').format(DateTime.now())}
     final validPct = totalDocs > 0 ? (validDocs / totalDocs * 100) : 0.0;
     final expiringPct = totalDocs > 0 ? (expiringDocs / totalDocs * 100) : 0.0;
     final expiredPct = totalDocs > 0 ? (expiredDocs / totalDocs * 100) : 0.0;
-    final driversAllValidPct = _drivers.isNotEmpty ? (driversWithAllValid / _drivers.length * 100) : 0.0;
+    final driversAllValidPct = _drivers.isNotEmpty
+        ? (driversWithAllValid / _drivers.length * 100)
+        : 0.0;
 
     final bool isDesktop = availableWidth > 1100;
-    
+
     return SingleChildScrollView(
       padding: const EdgeInsets.fromLTRB(24, 0, 24, 24),
       child: Column(
@@ -1587,11 +1891,36 @@ Generated on: ${DateFormat('yyyy-MM-dd HH:mm:ss').format(DateTime.now())}
         children: [
           // KPI cards grid
           _buildKpiSection([
-            _buildKpiCard('Total Documents', '$totalDocs', 'All Documents', const Color(0xFF8B5CF6), Icons.description_outlined),
-            _buildKpiCard('Valid Documents', '$validDocs', '${validPct.toStringAsFixed(2)}%', const Color(0xFF10B981), Icons.verified_user_outlined, _green),
-            _buildKpiCard('Expiring Soon (30 Days)', '$expiringDocs', '${expiringPct.toStringAsFixed(2)}%', const Color(0xFFF59E0B), Icons.warning_amber_rounded, _orange),
-            _buildKpiCard('Expired Documents', '$expiredDocs', '${expiredPct.toStringAsFixed(2)}%', const Color(0xFFEF4444), Icons.cancel_outlined, _red),
-            _buildKpiCard('Drivers with All Valid Docs', '$driversWithAllValid', '${driversAllValidPct.toStringAsFixed(2)}%', const Color(0xFF3B82F6), Icons.people_outline, _blue),
+            _buildKpiCard('Total Documents', '$totalDocs', 'All Documents',
+                const Color(0xFF8B5CF6), Icons.description_outlined),
+            _buildKpiCard(
+                'Valid Documents',
+                '$validDocs',
+                '${validPct.toStringAsFixed(2)}%',
+                const Color(0xFF10B981),
+                Icons.verified_user_outlined,
+                _green),
+            _buildKpiCard(
+                'Expiring Soon (30 Days)',
+                '$expiringDocs',
+                '${expiringPct.toStringAsFixed(2)}%',
+                const Color(0xFFF59E0B),
+                Icons.warning_amber_rounded,
+                _orange),
+            _buildKpiCard(
+                'Expired Documents',
+                '$expiredDocs',
+                '${expiredPct.toStringAsFixed(2)}%',
+                const Color(0xFFEF4444),
+                Icons.cancel_outlined,
+                _red),
+            _buildKpiCard(
+                'Drivers with All Valid Docs',
+                '$driversWithAllValid',
+                '${driversAllValidPct.toStringAsFixed(2)}%',
+                const Color(0xFF3B82F6),
+                Icons.people_outline,
+                _blue),
           ]),
           const SizedBox(height: 20),
 
@@ -1652,32 +1981,67 @@ Generated on: ${DateFormat('yyyy-MM-dd HH:mm:ss').format(DateTime.now())}
   }
 
   Widget _buildDocFiltersSection(double availableWidth) {
-    final driverNames = _drivers.map((d) => (d['name'] ?? '').toString()).toSet().toList();
+    final driverNames =
+        _drivers.map((d) => (d['name'] ?? '').toString()).toSet().toList();
     driverNames.sort();
 
     final docTypes = [
-      'Driving License', 'Badge', 'Police Verification', 'Aadhaar Card',
-      'Medical Certificate', 'Fitness Certificate', 'Pollution Certificate', 'PAN Card'
+      'Driving License',
+      'Badge',
+      'Police Verification',
+      'Aadhaar Card',
+      'Medical Certificate',
+      'PAN Card'
     ];
+    final effectiveDocTypeFilter =
+        docTypes.contains(_docTypeFilter) ? _docTypeFilter : 'All';
 
-    final searchField = _uSearch(controller: _docSearchController, hint: 'Search driver or document...');
+    final searchField = _uSearch(
+        controller: _docSearchController, hint: 'Search driver or document...');
 
     final driverFilter = _uDropdown(
       value: _docDriverFilter,
-      items: ['All', ...driverNames].map((drv) => DropdownMenuItem(value: drv, child: Text(drv == 'All' ? 'All Drivers' : (drv.length > 16 ? '${drv.substring(0, 14)}…' : drv), overflow: TextOverflow.ellipsis))).toList(),
-      onChanged: (val) => setState(() { _docDriverFilter = val!; _docCurrentPage = 1; }),
+      items: ['All', ...driverNames]
+          .map((drv) => DropdownMenuItem(
+              value: drv,
+              child: Text(
+                  drv == 'All'
+                      ? 'All Drivers'
+                      : (drv.length > 16 ? '${drv.substring(0, 14)}…' : drv),
+                  overflow: TextOverflow.ellipsis)))
+          .toList(),
+      onChanged: (val) => setState(() {
+        _docDriverFilter = val!;
+        _docCurrentPage = 1;
+      }),
     );
 
     final typeFilter = _uDropdown(
-      value: _docTypeFilter,
-      items: ['All', ...docTypes].map((t) => DropdownMenuItem(value: t, child: Text(t == 'All' ? 'All Types' : t, overflow: TextOverflow.ellipsis))).toList(),
-      onChanged: (val) => setState(() { _docTypeFilter = val!; _docCurrentPage = 1; }),
+      value: effectiveDocTypeFilter,
+      items: ['All', ...docTypes]
+          .map((t) => DropdownMenuItem(
+              value: t,
+              child: Text(t == 'All' ? 'All Types' : t,
+                  overflow: TextOverflow.ellipsis)))
+          .toList(),
+      onChanged: (val) => setState(() {
+        _docTypeFilter = val!;
+        _docCurrentPage = 1;
+      }),
     );
 
     final statusFilter = _uDropdown(
       value: _docStatusFilter,
-      items: ['All', 'Valid', 'Expiring Soon', 'Expired', 'Permanent'].map((s) => DropdownMenuItem(value: s, child: Text(s == 'All' ? 'All Status' : s, overflow: TextOverflow.ellipsis))).toList(),
-      onChanged: (val) => setState(() { _docStatusFilter = val!; _docCurrentPage = 1; }),
+      items: ['All', 'Valid', 'Expiring Soon', 'Expired', 'Permanent']
+          .map((s) => DropdownMenuItem(
+              value: s,
+              child: Text(s == 'All' ? 'All Status' : s,
+                  overflow: TextOverflow.ellipsis)))
+          .toList(),
+      onChanged: (val) => setState(() {
+        _docStatusFilter = val!;
+        _docCurrentPage = 1;
+      }),
     );
 
     final resetButton = _uResetBtn(() {
@@ -1697,11 +2061,20 @@ Generated on: ${DateFormat('yyyy-MM-dd HH:mm:ss').format(DateTime.now())}
       height: _kCtrlH,
       child: OutlinedButton.icon(
         onPressed: () {
-          final drvId = _docDriverFilter != 'All' ? _docDriverFilter : null;
+          String? drvId;
+          if (_docDriverFilter != 'All') {
+            final matched = _drivers.cast<dynamic>().firstWhere(
+                  (d) => (d['name'] ?? '') == _docDriverFilter,
+                  orElse: () => null,
+                );
+            drvId = matched?['id']?.toString();
+          }
           _showAllDocumentsModal(filterDriverId: drvId);
         },
         icon: const Icon(Icons.list_alt, size: 15),
-        label: Text('View All', style: GoogleFonts.inter(fontSize: 13, fontWeight: FontWeight.w500)),
+        label: Text('View All',
+            style:
+                GoogleFonts.inter(fontSize: 13, fontWeight: FontWeight.w500)),
         style: OutlinedButton.styleFrom(
           side: BorderSide(color: _border),
           shape: RoundedRectangleBorder(borderRadius: _kRadius),
@@ -1711,7 +2084,10 @@ Generated on: ${DateFormat('yyyy-MM-dd HH:mm:ss').format(DateTime.now())}
       ),
     );
 
-    final uploadBtn = _uBtn(label: 'Upload', icon: Icons.cloud_upload_outlined, onPressed: () => _showDocumentFormDialog(null));
+    final uploadBtn = _uBtn(
+        label: 'Upload',
+        icon: Icons.cloud_upload_outlined,
+        onPressed: () => _showDocumentFormDialog(null));
 
     return Padding(
       padding: const EdgeInsets.all(16),
@@ -1767,7 +2143,8 @@ Generated on: ${DateFormat('yyyy-MM-dd HH:mm:ss').format(DateTime.now())}
 
   Widget _buildDocTableSection(List<dynamic> docs, double availableWidth) {
     if (_isLoading) {
-      return const SizedBox(height: 200, child: Center(child: CircularProgressIndicator()));
+      return const SizedBox(
+          height: 200, child: Center(child: CircularProgressIndicator()));
     }
     if (docs.isEmpty) {
       return SizedBox(
@@ -1778,7 +2155,9 @@ Generated on: ${DateFormat('yyyy-MM-dd HH:mm:ss').format(DateTime.now())}
             children: [
               Icon(Icons.description_outlined, color: _textSecondary, size: 36),
               const SizedBox(height: 12),
-              Text('No documents found', style: GoogleFonts.inter(color: _textSecondary, fontSize: 14)),
+              Text('No documents found',
+                  style:
+                      GoogleFonts.inter(color: _textSecondary, fontSize: 14)),
             ],
           ),
         ),
@@ -1795,10 +2174,12 @@ Generated on: ${DateFormat('yyyy-MM-dd HH:mm:ss').format(DateTime.now())}
         SingleChildScrollView(
           scrollDirection: Axis.horizontal,
           child: ConstrainedBox(
-            constraints: BoxConstraints(minWidth: math.max(availableWidth, 1000)),
+            constraints:
+                BoxConstraints(minWidth: math.max(availableWidth, 1000)),
             child: DataTable(
               showCheckboxColumn: false,
-              headingRowColor: WidgetStateProperty.all(_isDark ? const Color(0xFF0F172A) : const Color(0xFFF8FAFC)),
+              headingRowColor: WidgetStateProperty.all(
+                  _isDark ? const Color(0xFF0F172A) : const Color(0xFFF8FAFC)),
               dividerThickness: 1.0,
               columnSpacing: 20,
               dataRowMinHeight: 52,
@@ -1817,9 +2198,11 @@ Generated on: ${DateFormat('yyyy-MM-dd HH:mm:ss').format(DateTime.now())}
                 final drv = doc['drivers'] ?? {};
                 final drvName = drv['name'] ?? 'Driver';
                 final drvCode = drv['driver_code'] ?? '';
-                final isSelected = _selectedDocument != null && _selectedDocument['id'] == doc['id'];
+                final isSelected = _selectedDocument != null &&
+                    _selectedDocument['id'] == doc['id'];
 
-                final String docType = doc['document_type'] ?? 'Driving License';
+                final String docType =
+                    doc['document_type'] ?? 'Driving License';
                 final String docNo = doc['document_no'] ?? '—';
                 final String issueDate = _formatDate(doc['issued_date']);
                 final String expiryDate = _formatDate(doc['expiry_date']);
@@ -1865,7 +2248,8 @@ Generated on: ${DateFormat('yyyy-MM-dd HH:mm:ss').format(DateTime.now())}
                       daysLeftColor = _red;
                     } else {
                       daysLeftStr = '$diff Days';
-                      daysLeftColor = diff <= 30 ? _red : (diff <= 90 ? _orange : _green);
+                      daysLeftColor =
+                          diff <= 30 ? _red : (diff <= 90 ? _orange : _green);
                     }
                   } catch (_) {}
                 }
@@ -1885,48 +2269,77 @@ Generated on: ${DateFormat('yyyy-MM-dd HH:mm:ss').format(DateTime.now())}
                           CircleAvatar(
                             radius: 16,
                             backgroundColor: _accent.withValues(alpha: 0.1),
-                            backgroundImage: drv['photo_url'] != null ? NetworkImage(drv['photo_url']) : null,
-                            child: drv['photo_url'] == null 
-                              ? Text(drvName.substring(0, 1).toUpperCase(), style: GoogleFonts.inter(fontSize: 12, fontWeight: FontWeight.bold, color: _accent))
-                              : null,
+                            backgroundImage: drv['photo_url'] != null
+                                ? NetworkImage(drv['photo_url'])
+                                : null,
+                            child: drv['photo_url'] == null
+                                ? Text(_safeInitial(drvName),
+                                    style: GoogleFonts.inter(
+                                        fontSize: 12,
+                                        fontWeight: FontWeight.bold,
+                                        color: _accent))
+                                : null,
                           ),
                           const SizedBox(width: 10),
                           Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             mainAxisAlignment: MainAxisAlignment.center,
                             children: [
-                              Text(drvName, style: GoogleFonts.inter(fontSize: 13, fontWeight: FontWeight.bold, color: _textPrimary)),
-                              Text(drvCode, style: GoogleFonts.inter(fontSize: 10, color: _textSecondary)),
+                              Text(drvName,
+                                  style: GoogleFonts.inter(
+                                      fontSize: 13,
+                                      fontWeight: FontWeight.bold,
+                                      color: _textPrimary)),
+                              Text(drvCode,
+                                  style: GoogleFonts.inter(
+                                      fontSize: 10, color: _textSecondary)),
                             ],
                           ),
                         ],
                       ),
                     ),
                     // Document Type
-                    DataCell(Text(docType, style: GoogleFonts.inter(fontSize: 12, fontWeight: FontWeight.w500))),
+                    DataCell(Text(docType,
+                        style: GoogleFonts.inter(
+                            fontSize: 12, fontWeight: FontWeight.w500))),
                     // Document Number
-                    DataCell(Text(docNo, style: GoogleFonts.inter(fontSize: 12))),
+                    DataCell(
+                        Text(docNo, style: GoogleFonts.inter(fontSize: 12))),
                     // Issue Date
-                    DataCell(Text(issueDate, style: GoogleFonts.inter(fontSize: 12))),
+                    DataCell(Text(issueDate,
+                        style: GoogleFonts.inter(fontSize: 12))),
                     // Expiry Date
-                    DataCell(Text(doc['expiry_date'] != null ? expiryDate : '—', style: GoogleFonts.inter(fontSize: 12))),
+                    DataCell(Text(doc['expiry_date'] != null ? expiryDate : '—',
+                        style: GoogleFonts.inter(fontSize: 12))),
                     // Status
                     DataCell(
                       Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-                        decoration: BoxDecoration(color: statusBg, borderRadius: BorderRadius.circular(16)),
-                        child: Text(status, style: GoogleFonts.inter(color: statusColor, fontSize: 11, fontWeight: FontWeight.bold)),
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 10, vertical: 5),
+                        decoration: BoxDecoration(
+                            color: statusBg,
+                            borderRadius: BorderRadius.circular(16)),
+                        child: Text(status,
+                            style: GoogleFonts.inter(
+                                color: statusColor,
+                                fontSize: 11,
+                                fontWeight: FontWeight.bold)),
                       ),
                     ),
                     // Days Left
-                    DataCell(Text(daysLeftStr, style: GoogleFonts.inter(fontSize: 12, color: daysLeftColor, fontWeight: FontWeight.bold))),
+                    DataCell(Text(daysLeftStr,
+                        style: GoogleFonts.inter(
+                            fontSize: 12,
+                            color: daysLeftColor,
+                            fontWeight: FontWeight.bold))),
                     // Actions
                     DataCell(
                       Row(
                         mainAxisSize: MainAxisSize.min,
                         children: [
                           IconButton(
-                            icon: const Icon(Icons.visibility_outlined, size: 18),
+                            icon:
+                                const Icon(Icons.visibility_outlined, size: 18),
                             onPressed: () {
                               setState(() => _selectedDocument = doc);
                               if (availableWidth <= 1100) {
@@ -1936,7 +2349,8 @@ Generated on: ${DateFormat('yyyy-MM-dd HH:mm:ss').format(DateTime.now())}
                             },
                           ),
                           IconButton(
-                            icon: const Icon(Icons.download_outlined, size: 18, color: _accent),
+                            icon: const Icon(Icons.download_outlined,
+                                size: 18, color: _accent),
                             onPressed: () => _downloadDocumentFile(doc),
                             tooltip: 'Download Document PDF',
                           ),
@@ -1950,8 +2364,21 @@ Generated on: ${DateFormat('yyyy-MM-dd HH:mm:ss').format(DateTime.now())}
                               }
                             },
                             itemBuilder: (ctx) => [
-                              const PopupMenuItem(value: 'edit', child: Row(children: [Icon(Icons.edit_outlined, size: 16), SizedBox(width: 8), Text('Edit Document')])),
-                              const PopupMenuItem(value: 'delete', child: Row(children: [Icon(Icons.delete_outline, size: 16, color: _red), SizedBox(width: 8), Text('Delete Document')])),
+                              const PopupMenuItem(
+                                  value: 'edit',
+                                  child: Row(children: [
+                                    Icon(Icons.edit_outlined, size: 16),
+                                    SizedBox(width: 8),
+                                    Text('Edit Document')
+                                  ])),
+                              const PopupMenuItem(
+                                  value: 'delete',
+                                  child: Row(children: [
+                                    Icon(Icons.delete_outline,
+                                        size: 16, color: _red),
+                                    SizedBox(width: 8),
+                                    Text('Delete Document')
+                                  ])),
                             ],
                           ),
                         ],
@@ -1963,7 +2390,6 @@ Generated on: ${DateFormat('yyyy-MM-dd HH:mm:ss').format(DateTime.now())}
             ),
           ),
         ),
-
         _buildPaginationRow(
           totalCount,
           startIndex,
@@ -1990,15 +2416,26 @@ Generated on: ${DateFormat('yyyy-MM-dd HH:mm:ss').format(DateTime.now())}
 
     // Calculate selected driver's documents counts for Donut Chart
     final driverId = doc['driver_id'];
-    final driverDocs = _driverDocuments.where((d) => d['driver_id'] == driverId).toList();
-    final validCount = driverDocs.where((d) => ['valid', 'permanent'].contains(d['status']?.toString().toLowerCase())).length;
-    final expiringCount = driverDocs.where((d) => d['status']?.toString().toLowerCase() == 'expiring soon').length;
-    final expiredCount = driverDocs.where((d) => d['status']?.toString().toLowerCase() == 'expired').length;
+    final driverDocs =
+        _driverDocuments.where((d) => d['driver_id'] == driverId).toList();
+    final validCount = driverDocs
+        .where((d) => ['valid', 'permanent']
+            .contains(d['status']?.toString().toLowerCase()))
+        .length;
+    final expiringCount = driverDocs
+        .where((d) => d['status']?.toString().toLowerCase() == 'expiring soon')
+        .length;
+    final expiredCount = driverDocs
+        .where((d) => d['status']?.toString().toLowerCase() == 'expired')
+        .length;
     final totalCount = driverDocs.length;
 
-    final double validPct = totalCount > 0 ? (validCount / totalCount * 100) : 0.0;
-    final double expiringPct = totalCount > 0 ? (expiringCount / totalCount * 100) : 0.0;
-    final double expiredPct = totalCount > 0 ? (expiredCount / totalCount * 100) : 0.0;
+    final double validPct =
+        totalCount > 0 ? (validCount / totalCount * 100) : 0.0;
+    final double expiringPct =
+        totalCount > 0 ? (expiringCount / totalCount * 100) : 0.0;
+    final double expiredPct =
+        totalCount > 0 ? (expiredCount / totalCount * 100) : 0.0;
 
     final String docType = doc['document_type'] ?? 'Driving License';
     final String docNo = doc['document_no'] ?? '—';
@@ -2042,18 +2479,30 @@ Generated on: ${DateFormat('yyyy-MM-dd HH:mm:ss').format(DateTime.now())}
               CircleAvatar(
                 radius: 24,
                 backgroundColor: _accent.withValues(alpha: 0.1),
-                backgroundImage: drv['photo_url'] != null ? NetworkImage(drv['photo_url']) : null,
-                child: drv['photo_url'] == null 
-                  ? Text(drvName.substring(0, 1).toUpperCase(), style: GoogleFonts.inter(fontSize: 16, fontWeight: FontWeight.bold, color: _accent))
-                  : null,
+                backgroundImage: drv['photo_url'] != null
+                    ? NetworkImage(drv['photo_url'])
+                    : null,
+                child: drv['photo_url'] == null
+                    ? Text(_safeInitial(drvName),
+                        style: GoogleFonts.inter(
+                            fontSize: 16,
+                            fontWeight: FontWeight.bold,
+                            color: _accent))
+                    : null,
               ),
               const SizedBox(width: 12),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(drvName, style: GoogleFonts.inter(fontSize: 15, fontWeight: FontWeight.bold, color: _textPrimary)),
-                    Text(drvCode, style: GoogleFonts.inter(fontSize: 11, color: _textSecondary)),
+                    Text(drvName,
+                        style: GoogleFonts.inter(
+                            fontSize: 15,
+                            fontWeight: FontWeight.bold,
+                            color: _textPrimary)),
+                    Text(drvCode,
+                        style: GoogleFonts.inter(
+                            fontSize: 11, color: _textSecondary)),
                   ],
                 ),
               ),
@@ -2067,7 +2516,11 @@ Generated on: ${DateFormat('yyyy-MM-dd HH:mm:ss').format(DateTime.now())}
           const Divider(height: 24),
 
           // Document Summary (Donut Chart)
-          Text('Document Summary', style: GoogleFonts.inter(fontSize: 13, fontWeight: FontWeight.bold, color: _textPrimary)),
+          Text('Document Summary',
+              style: GoogleFonts.inter(
+                  fontSize: 13,
+                  fontWeight: FontWeight.bold,
+                  color: _textPrimary)),
           const SizedBox(height: 12),
           Row(
             children: [
@@ -2081,9 +2534,21 @@ Generated on: ${DateFormat('yyyy-MM-dd HH:mm:ss').format(DateTime.now())}
                     centerSpaceRadius: 20,
                     startDegreeOffset: 270,
                     sections: [
-                      PieChartSectionData(color: _green, value: validCount.toDouble(), radius: 8, showTitle: false),
-                      PieChartSectionData(color: _orange, value: expiringCount.toDouble(), radius: 8, showTitle: false),
-                      PieChartSectionData(color: _red, value: expiredCount.toDouble(), radius: 8, showTitle: false),
+                      PieChartSectionData(
+                          color: _green,
+                          value: validCount.toDouble(),
+                          radius: 8,
+                          showTitle: false),
+                      PieChartSectionData(
+                          color: _orange,
+                          value: expiringCount.toDouble(),
+                          radius: 8,
+                          showTitle: false),
+                      PieChartSectionData(
+                          color: _red,
+                          value: expiredCount.toDouble(),
+                          radius: 8,
+                          showTitle: false),
                     ],
                   ),
                 ),
@@ -2093,11 +2558,20 @@ Generated on: ${DateFormat('yyyy-MM-dd HH:mm:ss').format(DateTime.now())}
               Expanded(
                 child: Column(
                   children: [
-                    _buildDocSummaryLegendRow('Valid', '$validCount (${validPct.toStringAsFixed(0)}%)', _green),
+                    _buildDocSummaryLegendRow(
+                        'Valid',
+                        '$validCount (${validPct.toStringAsFixed(0)}%)',
+                        _green),
                     const SizedBox(height: 4),
-                    _buildDocSummaryLegendRow('Expiring Soon', '$expiringCount (${expiringPct.toStringAsFixed(0)}%)', _orange),
+                    _buildDocSummaryLegendRow(
+                        'Expiring Soon',
+                        '$expiringCount (${expiringPct.toStringAsFixed(0)}%)',
+                        _orange),
                     const SizedBox(height: 4),
-                    _buildDocSummaryLegendRow('Expired', '$expiredCount (${expiredPct.toStringAsFixed(0)}%)', _red),
+                    _buildDocSummaryLegendRow(
+                        'Expired',
+                        '$expiredCount (${expiredPct.toStringAsFixed(0)}%)',
+                        _red),
                   ],
                 ),
               ),
@@ -2106,12 +2580,17 @@ Generated on: ${DateFormat('yyyy-MM-dd HH:mm:ss').format(DateTime.now())}
           const Divider(height: 24),
 
           // Document Details Table
-          Text('Document Details', style: GoogleFonts.inter(fontSize: 13, fontWeight: FontWeight.bold, color: _textPrimary)),
+          Text('Document Details',
+              style: GoogleFonts.inter(
+                  fontSize: 13,
+                  fontWeight: FontWeight.bold,
+                  color: _textPrimary)),
           const SizedBox(height: 8),
           _buildDetailRow('Document Type', docType),
           _buildDetailRow('Document Number', docNo),
           _buildDetailRow('Issue Date', issueDate),
-          _buildDetailRow('Expiry Date', doc['expiry_date'] != null ? expiryDate : '—'),
+          _buildDetailRow(
+              'Expiry Date', doc['expiry_date'] != null ? expiryDate : '—'),
           _buildDetailRow('Issuing Authority', authority),
           _buildDetailRow('Status', status),
           _buildDetailRow('Days Left', daysLeftStr, valueColor: daysLeftColor),
@@ -2134,13 +2613,24 @@ Generated on: ${DateFormat('yyyy-MM-dd HH:mm:ss').format(DateTime.now())}
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text(doc['file_name'], style: GoogleFonts.inter(fontSize: 12, fontWeight: FontWeight.bold, color: _textPrimary), overflow: TextOverflow.ellipsis),
-                        Text(doc['file_size'] != null ? '${(doc['file_size'] / 1024).toStringAsFixed(0)} KB' : '245 KB', style: GoogleFonts.inter(fontSize: 10, color: _textSecondary)),
+                        Text(doc['file_name'],
+                            style: GoogleFonts.inter(
+                                fontSize: 12,
+                                fontWeight: FontWeight.bold,
+                                color: _textPrimary),
+                            overflow: TextOverflow.ellipsis),
+                        Text(
+                            doc['file_size'] != null
+                                ? '${(doc['file_size'] / 1024).toStringAsFixed(0)} KB'
+                                : '245 KB',
+                            style: GoogleFonts.inter(
+                                fontSize: 10, color: _textSecondary)),
                       ],
                     ),
                   ),
                   IconButton(
-                    icon: const Icon(Icons.download_outlined, color: _accent, size: 18),
+                    icon: const Icon(Icons.download_outlined,
+                        color: _accent, size: 18),
                     onPressed: () => _downloadDocumentFile(doc),
                     tooltip: 'Download Document PDF',
                   ),
@@ -2157,26 +2647,33 @@ Generated on: ${DateFormat('yyyy-MM-dd HH:mm:ss').format(DateTime.now())}
                 child: OutlinedButton.icon(
                   onPressed: () => _directUploadDocument(doc),
                   icon: const Icon(Icons.upload_file_outlined, size: 14),
-                  label: Text('Upload Document', style: GoogleFonts.inter(fontSize: 12, fontWeight: FontWeight.bold)),
+                  label: Text('Upload Document',
+                      style: GoogleFonts.inter(
+                          fontSize: 12, fontWeight: FontWeight.bold)),
                   style: OutlinedButton.styleFrom(
                     foregroundColor: _accent,
                     side: const BorderSide(color: _accent),
                     padding: const EdgeInsets.symmetric(vertical: 12),
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                    shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(8)),
                   ),
                 ),
               ),
               const SizedBox(width: 8),
               Expanded(
                 child: ElevatedButton.icon(
-                  onPressed: () => _showAllDocumentsModal(filterDriverId: doc['driver_id']?.toString()),
+                  onPressed: () => _showAllDocumentsModal(
+                      filterDriverId: doc['driver_id']?.toString()),
                   icon: const Icon(Icons.list_alt_outlined, size: 14),
-                  label: Text('View All Documents', style: GoogleFonts.inter(fontSize: 12, fontWeight: FontWeight.bold)),
+                  label: Text('View All Documents',
+                      style: GoogleFonts.inter(
+                          fontSize: 12, fontWeight: FontWeight.bold)),
                   style: ElevatedButton.styleFrom(
                     backgroundColor: _accent,
                     foregroundColor: Colors.white,
                     padding: const EdgeInsets.symmetric(vertical: 12),
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                    shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(8)),
                   ),
                 ),
               ),
@@ -2192,7 +2689,8 @@ Generated on: ${DateFormat('yyyy-MM-dd HH:mm:ss').format(DateTime.now())}
       context: context,
       builder: (ctx) {
         return Dialog(
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+          shape:
+              RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
           child: Container(
             width: 420,
             padding: const EdgeInsets.all(16),
@@ -2215,9 +2713,14 @@ Generated on: ${DateFormat('yyyy-MM-dd HH:mm:ss').format(DateTime.now())}
         ),
         const SizedBox(width: 8),
         Expanded(
-          child: Text(title, style: GoogleFonts.inter(fontSize: 11, color: _textSecondary)),
+          child: Text(title,
+              style: GoogleFonts.inter(fontSize: 11, color: _textSecondary)),
         ),
-        Text(value, style: GoogleFonts.inter(fontSize: 11, fontWeight: FontWeight.bold, color: _textPrimary)),
+        Text(value,
+            style: GoogleFonts.inter(
+                fontSize: 11,
+                fontWeight: FontWeight.bold,
+                color: _textPrimary)),
       ],
     );
   }
@@ -2225,10 +2728,40 @@ Generated on: ${DateFormat('yyyy-MM-dd HH:mm:ss').format(DateTime.now())}
   // ─────── Tab 2: Performance view ───────
   Widget _buildPerformanceTab(double availableWidth) {
     // 1. Filtered Performance list
+    final now = DateTime.now();
     final filteredPerf = _driverPerformance.where((perf) {
       if (_perfDriverFilter != 'All') {
         final name = perf['drivers']?['name'] ?? '';
         if (name != _perfDriverFilter) return false;
+      }
+      if (_perfVehicleFilter != 'All') {
+        final drv = perf['drivers'] ?? {};
+        final hasVeh = perf['vehicles'] != null ||
+            perf['vehicle_id'] != null ||
+            drv['assigned_vehicle_id'] != null ||
+            drv['transport_routes'] != null ||
+            drv['bus_routes'] != null;
+        if (_perfVehicleFilter == 'Assigned' && !hasVeh) return false;
+        if (_perfVehicleFilter == 'Unassigned' && hasVeh) return false;
+      }
+      final createdAt = DateTime.tryParse(
+          '${perf['created_at'] ?? perf['updated_at'] ?? ''}');
+      if (createdAt != null) {
+        if (_perfTimePeriod == 'This Month' &&
+            (createdAt.year != now.year || createdAt.month != now.month)) {
+          return false;
+        }
+        if (_perfTimePeriod == 'Last Month') {
+          final lastMonth = DateTime(now.year, now.month - 1);
+          if (createdAt.year != lastMonth.year ||
+              createdAt.month != lastMonth.month) {
+            return false;
+          }
+        }
+        if (_perfTimePeriod == 'This Quarter' &&
+            now.difference(createdAt).inDays > 90) {
+          return false;
+        }
       }
       return true;
     }).toList();
@@ -2244,27 +2777,33 @@ Generated on: ${DateFormat('yyyy-MM-dd HH:mm:ss').format(DateTime.now())}
     if (totalCount > 0) {
       double totalSum = 0.0;
       for (final r in filteredPerf) {
-        final double score = (
-          double.parse((r['attendance_score'] ?? 0.0).toString()) * 0.20 +
-          double.parse((r['safety_score'] ?? 0.0).toString()) * 0.30 +
-          double.parse((r['route_adherence_score'] ?? 0.0).toString()) * 0.20 +
-          double.parse((r['vehicle_care_score'] ?? 0.0).toString()) * 0.15 +
-          double.parse((r['feedback_score'] ?? 0.0).toString()) * 0.15
-        );
+        final double score = (_toDouble(r['attendance_score']) * 0.20 +
+            _toDouble(r['safety_score']) * 0.30 +
+            _toDouble(r['route_adherence_score']) * 0.20 +
+            _toDouble(r['vehicle_care_score']) * 0.15 +
+            _toDouble(r['feedback_score']) * 0.15);
         totalSum += score;
         if (score >= 4.5) {
           excellent++;
-        } else if (score >= 3.5) good++;
-        else if (score >= 2.5) needsImprovement++;
-        else poor++;
+        } else if (score >= 3.5) {
+          good++;
+        } else if (score >= 2.5) {
+          needsImprovement++;
+        } else {
+          poor++;
+        }
       }
       avgScore = totalSum / totalCount;
     }
 
-    final double excellentPct = totalCount > 0 ? (excellent.toDouble() / totalCount * 100) : 0.0;
-    final double goodPct = totalCount > 0 ? (good.toDouble() / totalCount * 100) : 0.0;
-    final double improvementPct = totalCount > 0 ? (needsImprovement.toDouble() / totalCount * 100) : 0.0;
-    final double poorPct = totalCount > 0 ? (poor.toDouble() / totalCount * 100) : 0.0;
+    final double excellentPct =
+        totalCount > 0 ? (excellent.toDouble() / totalCount * 100) : 0.0;
+    final double goodPct =
+        totalCount > 0 ? (good.toDouble() / totalCount * 100) : 0.0;
+    final double improvementPct =
+        totalCount > 0 ? (needsImprovement.toDouble() / totalCount * 100) : 0.0;
+    final double poorPct =
+        totalCount > 0 ? (poor.toDouble() / totalCount * 100) : 0.0;
 
     // Find performance score of selected driver for details panel
     dynamic selectedPerf;
@@ -2276,7 +2815,7 @@ Generated on: ${DateFormat('yyyy-MM-dd HH:mm:ss').format(DateTime.now())}
     }
 
     final bool isDesktop = availableWidth > 1100;
-    
+
     return SingleChildScrollView(
       padding: const EdgeInsets.fromLTRB(24, 0, 24, 24),
       child: Column(
@@ -2284,11 +2823,40 @@ Generated on: ${DateFormat('yyyy-MM-dd HH:mm:ss').format(DateTime.now())}
         children: [
           // KPI cards grid
           _buildKpiSection([
-            _buildKpiCard('Average Performance Score', '${avgScore.toStringAsFixed(1)} / 5.0', 'Out of 5', const Color(0xFF8B5CF6), Icons.star),
-            _buildKpiCard('Excellent Drivers', '$excellent', '${excellentPct.toStringAsFixed(2)}%', const Color(0xFF10B981), Icons.verified_user_outlined, _green),
-            _buildKpiCard('Good Drivers', '$good', '${goodPct.toStringAsFixed(2)}%', const Color(0xFF3B82F6), Icons.thumb_up_alt_outlined, _blue),
-            _buildKpiCard('Needs Improvement', '$needsImprovement', '${improvementPct.toStringAsFixed(2)}%', const Color(0xFFF59E0B), Icons.warning_amber_rounded, _orange),
-            _buildKpiCard('Poor Performance', '$poor', '${poorPct.toStringAsFixed(2)}%', const Color(0xFFEF4444), Icons.cancel_outlined, _red),
+            _buildKpiCard(
+                'Average Performance Score',
+                '${avgScore.toStringAsFixed(1)} / 5.0',
+                'Out of 5',
+                const Color(0xFF8B5CF6),
+                Icons.star),
+            _buildKpiCard(
+                'Excellent Drivers',
+                '$excellent',
+                '${excellentPct.toStringAsFixed(2)}%',
+                const Color(0xFF10B981),
+                Icons.verified_user_outlined,
+                _green),
+            _buildKpiCard(
+                'Good Drivers',
+                '$good',
+                '${goodPct.toStringAsFixed(2)}%',
+                const Color(0xFF3B82F6),
+                Icons.thumb_up_alt_outlined,
+                _blue),
+            _buildKpiCard(
+                'Needs Improvement',
+                '$needsImprovement',
+                '${improvementPct.toStringAsFixed(2)}%',
+                const Color(0xFFF59E0B),
+                Icons.warning_amber_rounded,
+                _orange),
+            _buildKpiCard(
+                'Poor Performance',
+                '$poor',
+                '${poorPct.toStringAsFixed(2)}%',
+                const Color(0xFFEF4444),
+                Icons.cancel_outlined,
+                _red),
           ]),
           const SizedBox(height: 20),
 
@@ -2303,7 +2871,9 @@ Generated on: ${DateFormat('yyyy-MM-dd HH:mm:ss').format(DateTime.now())}
                     children: [
                       Row(
                         children: [
-                          Expanded(child: _buildScoreDistributionCard(excellent, good, needsImprovement, poor, totalCount)),
+                          Expanded(
+                              child: _buildScoreDistributionCard(excellent,
+                                  good, needsImprovement, poor, totalCount)),
                           const SizedBox(width: 12),
                           Expanded(child: _buildTrendLineCard()),
                           const SizedBox(width: 12),
@@ -2321,7 +2891,8 @@ Generated on: ${DateFormat('yyyy-MM-dd HH:mm:ss').format(DateTime.now())}
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             _buildPerfFiltersSection(availableWidth),
-                            _buildPerfTableSection(filteredPerf, availableWidth),
+                            _buildPerfTableSection(
+                                filteredPerf, availableWidth),
                           ],
                         ),
                       ),
@@ -2340,7 +2911,8 @@ Generated on: ${DateFormat('yyyy-MM-dd HH:mm:ss').format(DateTime.now())}
           ] else ...[
             Column(
               children: [
-                _buildScoreDistributionCard(excellent, good, needsImprovement, poor, totalCount),
+                _buildScoreDistributionCard(
+                    excellent, good, needsImprovement, poor, totalCount),
                 const SizedBox(height: 12),
                 _buildTrendLineCard(),
                 const SizedBox(height: 12),
@@ -2372,7 +2944,8 @@ Generated on: ${DateFormat('yyyy-MM-dd HH:mm:ss').format(DateTime.now())}
     );
   }
 
-  Widget _buildScoreDistributionCard(int exc, int gd, int avg, int pr, int total) {
+  Widget _buildScoreDistributionCard(
+      int exc, int gd, int avg, int pr, int total) {
     return Container(
       height: 240,
       decoration: BoxDecoration(
@@ -2384,7 +2957,11 @@ Generated on: ${DateFormat('yyyy-MM-dd HH:mm:ss').format(DateTime.now())}
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text('Performance Score Distribution', style: GoogleFonts.inter(fontSize: 13, fontWeight: FontWeight.bold, color: _textPrimary)),
+          Text('Performance Score Distribution',
+              style: GoogleFonts.inter(
+                  fontSize: 13,
+                  fontWeight: FontWeight.bold,
+                  color: _textPrimary)),
           const SizedBox(height: 20),
           Expanded(
             child: Row(
@@ -2401,18 +2978,40 @@ Generated on: ${DateFormat('yyyy-MM-dd HH:mm:ss').format(DateTime.now())}
                           centerSpaceRadius: 28,
                           startDegreeOffset: 270,
                           sections: [
-                            PieChartSectionData(color: _green, value: exc.toDouble(), radius: 8, showTitle: false),
-                            PieChartSectionData(color: _blue, value: gd.toDouble(), radius: 8, showTitle: false),
-                            PieChartSectionData(color: _orange, value: avg.toDouble(), radius: 8, showTitle: false),
-                            PieChartSectionData(color: _red, value: pr.toDouble(), radius: 8, showTitle: false),
+                            PieChartSectionData(
+                                color: _green,
+                                value: exc.toDouble(),
+                                radius: 8,
+                                showTitle: false),
+                            PieChartSectionData(
+                                color: _blue,
+                                value: gd.toDouble(),
+                                radius: 8,
+                                showTitle: false),
+                            PieChartSectionData(
+                                color: _orange,
+                                value: avg.toDouble(),
+                                radius: 8,
+                                showTitle: false),
+                            PieChartSectionData(
+                                color: _red,
+                                value: pr.toDouble(),
+                                radius: 8,
+                                showTitle: false),
                           ],
                         ),
                       ),
                       Column(
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          Text('$total', style: GoogleFonts.inter(fontSize: 14, fontWeight: FontWeight.bold, color: _textPrimary)),
-                          Text('Drivers', style: GoogleFonts.inter(fontSize: 9, color: _textSecondary)),
+                          Text('$total',
+                              style: GoogleFonts.inter(
+                                  fontSize: 14,
+                                  fontWeight: FontWeight.bold,
+                                  color: _textPrimary)),
+                          Text('Drivers',
+                              style: GoogleFonts.inter(
+                                  fontSize: 9, color: _textSecondary)),
                         ],
                       ),
                     ],
@@ -2423,13 +3022,17 @@ Generated on: ${DateFormat('yyyy-MM-dd HH:mm:ss').format(DateTime.now())}
                   child: Column(
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
-                      _buildDocSummaryLegendRow('Excellent (4.5 - 5.0)', '$exc', _green),
+                      _buildDocSummaryLegendRow(
+                          'Excellent (4.5 - 5.0)', '$exc', _green),
                       const SizedBox(height: 6),
-                      _buildDocSummaryLegendRow('Good (3.5 - 4.4)', '$gd', _blue),
+                      _buildDocSummaryLegendRow(
+                          'Good (3.5 - 4.4)', '$gd', _blue),
                       const SizedBox(height: 6),
-                      _buildDocSummaryLegendRow('Average (2.5 - 3.4)', '$avg', _orange),
+                      _buildDocSummaryLegendRow(
+                          'Average (2.5 - 3.4)', '$avg', _orange),
                       const SizedBox(height: 6),
-                      _buildDocSummaryLegendRow('Poor (Below 2.5)', '$pr', _red),
+                      _buildDocSummaryLegendRow(
+                          'Poor (Below 2.5)', '$pr', _red),
                     ],
                   ),
                 ),
@@ -2456,68 +3059,104 @@ Generated on: ${DateFormat('yyyy-MM-dd HH:mm:ss').format(DateTime.now())}
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Text('Performance Trend', style: GoogleFonts.inter(fontSize: 13, fontWeight: FontWeight.bold, color: _textPrimary)),
+              Text('Performance Trend',
+                  style: GoogleFonts.inter(
+                      fontSize: 13,
+                      fontWeight: FontWeight.bold,
+                      color: _textPrimary)),
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
-                decoration: BoxDecoration(border: Border.all(color: _border), borderRadius: BorderRadius.circular(6)),
-                child: Text('Daily', style: GoogleFonts.inter(fontSize: 10, color: _textSecondary)),
+                decoration: BoxDecoration(
+                    border: Border.all(color: _border),
+                    borderRadius: BorderRadius.circular(6)),
+                child: Text('Daily',
+                    style:
+                        GoogleFonts.inter(fontSize: 10, color: _textSecondary)),
               ),
             ],
           ),
           const SizedBox(height: 20),
           Expanded(
-            child: LineChart(
-              LineChartData(
-                gridData: const FlGridData(show: false),
-                titlesData: FlTitlesData(
-                  leftTitles: const AxisTitles(sideTitles: SideTitles(showTitles: false)),
-                  rightTitles: const AxisTitles(sideTitles: SideTitles(showTitles: false)),
-                  topTitles: const AxisTitles(sideTitles: SideTitles(showTitles: false)),
-                  bottomTitles: AxisTitles(
-                    sideTitles: SideTitles(
-                      showTitles: true,
-                      reservedSize: 22,
-                      getTitlesWidget: (val, meta) {
-                        if (val == 1) return Text('01 May', style: GoogleFonts.inter(fontSize: 8, color: _textSecondary));
-                        if (val == 7) return Text('07 May', style: GoogleFonts.inter(fontSize: 8, color: _textSecondary));
-                        if (val == 13) return Text('13 May', style: GoogleFonts.inter(fontSize: 8, color: _textSecondary));
-                        if (val == 19) return Text('19 May', style: GoogleFonts.inter(fontSize: 8, color: _textSecondary));
-                        if (val == 25) return Text('25 May', style: GoogleFonts.inter(fontSize: 8, color: _textSecondary));
-                        if (val == 31) return Text('31 May', style: GoogleFonts.inter(fontSize: 8, color: _textSecondary));
-                        return Container();
-                      },
+            child: _driverPerformance.isEmpty
+                ? Center(
+                    child: Text(
+                      'No performance scores recorded yet.',
+                      style: GoogleFonts.inter(
+                          fontSize: 12, color: _textSecondary),
                     ),
+                  )
+                : Builder(
+                    builder: (context) {
+                      final spots = <FlSpot>[];
+                      final count = math.min(10, _driverPerformance.length);
+                      for (int i = 0; i < count; i++) {
+                        final p = _driverPerformance[i];
+                        final s = _toDouble(p['attendance_score']) * 0.2 +
+                            _toDouble(p['safety_score']) * 0.3 +
+                            _toDouble(p['route_adherence_score']) * 0.2 +
+                            _toDouble(p['vehicle_care_score']) * 0.15 +
+                            _toDouble(p['feedback_score']) * 0.15;
+                        spots
+                            .add(FlSpot((i + 1).toDouble(), s.clamp(1.0, 5.0)));
+                      }
+                      return LineChart(
+                        LineChartData(
+                          gridData: const FlGridData(show: false),
+                          titlesData: FlTitlesData(
+                            leftTitles: const AxisTitles(
+                                sideTitles: SideTitles(showTitles: false)),
+                            rightTitles: const AxisTitles(
+                                sideTitles: SideTitles(showTitles: false)),
+                            topTitles: const AxisTitles(
+                                sideTitles: SideTitles(showTitles: false)),
+                            bottomTitles: AxisTitles(
+                              sideTitles: SideTitles(
+                                showTitles: true,
+                                reservedSize: 22,
+                                interval: 1,
+                                getTitlesWidget: (val, meta) {
+                                  final idx = val.toInt() - 1;
+                                  if (idx >= 0 && idx < count) {
+                                    final drvName = (_driverPerformance[idx]
+                                                ['drivers']?['name'] ??
+                                            '#${idx + 1}')
+                                        .toString();
+                                    return Text(
+                                      drvName.length > 6
+                                          ? '${drvName.substring(0, 5)}…'
+                                          : drvName,
+                                      style: GoogleFonts.inter(
+                                          fontSize: 8, color: _textSecondary),
+                                    );
+                                  }
+                                  return const SizedBox.shrink();
+                                },
+                              ),
+                            ),
+                          ),
+                          borderData: FlBorderData(show: false),
+                          minX: 1,
+                          maxX: math.max(2, count).toDouble(),
+                          minY: 1,
+                          maxY: 5,
+                          lineBarsData: [
+                            LineChartBarData(
+                              spots: spots,
+                              isCurved: true,
+                              color: _accent,
+                              barWidth: 3,
+                              isStrokeCapRound: true,
+                              dotData: const FlDotData(show: true),
+                              belowBarData: BarAreaData(
+                                show: true,
+                                color: _accent.withValues(alpha: 0.1),
+                              ),
+                            ),
+                          ],
+                        ),
+                      );
+                    },
                   ),
-                ),
-                borderData: FlBorderData(show: false),
-                minX: 1,
-                maxX: 31,
-                minY: 1,
-                maxY: 5,
-                lineBarsData: [
-                  LineChartBarData(
-                    spots: const [
-                      FlSpot(1, 3.2),
-                      FlSpot(5, 3.8),
-                      FlSpot(10, 3.5),
-                      FlSpot(15, 4.1),
-                      FlSpot(20, 3.9),
-                      FlSpot(25, 4.3),
-                      FlSpot(31, 4.0),
-                    ],
-                    isCurved: true,
-                    color: _accent,
-                    barWidth: 3,
-                    isStrokeCapRound: true,
-                    dotData: const FlDotData(show: true),
-                    belowBarData: BarAreaData(
-                      show: true,
-                      color: _accent.withValues(alpha: 0.1),
-                    ),
-                  ),
-                ],
-              ),
-            ),
           ),
         ],
       ),
@@ -2536,7 +3175,11 @@ Generated on: ${DateFormat('yyyy-MM-dd HH:mm:ss').format(DateTime.now())}
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text('Top Performance Factors', style: GoogleFonts.inter(fontSize: 13, fontWeight: FontWeight.bold, color: _textPrimary)),
+          Text('Top Performance Factors',
+              style: GoogleFonts.inter(
+                  fontSize: 13,
+                  fontWeight: FontWeight.bold,
+                  color: _textPrimary)),
           const SizedBox(height: 16),
           Expanded(
             child: Column(
@@ -2563,8 +3206,11 @@ Generated on: ${DateFormat('yyyy-MM-dd HH:mm:ss').format(DateTime.now())}
         Row(
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
-            Text(factor, style: GoogleFonts.inter(fontSize: 11, color: _textPrimary)),
-            Text('$score', style: GoogleFonts.inter(fontSize: 11, fontWeight: FontWeight.bold, color: _accent)),
+            Text(factor,
+                style: GoogleFonts.inter(fontSize: 11, color: _textPrimary)),
+            Text('$score',
+                style: GoogleFonts.inter(
+                    fontSize: 11, fontWeight: FontWeight.bold, color: _accent)),
           ],
         ),
         const SizedBox(height: 4),
@@ -2609,7 +3255,8 @@ Generated on: ${DateFormat('yyyy-MM-dd HH:mm:ss').format(DateTime.now())}
                 isExpanded: true,
                 isDense: true,
                 dropdownColor: _cardBg,
-                icon: Icon(Icons.keyboard_arrow_down_rounded, size: 18, color: _textSecondary),
+                icon: Icon(Icons.keyboard_arrow_down_rounded,
+                    size: 18, color: _textSecondary),
                 style: GoogleFonts.inter(fontSize: 13, color: _textPrimary),
                 items: items,
                 onChanged: onChanged,
@@ -2622,7 +3269,8 @@ Generated on: ${DateFormat('yyyy-MM-dd HH:mm:ss').format(DateTime.now())}
   }
 
   Widget _buildPerfFiltersSection(double availableWidth) {
-    final driverNames = _drivers.map((d) => (d['name'] ?? '').toString()).toSet().toList();
+    final driverNames =
+        _drivers.map((d) => (d['name'] ?? '').toString()).toSet().toList();
     driverNames.sort();
 
     // Shared button style constants
@@ -2635,7 +3283,8 @@ Generated on: ${DateFormat('yyyy-MM-dd HH:mm:ss').format(DateTime.now())}
       items: ['All', ...driverNames].map((drv) {
         return DropdownMenuItem<String>(
           value: drv,
-          child: Text(drv == 'All' ? 'All Drivers' : drv, overflow: TextOverflow.ellipsis),
+          child: Text(drv == 'All' ? 'All Drivers' : drv,
+              overflow: TextOverflow.ellipsis),
         );
       }).toList(),
       onChanged: (val) => setState(() => _perfDriverFilter = val!),
@@ -2645,9 +3294,15 @@ Generated on: ${DateFormat('yyyy-MM-dd HH:mm:ss').format(DateTime.now())}
     final perfVehicleFilterDropdown = _buildPerfDropdown(
       value: _perfVehicleFilter,
       items: const [
-        DropdownMenuItem(value: 'All', child: Text('All Vehicles', overflow: TextOverflow.ellipsis)),
-        DropdownMenuItem(value: 'Assigned', child: Text('Assigned Only', overflow: TextOverflow.ellipsis)),
-        DropdownMenuItem(value: 'Unassigned', child: Text('Unassigned Only', overflow: TextOverflow.ellipsis)),
+        DropdownMenuItem(
+            value: 'All',
+            child: Text('All Vehicles', overflow: TextOverflow.ellipsis)),
+        DropdownMenuItem(
+            value: 'Assigned',
+            child: Text('Assigned Only', overflow: TextOverflow.ellipsis)),
+        DropdownMenuItem(
+            value: 'Unassigned',
+            child: Text('Unassigned Only', overflow: TextOverflow.ellipsis)),
       ],
       onChanged: (val) => setState(() => _perfVehicleFilter = val!),
     );
@@ -2657,9 +3312,15 @@ Generated on: ${DateFormat('yyyy-MM-dd HH:mm:ss').format(DateTime.now())}
       value: _perfTimePeriod,
       prefixIcon: Icons.calendar_today_outlined,
       items: const [
-        DropdownMenuItem(value: 'This Month', child: Text('This Month', overflow: TextOverflow.ellipsis)),
-        DropdownMenuItem(value: 'Last Month', child: Text('Last Month', overflow: TextOverflow.ellipsis)),
-        DropdownMenuItem(value: 'This Quarter', child: Text('This Quarter', overflow: TextOverflow.ellipsis)),
+        DropdownMenuItem(
+            value: 'This Month',
+            child: Text('This Month', overflow: TextOverflow.ellipsis)),
+        DropdownMenuItem(
+            value: 'Last Month',
+            child: Text('Last Month', overflow: TextOverflow.ellipsis)),
+        DropdownMenuItem(
+            value: 'This Quarter',
+            child: Text('This Quarter', overflow: TextOverflow.ellipsis)),
       ],
       onChanged: (val) => setState(() => _perfTimePeriod = val!),
     );
@@ -2676,7 +3337,9 @@ Generated on: ${DateFormat('yyyy-MM-dd HH:mm:ss').format(DateTime.now())}
           });
         },
         icon: const Icon(Icons.filter_list_rounded, size: 15),
-        label: Text('Reset', style: GoogleFonts.inter(fontSize: 13, fontWeight: FontWeight.w500)),
+        label: Text('Reset',
+            style:
+                GoogleFonts.inter(fontSize: 13, fontWeight: FontWeight.w500)),
         style: OutlinedButton.styleFrom(
           foregroundColor: _textSecondary,
           side: BorderSide(color: _border),
@@ -2693,11 +3356,14 @@ Generated on: ${DateFormat('yyyy-MM-dd HH:mm:ss').format(DateTime.now())}
       height: kH,
       child: Material(
         color: _cardBg,
-        shape: RoundedRectangleBorder(borderRadius: borderRadius, side: BorderSide(color: _border)),
+        shape: RoundedRectangleBorder(
+            borderRadius: borderRadius, side: BorderSide(color: _border)),
         child: InkWell(
           borderRadius: borderRadius,
           onTap: _loadData,
-          child: Center(child: Icon(Icons.refresh_rounded, size: 18, color: _textSecondary)),
+          child: Center(
+              child:
+                  Icon(Icons.refresh_rounded, size: 18, color: _textSecondary)),
         ),
       ),
     );
@@ -2708,7 +3374,11 @@ Generated on: ${DateFormat('yyyy-MM-dd HH:mm:ss').format(DateTime.now())}
       child: ElevatedButton.icon(
         onPressed: () => _showPerformanceFormDialog(null),
         icon: const Icon(Icons.add_rounded, size: 16, color: Colors.white),
-        label: Text('Add Record', style: GoogleFonts.inter(fontSize: 13, fontWeight: FontWeight.w600, color: Colors.white)),
+        label: Text('Add Record',
+            style: GoogleFonts.inter(
+                fontSize: 13,
+                fontWeight: FontWeight.w600,
+                color: Colors.white)),
         style: ElevatedButton.styleFrom(
           backgroundColor: _accent,
           elevation: 0,
@@ -2724,8 +3394,13 @@ Generated on: ${DateFormat('yyyy-MM-dd HH:mm:ss').format(DateTime.now())}
       height: kH,
       child: ElevatedButton.icon(
         onPressed: _exportPerformanceReport,
-        icon: const Icon(Icons.download_outlined, size: 16, color: Colors.white),
-        label: Text('Export Report', style: GoogleFonts.inter(fontSize: 13, fontWeight: FontWeight.w600, color: Colors.white)),
+        icon:
+            const Icon(Icons.download_outlined, size: 16, color: Colors.white),
+        label: Text('Export Report',
+            style: GoogleFonts.inter(
+                fontSize: 13,
+                fontWeight: FontWeight.w600,
+                color: Colors.white)),
         style: ElevatedButton.styleFrom(
           backgroundColor: const Color(0xFF6366F1),
           elevation: 0,
@@ -2788,7 +3463,11 @@ Generated on: ${DateFormat('yyyy-MM-dd HH:mm:ss').format(DateTime.now())}
     return DataColumn(
       label: Text(
         label,
-        style: GoogleFonts.inter(fontWeight: FontWeight.w600, fontSize: 12, color: _textSecondary, letterSpacing: 0.2),
+        style: GoogleFonts.inter(
+            fontWeight: FontWeight.w600,
+            fontSize: 12,
+            color: _textSecondary,
+            letterSpacing: 0.2),
         overflow: TextOverflow.ellipsis,
         maxLines: 1,
       ),
@@ -2797,7 +3476,8 @@ Generated on: ${DateFormat('yyyy-MM-dd HH:mm:ss').format(DateTime.now())}
 
   Widget _buildPerfTableSection(List<dynamic> records, double availableWidth) {
     if (_isLoading) {
-      return const SizedBox(height: 200, child: Center(child: CircularProgressIndicator()));
+      return const SizedBox(
+          height: 200, child: Center(child: CircularProgressIndicator()));
     }
     if (records.isEmpty) {
       return SizedBox(
@@ -2806,9 +3486,12 @@ Generated on: ${DateFormat('yyyy-MM-dd HH:mm:ss').format(DateTime.now())}
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              Icon(Icons.star_outline_rounded, color: _textSecondary.withValues(alpha: 0.5), size: 40),
+              Icon(Icons.star_outline_rounded,
+                  color: _textSecondary.withValues(alpha: 0.5), size: 40),
               const SizedBox(height: 12),
-              Text('No performance records found', style: GoogleFonts.inter(color: _textSecondary, fontSize: 14)),
+              Text('No performance records found',
+                  style:
+                      GoogleFonts.inter(color: _textSecondary, fontSize: 14)),
             ],
           ),
         ),
@@ -2826,10 +3509,12 @@ Generated on: ${DateFormat('yyyy-MM-dd HH:mm:ss').format(DateTime.now())}
         SingleChildScrollView(
           scrollDirection: Axis.horizontal,
           child: ConstrainedBox(
-            constraints: BoxConstraints(minWidth: availableWidth > 1200 ? availableWidth : 1200),
+            constraints: BoxConstraints(
+                minWidth: availableWidth > 1200 ? availableWidth : 1200),
             child: DataTable(
               showCheckboxColumn: false,
-              headingRowColor: WidgetStateProperty.all(_isDark ? const Color(0xFF0F172A) : const Color(0xFFF8FAFC)),
+              headingRowColor: WidgetStateProperty.all(
+                  _isDark ? const Color(0xFF0F172A) : const Color(0xFFF8FAFC)),
               headingRowHeight: 44,
               dividerThickness: 0.5,
               columnSpacing: 20,
@@ -2853,20 +3538,34 @@ Generated on: ${DateFormat('yyyy-MM-dd HH:mm:ss').format(DateTime.now())}
                 final drv = perf['drivers'] ?? {};
                 final drvName = drv['name'] ?? 'Driver';
                 final drvCode = drv['driver_code'] ?? '';
-                final isSelected = _selectedDriver != null && _selectedDriver['id'] == drv['id'];
+                final isSelected = _selectedDriver != null &&
+                    _selectedDriver['id'] == drv['id'];
 
-                final veh = perf['bus_routes'] ?? perf['transport_routes'] ?? drv['bus_routes'] ?? drv['transport_routes'] ?? drv['vehicle'] ?? {};
-                final String vehNo = veh['registration_no'] ?? veh['bus_number'] ?? '—';
+                final veh = perf['vehicles'] ??
+                    perf['bus_routes'] ??
+                    perf['transport_routes'] ??
+                    drv['transport_routes'] ??
+                    drv['bus_routes'] ??
+                    drv['vehicle'] ??
+                    {};
+                final String vehNo = veh['vehicle_no'] ??
+                    veh['registration_no'] ??
+                    veh['bus_number'] ??
+                    '—';
 
-                final double att = double.parse((perf['attendance_score'] ?? 5.0).toString());
-                final double saf = double.parse((perf['safety_score'] ?? 5.0).toString());
-                final double rt = double.parse((perf['route_adherence_score'] ?? 5.0).toString());
-                final double vc = double.parse((perf['vehicle_care_score'] ?? 5.0).toString());
-                final double fb = double.parse((perf['feedback_score'] ?? 5.0).toString());
-                final int trips = int.parse((perf['trips_completed'] ?? 0).toString());
+                final double att = _toDouble(perf['attendance_score'], 5.0);
+                final double saf = _toDouble(perf['safety_score'], 5.0);
+                final double rt = _toDouble(perf['route_adherence_score'], 5.0);
+                final double vc = _toDouble(perf['vehicle_care_score'], 5.0);
+                final double fb = _toDouble(perf['feedback_score'], 5.0);
+                final int trips = _toInt(perf['trips_completed'], 0);
 
                 // Average score
-                final double score = (att * 0.20 + saf * 0.30 + rt * 0.20 + vc * 0.15 + fb * 0.15);
+                final double score = (att * 0.20 +
+                    saf * 0.30 +
+                    rt * 0.20 +
+                    vc * 0.15 +
+                    fb * 0.15);
 
                 String status = 'Good';
                 Color statusColor = _blue;
@@ -2892,8 +3591,12 @@ Generated on: ${DateFormat('yyyy-MM-dd HH:mm:ss').format(DateTime.now())}
                 return DataRow(
                   selected: isSelected,
                   color: WidgetStateProperty.resolveWith((states) {
-                    if (states.contains(WidgetState.selected)) return _accent.withValues(alpha: 0.04);
-                    if (states.contains(WidgetState.hovered)) return _isDark ? const Color(0xFF334155) : const Color(0xFFF8FAFC);
+                    if (states.contains(WidgetState.selected))
+                      return _accent.withValues(alpha: 0.04);
+                    if (states.contains(WidgetState.hovered))
+                      return _isDark
+                          ? const Color(0xFF334155)
+                          : const Color(0xFFF8FAFC);
                     return null;
                   }),
                   onSelectChanged: (val) {
@@ -2910,50 +3613,93 @@ Generated on: ${DateFormat('yyyy-MM-dd HH:mm:ss').format(DateTime.now())}
                           CircleAvatar(
                             radius: 15,
                             backgroundColor: _accent.withValues(alpha: 0.1),
-                            backgroundImage: drv['photo_url'] != null ? NetworkImage(drv['photo_url']) : null,
-                            child: drv['photo_url'] == null 
-                              ? Text(drvName.substring(0, 1).toUpperCase(), style: GoogleFonts.inter(fontSize: 11, fontWeight: FontWeight.w700, color: _accent))
-                              : null,
+                            backgroundImage: drv['photo_url'] != null
+                                ? NetworkImage(drv['photo_url'])
+                                : null,
+                            child: drv['photo_url'] == null
+                                ? Text(_safeInitial(drvName),
+                                    style: GoogleFonts.inter(
+                                        fontSize: 11,
+                                        fontWeight: FontWeight.w700,
+                                        color: _accent))
+                                : null,
                           ),
                           const SizedBox(width: 10),
                           Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             mainAxisAlignment: MainAxisAlignment.center,
                             children: [
-                              Text(drvName, style: GoogleFonts.inter(fontSize: 13, fontWeight: FontWeight.w600, color: _textPrimary), overflow: TextOverflow.ellipsis),
-                              Text(drvCode, style: GoogleFonts.inter(fontSize: 10, color: _textSecondary)),
+                              Text(drvName,
+                                  style: GoogleFonts.inter(
+                                      fontSize: 13,
+                                      fontWeight: FontWeight.w600,
+                                      color: _textPrimary),
+                                  overflow: TextOverflow.ellipsis),
+                              Text(drvCode,
+                                  style: GoogleFonts.inter(
+                                      fontSize: 10, color: _textSecondary)),
                             ],
                           ),
                         ],
                       ),
                     ),
                     // Vehicle No.
-                    DataCell(Text(vehNo, style: GoogleFonts.inter(fontSize: 12, fontWeight: FontWeight.w500, color: _textPrimary))),
+                    DataCell(Text(vehNo,
+                        style: GoogleFonts.inter(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w500,
+                            color: _textPrimary))),
                     // Total Score
                     DataCell(
                       Row(
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          const Icon(Icons.star_rounded, color: Colors.amber, size: 14),
+                          const Icon(Icons.star_rounded,
+                              color: Colors.amber, size: 14),
                           const SizedBox(width: 3),
-                          Text(score.toStringAsFixed(1), style: GoogleFonts.inter(fontSize: 13, fontWeight: FontWeight.w700, color: _textPrimary)),
+                          Text(score.toStringAsFixed(1),
+                              style: GoogleFonts.inter(
+                                  fontSize: 13,
+                                  fontWeight: FontWeight.w700,
+                                  color: _textPrimary)),
                         ],
                       ),
                     ),
                     // Components
-                    DataCell(Text(att.toStringAsFixed(1), style: GoogleFonts.inter(fontSize: 12, color: _textPrimary))),
-                    DataCell(Text(saf.toStringAsFixed(1), style: GoogleFonts.inter(fontSize: 12, color: _textPrimary))),
-                    DataCell(Text(rt.toStringAsFixed(1), style: GoogleFonts.inter(fontSize: 12, color: _textPrimary))),
-                    DataCell(Text(vc.toStringAsFixed(1), style: GoogleFonts.inter(fontSize: 12, color: _textPrimary))),
-                    DataCell(Text(fb.toStringAsFixed(1), style: GoogleFonts.inter(fontSize: 12, color: _textPrimary))),
+                    DataCell(Text(att.toStringAsFixed(1),
+                        style: GoogleFonts.inter(
+                            fontSize: 12, color: _textPrimary))),
+                    DataCell(Text(saf.toStringAsFixed(1),
+                        style: GoogleFonts.inter(
+                            fontSize: 12, color: _textPrimary))),
+                    DataCell(Text(rt.toStringAsFixed(1),
+                        style: GoogleFonts.inter(
+                            fontSize: 12, color: _textPrimary))),
+                    DataCell(Text(vc.toStringAsFixed(1),
+                        style: GoogleFonts.inter(
+                            fontSize: 12, color: _textPrimary))),
+                    DataCell(Text(fb.toStringAsFixed(1),
+                        style: GoogleFonts.inter(
+                            fontSize: 12, color: _textPrimary))),
                     // Trips Completed
-                    DataCell(Text('$trips', style: GoogleFonts.inter(fontSize: 12, fontWeight: FontWeight.w500, color: _textPrimary))),
+                    DataCell(Text('$trips',
+                        style: GoogleFonts.inter(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w500,
+                            color: _textPrimary))),
                     // Status
                     DataCell(
                       Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                        decoration: BoxDecoration(color: statusBg, borderRadius: BorderRadius.circular(20)),
-                        child: Text(status, style: GoogleFonts.inter(color: statusColor, fontSize: 11, fontWeight: FontWeight.w600)),
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 10, vertical: 4),
+                        decoration: BoxDecoration(
+                            color: statusBg,
+                            borderRadius: BorderRadius.circular(20)),
+                        child: Text(status,
+                            style: GoogleFonts.inter(
+                                color: statusColor,
+                                fontSize: 11,
+                                fontWeight: FontWeight.w600)),
                       ),
                     ),
                     // Actions
@@ -2961,11 +3707,17 @@ Generated on: ${DateFormat('yyyy-MM-dd HH:mm:ss').format(DateTime.now())}
                       Row(
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          _miniActionBtn(Icons.visibility_outlined, _textSecondary, 'View', () => setState(() => _selectedDriver = drv)),
+                          _miniActionBtn(
+                              Icons.visibility_outlined,
+                              _textSecondary,
+                              'View',
+                              () => setState(() => _selectedDriver = drv)),
                           const SizedBox(width: 2),
-                          _miniActionBtn(Icons.edit_outlined, _accent, 'Edit', () => _showPerformanceFormDialog(perf)),
+                          _miniActionBtn(Icons.edit_outlined, _accent, 'Edit',
+                              () => _showPerformanceFormDialog(perf)),
                           const SizedBox(width: 2),
-                          _miniActionBtn(Icons.delete_outline, _red, 'Delete', () => _deletePerformance(perf)),
+                          _miniActionBtn(Icons.delete_outline, _red, 'Delete',
+                              () => _deletePerformance(perf)),
                         ],
                       ),
                     ),
@@ -2993,7 +3745,8 @@ Generated on: ${DateFormat('yyyy-MM-dd HH:mm:ss').format(DateTime.now())}
     );
   }
 
-  Widget _miniActionBtn(IconData icon, Color color, String tooltip, VoidCallback onPressed) {
+  Widget _miniActionBtn(
+      IconData icon, Color color, String tooltip, VoidCallback onPressed) {
     return SizedBox(
       width: 30,
       height: 30,
@@ -3013,25 +3766,39 @@ Generated on: ${DateFormat('yyyy-MM-dd HH:mm:ss').format(DateTime.now())}
     final drvName = drv['name'] ?? 'Driver';
     final drvCode = drv['driver_code'] ?? '';
 
-    final double att = double.parse((perf['attendance_score'] ?? 5.0).toString());
-    final double saf = double.parse((perf['safety_score'] ?? 5.0).toString());
-    final double rt = double.parse((perf['route_adherence_score'] ?? 5.0).toString());
-    final double vc = double.parse((perf['vehicle_care_score'] ?? 5.0).toString());
-    final double fb = double.parse((perf['feedback_score'] ?? 5.0).toString());
-    final int trips = int.parse((perf['trips_completed'] ?? 0).toString());
+    final double att = _toDouble(perf['attendance_score'], 5.0);
+    final double saf = _toDouble(perf['safety_score'], 5.0);
+    final double rt = _toDouble(perf['route_adherence_score'], 5.0);
+    final double vc = _toDouble(perf['vehicle_care_score'], 5.0);
+    final double fb = _toDouble(perf['feedback_score'], 5.0);
+    final int trips = _toInt(perf['trips_completed'], 0);
 
-    final double score = (att * 0.20 + saf * 0.30 + rt * 0.20 + vc * 0.15 + fb * 0.15);
+    final double score =
+        (att * 0.20 + saf * 0.30 + rt * 0.20 + vc * 0.15 + fb * 0.15);
 
-    // Calculate rank
+    // Calculate rank safely
     final sortedPerf = List.from(_driverPerformance);
     sortedPerf.sort((a, b) {
-      final double sa = double.parse((a['attendance_score'] ?? 0).toString()) * 0.2 + double.parse((a['safety_score'] ?? 0).toString()) * 0.3 + double.parse((a['route_adherence_score'] ?? 0).toString()) * 0.2 + double.parse((a['vehicle_care_score'] ?? 0).toString()) * 0.15 + double.parse((a['feedback_score'] ?? 0).toString()) * 0.15;
-      final double sb = double.parse((b['attendance_score'] ?? 0).toString()) * 0.2 + double.parse((b['safety_score'] ?? 0).toString()) * 0.3 + double.parse((b['route_adherence_score'] ?? 0).toString()) * 0.2 + double.parse((b['vehicle_care_score'] ?? 0).toString()) * 0.15 + double.parse((b['feedback_score'] ?? 0).toString()) * 0.15;
+      final double sa = _toDouble(a['attendance_score']) * 0.2 +
+          _toDouble(a['safety_score']) * 0.3 +
+          _toDouble(a['route_adherence_score']) * 0.2 +
+          _toDouble(a['vehicle_care_score']) * 0.15 +
+          _toDouble(a['feedback_score']) * 0.15;
+      final double sb = _toDouble(b['attendance_score']) * 0.2 +
+          _toDouble(b['safety_score']) * 0.3 +
+          _toDouble(b['route_adherence_score']) * 0.2 +
+          _toDouble(b['vehicle_care_score']) * 0.15 +
+          _toDouble(b['feedback_score']) * 0.15;
       return sb.compareTo(sa);
     });
-    final int rank = sortedPerf.indexWhere((p) => p['id'] == perf['id']) + 1;
-    final double percentile = (1.0 - (rank.toDouble() / sortedPerf.length)) * 100;
-    final String percentileStr = percentile >= 95 ? 'Top 5%' : 'Top ${(100 - percentile).toStringAsFixed(0)}%';
+    final int totalRanked = sortedPerf.length;
+    final int rawIdx = sortedPerf.indexWhere((p) => p['id'] == perf['id']);
+    final int rank = rawIdx >= 0 ? rawIdx + 1 : 1;
+    final double percentile =
+        totalRanked > 0 ? (1.0 - (rank.toDouble() / totalRanked)) * 100 : 100.0;
+    final String percentileStr = percentile >= 95
+        ? 'Top 5%'
+        : 'Top ${(100 - percentile).clamp(1, 100).toStringAsFixed(0)}%';
 
     return Container(
       decoration: BoxDecoration(
@@ -3049,18 +3816,30 @@ Generated on: ${DateFormat('yyyy-MM-dd HH:mm:ss').format(DateTime.now())}
               CircleAvatar(
                 radius: 24,
                 backgroundColor: _accent.withValues(alpha: 0.1),
-                backgroundImage: drv['photo_url'] != null ? NetworkImage(drv['photo_url']) : null,
-                child: drv['photo_url'] == null 
-                  ? Text(drvName.substring(0, 1).toUpperCase(), style: GoogleFonts.inter(fontSize: 16, fontWeight: FontWeight.bold, color: _accent))
-                  : null,
+                backgroundImage: drv['photo_url'] != null
+                    ? NetworkImage(drv['photo_url'])
+                    : null,
+                child: drv['photo_url'] == null
+                    ? Text(_safeInitial(drvName),
+                        style: GoogleFonts.inter(
+                            fontSize: 16,
+                            fontWeight: FontWeight.bold,
+                            color: _accent))
+                    : null,
               ),
               const SizedBox(width: 12),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(drvName, style: GoogleFonts.inter(fontSize: 15, fontWeight: FontWeight.bold, color: _textPrimary)),
-                    Text(drvCode, style: GoogleFonts.inter(fontSize: 11, color: _textSecondary)),
+                    Text(drvName,
+                        style: GoogleFonts.inter(
+                            fontSize: 15,
+                            fontWeight: FontWeight.bold,
+                            color: _textPrimary)),
+                    Text(drvCode,
+                        style: GoogleFonts.inter(
+                            fontSize: 11, color: _textSecondary)),
                   ],
                 ),
               ),
@@ -3074,7 +3853,11 @@ Generated on: ${DateFormat('yyyy-MM-dd HH:mm:ss').format(DateTime.now())}
           const Divider(height: 24),
 
           // Performance Score Indicator
-          Text('Performance Summary', style: GoogleFonts.inter(fontSize: 13, fontWeight: FontWeight.bold, color: _textPrimary)),
+          Text('Performance Summary',
+              style: GoogleFonts.inter(
+                  fontSize: 13,
+                  fontWeight: FontWeight.bold,
+                  color: _textPrimary)),
           const SizedBox(height: 16),
           Row(
             children: [
@@ -3094,8 +3877,14 @@ Generated on: ${DateFormat('yyyy-MM-dd HH:mm:ss').format(DateTime.now())}
                     Column(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        Text(score.toStringAsFixed(1), style: GoogleFonts.inter(fontSize: 15, fontWeight: FontWeight.bold, color: _textPrimary)),
-                        Text('Out of 5', style: GoogleFonts.inter(fontSize: 8, color: _textSecondary)),
+                        Text(score.toStringAsFixed(1),
+                            style: GoogleFonts.inter(
+                                fontSize: 15,
+                                fontWeight: FontWeight.bold,
+                                color: _textPrimary)),
+                        Text('Out of 5',
+                            style: GoogleFonts.inter(
+                                fontSize: 8, color: _textSecondary)),
                       ],
                     ),
                   ],
@@ -3106,11 +3895,16 @@ Generated on: ${DateFormat('yyyy-MM-dd HH:mm:ss').format(DateTime.now())}
               Expanded(
                 child: Column(
                   children: [
-                    _buildPerformanceMetricRow('Rank', '$rank of ${sortedPerf.length}', Icons.emoji_events_outlined),
+                    _buildPerformanceMetricRow(
+                        'Rank',
+                        '$rank of ${sortedPerf.length}',
+                        Icons.emoji_events_outlined),
                     const SizedBox(height: 4),
-                    _buildPerformanceMetricRow('Percentile', percentileStr, Icons.trending_up),
+                    _buildPerformanceMetricRow(
+                        'Percentile', percentileStr, Icons.trending_up),
                     const SizedBox(height: 4),
-                    _buildPerformanceMetricRow('Trips Completed', '$trips', Icons.directions_bus_outlined),
+                    _buildPerformanceMetricRow('Trips Completed', '$trips',
+                        Icons.directions_bus_outlined),
                   ],
                 ),
               ),
@@ -3119,7 +3913,11 @@ Generated on: ${DateFormat('yyyy-MM-dd HH:mm:ss').format(DateTime.now())}
           const Divider(height: 24),
 
           // Score breakdown
-          Text('Score Breakdown', style: GoogleFonts.inter(fontSize: 13, fontWeight: FontWeight.bold, color: _textPrimary)),
+          Text('Score Breakdown',
+              style: GoogleFonts.inter(
+                  fontSize: 13,
+                  fontWeight: FontWeight.bold,
+                  color: _textPrimary)),
           const SizedBox(height: 12),
           _buildScoreBreakdownProgressBar('Attendance (20%)', att),
           const SizedBox(height: 10),
@@ -3133,8 +3931,15 @@ Generated on: ${DateFormat('yyyy-MM-dd HH:mm:ss').format(DateTime.now())}
           const Divider(height: 24),
 
           // Recent Feedback
-          if (perf['recent_feedback'] != null) ...[
-            Text('Recent Feedback', style: GoogleFonts.inter(fontSize: 13, fontWeight: FontWeight.bold, color: _textPrimary)),
+          if ((perf['recent_feedback'] ?? perf['remarks']) != null &&
+              '${perf['recent_feedback'] ?? perf['remarks']}'
+                  .trim()
+                  .isNotEmpty) ...[
+            Text('Recent Feedback & Remarks',
+                style: GoogleFonts.inter(
+                    fontSize: 13,
+                    fontWeight: FontWeight.bold,
+                    color: _textPrimary)),
             const SizedBox(height: 8),
             Container(
               padding: const EdgeInsets.all(12),
@@ -3147,24 +3952,32 @@ Generated on: ${DateFormat('yyyy-MM-dd HH:mm:ss').format(DateTime.now())}
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    '"${perf['recent_feedback']}"',
-                    style: GoogleFonts.inter(fontSize: 11, fontStyle: FontStyle.italic, color: _textPrimary),
+                    '"${perf['recent_feedback'] ?? perf['remarks']}"',
+                    style: GoogleFonts.inter(
+                        fontSize: 11,
+                        fontStyle: FontStyle.italic,
+                        color: _textPrimary),
                   ),
                   const SizedBox(height: 6),
                   Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
-                      Text('— Parent', style: GoogleFonts.inter(fontSize: 10, fontWeight: FontWeight.bold, color: _textSecondary)),
-                      Text(_formatDate(perf['recent_feedback_date']?.toString()), style: GoogleFonts.inter(fontSize: 9, color: _textSecondary)),
+                      Text('— Review Note',
+                          style: GoogleFonts.inter(
+                              fontSize: 10,
+                              fontWeight: FontWeight.bold,
+                              color: _textSecondary)),
+                      Text(
+                          _formatDate((perf['recent_feedback_date'] ??
+                                  perf['updated_at'] ??
+                                  perf['created_at'])
+                              ?.toString()),
+                          style: GoogleFonts.inter(
+                              fontSize: 9, color: _textSecondary)),
                     ],
                   ),
                 ],
               ),
-            ),
-            const SizedBox(height: 4),
-            TextButton(
-              onPressed: () {},
-              child: Text('View all feedback', style: GoogleFonts.inter(fontSize: 11, fontWeight: FontWeight.bold, color: _accent)),
             ),
             const SizedBox(height: 16),
           ],
@@ -3178,9 +3991,12 @@ Generated on: ${DateFormat('yyyy-MM-dd HH:mm:ss').format(DateTime.now())}
                 foregroundColor: _accent,
                 side: const BorderSide(color: _accent),
                 padding: const EdgeInsets.symmetric(vertical: 12),
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(8)),
               ),
-              child: Text('View Full Profile', style: GoogleFonts.inter(fontWeight: FontWeight.bold, fontSize: 13)),
+              child: Text('View Full Profile',
+                  style: GoogleFonts.inter(
+                      fontWeight: FontWeight.bold, fontSize: 13)),
             ),
           ),
         ],
@@ -3194,9 +4010,14 @@ Generated on: ${DateFormat('yyyy-MM-dd HH:mm:ss').format(DateTime.now())}
         Icon(icon, size: 14, color: _textSecondary),
         const SizedBox(width: 8),
         Expanded(
-          child: Text(title, style: GoogleFonts.inter(fontSize: 11, color: _textSecondary)),
+          child: Text(title,
+              style: GoogleFonts.inter(fontSize: 11, color: _textSecondary)),
         ),
-        Text(value, style: GoogleFonts.inter(fontSize: 11, fontWeight: FontWeight.bold, color: _textPrimary)),
+        Text(value,
+            style: GoogleFonts.inter(
+                fontSize: 11,
+                fontWeight: FontWeight.bold,
+                color: _textPrimary)),
       ],
     );
   }
@@ -3210,12 +4031,17 @@ Generated on: ${DateFormat('yyyy-MM-dd HH:mm:ss').format(DateTime.now())}
         Row(
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
-            Text(label, style: GoogleFonts.inter(fontSize: 11, color: _textSecondary)),
+            Text(label,
+                style: GoogleFonts.inter(fontSize: 11, color: _textSecondary)),
             Row(
               children: [
                 const Icon(Icons.star, color: Colors.amber, size: 12),
                 const SizedBox(width: 4),
-                Text('$val', style: GoogleFonts.inter(fontSize: 11, fontWeight: FontWeight.bold, color: _textPrimary)),
+                Text('$val',
+                    style: GoogleFonts.inter(
+                        fontSize: 11,
+                        fontWeight: FontWeight.bold,
+                        color: _textPrimary)),
               ],
             ),
           ],
@@ -3243,15 +4069,23 @@ Generated on: ${DateFormat('yyyy-MM-dd HH:mm:ss').format(DateTime.now())}
 
     // Stats
     final totalTrain = _driverTrainings.length;
-    final completedTrain = _driverTrainings.where((t) => t['status'] == 'Completed').length;
-    final inProgressTrain = _driverTrainings.where((t) => t['status'] == 'In Progress').length;
-    final upcomingTrain = _driverTrainings.where((t) => t['status'] == 'Upcoming').length;
-    final overdueTrain = _driverTrainings.where((t) => t['status'] == 'Overdue').length;
+    final completedTrain =
+        _driverTrainings.where((t) => t['status'] == 'Completed').length;
+    final inProgressTrain =
+        _driverTrainings.where((t) => t['status'] == 'In Progress').length;
+    final upcomingTrain =
+        _driverTrainings.where((t) => t['status'] == 'Upcoming').length;
+    final overdueTrain =
+        _driverTrainings.where((t) => t['status'] == 'Overdue').length;
 
-    final double completedPct = totalTrain > 0 ? (completedTrain / totalTrain * 100) : 0.0;
-    final double progressPct = totalTrain > 0 ? (inProgressTrain / totalTrain * 100) : 0.0;
-    final double upcomingPct = totalTrain > 0 ? (upcomingTrain / totalTrain * 100) : 0.0;
-    final double overduePct = totalTrain > 0 ? (overdueTrain / totalTrain * 100) : 0.0;
+    final double completedPct =
+        totalTrain > 0 ? (completedTrain / totalTrain * 100) : 0.0;
+    final double progressPct =
+        totalTrain > 0 ? (inProgressTrain / totalTrain * 100) : 0.0;
+    final double upcomingPct =
+        totalTrain > 0 ? (upcomingTrain / totalTrain * 100) : 0.0;
+    final double overduePct =
+        totalTrain > 0 ? (overdueTrain / totalTrain * 100) : 0.0;
 
     final bool isDesktop = availableWidth > 1100;
 
@@ -3261,14 +4095,38 @@ Generated on: ${DateFormat('yyyy-MM-dd HH:mm:ss').format(DateTime.now())}
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           _buildKpiSection([
-            _buildKpiCard('Total Programs', '$totalTrain', 'All time', const Color(0xFF8B5CF6), Icons.school_outlined),
-            _buildKpiCard('Completed', '$completedTrain', '${completedPct.toStringAsFixed(2)}%', const Color(0xFF10B981), Icons.check_circle_outline, _green),
-            _buildKpiCard('In Progress', '$inProgressTrain', '${progressPct.toStringAsFixed(2)}%', const Color(0xFFF59E0B), Icons.pending_outlined, _orange),
-            _buildKpiCard('Upcoming Programs', '$upcomingTrain', '${upcomingPct.toStringAsFixed(2)}%', const Color(0xFF3B82F6), Icons.next_plan_outlined, _blue),
-            _buildKpiCard('Overdue / Warning', '$overdueTrain', '${overduePct.toStringAsFixed(2)}%', const Color(0xFFEF4444), Icons.warning_amber_rounded, _red),
+            _buildKpiCard('Total Programs', '$totalTrain', 'All time',
+                const Color(0xFF8B5CF6), Icons.school_outlined),
+            _buildKpiCard(
+                'Completed',
+                '$completedTrain',
+                '${completedPct.toStringAsFixed(2)}%',
+                const Color(0xFF10B981),
+                Icons.check_circle_outline,
+                _green),
+            _buildKpiCard(
+                'In Progress',
+                '$inProgressTrain',
+                '${progressPct.toStringAsFixed(2)}%',
+                const Color(0xFFF59E0B),
+                Icons.pending_outlined,
+                _orange),
+            _buildKpiCard(
+                'Upcoming Programs',
+                '$upcomingTrain',
+                '${upcomingPct.toStringAsFixed(2)}%',
+                const Color(0xFF3B82F6),
+                Icons.next_plan_outlined,
+                _blue),
+            _buildKpiCard(
+                'Overdue / Warning',
+                '$overdueTrain',
+                '${overduePct.toStringAsFixed(2)}%',
+                const Color(0xFFEF4444),
+                Icons.warning_amber_rounded,
+                _red),
           ]),
           const SizedBox(height: 20),
-
           if (isDesktop) ...[
             Row(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -3285,7 +4143,8 @@ Generated on: ${DateFormat('yyyy-MM-dd HH:mm:ss').format(DateTime.now())}
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         _buildTrainFiltersSection(availableWidth),
-                        _buildTrainTableSection(paginated, totalCount, startIndex, availableWidth),
+                        _buildTrainTableSection(
+                            paginated, totalCount, startIndex, availableWidth),
                       ],
                     ),
                   ),
@@ -3310,7 +4169,8 @@ Generated on: ${DateFormat('yyyy-MM-dd HH:mm:ss').format(DateTime.now())}
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   _buildTrainFiltersSection(availableWidth),
-                  _buildTrainTableSection(paginated, totalCount, startIndex, availableWidth),
+                  _buildTrainTableSection(
+                      paginated, totalCount, startIndex, availableWidth),
                 ],
               ),
             ),
@@ -3320,7 +4180,11 @@ Generated on: ${DateFormat('yyyy-MM-dd HH:mm:ss').format(DateTime.now())}
             ],
           ],
           const SizedBox(height: 30),
-          Text('Upcoming Training Programs', style: GoogleFonts.inter(fontWeight: FontWeight.bold, fontSize: 16, color: _textPrimary)),
+          Text('Upcoming Training Programs',
+              style: GoogleFonts.inter(
+                  fontWeight: FontWeight.bold,
+                  fontSize: 16,
+                  color: _textPrimary)),
           const SizedBox(height: 12),
           SizedBox(
             height: 160,
@@ -3396,22 +4260,34 @@ Generated on: ${DateFormat('yyyy-MM-dd HH:mm:ss').format(DateTime.now())}
             children: [
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                decoration: BoxDecoration(color: typeBg, borderRadius: BorderRadius.circular(6)),
-                child: Text(type, style: GoogleFonts.inter(color: typeColor, fontSize: 10, fontWeight: FontWeight.bold)),
+                decoration: BoxDecoration(
+                    color: typeBg, borderRadius: BorderRadius.circular(6)),
+                child: Text(type,
+                    style: GoogleFonts.inter(
+                        color: typeColor,
+                        fontSize: 10,
+                        fontWeight: FontWeight.bold)),
               ),
               Row(
                 children: [
                   Icon(Icons.people_outline, size: 14, color: _textSecondary),
                   const SizedBox(width: 4),
-                  Text('$registeredCount Registered', style: GoogleFonts.inter(fontSize: 11, color: _textSecondary)),
+                  Text('$registeredCount Registered',
+                      style: GoogleFonts.inter(
+                          fontSize: 11, color: _textSecondary)),
                 ],
               ),
             ],
           ),
           const SizedBox(height: 12),
-          Text(program, style: GoogleFonts.inter(fontWeight: FontWeight.bold, fontSize: 13, color: _textPrimary)),
+          Text(program,
+              style: GoogleFonts.inter(
+                  fontWeight: FontWeight.bold,
+                  fontSize: 13,
+                  color: _textPrimary)),
           const SizedBox(height: 4),
-          Text(provider, style: GoogleFonts.inter(fontSize: 11, color: _textSecondary)),
+          Text(provider,
+              style: GoogleFonts.inter(fontSize: 11, color: _textSecondary)),
           const Spacer(),
           const Divider(height: 16),
           Row(
@@ -3419,16 +4295,22 @@ Generated on: ${DateFormat('yyyy-MM-dd HH:mm:ss').format(DateTime.now())}
             children: [
               Row(
                 children: [
-                  Icon(Icons.calendar_today_outlined, size: 12, color: _textSecondary),
+                  Icon(Icons.calendar_today_outlined,
+                      size: 12, color: _textSecondary),
                   const SizedBox(width: 4),
-                  Text(date, style: GoogleFonts.inter(fontSize: 11, color: _textPrimary)),
+                  Text(date,
+                      style:
+                          GoogleFonts.inter(fontSize: 11, color: _textPrimary)),
                 ],
               ),
               Row(
                 children: [
-                  Icon(Icons.access_time_outlined, size: 12, color: _textSecondary),
+                  Icon(Icons.access_time_outlined,
+                      size: 12, color: _textSecondary),
                   const SizedBox(width: 4),
-                  Text(timeSlot, style: GoogleFonts.inter(fontSize: 11, color: _textPrimary)),
+                  Text(timeSlot,
+                      style:
+                          GoogleFonts.inter(fontSize: 11, color: _textPrimary)),
                 ],
               ),
             ],
@@ -3439,22 +4321,48 @@ Generated on: ${DateFormat('yyyy-MM-dd HH:mm:ss').format(DateTime.now())}
   }
 
   Widget _buildTrainFiltersSection(double availableWidth) {
-    final searchField = _uSearch(controller: _trainSearchController, hint: 'Search driver, program...');
+    final searchField = _uSearch(
+        controller: _trainSearchController, hint: 'Search driver, program...');
     final statusFilter = _uDropdown(
       value: _trainStatusFilter,
-      items: ['All', 'Completed', 'In Progress', 'Upcoming', 'Overdue'].map((s) => DropdownMenuItem(value: s, child: Text(s == 'All' ? 'All Status' : s, overflow: TextOverflow.ellipsis))).toList(),
-      onChanged: (val) => setState(() { _trainStatusFilter = val!; _trainCurrentPage = 1; }),
+      items: ['All', 'Completed', 'In Progress', 'Upcoming', 'Overdue']
+          .map((s) => DropdownMenuItem(
+              value: s,
+              child: Text(s == 'All' ? 'All Status' : s,
+                  overflow: TextOverflow.ellipsis)))
+          .toList(),
+      onChanged: (val) => setState(() {
+        _trainStatusFilter = val!;
+        _trainCurrentPage = 1;
+      }),
     );
     final typeFilter = _uDropdown(
       value: _trainTypeFilter,
-      items: ['All', 'Safety', 'Medical', 'Technical', 'Operational'].map((s) => DropdownMenuItem(value: s, child: Text(s == 'All' ? 'All Types' : s, overflow: TextOverflow.ellipsis))).toList(),
-      onChanged: (val) => setState(() { _trainTypeFilter = val!; _trainCurrentPage = 1; }),
+      items: ['All', 'Safety', 'Medical', 'Technical', 'Operational']
+          .map((s) => DropdownMenuItem(
+              value: s,
+              child: Text(s == 'All' ? 'All Types' : s,
+                  overflow: TextOverflow.ellipsis)))
+          .toList(),
+      onChanged: (val) => setState(() {
+        _trainTypeFilter = val!;
+        _trainCurrentPage = 1;
+      }),
     );
     final resetButton = _uResetBtn(() {
-      setState(() { _trainSearchController.clear(); _trainSearchQuery = ''; _trainStatusFilter = 'All'; _trainTypeFilter = 'All'; _trainCurrentPage = 1; });
+      setState(() {
+        _trainSearchController.clear();
+        _trainSearchQuery = '';
+        _trainStatusFilter = 'All';
+        _trainTypeFilter = 'All';
+        _trainCurrentPage = 1;
+      });
     });
     final refreshButton = _uRefreshBtn(_loadData, 'Refresh Training');
-    final addBtn = _uBtn(label: 'Add Record', icon: Icons.add_rounded, onPressed: () => _showTrainingFormDialog(null));
+    final addBtn = _uBtn(
+        label: 'Add Record',
+        icon: Icons.add_rounded,
+        onPressed: () => _showTrainingFormDialog(null));
 
     return Padding(
       padding: const EdgeInsets.all(16),
@@ -3484,9 +4392,16 @@ Generated on: ${DateFormat('yyyy-MM-dd HH:mm:ss').format(DateTime.now())}
               searchField,
               const SizedBox(height: 10),
               Wrap(
-                spacing: 8, runSpacing: 8,
+                spacing: 8,
+                runSpacing: 8,
                 crossAxisAlignment: WrapCrossAlignment.center,
-                children: [SizedBox(width: 140, child: statusFilter), SizedBox(width: 135, child: typeFilter), resetButton, refreshButton, addBtn],
+                children: [
+                  SizedBox(width: 140, child: statusFilter),
+                  SizedBox(width: 135, child: typeFilter),
+                  resetButton,
+                  refreshButton,
+                  addBtn
+                ],
               ),
             ],
           );
@@ -3495,7 +4410,8 @@ Generated on: ${DateFormat('yyyy-MM-dd HH:mm:ss').format(DateTime.now())}
     );
   }
 
-  Widget _buildTrainTableSection(List<dynamic> paginated, int totalCount, int startIndex, double availableWidth) {
+  Widget _buildTrainTableSection(List<dynamic> paginated, int totalCount,
+      int startIndex, double availableWidth) {
     if (paginated.isEmpty) {
       return SizedBox(
         height: 200,
@@ -3505,7 +4421,9 @@ Generated on: ${DateFormat('yyyy-MM-dd HH:mm:ss').format(DateTime.now())}
             children: [
               Icon(Icons.school_outlined, color: _textSecondary, size: 36),
               const SizedBox(height: 12),
-              Text('No training records found', style: GoogleFonts.inter(color: _textSecondary, fontSize: 14)),
+              Text('No training records found',
+                  style:
+                      GoogleFonts.inter(color: _textSecondary, fontSize: 14)),
             ],
           ),
         ),
@@ -3518,10 +4436,12 @@ Generated on: ${DateFormat('yyyy-MM-dd HH:mm:ss').format(DateTime.now())}
         SingleChildScrollView(
           scrollDirection: Axis.horizontal,
           child: ConstrainedBox(
-            constraints: BoxConstraints(minWidth: math.max(availableWidth, 1000)),
+            constraints:
+                BoxConstraints(minWidth: math.max(availableWidth, 1000)),
             child: DataTable(
               showCheckboxColumn: false,
-              headingRowColor: WidgetStateProperty.all(_isDark ? const Color(0xFF0F172A) : const Color(0xFFF8FAFC)),
+              headingRowColor: WidgetStateProperty.all(
+                  _isDark ? const Color(0xFF0F172A) : const Color(0xFFF8FAFC)),
               columnSpacing: 18,
               dataRowMinHeight: 52,
               dataRowMaxHeight: 56,
@@ -3538,10 +4458,12 @@ Generated on: ${DateFormat('yyyy-MM-dd HH:mm:ss').format(DateTime.now())}
                 _dataCol('Actions'),
               ],
               rows: paginated.map((train) {
-                final isSelected = _selectedTraining != null && _selectedTraining['id'] == train['id'];
+                final isSelected = _selectedTraining != null &&
+                    _selectedTraining['id'] == train['id'];
                 final drv = train['drivers'] ?? {};
                 final status = train['status'] ?? 'Completed';
-                final hasCert = train['certificate_url'] != null && train['certificate_url'].toString().isNotEmpty;
+                final hasCert = train['certificate_url'] != null &&
+                    train['certificate_url'].toString().isNotEmpty;
 
                 Color statusColor;
                 Color statusBg;
@@ -3582,9 +4504,21 @@ Generated on: ${DateFormat('yyyy-MM-dd HH:mm:ss').format(DateTime.now())}
                           CircleAvatar(
                             radius: 14,
                             backgroundColor: _accent.withValues(alpha: 0.1),
-                            backgroundImage: drv['photo_url'] != null ? NetworkImage(drv['photo_url']) : null,
+                            backgroundImage: drv['photo_url'] != null
+                                ? NetworkImage(drv['photo_url'])
+                                : null,
                             child: drv['photo_url'] == null
-                                ? Text(drv['name']?.substring(0, 1).toUpperCase() ?? 'D', style: GoogleFonts.inter(color: _accent, fontSize: 11, fontWeight: FontWeight.bold))
+                                ? Text(
+                                    drv['name']?.toString().isNotEmpty == true
+                                        ? drv['name']
+                                            .toString()
+                                            .substring(0, 1)
+                                            .toUpperCase()
+                                        : 'D',
+                                    style: GoogleFonts.inter(
+                                        color: _accent,
+                                        fontSize: 11,
+                                        fontWeight: FontWeight.bold))
                                 : null,
                           ),
                           const SizedBox(width: 8),
@@ -3592,14 +4526,21 @@ Generated on: ${DateFormat('yyyy-MM-dd HH:mm:ss').format(DateTime.now())}
                             crossAxisAlignment: CrossAxisAlignment.start,
                             mainAxisAlignment: MainAxisAlignment.center,
                             children: [
-                              Text(drv['name'] ?? '—', style: GoogleFonts.inter(fontWeight: FontWeight.w600, fontSize: 12)),
-                              Text(drv['driver_code'] ?? '—', style: GoogleFonts.inter(color: _textSecondary, fontSize: 10)),
+                              Text(drv['name'] ?? '—',
+                                  style: GoogleFonts.inter(
+                                      fontWeight: FontWeight.w600,
+                                      fontSize: 12)),
+                              Text(drv['driver_code'] ?? '—',
+                                  style: GoogleFonts.inter(
+                                      color: _textSecondary, fontSize: 10)),
                             ],
                           ),
                         ],
                       ),
                     ),
-                    DataCell(Text(train['training_program'] ?? '—', style: GoogleFonts.inter(fontWeight: FontWeight.w600, fontSize: 12))),
+                    DataCell(Text(train['training_program'] ?? '—',
+                        style: GoogleFonts.inter(
+                            fontWeight: FontWeight.w600, fontSize: 12))),
                     DataCell(Text(train['training_type'] ?? '—')),
                     DataCell(Text(train['provider'] ?? '—')),
                     DataCell(Text(_formatDate(train['start_date']))),
@@ -3607,20 +4548,31 @@ Generated on: ${DateFormat('yyyy-MM-dd HH:mm:ss').format(DateTime.now())}
                     // Status
                     DataCell(
                       Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                        decoration: BoxDecoration(color: statusBg, borderRadius: BorderRadius.circular(8)),
-                        child: Text(status, style: GoogleFonts.inter(color: statusColor, fontSize: 11, fontWeight: FontWeight.bold)),
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 8, vertical: 4),
+                        decoration: BoxDecoration(
+                            color: statusBg,
+                            borderRadius: BorderRadius.circular(8)),
+                        child: Text(status,
+                            style: GoogleFonts.inter(
+                                color: statusColor,
+                                fontSize: 11,
+                                fontWeight: FontWeight.bold)),
                       ),
                     ),
                     // Certificate PDF button
                     DataCell(
                       hasCert
                           ? IconButton(
-                              icon: const Icon(Icons.picture_as_pdf_outlined, color: _red, size: 18),
+                              icon: const Icon(Icons.picture_as_pdf_outlined,
+                                  color: _red, size: 18),
                               tooltip: 'View Certificate',
                               onPressed: () {
                                 ScaffoldMessenger.of(context).showSnackBar(
-                                  SnackBar(content: Text('Opening certificate: ${train['certificate_url']}'), backgroundColor: _blue),
+                                  SnackBar(
+                                      content: Text(
+                                          'Opening certificate: ${train['certificate_url']}'),
+                                      backgroundColor: _blue),
                                 );
                               },
                             )
@@ -3638,7 +4590,8 @@ Generated on: ${DateFormat('yyyy-MM-dd HH:mm:ss').format(DateTime.now())}
                             onPressed: () => _showTrainingFormDialog(train),
                           ),
                           IconButton(
-                            icon: const Icon(Icons.delete_outline, size: 16, color: _red),
+                            icon: const Icon(Icons.delete_outline,
+                                size: 16, color: _red),
                             tooltip: 'Delete',
                             onPressed: () => _deleteTraining(train),
                           ),
@@ -3673,7 +4626,7 @@ Generated on: ${DateFormat('yyyy-MM-dd HH:mm:ss').format(DateTime.now())}
     final String status = train['status'] ?? 'Completed';
     final startTime = train['start_time'] ?? '09:00 AM';
     final endTime = train['end_time'] ?? '05:00 PM';
-    
+
     Color statusColor;
     Color statusBg;
     switch (status.toLowerCase()) {
@@ -3700,12 +4653,25 @@ Generated on: ${DateFormat('yyyy-MM-dd HH:mm:ss').format(DateTime.now())}
 
     // Mandatory Compliance logic
     final String driverId = train['driver_id'] ?? '';
-    final driverTrainings = _driverTrainings.where((t) => t['driver_id'] == driverId).toList();
-    
-    final bool hasDefensive = driverTrainings.any((t) => t['training_program'].toString().toLowerCase().contains('defensive') && t['status'].toString().toLowerCase() == 'completed');
-    final bool hasFirstAid = driverTrainings.any((t) => t['training_program'].toString().toLowerCase().contains('first aid') && t['status'].toString().toLowerCase() == 'completed');
-    final bool hasPassenger = driverTrainings.any((t) => t['training_program'].toString().toLowerCase().contains('passenger') && t['status'].toString().toLowerCase() == 'completed');
-    final bool hasFireSafety = driverTrainings.any((t) => (t['training_program'].toString().toLowerCase().contains('fire') || t['training_program'].toString().toLowerCase().contains('maintenance')) && t['status'].toString().toLowerCase() == 'completed');
+    final driverTrainings =
+        _driverTrainings.where((t) => t['driver_id'] == driverId).toList();
+
+    final bool hasDefensive = driverTrainings.any((t) =>
+        t['training_program'].toString().toLowerCase().contains('defensive') &&
+        t['status'].toString().toLowerCase() == 'completed');
+    final bool hasFirstAid = driverTrainings.any((t) =>
+        t['training_program'].toString().toLowerCase().contains('first aid') &&
+        t['status'].toString().toLowerCase() == 'completed');
+    final bool hasPassenger = driverTrainings.any((t) =>
+        t['training_program'].toString().toLowerCase().contains('passenger') &&
+        t['status'].toString().toLowerCase() == 'completed');
+    final bool hasFireSafety = driverTrainings.any((t) =>
+        (t['training_program'].toString().toLowerCase().contains('fire') ||
+            t['training_program']
+                .toString()
+                .toLowerCase()
+                .contains('maintenance')) &&
+        t['status'].toString().toLowerCase() == 'completed');
 
     return Container(
       decoration: BoxDecoration(
@@ -3720,11 +4686,20 @@ Generated on: ${DateFormat('yyyy-MM-dd HH:mm:ss').format(DateTime.now())}
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Text('Driver Summary', style: GoogleFonts.inter(fontWeight: FontWeight.bold, fontSize: 14, color: _textPrimary)),
+              Text('Driver Summary',
+                  style: GoogleFonts.inter(
+                      fontWeight: FontWeight.bold,
+                      fontSize: 14,
+                      color: _textPrimary)),
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                decoration: BoxDecoration(color: statusBg, borderRadius: BorderRadius.circular(8)),
-                child: Text(status, style: GoogleFonts.inter(color: statusColor, fontSize: 11, fontWeight: FontWeight.bold)),
+                decoration: BoxDecoration(
+                    color: statusBg, borderRadius: BorderRadius.circular(8)),
+                child: Text(status,
+                    style: GoogleFonts.inter(
+                        color: statusColor,
+                        fontSize: 11,
+                        fontWeight: FontWeight.bold)),
               ),
             ],
           ),
@@ -3735,9 +4710,19 @@ Generated on: ${DateFormat('yyyy-MM-dd HH:mm:ss').format(DateTime.now())}
               CircleAvatar(
                 radius: 20,
                 backgroundColor: _accent.withValues(alpha: 0.1),
-                backgroundImage: drv['photo_url'] != null ? NetworkImage(drv['photo_url']) : null,
+                backgroundImage: drv['photo_url'] != null
+                    ? NetworkImage(drv['photo_url'])
+                    : null,
                 child: drv['photo_url'] == null
-                    ? Text(drv['name']?.substring(0, 1).toUpperCase() ?? 'D', style: GoogleFonts.inter(color: _accent, fontWeight: FontWeight.bold))
+                    ? Text(
+                        drv['name']?.toString().isNotEmpty == true
+                            ? drv['name']
+                                .toString()
+                                .substring(0, 1)
+                                .toUpperCase()
+                            : 'D',
+                        style: GoogleFonts.inter(
+                            color: _accent, fontWeight: FontWeight.bold))
                     : null,
               ),
               const SizedBox(width: 12),
@@ -3745,8 +4730,12 @@ Generated on: ${DateFormat('yyyy-MM-dd HH:mm:ss').format(DateTime.now())}
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(drv['name'] ?? 'Driver', style: GoogleFonts.inter(fontWeight: FontWeight.bold, fontSize: 13)),
-                    Text(drv['driver_code'] ?? '—', style: GoogleFonts.inter(color: _textSecondary, fontSize: 11)),
+                    Text(drv['name'] ?? 'Driver',
+                        style: GoogleFonts.inter(
+                            fontWeight: FontWeight.bold, fontSize: 13)),
+                    Text(drv['driver_code'] ?? '—',
+                        style: GoogleFonts.inter(
+                            color: _textSecondary, fontSize: 11)),
                   ],
                 ),
               ),
@@ -3757,21 +4746,32 @@ Generated on: ${DateFormat('yyyy-MM-dd HH:mm:ss').format(DateTime.now())}
           _buildDetailRow('Phone', drv['phone'] ?? '—'),
           _buildDetailRow('Email', drv['email'] ?? '—'),
           _buildDetailRow('Joined Date', _formatDate(drv['joined_date'])),
-          _buildDetailRow('License Expiry', _formatDate(drv['license_expiry_date'])),
+          _buildDetailRow(
+              'License Expiry', _formatDate(drv['license_expiry_date'])),
 
           const Divider(height: 24),
           _buildTrainingStatusDonutChart(train),
 
           const Divider(height: 24),
-          Text('Mandatory Compliance', style: GoogleFonts.inter(fontWeight: FontWeight.bold, fontSize: 12, color: _textPrimary)),
+          Text('Mandatory Compliance',
+              style: GoogleFonts.inter(
+                  fontWeight: FontWeight.bold,
+                  fontSize: 12,
+                  color: _textPrimary)),
           const SizedBox(height: 12),
-          _buildComplianceCheckbox('Defensive Driving Techniques', hasDefensive),
+          _buildComplianceCheckbox(
+              'Defensive Driving Techniques', hasDefensive),
           _buildComplianceCheckbox('First Aid Training', hasFirstAid),
           _buildComplianceCheckbox('Passenger Safety Awareness', hasPassenger),
-          _buildComplianceCheckbox('Fire Safety & Emergency / Technical', hasFireSafety),
+          _buildComplianceCheckbox(
+              'Fire Safety & Emergency / Technical', hasFireSafety),
 
           const Divider(height: 24),
-          Text('Training Program Details', style: GoogleFonts.inter(fontWeight: FontWeight.bold, fontSize: 12, color: _textPrimary)),
+          Text('Training Program Details',
+              style: GoogleFonts.inter(
+                  fontWeight: FontWeight.bold,
+                  fontSize: 12,
+                  color: _textPrimary)),
           const SizedBox(height: 12),
           _buildDetailRow('Program Title', train['training_program'] ?? '—'),
           _buildDetailRow('Training Type', train['training_type'] ?? '—'),
@@ -3779,23 +4779,34 @@ Generated on: ${DateFormat('yyyy-MM-dd HH:mm:ss').format(DateTime.now())}
           _buildDetailRow('Duration / Timing', '$startTime - $endTime'),
           _buildDetailRow('Start Date', _formatDate(train['start_date'])),
           _buildDetailRow('End Date', _formatDate(train['end_date'])),
-          _buildDetailRow('Recertification Due', _formatDate(train['next_due_date'])),
-          
+          _buildDetailRow(
+              'Recertification Due', _formatDate(train['next_due_date'])),
+
           if (train['certificate_url'] != null) ...[
             const SizedBox(height: 12),
             Container(
               padding: const EdgeInsets.all(12),
-              decoration: BoxDecoration(color: _bg, border: Border.all(color: _border), borderRadius: BorderRadius.circular(8)),
+              decoration: BoxDecoration(
+                  color: _bg,
+                  border: Border.all(color: _border),
+                  borderRadius: BorderRadius.circular(8)),
               child: Row(
                 children: [
-                  const Icon(Icons.picture_as_pdf_outlined, color: _red, size: 20),
+                  const Icon(Icons.picture_as_pdf_outlined,
+                      color: _red, size: 20),
                   const SizedBox(width: 10),
                   Expanded(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text('Certificate.pdf', style: GoogleFonts.inter(fontWeight: FontWeight.bold, fontSize: 12, color: _textPrimary)),
-                        Text('PDF Document', style: GoogleFonts.inter(fontSize: 10, color: _textSecondary)),
+                        Text('Certificate.pdf',
+                            style: GoogleFonts.inter(
+                                fontWeight: FontWeight.bold,
+                                fontSize: 12,
+                                color: _textPrimary)),
+                        Text('PDF Document',
+                            style: GoogleFonts.inter(
+                                fontSize: 10, color: _textSecondary)),
                       ],
                     ),
                   ),
@@ -3804,9 +4815,13 @@ Generated on: ${DateFormat('yyyy-MM-dd HH:mm:ss').format(DateTime.now())}
               ),
             ),
           ],
-          
+
           const Divider(height: 24),
-          Text('Quick Actions', style: GoogleFonts.inter(fontWeight: FontWeight.bold, fontSize: 12, color: _textPrimary)),
+          Text('Quick Actions',
+              style: GoogleFonts.inter(
+                  fontWeight: FontWeight.bold,
+                  fontSize: 12,
+                  color: _textPrimary)),
           const SizedBox(height: 12),
           Row(
             children: [
@@ -3814,10 +4829,12 @@ Generated on: ${DateFormat('yyyy-MM-dd HH:mm:ss').format(DateTime.now())}
                 child: OutlinedButton.icon(
                   onPressed: () => _showTrainingFormDialog(train),
                   icon: const Icon(Icons.edit_outlined, size: 14),
-                  label: const Text('Edit Record', style: TextStyle(fontSize: 11)),
+                  label:
+                      const Text('Edit Record', style: TextStyle(fontSize: 11)),
                   style: OutlinedButton.styleFrom(
                     side: BorderSide(color: _border),
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                    shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(8)),
                     padding: const EdgeInsets.symmetric(vertical: 8),
                   ),
                 ),
@@ -3827,10 +4844,12 @@ Generated on: ${DateFormat('yyyy-MM-dd HH:mm:ss').format(DateTime.now())}
                 child: OutlinedButton.icon(
                   onPressed: () => _deleteTraining(train),
                   icon: const Icon(Icons.delete_outline, size: 14, color: _red),
-                  label: const Text('Delete Record', style: TextStyle(color: _red, fontSize: 11)),
+                  label: const Text('Delete Record',
+                      style: TextStyle(color: _red, fontSize: 11)),
                   style: OutlinedButton.styleFrom(
                     side: const BorderSide(color: _red),
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                    shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(8)),
                     padding: const EdgeInsets.symmetric(vertical: 8),
                   ),
                 ),
@@ -3857,7 +4876,7 @@ Generated on: ${DateFormat('yyyy-MM-dd HH:mm:ss').format(DateTime.now())}
             child: Text(
               title,
               style: GoogleFonts.inter(
-                fontSize: 12, 
+                fontSize: 12,
                 color: checked ? _textPrimary : _textSecondary,
                 fontWeight: checked ? FontWeight.w600 : FontWeight.normal,
               ),
@@ -3870,19 +4889,32 @@ Generated on: ${DateFormat('yyyy-MM-dd HH:mm:ss').format(DateTime.now())}
 
   Widget _buildTrainingStatusDonutChart(dynamic train) {
     final driverId = train['driver_id'];
-    final driverTrainings = _driverTrainings.where((t) => t['driver_id'] == driverId).toList();
+    final driverTrainings =
+        _driverTrainings.where((t) => t['driver_id'] == driverId).toList();
     final total = driverTrainings.length;
     if (total == 0) return const SizedBox();
 
-    final completed = driverTrainings.where((t) => t['status']?.toString().toLowerCase() == 'completed').length;
-    final inProgress = driverTrainings.where((t) => t['status']?.toString().toLowerCase() == 'in progress').length;
-    final upcoming = driverTrainings.where((t) => t['status']?.toString().toLowerCase() == 'upcoming').length;
-    final overdue = driverTrainings.where((t) => t['status']?.toString().toLowerCase() == 'overdue').length;
+    final completed = driverTrainings
+        .where((t) => t['status']?.toString().toLowerCase() == 'completed')
+        .length;
+    final inProgress = driverTrainings
+        .where((t) => t['status']?.toString().toLowerCase() == 'in progress')
+        .length;
+    final upcoming = driverTrainings
+        .where((t) => t['status']?.toString().toLowerCase() == 'upcoming')
+        .length;
+    final overdue = driverTrainings
+        .where((t) => t['status']?.toString().toLowerCase() == 'overdue')
+        .length;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text('Training Status', style: GoogleFonts.inter(fontWeight: FontWeight.bold, fontSize: 12, color: _textPrimary)),
+        Text('Training Status',
+            style: GoogleFonts.inter(
+                fontWeight: FontWeight.bold,
+                fontSize: 12,
+                color: _textPrimary)),
         const SizedBox(height: 12),
         Row(
           children: [
@@ -3894,12 +4926,39 @@ Generated on: ${DateFormat('yyyy-MM-dd HH:mm:ss').format(DateTime.now())}
                   sectionsSpace: 2,
                   centerSpaceRadius: 26,
                   sections: [
-                    if (completed > 0) PieChartSectionData(color: _green, value: completed.toDouble(), radius: 8, showTitle: false),
-                    if (inProgress > 0) PieChartSectionData(color: _orange, value: inProgress.toDouble(), radius: 8, showTitle: false),
-                    if (upcoming > 0) PieChartSectionData(color: _blue, value: upcoming.toDouble(), radius: 8, showTitle: false),
-                    if (overdue > 0) PieChartSectionData(color: _red, value: overdue.toDouble(), radius: 8, showTitle: false),
-                    if (completed == 0 && inProgress == 0 && upcoming == 0 && overdue == 0)
-                      PieChartSectionData(color: _gray, value: 1.0, radius: 8, showTitle: false),
+                    if (completed > 0)
+                      PieChartSectionData(
+                          color: _green,
+                          value: completed.toDouble(),
+                          radius: 8,
+                          showTitle: false),
+                    if (inProgress > 0)
+                      PieChartSectionData(
+                          color: _orange,
+                          value: inProgress.toDouble(),
+                          radius: 8,
+                          showTitle: false),
+                    if (upcoming > 0)
+                      PieChartSectionData(
+                          color: _blue,
+                          value: upcoming.toDouble(),
+                          radius: 8,
+                          showTitle: false),
+                    if (overdue > 0)
+                      PieChartSectionData(
+                          color: _red,
+                          value: overdue.toDouble(),
+                          radius: 8,
+                          showTitle: false),
+                    if (completed == 0 &&
+                        inProgress == 0 &&
+                        upcoming == 0 &&
+                        overdue == 0)
+                      PieChartSectionData(
+                          color: _gray,
+                          value: 1.0,
+                          radius: 8,
+                          showTitle: false),
                   ],
                 ),
               ),
@@ -3935,9 +4994,14 @@ Generated on: ${DateFormat('yyyy-MM-dd HH:mm:ss').format(DateTime.now())}
         ),
         const SizedBox(width: 8),
         Expanded(
-          child: Text(title, style: GoogleFonts.inter(fontSize: 11, color: _textSecondary)),
+          child: Text(title,
+              style: GoogleFonts.inter(fontSize: 11, color: _textSecondary)),
         ),
-        Text(count, style: GoogleFonts.inter(fontSize: 11, fontWeight: FontWeight.bold, color: _textPrimary)),
+        Text(count,
+            style: GoogleFonts.inter(
+                fontSize: 11,
+                fontWeight: FontWeight.bold,
+                color: _textPrimary)),
       ],
     );
   }
@@ -3956,22 +5020,36 @@ Generated on: ${DateFormat('yyyy-MM-dd HH:mm:ss').format(DateTime.now())}
     }
 
     String? selectedDriverId = existing?['driver_id']?.toString();
-    if (selectedDriverId != null && !uniqueDrivers.containsKey(selectedDriverId)) {
+    if (selectedDriverId != null &&
+        !uniqueDrivers.containsKey(selectedDriverId)) {
       selectedDriverId = null;
     }
 
-    final programController = TextEditingController(text: existing?['training_program']);
+    final programController =
+        TextEditingController(text: existing?['training_program']);
     String type = existing?['training_type'] ?? 'Safety';
-    final providerController = TextEditingController(text: existing?['provider'] ?? 'Road Safety Academy');
-    final startController = TextEditingController(text: existing?['start_date'] ?? DateFormat('yyyy-MM-dd').format(DateTime.now()));
-    final endController = TextEditingController(text: existing?['end_date'] ?? DateFormat('yyyy-MM-dd').format(DateTime.now().add(const Duration(days: 5))));
-    final certController = TextEditingController(text: existing?['certificate_url']);
-    final dueController = TextEditingController(text: existing?['next_due_date'] ?? DateFormat('yyyy-MM-dd').format(DateTime.now().add(const Duration(days: 365))));
+    final providerController = TextEditingController(
+        text: existing?['provider'] ?? 'Road Safety Academy');
+    final startController = TextEditingController(
+        text: existing?['start_date'] ??
+            DateFormat('yyyy-MM-dd').format(DateTime.now()));
+    final endController = TextEditingController(
+        text: existing?['end_date'] ??
+            DateFormat('yyyy-MM-dd')
+                .format(DateTime.now().add(const Duration(days: 5))));
+    final certController =
+        TextEditingController(text: existing?['certificate_url']);
+    final dueController = TextEditingController(
+        text: existing?['next_due_date'] ??
+            DateFormat('yyyy-MM-dd')
+                .format(DateTime.now().add(const Duration(days: 365))));
     String status = existing?['status'] ?? 'In Progress';
-    
+
     // New fields
-    final startTimeController = TextEditingController(text: existing?['start_time'] ?? '09:00 AM');
-    final endTimeController = TextEditingController(text: existing?['end_time'] ?? '05:00 PM');
+    final startTimeController =
+        TextEditingController(text: existing?['start_time'] ?? '09:00 AM');
+    final endTimeController =
+        TextEditingController(text: existing?['end_time'] ?? '05:00 PM');
 
     showDialog(
       context: context,
@@ -3979,7 +5057,9 @@ Generated on: ${DateFormat('yyyy-MM-dd HH:mm:ss').format(DateTime.now())}
         return StatefulBuilder(
           builder: (context, setDialogState) {
             return AlertDialog(
-              title: Text(isEdit ? 'Edit Training Record' : 'Add Training Record', style: GoogleFonts.inter(fontWeight: FontWeight.bold)),
+              title: Text(
+                  isEdit ? 'Edit Training Record' : 'Add Training Record',
+                  style: GoogleFonts.inter(fontWeight: FontWeight.bold)),
               content: SizedBox(
                 width: 500,
                 child: Form(
@@ -3991,35 +5071,73 @@ Generated on: ${DateFormat('yyyy-MM-dd HH:mm:ss').format(DateTime.now())}
                     children: [
                       AppSearchableDropdownFormField<String>.fromMenuItems(
                         initialValue: selectedDriverId,
-                        decoration: const InputDecoration(labelText: 'Driver *', border: OutlineInputBorder()),
-                        items: uniqueDrivers.values.map((d) => DropdownMenuItem<String>(value: d['id'].toString(), child: Text('${d['name'] ?? 'Driver'} (${d['driver_code'] ?? 'DRV'})'))).toList(),
+                        decoration: const InputDecoration(
+                            labelText: 'Driver *',
+                            border: OutlineInputBorder()),
+                        items: uniqueDrivers.values
+                            .map((d) => DropdownMenuItem<String>(
+                                value: d['id'].toString(),
+                                child: Text(
+                                    '${d['name'] ?? 'Driver'} (${d['driver_code'] ?? 'DRV'})')))
+                            .toList(),
                         validator: (val) => val == null ? 'Required' : null,
-                        onChanged: isEdit ? null : (val) => setDialogState(() => selectedDriverId = val),
+                        onChanged: isEdit
+                            ? null
+                            : (val) =>
+                                setDialogState(() => selectedDriverId = val),
                       ),
                       const SizedBox(height: 12),
                       TextFormField(
                         controller: programController,
-                        decoration: const InputDecoration(labelText: 'Program Title *', border: OutlineInputBorder()),
-                        validator: (val) => val == null || val.isEmpty ? 'Required' : null,
+                        decoration: const InputDecoration(
+                            labelText: 'Program Title *',
+                            border: OutlineInputBorder()),
+                        validator: (val) =>
+                            val == null || val.isEmpty ? 'Required' : null,
                       ),
                       const SizedBox(height: 12),
                       Row(
                         children: [
                           Expanded(
-                            child: AppSearchableDropdownFormField<String>.fromMenuItems(
+                            child: AppSearchableDropdownFormField<
+                                String>.fromMenuItems(
                               initialValue: type,
-                              decoration: const InputDecoration(labelText: 'Type', border: OutlineInputBorder()),
-                              items: ['Safety', 'Medical', 'Technical', 'Operational', 'Awareness'].map((s) => DropdownMenuItem(value: s, child: Text(s))).toList(),
-                              onChanged: (val) => setDialogState(() => type = val!),
+                              decoration: const InputDecoration(
+                                  labelText: 'Type',
+                                  border: OutlineInputBorder()),
+                              items: [
+                                'Safety',
+                                'Medical',
+                                'Technical',
+                                'Operational',
+                                'Awareness'
+                              ]
+                                  .map((s) => DropdownMenuItem(
+                                      value: s, child: Text(s)))
+                                  .toList(),
+                              onChanged: (val) =>
+                                  setDialogState(() => type = val!),
                             ),
                           ),
                           const SizedBox(width: 12),
                           Expanded(
-                            child: AppSearchableDropdownFormField<String>.fromMenuItems(
+                            child: AppSearchableDropdownFormField<
+                                String>.fromMenuItems(
                               initialValue: status,
-                              decoration: const InputDecoration(labelText: 'Status', border: OutlineInputBorder()),
-                              items: ['Completed', 'In Progress', 'Upcoming', 'Overdue'].map((s) => DropdownMenuItem(value: s, child: Text(s))).toList(),
-                              onChanged: (val) => setDialogState(() => status = val!),
+                              decoration: const InputDecoration(
+                                  labelText: 'Status',
+                                  border: OutlineInputBorder()),
+                              items: [
+                                'Completed',
+                                'In Progress',
+                                'Upcoming',
+                                'Overdue'
+                              ]
+                                  .map((s) => DropdownMenuItem(
+                                      value: s, child: Text(s)))
+                                  .toList(),
+                              onChanged: (val) =>
+                                  setDialogState(() => status = val!),
                             ),
                           ),
                         ],
@@ -4027,8 +5145,11 @@ Generated on: ${DateFormat('yyyy-MM-dd HH:mm:ss').format(DateTime.now())}
                       const SizedBox(height: 12),
                       TextFormField(
                         controller: providerController,
-                        decoration: const InputDecoration(labelText: 'Training Provider *', border: OutlineInputBorder()),
-                        validator: (val) => val == null || val.isEmpty ? 'Required' : null,
+                        decoration: const InputDecoration(
+                            labelText: 'Training Provider *',
+                            border: OutlineInputBorder()),
+                        validator: (val) =>
+                            val == null || val.isEmpty ? 'Required' : null,
                       ),
                       const SizedBox(height: 12),
                       Row(
@@ -4037,11 +5158,17 @@ Generated on: ${DateFormat('yyyy-MM-dd HH:mm:ss').format(DateTime.now())}
                             child: TextFormField(
                               controller: startController,
                               decoration: InputDecoration(
-                                labelText: 'Start Date *', 
+                                labelText: 'Start Date *',
                                 border: const OutlineInputBorder(),
-                                suffixIcon: IconButton(icon: const Icon(Icons.calendar_today, size: 16), onPressed: () => _selectDate(context, startController)),
+                                suffixIcon: IconButton(
+                                    icon: const Icon(Icons.calendar_today,
+                                        size: 16),
+                                    onPressed: () =>
+                                        _selectDate(context, startController)),
                               ),
-                              validator: (val) => val == null || val.isEmpty ? 'Required' : null,
+                              validator: (val) => val == null || val.isEmpty
+                                  ? 'Required'
+                                  : null,
                             ),
                           ),
                           const SizedBox(width: 12),
@@ -4049,9 +5176,13 @@ Generated on: ${DateFormat('yyyy-MM-dd HH:mm:ss').format(DateTime.now())}
                             child: TextFormField(
                               controller: endController,
                               decoration: InputDecoration(
-                                labelText: 'End Date', 
+                                labelText: 'End Date',
                                 border: const OutlineInputBorder(),
-                                suffixIcon: IconButton(icon: const Icon(Icons.calendar_today, size: 16), onPressed: () => _selectDate(context, endController)),
+                                suffixIcon: IconButton(
+                                    icon: const Icon(Icons.calendar_today,
+                                        size: 16),
+                                    onPressed: () =>
+                                        _selectDate(context, endController)),
                               ),
                             ),
                           ),
@@ -4063,16 +5194,24 @@ Generated on: ${DateFormat('yyyy-MM-dd HH:mm:ss').format(DateTime.now())}
                           Expanded(
                             child: TextFormField(
                               controller: startTimeController,
-                              decoration: const InputDecoration(labelText: 'Start Time *', border: OutlineInputBorder()),
-                              validator: (val) => val == null || val.isEmpty ? 'Required' : null,
+                              decoration: const InputDecoration(
+                                  labelText: 'Start Time *',
+                                  border: OutlineInputBorder()),
+                              validator: (val) => val == null || val.isEmpty
+                                  ? 'Required'
+                                  : null,
                             ),
                           ),
                           const SizedBox(width: 12),
                           Expanded(
                             child: TextFormField(
                               controller: endTimeController,
-                              decoration: const InputDecoration(labelText: 'End Time *', border: OutlineInputBorder()),
-                              validator: (val) => val == null || val.isEmpty ? 'Required' : null,
+                              decoration: const InputDecoration(
+                                  labelText: 'End Time *',
+                                  border: OutlineInputBorder()),
+                              validator: (val) => val == null || val.isEmpty
+                                  ? 'Required'
+                                  : null,
                             ),
                           ),
                         ],
@@ -4081,15 +5220,20 @@ Generated on: ${DateFormat('yyyy-MM-dd HH:mm:ss').format(DateTime.now())}
                       TextFormField(
                         controller: dueController,
                         decoration: InputDecoration(
-                          labelText: 'Recertification Due Date', 
+                          labelText: 'Recertification Due Date',
                           border: const OutlineInputBorder(),
-                          suffixIcon: IconButton(icon: const Icon(Icons.calendar_today, size: 16), onPressed: () => _selectDate(context, dueController)),
+                          suffixIcon: IconButton(
+                              icon: const Icon(Icons.calendar_today, size: 16),
+                              onPressed: () =>
+                                  _selectDate(context, dueController)),
                         ),
                       ),
                       const SizedBox(height: 12),
                       TextFormField(
                         controller: certController,
-                        decoration: const InputDecoration(labelText: 'Certificate URL', border: OutlineInputBorder()),
+                        decoration: const InputDecoration(
+                            labelText: 'Certificate URL',
+                            border: OutlineInputBorder()),
                       ),
                     ],
                   ),
@@ -4104,15 +5248,22 @@ Generated on: ${DateFormat('yyyy-MM-dd HH:mm:ss').format(DateTime.now())}
                   onPressed: () async {
                     if (formKey.currentState!.validate()) {
                       final data = {
-                        "school_id": widget.schoolId ?? '11111111-1111-1111-1111-111111111111',
+                        "school_id": widget.schoolId ??
+                            '11111111-1111-1111-1111-111111111111',
                         "driver_id": selectedDriverId,
                         "training_program": programController.text,
                         "training_type": type,
                         "provider": providerController.text,
                         "start_date": startController.text,
-                        "end_date": endController.text.isNotEmpty ? endController.text : null,
-                        "next_due_date": dueController.text.isNotEmpty ? dueController.text : null,
-                        "certificate_url": certController.text.isNotEmpty ? certController.text : null,
+                        "end_date": endController.text.isNotEmpty
+                            ? endController.text
+                            : null,
+                        "next_due_date": dueController.text.isNotEmpty
+                            ? dueController.text
+                            : null,
+                        "certificate_url": certController.text.isNotEmpty
+                            ? certController.text
+                            : null,
                         "status": status,
                         "start_time": startTimeController.text,
                         "end_time": endTimeController.text,
@@ -4120,23 +5271,33 @@ Generated on: ${DateFormat('yyyy-MM-dd HH:mm:ss').format(DateTime.now())}
 
                       try {
                         if (isEdit) {
-                          await ApiService().put('/transport/drivers/training/${existing['id']}', data);
+                          await ApiService().put(
+                              '/transport/drivers/training/${existing['id']}',
+                              data);
                         } else {
-                          await ApiService().post('/transport/drivers/training', data);
+                          await ApiService()
+                              .post('/transport/drivers/training', data);
                         }
                         Navigator.pop(ctx);
                         _loadData();
                         ScaffoldMessenger.of(context).showSnackBar(
-                          SnackBar(content: Text(isEdit ? 'Training record updated' : 'Training record logged successfully'), backgroundColor: _green),
+                          SnackBar(
+                              content: Text(isEdit
+                                  ? 'Training record updated'
+                                  : 'Training record logged successfully'),
+                              backgroundColor: _green),
                         );
                       } catch (e) {
                         ScaffoldMessenger.of(context).showSnackBar(
-                          SnackBar(content: Text('Failed to save training: $e'), backgroundColor: _red),
+                          SnackBar(
+                              content: Text('Failed to save training: $e'),
+                              backgroundColor: _red),
                         );
                       }
                     }
                   },
-                  style: ElevatedButton.styleFrom(backgroundColor: _accent, foregroundColor: Colors.white),
+                  style: ElevatedButton.styleFrom(
+                      backgroundColor: _accent, foregroundColor: Colors.white),
                   child: Text(isEdit ? 'Save' : 'Log Record'),
                 ),
               ],
@@ -4152,8 +5313,10 @@ Generated on: ${DateFormat('yyyy-MM-dd HH:mm:ss').format(DateTime.now())}
       context: context,
       builder: (ctx) {
         return AlertDialog(
-          title: const Text('Remove Training Record', style: TextStyle(fontWeight: FontWeight.bold)),
-          content: const Text('Are you sure you want to remove/delete this training record? This action cannot be undone.'),
+          title: const Text('Remove Training Record',
+              style: TextStyle(fontWeight: FontWeight.bold)),
+          content: const Text(
+              'Are you sure you want to remove/delete this training record? This action cannot be undone.'),
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(ctx),
@@ -4162,22 +5325,28 @@ Generated on: ${DateFormat('yyyy-MM-dd HH:mm:ss').format(DateTime.now())}
             ElevatedButton(
               onPressed: () async {
                 try {
-                  await ApiService().delete('/transport/drivers/training/${train['id']}');
+                  await ApiService()
+                      .delete('/transport/drivers/training/${train['id']}');
                   Navigator.pop(ctx);
                   setState(() {
                     _selectedTraining = null;
                   });
                   _loadData();
                   ScaffoldMessenger.of(context).showSnackBar(
-                    const SnackBar(content: Text('Training record removed'), backgroundColor: _green),
+                    const SnackBar(
+                        content: Text('Training record removed'),
+                        backgroundColor: _green),
                   );
                 } catch (e) {
                   ScaffoldMessenger.of(context).showSnackBar(
-                    SnackBar(content: Text('Failed to delete training record: $e'), backgroundColor: _red),
+                    SnackBar(
+                        content: Text('Failed to delete training record: $e'),
+                        backgroundColor: _red),
                   );
                 }
               },
-              style: ElevatedButton.styleFrom(backgroundColor: _red, foregroundColor: Colors.white),
+              style: ElevatedButton.styleFrom(
+                  backgroundColor: _red, foregroundColor: Colors.white),
               child: const Text('Delete'),
             ),
           ],
@@ -4195,22 +5364,27 @@ Generated on: ${DateFormat('yyyy-MM-dd HH:mm:ss').format(DateTime.now())}
 
     // Stats
     final totalViol = _driverViolations.length;
-    final pendingViol = _driverViolations.where((v) => v['status'] == 'Pending').length;
-    final resolvedViol = _driverViolations.where((v) => v['status'] == 'Resolved').length;
-    
+    final pendingViol =
+        _driverViolations.where((v) => v['status'] == 'Pending').length;
+    final resolvedViol =
+        _driverViolations.where((v) => v['status'] == 'Resolved').length;
+
     double totalFineAmount = 0.0;
     double paidFineAmount = 0.0;
     for (final v in _driverViolations) {
-      final amt = double.parse((v['fine_amount'] ?? 0.0).toString());
+      final amt = _toDouble(v['fine_amount'], 0.0);
       totalFineAmount += amt;
       if (v['status'] == 'Resolved') {
         paidFineAmount += amt;
       }
     }
 
-    final double pendingPct = totalViol > 0 ? (pendingViol / totalViol * 100) : 0.0;
-    final double resolvedPct = totalViol > 0 ? (resolvedViol / totalViol * 100) : 0.0;
-    final double paidPct = totalFineAmount > 0 ? (paidFineAmount / totalFineAmount * 100) : 0.0;
+    final double pendingPct =
+        totalViol > 0 ? (pendingViol / totalViol * 100) : 0.0;
+    final double resolvedPct =
+        totalViol > 0 ? (resolvedViol / totalViol * 100) : 0.0;
+    final double paidPct =
+        totalFineAmount > 0 ? (paidFineAmount / totalFineAmount * 100) : 0.0;
 
     final bool isDesktop = availableWidth > 1100;
 
@@ -4220,14 +5394,38 @@ Generated on: ${DateFormat('yyyy-MM-dd HH:mm:ss').format(DateTime.now())}
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           _buildKpiSection([
-            _buildKpiCard('Total Violations', '$totalViol', 'All time', const Color(0xFF8B5CF6), Icons.warning_amber_rounded),
-            _buildKpiCard('Pending Violations', '$pendingViol', '${pendingPct.toStringAsFixed(2)}%', const Color(0xFFEF4444), Icons.hourglass_empty_rounded, _red),
-            _buildKpiCard('Resolved Violations', '$resolvedViol', '${resolvedPct.toStringAsFixed(2)}%', const Color(0xFF10B981), Icons.check_circle_outline, _green),
-            _buildKpiCard('Total Fines', '\u{20B9} ${totalFineAmount.toStringAsFixed(0)}', 'Charged', const Color(0xFFF59E0B), Icons.monetization_on_outlined, _orange),
-            _buildKpiCard('Fines Paid', '\u{20B9} ${paidFineAmount.toStringAsFixed(0)}', '${paidPct.toStringAsFixed(2)}% paid', const Color(0xFF3B82F6), Icons.payment_outlined, _blue),
+            _buildKpiCard('Total Violations', '$totalViol', 'All time',
+                const Color(0xFF8B5CF6), Icons.warning_amber_rounded),
+            _buildKpiCard(
+                'Pending Violations',
+                '$pendingViol',
+                '${pendingPct.toStringAsFixed(2)}%',
+                const Color(0xFFEF4444),
+                Icons.hourglass_empty_rounded,
+                _red),
+            _buildKpiCard(
+                'Resolved Violations',
+                '$resolvedViol',
+                '${resolvedPct.toStringAsFixed(2)}%',
+                const Color(0xFF10B981),
+                Icons.check_circle_outline,
+                _green),
+            _buildKpiCard(
+                'Total Fines',
+                '\u{20B9} ${totalFineAmount.toStringAsFixed(0)}',
+                'Charged',
+                const Color(0xFFF59E0B),
+                Icons.monetization_on_outlined,
+                _orange),
+            _buildKpiCard(
+                'Fines Paid',
+                '\u{20B9} ${paidFineAmount.toStringAsFixed(0)}',
+                '${paidPct.toStringAsFixed(2)}% paid',
+                const Color(0xFF3B82F6),
+                Icons.payment_outlined,
+                _blue),
           ]),
           const SizedBox(height: 20),
-
           if (isDesktop) ...[
             Row(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -4244,7 +5442,8 @@ Generated on: ${DateFormat('yyyy-MM-dd HH:mm:ss').format(DateTime.now())}
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         _buildViolFiltersSection(availableWidth),
-                        _buildViolTableSection(paginated, totalCount, startIndex, availableWidth),
+                        _buildViolTableSection(
+                            paginated, totalCount, startIndex, availableWidth),
                       ],
                     ),
                   ),
@@ -4269,7 +5468,8 @@ Generated on: ${DateFormat('yyyy-MM-dd HH:mm:ss').format(DateTime.now())}
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   _buildViolFiltersSection(availableWidth),
-                  _buildViolTableSection(paginated, totalCount, startIndex, availableWidth),
+                  _buildViolTableSection(
+                      paginated, totalCount, startIndex, availableWidth),
                 ],
               ),
             ),
@@ -4284,22 +5484,48 @@ Generated on: ${DateFormat('yyyy-MM-dd HH:mm:ss').format(DateTime.now())}
   }
 
   Widget _buildViolFiltersSection(double availableWidth) {
-    final searchField = _uSearch(controller: _violSearchController, hint: 'Search driver, violation...');
+    final searchField = _uSearch(
+        controller: _violSearchController, hint: 'Search driver, violation...');
     final statusFilter = _uDropdown(
       value: _violStatusFilter,
-      items: ['All', 'Pending', 'Resolved', 'Cancelled', 'Waived'].map((s) => DropdownMenuItem(value: s, child: Text(s == 'All' ? 'All Status' : s, overflow: TextOverflow.ellipsis))).toList(),
-      onChanged: (val) => setState(() { _violStatusFilter = val!; _violCurrentPage = 1; }),
+      items: ['All', 'Pending', 'Resolved', 'Cancelled', 'Waived']
+          .map((s) => DropdownMenuItem(
+              value: s,
+              child: Text(s == 'All' ? 'All Status' : s,
+                  overflow: TextOverflow.ellipsis)))
+          .toList(),
+      onChanged: (val) => setState(() {
+        _violStatusFilter = val!;
+        _violCurrentPage = 1;
+      }),
     );
     final severityFilter = _uDropdown(
       value: _violSeverityFilter,
-      items: ['All', 'High', 'Medium', 'Low'].map((s) => DropdownMenuItem(value: s, child: Text(s == 'All' ? 'All Severity' : s, overflow: TextOverflow.ellipsis))).toList(),
-      onChanged: (val) => setState(() { _violSeverityFilter = val!; _violCurrentPage = 1; }),
+      items: ['All', 'High', 'Medium', 'Low']
+          .map((s) => DropdownMenuItem(
+              value: s,
+              child: Text(s == 'All' ? 'All Severity' : s,
+                  overflow: TextOverflow.ellipsis)))
+          .toList(),
+      onChanged: (val) => setState(() {
+        _violSeverityFilter = val!;
+        _violCurrentPage = 1;
+      }),
     );
     final resetButton = _uResetBtn(() {
-      setState(() { _violSearchController.clear(); _violSearchQuery = ''; _violStatusFilter = 'All'; _violSeverityFilter = 'All'; _violCurrentPage = 1; });
+      setState(() {
+        _violSearchController.clear();
+        _violSearchQuery = '';
+        _violStatusFilter = 'All';
+        _violSeverityFilter = 'All';
+        _violCurrentPage = 1;
+      });
     });
     final refreshButton = _uRefreshBtn(_loadData, 'Refresh Violations');
-    final addBtn = _uBtn(label: 'Log Violation', icon: Icons.add_rounded, onPressed: () => _showViolationFormDialog(null));
+    final addBtn = _uBtn(
+        label: 'Log Violation',
+        icon: Icons.add_rounded,
+        onPressed: () => _showViolationFormDialog(null));
 
     return Padding(
       padding: const EdgeInsets.all(16),
@@ -4329,9 +5555,16 @@ Generated on: ${DateFormat('yyyy-MM-dd HH:mm:ss').format(DateTime.now())}
               searchField,
               const SizedBox(height: 10),
               Wrap(
-                spacing: 8, runSpacing: 8,
+                spacing: 8,
+                runSpacing: 8,
                 crossAxisAlignment: WrapCrossAlignment.center,
-                children: [SizedBox(width: 130, child: statusFilter), SizedBox(width: 130, child: severityFilter), resetButton, refreshButton, addBtn],
+                children: [
+                  SizedBox(width: 130, child: statusFilter),
+                  SizedBox(width: 130, child: severityFilter),
+                  resetButton,
+                  refreshButton,
+                  addBtn
+                ],
               ),
             ],
           );
@@ -4340,7 +5573,8 @@ Generated on: ${DateFormat('yyyy-MM-dd HH:mm:ss').format(DateTime.now())}
     );
   }
 
-  Widget _buildViolTableSection(List<dynamic> paginated, int totalCount, int startIndex, double availableWidth) {
+  Widget _buildViolTableSection(List<dynamic> paginated, int totalCount,
+      int startIndex, double availableWidth) {
     if (paginated.isEmpty) {
       return SizedBox(
         height: 200,
@@ -4348,9 +5582,12 @@ Generated on: ${DateFormat('yyyy-MM-dd HH:mm:ss').format(DateTime.now())}
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              Icon(Icons.warning_amber_rounded, color: _textSecondary, size: 36),
+              Icon(Icons.warning_amber_rounded,
+                  color: _textSecondary, size: 36),
               const SizedBox(height: 12),
-              Text('No violations found', style: GoogleFonts.inter(color: _textSecondary, fontSize: 14)),
+              Text('No violations found',
+                  style:
+                      GoogleFonts.inter(color: _textSecondary, fontSize: 14)),
             ],
           ),
         ),
@@ -4363,10 +5600,12 @@ Generated on: ${DateFormat('yyyy-MM-dd HH:mm:ss').format(DateTime.now())}
         SingleChildScrollView(
           scrollDirection: Axis.horizontal,
           child: ConstrainedBox(
-            constraints: BoxConstraints(minWidth: math.max(availableWidth, 1000)),
+            constraints:
+                BoxConstraints(minWidth: math.max(availableWidth, 1000)),
             child: DataTable(
               showCheckboxColumn: false,
-              headingRowColor: WidgetStateProperty.all(_isDark ? const Color(0xFF0F172A) : const Color(0xFFF8FAFC)),
+              headingRowColor: WidgetStateProperty.all(
+                  _isDark ? const Color(0xFF0F172A) : const Color(0xFFF8FAFC)),
               columnSpacing: 20,
               dataRowMinHeight: 52,
               dataRowMaxHeight: 56,
@@ -4382,14 +5621,24 @@ Generated on: ${DateFormat('yyyy-MM-dd HH:mm:ss').format(DateTime.now())}
                 _dataCol('Actions'),
               ],
               rows: paginated.map((viol) {
-                final isSelected = _selectedViolation != null && _selectedViolation['id'] == viol['id'];
+                final isSelected = _selectedViolation != null &&
+                    _selectedViolation['id'] == viol['id'];
                 final drv = viol['drivers'] ?? {};
-                final veh = viol['bus_routes'] ?? viol['transport_routes'] ?? drv['bus_routes'] ?? drv['transport_routes'] ?? drv['vehicle'] ?? {};
-                final vehicleText = veh['registration_no'] ?? veh['bus_number'] ?? '—';
+                final veh = viol['vehicles'] ??
+                    viol['bus_routes'] ??
+                    viol['transport_routes'] ??
+                    drv['transport_routes'] ??
+                    drv['bus_routes'] ??
+                    drv['vehicle'] ??
+                    {};
+                final vehicleText = veh['vehicle_no'] ??
+                    veh['registration_no'] ??
+                    veh['bus_number'] ??
+                    '—';
                 final vehicleType = veh['vehicle_type'] ?? 'Bus';
                 final status = viol['status'] ?? 'Pending';
                 final severity = viol['severity'] ?? 'Medium';
-                final double fine = double.parse((viol['fine_amount'] ?? 0.0).toString());
+                final double fine = _toDouble(viol['fine_amount'], 0.0);
 
                 Color statusColor;
                 Color statusBg;
@@ -4435,7 +5684,8 @@ Generated on: ${DateFormat('yyyy-MM-dd HH:mm:ss').format(DateTime.now())}
                 String formattedDt = '—';
                 if (viol['date_time'] != null) {
                   try {
-                    formattedDt = DateFormat('dd MMM yyyy, hh:mm a').format(DateTime.parse(viol['date_time']));
+                    formattedDt = DateFormat('dd MMM yyyy, hh:mm a')
+                        .format(DateTime.parse(viol['date_time']));
                   } catch (_) {
                     formattedDt = viol['date_time'];
                   }
@@ -4457,9 +5707,21 @@ Generated on: ${DateFormat('yyyy-MM-dd HH:mm:ss').format(DateTime.now())}
                           CircleAvatar(
                             radius: 14,
                             backgroundColor: _accent.withValues(alpha: 0.1),
-                            backgroundImage: drv['photo_url'] != null ? NetworkImage(drv['photo_url']) : null,
+                            backgroundImage: drv['photo_url'] != null
+                                ? NetworkImage(drv['photo_url'])
+                                : null,
                             child: drv['photo_url'] == null
-                                ? Text(drv['name']?.substring(0, 1).toUpperCase() ?? 'D', style: GoogleFonts.inter(color: _accent, fontSize: 11, fontWeight: FontWeight.bold))
+                                ? Text(
+                                    drv['name']?.toString().isNotEmpty == true
+                                        ? drv['name']
+                                            .toString()
+                                            .substring(0, 1)
+                                            .toUpperCase()
+                                        : 'D',
+                                    style: GoogleFonts.inter(
+                                        color: _accent,
+                                        fontSize: 11,
+                                        fontWeight: FontWeight.bold))
                                 : null,
                           ),
                           const SizedBox(width: 8),
@@ -4468,8 +5730,17 @@ Generated on: ${DateFormat('yyyy-MM-dd HH:mm:ss').format(DateTime.now())}
                             crossAxisAlignment: CrossAxisAlignment.start,
                             mainAxisAlignment: MainAxisAlignment.center,
                             children: [
-                              Text(drv['name'] ?? '—', style: GoogleFonts.inter(fontWeight: FontWeight.w600, fontSize: 12), maxLines: 1, overflow: TextOverflow.ellipsis),
-                              Text(drv['driver_code'] ?? '—', style: GoogleFonts.inter(color: _textSecondary, fontSize: 10), maxLines: 1, overflow: TextOverflow.ellipsis),
+                              Text(drv['name'] ?? '—',
+                                  style: GoogleFonts.inter(
+                                      fontWeight: FontWeight.w600,
+                                      fontSize: 12),
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis),
+                              Text(drv['driver_code'] ?? '—',
+                                  style: GoogleFonts.inter(
+                                      color: _textSecondary, fontSize: 10),
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis),
                             ],
                           ),
                         ],
@@ -4482,13 +5753,23 @@ Generated on: ${DateFormat('yyyy-MM-dd HH:mm:ss').format(DateTime.now())}
                         crossAxisAlignment: CrossAxisAlignment.start,
                         mainAxisAlignment: MainAxisAlignment.center,
                         children: [
-                          Text(viol['violation_type'] ?? '—', style: GoogleFonts.inter(fontWeight: FontWeight.w600, fontSize: 12), maxLines: 1, overflow: TextOverflow.ellipsis),
-                          Text(viol['description'] ?? '—', style: GoogleFonts.inter(color: _textSecondary, fontSize: 10), maxLines: 1, overflow: TextOverflow.ellipsis),
+                          Text(viol['violation_type'] ?? '—',
+                              style: GoogleFonts.inter(
+                                  fontWeight: FontWeight.w600, fontSize: 12),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis),
+                          Text(viol['description'] ?? '—',
+                              style: GoogleFonts.inter(
+                                  color: _textSecondary, fontSize: 10),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis),
                         ],
                       ),
                     ),
-                    DataCell(Text(formattedDt, style: GoogleFonts.inter(fontSize: 12))),
-                    DataCell(Text(viol['location'] ?? '—', style: GoogleFonts.inter(fontSize: 12))),
+                    DataCell(Text(formattedDt,
+                        style: GoogleFonts.inter(fontSize: 12))),
+                    DataCell(Text(viol['location'] ?? '—',
+                        style: GoogleFonts.inter(fontSize: 12))),
                     // Vehicle (number + type below it)
                     DataCell(
                       Column(
@@ -4496,29 +5777,57 @@ Generated on: ${DateFormat('yyyy-MM-dd HH:mm:ss').format(DateTime.now())}
                         crossAxisAlignment: CrossAxisAlignment.start,
                         mainAxisAlignment: MainAxisAlignment.center,
                         children: [
-                          Text(vehicleText, style: GoogleFonts.inter(fontWeight: FontWeight.w600, fontSize: 12), maxLines: 1, overflow: TextOverflow.ellipsis),
-                          Text(vehicleType, style: GoogleFonts.inter(color: _textSecondary, fontSize: 10), maxLines: 1, overflow: TextOverflow.ellipsis),
+                          Text(vehicleText,
+                              style: GoogleFonts.inter(
+                                  fontWeight: FontWeight.w600, fontSize: 12),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis),
+                          Text(vehicleType,
+                              style: GoogleFonts.inter(
+                                  color: _textSecondary, fontSize: 10),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis),
                         ],
                       ),
                     ),
                     // Severity badge
                     DataCell(
                       Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                        decoration: BoxDecoration(color: sevBg, borderRadius: BorderRadius.circular(8)),
-                        child: Text(severity, style: GoogleFonts.inter(color: sevColor, fontSize: 10, fontWeight: FontWeight.bold), maxLines: 1, overflow: TextOverflow.ellipsis),
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 8, vertical: 4),
+                        decoration: BoxDecoration(
+                            color: sevBg,
+                            borderRadius: BorderRadius.circular(8)),
+                        child: Text(severity,
+                            style: GoogleFonts.inter(
+                                color: sevColor,
+                                fontSize: 10,
+                                fontWeight: FontWeight.bold),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis),
                       ),
                     ),
                     // Status chip
                     DataCell(
                       Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                        decoration: BoxDecoration(color: statusBg, borderRadius: BorderRadius.circular(8)),
-                        child: Text(status, style: GoogleFonts.inter(color: statusColor, fontSize: 10, fontWeight: FontWeight.bold), maxLines: 1, overflow: TextOverflow.ellipsis),
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 8, vertical: 4),
+                        decoration: BoxDecoration(
+                            color: statusBg,
+                            borderRadius: BorderRadius.circular(8)),
+                        child: Text(status,
+                            style: GoogleFonts.inter(
+                                color: statusColor,
+                                fontSize: 10,
+                                fontWeight: FontWeight.bold),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis),
                       ),
                     ),
                     // Fine Amount
-                    DataCell(Text('\u{20B9} ${fine.toStringAsFixed(0)}', style: GoogleFonts.inter(fontWeight: FontWeight.bold, fontSize: 12))),
+                    DataCell(Text('\u{20B9} ${fine.toStringAsFixed(0)}',
+                        style: GoogleFonts.inter(
+                            fontWeight: FontWeight.bold, fontSize: 12))),
                     // Actions
                     DataCell(
                       Row(
@@ -4527,14 +5836,17 @@ Generated on: ${DateFormat('yyyy-MM-dd HH:mm:ss').format(DateTime.now())}
                           IconButton(
                             icon: const Icon(Icons.edit_outlined, size: 16),
                             tooltip: 'Edit',
-                            constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
+                            constraints: const BoxConstraints(
+                                minWidth: 32, minHeight: 32),
                             padding: EdgeInsets.zero,
                             onPressed: () => _showViolationFormDialog(viol),
                           ),
                           IconButton(
-                            icon: const Icon(Icons.delete_outline, size: 16, color: _red),
+                            icon: const Icon(Icons.delete_outline,
+                                size: 16, color: _red),
                             tooltip: 'Delete',
-                            constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
+                            constraints: const BoxConstraints(
+                                minWidth: 32, minHeight: 32),
                             padding: EdgeInsets.zero,
                             onPressed: () => _deleteViolation(viol),
                           ),
@@ -4566,11 +5878,17 @@ Generated on: ${DateFormat('yyyy-MM-dd HH:mm:ss').format(DateTime.now())}
   Widget _buildViolDetailsPanelSection(dynamic viol) {
     if (viol == null) return Container();
     final drv = viol['drivers'] ?? {};
-    final veh = viol['bus_routes'] ?? viol['transport_routes'] ?? drv['bus_routes'] ?? drv['transport_routes'] ?? drv['vehicle'] ?? {};
+    final veh = viol['vehicles'] ??
+        viol['bus_routes'] ??
+        viol['transport_routes'] ??
+        drv['transport_routes'] ??
+        drv['bus_routes'] ??
+        drv['vehicle'] ??
+        {};
     final String status = viol['status'] ?? 'Pending';
     final String severity = viol['severity'] ?? 'Medium';
-    final double fine = double.parse((viol['fine_amount'] ?? 0.0).toString());
-    
+    final double fine = _toDouble(viol['fine_amount'], 0.0);
+
     Color statusColor;
     Color statusBg;
     switch (status.toLowerCase()) {
@@ -4610,7 +5928,8 @@ Generated on: ${DateFormat('yyyy-MM-dd HH:mm:ss').format(DateTime.now())}
     String formattedDt = '—';
     if (viol['date_time'] != null) {
       try {
-        formattedDt = DateFormat('dd MMM yyyy, hh:mm a').format(DateTime.parse(viol['date_time']));
+        formattedDt = DateFormat('dd MMM yyyy, hh:mm a')
+            .format(DateTime.parse(viol['date_time']));
       } catch (_) {
         formattedDt = viol['date_time'];
       }
@@ -4618,14 +5937,29 @@ Generated on: ${DateFormat('yyyy-MM-dd HH:mm:ss').format(DateTime.now())}
 
     // Dynamic stats computations for top violation types
     final String driverId = viol['driver_id'] ?? '';
-    final driverViolations = _driverViolations.where((v) => v['driver_id'] == driverId).toList();
+    final driverViolations =
+        _driverViolations.where((v) => v['driver_id'] == driverId).toList();
     final totalViols = driverViolations.length;
-    
-    final speedCount = driverViolations.where((v) => v['violation_type'].toString().toLowerCase().contains('speed')).length;
-    final signalCount = driverViolations.where((v) => v['violation_type'].toString().toLowerCase().contains('signal')).length;
-    final beltCount = driverViolations.where((v) => v['violation_type'].toString().toLowerCase().contains('seat') || v['violation_type'].toString().toLowerCase().contains('belt')).length;
-    final mobileCount = driverViolations.where((v) => v['violation_type'].toString().toLowerCase().contains('mobile')).length;
-    final otherCount = totalViols - (speedCount + signalCount + beltCount + mobileCount);
+
+    final speedCount = driverViolations
+        .where((v) =>
+            v['violation_type'].toString().toLowerCase().contains('speed'))
+        .length;
+    final signalCount = driverViolations
+        .where((v) =>
+            v['violation_type'].toString().toLowerCase().contains('signal'))
+        .length;
+    final beltCount = driverViolations
+        .where((v) =>
+            v['violation_type'].toString().toLowerCase().contains('seat') ||
+            v['violation_type'].toString().toLowerCase().contains('belt'))
+        .length;
+    final mobileCount = driverViolations
+        .where((v) =>
+            v['violation_type'].toString().toLowerCase().contains('mobile'))
+        .length;
+    final otherCount =
+        totalViols - (speedCount + signalCount + beltCount + mobileCount);
 
     return Container(
       decoration: BoxDecoration(
@@ -4640,11 +5974,20 @@ Generated on: ${DateFormat('yyyy-MM-dd HH:mm:ss').format(DateTime.now())}
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Text('Driver Summary', style: GoogleFonts.inter(fontWeight: FontWeight.bold, fontSize: 14, color: _textPrimary)),
+              Text('Driver Summary',
+                  style: GoogleFonts.inter(
+                      fontWeight: FontWeight.bold,
+                      fontSize: 14,
+                      color: _textPrimary)),
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                decoration: BoxDecoration(color: statusBg, borderRadius: BorderRadius.circular(8)),
-                child: Text(status, style: GoogleFonts.inter(color: statusColor, fontSize: 11, fontWeight: FontWeight.bold)),
+                decoration: BoxDecoration(
+                    color: statusBg, borderRadius: BorderRadius.circular(8)),
+                child: Text(status,
+                    style: GoogleFonts.inter(
+                        color: statusColor,
+                        fontSize: 11,
+                        fontWeight: FontWeight.bold)),
               ),
             ],
           ),
@@ -4654,9 +5997,19 @@ Generated on: ${DateFormat('yyyy-MM-dd HH:mm:ss').format(DateTime.now())}
               CircleAvatar(
                 radius: 20,
                 backgroundColor: _accent.withValues(alpha: 0.1),
-                backgroundImage: drv['photo_url'] != null ? NetworkImage(drv['photo_url']) : null,
+                backgroundImage: drv['photo_url'] != null
+                    ? NetworkImage(drv['photo_url'])
+                    : null,
                 child: drv['photo_url'] == null
-                    ? Text(drv['name']?.substring(0, 1).toUpperCase() ?? 'D', style: GoogleFonts.inter(color: _accent, fontWeight: FontWeight.bold))
+                    ? Text(
+                        drv['name']?.toString().isNotEmpty == true
+                            ? drv['name']
+                                .toString()
+                                .substring(0, 1)
+                                .toUpperCase()
+                            : 'D',
+                        style: GoogleFonts.inter(
+                            color: _accent, fontWeight: FontWeight.bold))
                     : null,
               ),
               const SizedBox(width: 12),
@@ -4664,8 +6017,12 @@ Generated on: ${DateFormat('yyyy-MM-dd HH:mm:ss').format(DateTime.now())}
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(drv['name'] ?? 'Driver', style: GoogleFonts.inter(fontWeight: FontWeight.bold, fontSize: 13)),
-                    Text(drv['driver_code'] ?? '—', style: GoogleFonts.inter(color: _textSecondary, fontSize: 11)),
+                    Text(drv['name'] ?? 'Driver',
+                        style: GoogleFonts.inter(
+                            fontWeight: FontWeight.bold, fontSize: 13)),
+                    Text(drv['driver_code'] ?? '—',
+                        style: GoogleFonts.inter(
+                            color: _textSecondary, fontSize: 11)),
                   ],
                 ),
               ),
@@ -4675,33 +6032,47 @@ Generated on: ${DateFormat('yyyy-MM-dd HH:mm:ss').format(DateTime.now())}
           _buildDetailRow('Phone', drv['phone'] ?? '—'),
           _buildDetailRow('Email', drv['email'] ?? '—'),
           _buildDetailRow('Joined Date', _formatDate(drv['joined_date'])),
-
           const Divider(height: 24),
           _buildViolationStatusDonutChart(driverViolations),
-
           const Divider(height: 24),
-          Text('Top Violation Types', style: GoogleFonts.inter(fontWeight: FontWeight.bold, fontSize: 12, color: _textPrimary)),
+          Text('Top Violation Types',
+              style: GoogleFonts.inter(
+                  fontWeight: FontWeight.bold,
+                  fontSize: 12,
+                  color: _textPrimary)),
           const SizedBox(height: 12),
-          _buildViolationOccurrenceRow('Overspeeding', speedCount, totalViols, _red),
-          _buildViolationOccurrenceRow('Signal Jump', signalCount, totalViols, _orange),
-          _buildViolationOccurrenceRow('Seat Belt Not Worn', beltCount, totalViols, _blue),
-          _buildViolationOccurrenceRow('Mobile Usage', mobileCount, totalViols, _green),
+          _buildViolationOccurrenceRow(
+              'Overspeeding', speedCount, totalViols, _red),
+          _buildViolationOccurrenceRow(
+              'Signal Jump', signalCount, totalViols, _orange),
+          _buildViolationOccurrenceRow(
+              'Seat Belt Not Worn', beltCount, totalViols, _blue),
+          _buildViolationOccurrenceRow(
+              'Mobile Usage', mobileCount, totalViols, _green),
           if (otherCount > 0)
-            _buildViolationOccurrenceRow('Other Deviations', otherCount, totalViols, _gray),
-
+            _buildViolationOccurrenceRow(
+                'Other Deviations', otherCount, totalViols, _gray),
           const Divider(height: 24),
-          Text('Infraction Details', style: GoogleFonts.inter(fontWeight: FontWeight.bold, fontSize: 12, color: _textPrimary)),
+          Text('Infraction Details',
+              style: GoogleFonts.inter(
+                  fontWeight: FontWeight.bold,
+                  fontSize: 12,
+                  color: _textPrimary)),
           const SizedBox(height: 12),
           _buildDetailRow('Violation Type', viol['violation_type'] ?? '—'),
           _buildDetailRow('Severity Level', severity, valueColor: sevColor),
           _buildDetailRow('Timestamp', formattedDt),
           _buildDetailRow('Location', viol['location'] ?? '—'),
-          _buildDetailRow('Vehicle Involved', '${veh['registration_no'] ?? veh['bus_number'] ?? '—'} (${veh['vehicle_type'] ?? '—'})'),
+          _buildDetailRow('Vehicle Involved',
+              '${veh['registration_no'] ?? veh['bus_number'] ?? '—'} (${veh['vehicle_type'] ?? '—'})'),
           _buildDetailRow('Fine Amount', '\u{20B9} ${fine.toStringAsFixed(2)}'),
           _buildDetailRow('Description', viol['description'] ?? '—'),
-          
           const Divider(height: 24),
-          Text('Quick Actions', style: GoogleFonts.inter(fontWeight: FontWeight.bold, fontSize: 12, color: _textPrimary)),
+          Text('Quick Actions',
+              style: GoogleFonts.inter(
+                  fontWeight: FontWeight.bold,
+                  fontSize: 12,
+                  color: _textPrimary)),
           const SizedBox(height: 12),
           Row(
             children: [
@@ -4709,10 +6080,12 @@ Generated on: ${DateFormat('yyyy-MM-dd HH:mm:ss').format(DateTime.now())}
                 child: OutlinedButton.icon(
                   onPressed: () => _showViolationFormDialog(viol),
                   icon: const Icon(Icons.edit_outlined, size: 14),
-                  label: const Text('Edit Infraction', style: TextStyle(fontSize: 11)),
+                  label: const Text('Edit Infraction',
+                      style: TextStyle(fontSize: 11)),
                   style: OutlinedButton.styleFrom(
                     side: BorderSide(color: _border),
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                    shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(8)),
                     padding: const EdgeInsets.symmetric(vertical: 8),
                   ),
                 ),
@@ -4722,10 +6095,12 @@ Generated on: ${DateFormat('yyyy-MM-dd HH:mm:ss').format(DateTime.now())}
                 child: OutlinedButton.icon(
                   onPressed: () => _deleteViolation(viol),
                   icon: const Icon(Icons.delete_outline, size: 14, color: _red),
-                  label: const Text('Delete Record', style: TextStyle(color: _red, fontSize: 11)),
+                  label: const Text('Delete Record',
+                      style: TextStyle(color: _red, fontSize: 11)),
                   style: OutlinedButton.styleFrom(
                     side: const BorderSide(color: _red),
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                    shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(8)),
                     padding: const EdgeInsets.symmetric(vertical: 8),
                   ),
                 ),
@@ -4739,23 +6114,30 @@ Generated on: ${DateFormat('yyyy-MM-dd HH:mm:ss').format(DateTime.now())}
               child: ElevatedButton.icon(
                 onPressed: () async {
                   try {
-                    await ApiService().put('/transport/drivers/violations/${viol['id']}', {"status": "Resolved"});
+                    await ApiService().put(
+                        '/transport/drivers/violations/${viol['id']}',
+                        {"status": "Resolved"});
                     _loadData();
                     ScaffoldMessenger.of(context).showSnackBar(
-                      const SnackBar(content: Text('Violation marked as Resolved / Paid'), backgroundColor: _green),
+                      const SnackBar(
+                          content: Text('Violation marked as Resolved / Paid'),
+                          backgroundColor: _green),
                     );
                   } catch (e) {
                     ScaffoldMessenger.of(context).showSnackBar(
-                      SnackBar(content: Text('Failed to resolve violation: $e'), backgroundColor: _red),
+                      SnackBar(
+                          content: Text('Failed to resolve violation: $e'),
+                          backgroundColor: _red),
                     );
                   }
                 },
                 icon: const Icon(Icons.check, size: 16),
                 label: const Text('Mark as Resolved (Fine Paid)'),
                 style: ElevatedButton.styleFrom(
-                  backgroundColor: _green, 
-                  foregroundColor: Colors.white, 
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                  backgroundColor: _green,
+                  foregroundColor: Colors.white,
+                  shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(8)),
                   padding: const EdgeInsets.symmetric(vertical: 8),
                 ),
               ),
@@ -4766,7 +6148,8 @@ Generated on: ${DateFormat('yyyy-MM-dd HH:mm:ss').format(DateTime.now())}
     );
   }
 
-  Widget _buildViolationOccurrenceRow(String title, int count, int total, Color color) {
+  Widget _buildViolationOccurrenceRow(
+      String title, int count, int total, Color color) {
     final double pct = total > 0 ? (count / total) : 0.0;
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 4),
@@ -4776,8 +6159,13 @@ Generated on: ${DateFormat('yyyy-MM-dd HH:mm:ss').format(DateTime.now())}
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Text(title, style: GoogleFonts.inter(fontSize: 11, color: _textPrimary)),
-              Text('$count occurrences', style: GoogleFonts.inter(fontSize: 11, fontWeight: FontWeight.bold, color: _textPrimary)),
+              Text(title,
+                  style: GoogleFonts.inter(fontSize: 11, color: _textPrimary)),
+              Text('$count occurrences',
+                  style: GoogleFonts.inter(
+                      fontSize: 11,
+                      fontWeight: FontWeight.bold,
+                      color: _textPrimary)),
             ],
           ),
           const SizedBox(height: 4),
@@ -4785,7 +6173,8 @@ Generated on: ${DateFormat('yyyy-MM-dd HH:mm:ss').format(DateTime.now())}
             borderRadius: BorderRadius.circular(4),
             child: LinearProgressIndicator(
               value: pct,
-              backgroundColor: _isDark ? const Color(0xFF334155) : const Color(0xFFF1F5F9),
+              backgroundColor:
+                  _isDark ? const Color(0xFF334155) : const Color(0xFFF1F5F9),
               valueColor: AlwaysStoppedAnimation<Color>(color),
               minHeight: 6,
             ),
@@ -4799,14 +6188,22 @@ Generated on: ${DateFormat('yyyy-MM-dd HH:mm:ss').format(DateTime.now())}
     final total = driverViolations.length;
     if (total == 0) return const SizedBox();
 
-    final pending = driverViolations.where((v) => v['status']?.toString().toLowerCase() == 'pending').length;
-    final resolved = driverViolations.where((v) => v['status']?.toString().toLowerCase() == 'resolved').length;
+    final pending = driverViolations
+        .where((v) => v['status']?.toString().toLowerCase() == 'pending')
+        .length;
+    final resolved = driverViolations
+        .where((v) => v['status']?.toString().toLowerCase() == 'resolved')
+        .length;
     final other = total - (pending + resolved);
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text('Violation Status', style: GoogleFonts.inter(fontWeight: FontWeight.bold, fontSize: 12, color: _textPrimary)),
+        Text('Violation Status',
+            style: GoogleFonts.inter(
+                fontWeight: FontWeight.bold,
+                fontSize: 12,
+                color: _textPrimary)),
         const SizedBox(height: 12),
         Row(
           children: [
@@ -4818,9 +6215,24 @@ Generated on: ${DateFormat('yyyy-MM-dd HH:mm:ss').format(DateTime.now())}
                   sectionsSpace: 2,
                   centerSpaceRadius: 26,
                   sections: [
-                    if (pending > 0) PieChartSectionData(color: _red, value: pending.toDouble(), radius: 8, showTitle: false),
-                    if (resolved > 0) PieChartSectionData(color: _green, value: resolved.toDouble(), radius: 8, showTitle: false),
-                    if (other > 0) PieChartSectionData(color: _gray, value: other.toDouble(), radius: 8, showTitle: false),
+                    if (pending > 0)
+                      PieChartSectionData(
+                          color: _red,
+                          value: pending.toDouble(),
+                          radius: 8,
+                          showTitle: false),
+                    if (resolved > 0)
+                      PieChartSectionData(
+                          color: _green,
+                          value: resolved.toDouble(),
+                          radius: 8,
+                          showTitle: false),
+                    if (other > 0)
+                      PieChartSectionData(
+                          color: _gray,
+                          value: other.toDouble(),
+                          radius: 8,
+                          showTitle: false),
                   ],
                 ),
               ),
@@ -4866,22 +6278,31 @@ Generated on: ${DateFormat('yyyy-MM-dd HH:mm:ss').format(DateTime.now())}
     }
 
     String? selectedDriverId = existing?['driver_id']?.toString();
-    if (selectedDriverId != null && !uniqueDrivers.containsKey(selectedDriverId)) {
+    if (selectedDriverId != null &&
+        !uniqueDrivers.containsKey(selectedDriverId)) {
       selectedDriverId = null;
     }
 
-    String? selectedVehicleId = existing?['vehicle_id']?.toString() ?? existing?['drivers']?['assigned_vehicle_id']?.toString() ?? existing?['drivers']?['vehicle_id']?.toString();
-    if (selectedVehicleId != null && !uniqueVehicles.containsKey(selectedVehicleId)) {
+    String? selectedVehicleId = existing?['vehicle_id']?.toString() ??
+        existing?['drivers']?['assigned_vehicle_id']?.toString() ??
+        existing?['drivers']?['vehicle_id']?.toString();
+    if (selectedVehicleId != null &&
+        !uniqueVehicles.containsKey(selectedVehicleId)) {
       selectedVehicleId = null;
     }
 
     String type = existing?['violation_type'] ?? 'Overspeeding';
     String severity = existing?['severity'] ?? 'Medium';
     String status = existing?['status'] ?? 'Pending';
-    final dateController = TextEditingController(text: existing?['date_time'] ?? DateFormat('yyyy-MM-dd HH:mm').format(DateTime.now()));
-    final locationController = TextEditingController(text: existing?['location']);
-    final fineController = TextEditingController(text: existing?['fine_amount']?.toString() ?? '1000');
-    final descController = TextEditingController(text: existing?['description']);
+    final dateController = TextEditingController(
+        text: existing?['date_time'] ??
+            DateFormat('yyyy-MM-dd HH:mm').format(DateTime.now()));
+    final locationController =
+        TextEditingController(text: existing?['location']);
+    final fineController = TextEditingController(
+        text: existing?['fine_amount']?.toString() ?? '1000');
+    final descController =
+        TextEditingController(text: existing?['description']);
 
     showDialog(
       context: context,
@@ -4889,7 +6310,9 @@ Generated on: ${DateFormat('yyyy-MM-dd HH:mm:ss').format(DateTime.now())}
         return StatefulBuilder(
           builder: (context, setDialogState) {
             return AlertDialog(
-              title: Text(isEdit ? 'Edit Violation Record' : 'Log New Violation', style: GoogleFonts.inter(fontWeight: FontWeight.bold)),
+              title: Text(
+                  isEdit ? 'Edit Violation Record' : 'Log New Violation',
+                  style: GoogleFonts.inter(fontWeight: FontWeight.bold)),
               content: SizedBox(
                 width: 500,
                 child: Form(
@@ -4901,40 +6324,78 @@ Generated on: ${DateFormat('yyyy-MM-dd HH:mm:ss').format(DateTime.now())}
                     children: [
                       AppSearchableDropdownFormField<String>.fromMenuItems(
                         initialValue: selectedDriverId,
-                        decoration: const InputDecoration(labelText: 'Driver *', border: OutlineInputBorder()),
-                        items: uniqueDrivers.values.map((d) => DropdownMenuItem<String>(value: d['id'].toString(), child: Text('${d['name'] ?? 'Driver'} (${d['driver_code'] ?? 'DRV'})'))).toList(),
+                        decoration: const InputDecoration(
+                            labelText: 'Driver *',
+                            border: OutlineInputBorder()),
+                        items: uniqueDrivers.values
+                            .map((d) => DropdownMenuItem<String>(
+                                value: d['id'].toString(),
+                                child: Text(
+                                    '${d['name'] ?? 'Driver'} (${d['driver_code'] ?? 'DRV'})')))
+                            .toList(),
                         validator: (val) => val == null ? 'Required' : null,
-                        onChanged: isEdit ? null : (val) => setDialogState(() => selectedDriverId = val),
+                        onChanged: isEdit
+                            ? null
+                            : (val) =>
+                                setDialogState(() => selectedDriverId = val),
                       ),
                       const SizedBox(height: 12),
                       AppSearchableDropdownFormField<String>.fromMenuItems(
                         initialValue: selectedVehicleId,
-                        decoration: const InputDecoration(labelText: 'Vehicle Involved *', border: OutlineInputBorder()),
+                        decoration: const InputDecoration(
+                            labelText: 'Vehicle Involved *',
+                            border: OutlineInputBorder()),
                         items: uniqueVehicles.values.map((v) {
-                          final label = '${v['registration_no'] ?? v['bus_number'] ?? 'Bus'} (${v['route_name'] ?? 'Route'})';
-                          return DropdownMenuItem<String>(value: v['id'].toString(), child: Text(label));
+                          final label =
+                              '${v['registration_no'] ?? v['bus_number'] ?? 'Bus'} (${v['route_name'] ?? 'Route'})';
+                          return DropdownMenuItem<String>(
+                              value: v['id'].toString(), child: Text(label));
                         }).toList(),
                         validator: (val) => val == null ? 'Required' : null,
-                        onChanged: (val) => setDialogState(() => selectedVehicleId = val),
+                        onChanged: (val) =>
+                            setDialogState(() => selectedVehicleId = val),
                       ),
                       const SizedBox(height: 12),
                       Row(
                         children: [
                           Expanded(
-                            child: AppSearchableDropdownFormField<String>.fromMenuItems(
+                            child: AppSearchableDropdownFormField<
+                                String>.fromMenuItems(
                               initialValue: type,
-                              decoration: const InputDecoration(labelText: 'Violation Type', border: OutlineInputBorder()),
-                              items: ['Overspeeding', 'Signal Jump', 'Seat Belt Not Worn', 'Mobile Usage', 'Harsh Braking', 'Wrong Route', 'Overtime Driving', 'Parking Violation'].map((s) => DropdownMenuItem(value: s, child: Text(s))).toList(),
-                              onChanged: (val) => setDialogState(() => type = val!),
+                              decoration: const InputDecoration(
+                                  labelText: 'Violation Type',
+                                  border: OutlineInputBorder()),
+                              items: [
+                                'Overspeeding',
+                                'Signal Jump',
+                                'Seat Belt Not Worn',
+                                'Mobile Usage',
+                                'Harsh Braking',
+                                'Wrong Route',
+                                'Overtime Driving',
+                                'Parking Violation'
+                              ]
+                                  .map((s) => DropdownMenuItem(
+                                      value: s, child: Text(s)))
+                                  .toList(),
+                              onChanged: (val) =>
+                                  setDialogState(() => type = val!),
                             ),
                           ),
                           const SizedBox(width: 12),
                           Expanded(
-                            child: AppSearchableDropdownFormField<String>.fromMenuItems(
+                            child: AppSearchableDropdownFormField<
+                                String>.fromMenuItems(
                               initialValue: severity,
-                              decoration: const InputDecoration(labelText: 'Severity', border: OutlineInputBorder()),
-                              items: ['High', 'Medium', 'Low'].map((s) => DropdownMenuItem(value: s, child: Text(s))).toList(),
-                              onChanged: (val) => setDialogState(() => severity = val!),
+                              decoration: const InputDecoration(
+                                  labelText: 'Severity',
+                                  border: OutlineInputBorder()),
+                              items: ['High', 'Medium', 'Low']
+                                  .map((s) => DropdownMenuItem(
+                                      value: s, child: Text(s)))
+                                  .toList(),
+                              onChanged: (val) =>
+                                  setDialogState(() => severity = val!),
                             ),
                           ),
                         ],
@@ -4946,20 +6407,30 @@ Generated on: ${DateFormat('yyyy-MM-dd HH:mm:ss').format(DateTime.now())}
                             child: TextFormField(
                               controller: dateController,
                               decoration: InputDecoration(
-                                labelText: 'Date & Time *', 
+                                labelText: 'Date & Time *',
                                 border: const OutlineInputBorder(),
-                                suffixIcon: IconButton(icon: const Icon(Icons.calendar_today, size: 16), onPressed: () => _selectDate(context, dateController)),
+                                suffixIcon: IconButton(
+                                    icon: const Icon(Icons.calendar_today,
+                                        size: 16),
+                                    onPressed: () =>
+                                        _selectDate(context, dateController)),
                               ),
-                              validator: (val) => val == null || val.isEmpty ? 'Required' : null,
+                              validator: (val) => val == null || val.isEmpty
+                                  ? 'Required'
+                                  : null,
                             ),
                           ),
                           const SizedBox(width: 12),
                           Expanded(
                             child: TextFormField(
                               controller: fineController,
-                              decoration: const InputDecoration(labelText: 'Fine Amount (\u{20B9}) *', border: OutlineInputBorder()),
+                              decoration: const InputDecoration(
+                                  labelText: 'Fine Amount (\u{20B9}) *',
+                                  border: OutlineInputBorder()),
                               keyboardType: TextInputType.number,
-                              validator: (val) => val == null || val.isEmpty ? 'Required' : null,
+                              validator: (val) => val == null || val.isEmpty
+                                  ? 'Required'
+                                  : null,
                             ),
                           ),
                         ],
@@ -4967,21 +6438,30 @@ Generated on: ${DateFormat('yyyy-MM-dd HH:mm:ss').format(DateTime.now())}
                       const SizedBox(height: 12),
                       AppSearchableDropdownFormField<String>.fromMenuItems(
                         initialValue: status,
-                        decoration: const InputDecoration(labelText: 'Status', border: OutlineInputBorder()),
-                        items: ['Pending', 'Resolved', 'Cancelled', 'Waived'].map((s) => DropdownMenuItem(value: s, child: Text(s))).toList(),
+                        decoration: const InputDecoration(
+                            labelText: 'Status', border: OutlineInputBorder()),
+                        items: ['Pending', 'Resolved', 'Cancelled', 'Waived']
+                            .map((s) =>
+                                DropdownMenuItem(value: s, child: Text(s)))
+                            .toList(),
                         onChanged: (val) => setDialogState(() => status = val!),
                       ),
                       const SizedBox(height: 12),
                       TextFormField(
                         controller: locationController,
-                        decoration: const InputDecoration(labelText: 'Location / Highway *', border: OutlineInputBorder()),
-                        validator: (val) => val == null || val.isEmpty ? 'Required' : null,
+                        decoration: const InputDecoration(
+                            labelText: 'Location / Highway *',
+                            border: OutlineInputBorder()),
+                        validator: (val) =>
+                            val == null || val.isEmpty ? 'Required' : null,
                       ),
                       const SizedBox(height: 12),
                       TextFormField(
                         controller: descController,
                         maxLines: 2,
-                        decoration: const InputDecoration(labelText: 'Description / Details', border: OutlineInputBorder()),
+                        decoration: const InputDecoration(
+                            labelText: 'Description / Details',
+                            border: OutlineInputBorder()),
                       ),
                     ],
                   ),
@@ -5004,37 +6484,51 @@ Generated on: ${DateFormat('yyyy-MM-dd HH:mm:ss').format(DateTime.now())}
                       }
 
                       final data = {
-                        "school_id": widget.schoolId ?? '11111111-1111-1111-1111-111111111111',
+                        "school_id": widget.schoolId ??
+                            '11111111-1111-1111-1111-111111111111',
                         "driver_id": selectedDriverId,
                         "vehicle_id": selectedVehicleId,
                         "violation_type": type,
                         "severity": severity,
                         "date_time": dtValue,
-                        "fine_amount": double.tryParse(fineController.text) ?? 1000.0,
+                        "fine_amount":
+                            double.tryParse(fineController.text) ?? 1000.0,
                         "status": status,
                         "location": locationController.text,
-                        "description": descController.text.isNotEmpty ? descController.text : null,
+                        "description": descController.text.isNotEmpty
+                            ? descController.text
+                            : null,
                       };
 
                       try {
                         if (isEdit) {
-                          await ApiService().put('/transport/drivers/violations/${existing['id']}', data);
+                          await ApiService().put(
+                              '/transport/drivers/violations/${existing['id']}',
+                              data);
                         } else {
-                          await ApiService().post('/transport/drivers/violations', data);
+                          await ApiService()
+                              .post('/transport/drivers/violations', data);
                         }
                         Navigator.pop(ctx);
                         _loadData();
                         ScaffoldMessenger.of(context).showSnackBar(
-                          SnackBar(content: Text(isEdit ? 'Violation updated successfully' : 'Violation logged successfully'), backgroundColor: _green),
+                          SnackBar(
+                              content: Text(isEdit
+                                  ? 'Violation updated successfully'
+                                  : 'Violation logged successfully'),
+                              backgroundColor: _green),
                         );
                       } catch (e) {
                         ScaffoldMessenger.of(context).showSnackBar(
-                          SnackBar(content: Text('Failed to save violation: $e'), backgroundColor: _red),
+                          SnackBar(
+                              content: Text('Failed to save violation: $e'),
+                              backgroundColor: _red),
                         );
                       }
                     }
                   },
-                  style: ElevatedButton.styleFrom(backgroundColor: _accent, foregroundColor: Colors.white),
+                  style: ElevatedButton.styleFrom(
+                      backgroundColor: _accent, foregroundColor: Colors.white),
                   child: Text(isEdit ? 'Save' : 'Log Violation'),
                 ),
               ],
@@ -5050,8 +6544,10 @@ Generated on: ${DateFormat('yyyy-MM-dd HH:mm:ss').format(DateTime.now())}
       context: context,
       builder: (ctx) {
         return AlertDialog(
-          title: const Text('Remove Violation Record', style: TextStyle(fontWeight: FontWeight.bold)),
-          content: const Text('Are you sure you want to remove/delete this violation record? This action cannot be undone.'),
+          title: const Text('Remove Violation Record',
+              style: TextStyle(fontWeight: FontWeight.bold)),
+          content: const Text(
+              'Are you sure you want to remove/delete this violation record? This action cannot be undone.'),
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(ctx),
@@ -5060,22 +6556,28 @@ Generated on: ${DateFormat('yyyy-MM-dd HH:mm:ss').format(DateTime.now())}
             ElevatedButton(
               onPressed: () async {
                 try {
-                  await ApiService().delete('/transport/drivers/violations/${viol['id']}');
+                  await ApiService()
+                      .delete('/transport/drivers/violations/${viol['id']}');
                   Navigator.pop(ctx);
                   setState(() {
                     _selectedViolation = null;
                   });
                   _loadData();
                   ScaffoldMessenger.of(context).showSnackBar(
-                    const SnackBar(content: Text('Violation record deleted'), backgroundColor: _green),
+                    const SnackBar(
+                        content: Text('Violation record deleted'),
+                        backgroundColor: _green),
                   );
                 } catch (e) {
                   ScaffoldMessenger.of(context).showSnackBar(
-                    SnackBar(content: Text('Failed to delete violation: $e'), backgroundColor: _red),
+                    SnackBar(
+                        content: Text('Failed to delete violation: $e'),
+                        backgroundColor: _red),
                   );
                 }
               },
-              style: ElevatedButton.styleFrom(backgroundColor: _red, foregroundColor: Colors.white),
+              style: ElevatedButton.styleFrom(
+                  backgroundColor: _red, foregroundColor: Colors.white),
               child: const Text('Delete'),
             ),
           ],
@@ -5106,7 +6608,9 @@ Generated on: ${DateFormat('yyyy-MM-dd HH:mm:ss').format(DateTime.now())}
             children: [
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 8),
-                decoration: BoxDecoration(border: Border.all(color: _border), borderRadius: BorderRadius.circular(6)),
+                decoration: BoxDecoration(
+                    border: Border.all(color: _border),
+                    borderRadius: BorderRadius.circular(6)),
                 child: DropdownButtonHideUnderline(
                   child: AppSearchableDropdown<int>.fromMenuItems(
                     value: pageSize,
@@ -5115,7 +6619,9 @@ Generated on: ${DateFormat('yyyy-MM-dd HH:mm:ss').format(DateTime.now())}
                     items: [5, 10, 20, 50].map((size) {
                       return DropdownMenuItem<int>(
                         value: size,
-                        child: Text('$size / page', style: GoogleFonts.inter(fontSize: 12, color: _textPrimary)),
+                        child: Text('$size / page',
+                            style: GoogleFonts.inter(
+                                fontSize: 12, color: _textPrimary)),
                       );
                     }).toList(),
                     onChanged: (val) {
@@ -5127,14 +6633,20 @@ Generated on: ${DateFormat('yyyy-MM-dd HH:mm:ss').format(DateTime.now())}
               const SizedBox(width: 16),
               IconButton(
                 icon: const Icon(Icons.chevron_left, size: 20),
-                onPressed: currentPage > 1 ? () => onPageChanged(currentPage - 1) : null,
+                onPressed: currentPage > 1
+                    ? () => onPageChanged(currentPage - 1)
+                    : null,
               ),
               const SizedBox(width: 8),
-              Text('$currentPage', style: GoogleFonts.inter(fontSize: 13, fontWeight: FontWeight.bold)),
+              Text('$currentPage',
+                  style: GoogleFonts.inter(
+                      fontSize: 13, fontWeight: FontWeight.bold)),
               const SizedBox(width: 8),
               IconButton(
                 icon: const Icon(Icons.chevron_right, size: 20),
-                onPressed: startIndex + paginatedLength < totalCount ? () => onPageChanged(currentPage + 1) : null,
+                onPressed: startIndex + paginatedLength < totalCount
+                    ? () => onPageChanged(currentPage + 1)
+                    : null,
               ),
             ],
           ),
@@ -5149,14 +6661,19 @@ Generated on: ${DateFormat('yyyy-MM-dd HH:mm:ss').format(DateTime.now())}
       builder: (ctx) {
         final docs = filterDriverId == null
             ? _driverDocuments
-            : _driverDocuments.where((doc) => doc['driver_id']?.toString() == filterDriverId).toList();
-        
+            : _driverDocuments
+                .where((doc) => doc['driver_id']?.toString() == filterDriverId)
+                .toList();
+
         final driverName = filterDriverId == null
             ? "All Drivers"
-            : (_drivers.firstWhere((d) => d['id'].toString() == filterDriverId, orElse: () => {})['name'] ?? 'Selected Driver');
+            : (_drivers.firstWhere((d) => d['id'].toString() == filterDriverId,
+                    orElse: () => {})['name'] ??
+                'Selected Driver');
 
         return Dialog(
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+          shape:
+              RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
           child: Container(
             width: 850,
             height: 600,
@@ -5167,44 +6684,89 @@ Generated on: ${DateFormat('yyyy-MM-dd HH:mm:ss').format(DateTime.now())}
                 Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
-                    Text('Document Registry - $driverName', style: GoogleFonts.inter(fontSize: 18, fontWeight: FontWeight.bold, color: _textPrimary)),
-                    IconButton(icon: const Icon(Icons.close), onPressed: () => Navigator.pop(ctx)),
+                    Text('Document Registry - $driverName',
+                        style: GoogleFonts.inter(
+                            fontSize: 18,
+                            fontWeight: FontWeight.bold,
+                            color: _textPrimary)),
+                    IconButton(
+                        icon: const Icon(Icons.close),
+                        onPressed: () => Navigator.pop(ctx)),
                   ],
                 ),
                 const SizedBox(height: 16),
                 Expanded(
                   child: docs.isEmpty
-                      ? const Center(child: Text('No documents found for this driver.'))
+                      ? const Center(
+                          child: Text('No documents found for this driver.'))
                       : SingleChildScrollView(
                           scrollDirection: Axis.horizontal,
                           child: SingleChildScrollView(
                             child: DataTable(
                               columns: const [
-                                DataColumn(label: Text('Driver', style: TextStyle(fontWeight: FontWeight.bold))),
-                                DataColumn(label: Text('Document Type', style: TextStyle(fontWeight: FontWeight.bold))),
-                                DataColumn(label: Text('Document Number', style: TextStyle(fontWeight: FontWeight.bold))),
-                                DataColumn(label: Text('Issuing Authority', style: TextStyle(fontWeight: FontWeight.bold))),
-                                DataColumn(label: Text('Issue Date', style: TextStyle(fontWeight: FontWeight.bold))),
-                                DataColumn(label: Text('Expiry Date', style: TextStyle(fontWeight: FontWeight.bold))),
-                                DataColumn(label: Text('Status', style: TextStyle(fontWeight: FontWeight.bold))),
+                                DataColumn(
+                                    label: Text('Driver',
+                                        style: TextStyle(
+                                            fontWeight: FontWeight.bold))),
+                                DataColumn(
+                                    label: Text('Document Type',
+                                        style: TextStyle(
+                                            fontWeight: FontWeight.bold))),
+                                DataColumn(
+                                    label: Text('Document Number',
+                                        style: TextStyle(
+                                            fontWeight: FontWeight.bold))),
+                                DataColumn(
+                                    label: Text('Issuing Authority',
+                                        style: TextStyle(
+                                            fontWeight: FontWeight.bold))),
+                                DataColumn(
+                                    label: Text('Issue Date',
+                                        style: TextStyle(
+                                            fontWeight: FontWeight.bold))),
+                                DataColumn(
+                                    label: Text('Expiry Date',
+                                        style: TextStyle(
+                                            fontWeight: FontWeight.bold))),
+                                DataColumn(
+                                    label: Text('Status',
+                                        style: TextStyle(
+                                            fontWeight: FontWeight.bold))),
                               ],
                               rows: docs.map<DataRow>((d) {
-                                final drv = _drivers.firstWhere((drv) => drv['id'].toString() == d['driver_id']?.toString(), orElse: () => {});
+                                final drv = _drivers.firstWhere(
+                                    (drv) =>
+                                        drv['id'].toString() ==
+                                        d['driver_id']?.toString(),
+                                    orElse: () => {});
                                 final status = d['status'] ?? 'Valid';
-                                final statusColor = status == 'Valid' ? _green : _red;
+                                final statusColor =
+                                    status == 'Valid' ? _green : _red;
                                 return DataRow(
                                   cells: [
                                     DataCell(Text(drv['name'] ?? '—')),
                                     DataCell(Text(d['document_type'] ?? '—')),
                                     DataCell(Text(d['document_no'] ?? '—')),
-                                    DataCell(Text(d['issuing_authority'] ?? '—')),
-                                    DataCell(Text(_formatDate(d['issued_date']))),
-                                    DataCell(Text(_formatDate(d['expiry_date']))),
+                                    DataCell(
+                                        Text(d['issuing_authority'] ?? '—')),
+                                    DataCell(
+                                        Text(_formatDate(d['issued_date']))),
+                                    DataCell(
+                                        Text(_formatDate(d['expiry_date']))),
                                     DataCell(
                                       Container(
-                                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                                        decoration: BoxDecoration(color: statusColor.withValues(alpha: 0.12), borderRadius: BorderRadius.circular(8)),
-                                        child: Text(status, style: TextStyle(color: statusColor, fontSize: 11, fontWeight: FontWeight.bold)),
+                                        padding: const EdgeInsets.symmetric(
+                                            horizontal: 8, vertical: 4),
+                                        decoration: BoxDecoration(
+                                            color: statusColor.withValues(
+                                                alpha: 0.12),
+                                            borderRadius:
+                                                BorderRadius.circular(8)),
+                                        child: Text(status,
+                                            style: TextStyle(
+                                                color: statusColor,
+                                                fontSize: 11,
+                                                fontWeight: FontWeight.bold)),
                                       ),
                                     ),
                                   ],
@@ -5225,12 +6787,15 @@ Generated on: ${DateFormat('yyyy-MM-dd HH:mm:ss').format(DateTime.now())}
   // ──────── Direct File Upload (no popup) ────────
   Future<void> _directUploadDocument(dynamic doc) async {
     try {
-      // Open file picker directly — no popup
-      final file = await ImagePicker().pickImage(
-        source: ImageSource.gallery,
-        imageQuality: 90,
+      final result = await FilePicker.platform.pickFiles(
+        type: FileType.custom,
+        allowedExtensions: ['pdf', 'png', 'jpg', 'jpeg', 'webp'],
+        withData: true,
       );
-      if (file == null) return; // user cancelled
+      if (result == null || result.files.isEmpty) return; // user cancelled
+      final file = result.files.first;
+      final bytes = file.bytes;
+      if (bytes == null) return;
 
       // Show uploading snackbar
       if (mounted) {
@@ -5238,9 +6803,14 @@ Generated on: ${DateFormat('yyyy-MM-dd HH:mm:ss').format(DateTime.now())}
           SnackBar(
             content: Row(
               children: [
-                const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white)),
+                const SizedBox(
+                    width: 18,
+                    height: 18,
+                    child: CircularProgressIndicator(
+                        strokeWidth: 2, color: Colors.white)),
                 const SizedBox(width: 12),
-                Text('Uploading ${file.name}...', style: const TextStyle(color: Colors.white)),
+                Text('Uploading ${file.name}...',
+                    style: const TextStyle(color: Colors.white)),
               ],
             ),
             backgroundColor: _accent,
@@ -5249,7 +6819,6 @@ Generated on: ${DateFormat('yyyy-MM-dd HH:mm:ss').format(DateTime.now())}
         );
       }
 
-      final bytes = await file.readAsBytes();
       final response = await ApiService().multipartPostBytes(
         '/transport/documents/upload',
         bytes,
@@ -5274,7 +6843,8 @@ Generated on: ${DateFormat('yyyy-MM-dd HH:mm:ss').format(DateTime.now())}
       updateData.remove('updated_at');
       updateData.remove('drivers');
 
-      await ApiService().put('/transport/drivers/documents/${doc['id']}', updateData);
+      await ApiService()
+          .put('/transport/drivers/documents/${doc['id']}', updateData);
 
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -5310,24 +6880,40 @@ Generated on: ${DateFormat('yyyy-MM-dd HH:mm:ss').format(DateTime.now())}
     }
 
     String? selectedDriverId = existing?['driver_id']?.toString();
-    if (selectedDriverId != null && !uniqueDrivers.containsKey(selectedDriverId)) {
+    if (selectedDriverId != null &&
+        !uniqueDrivers.containsKey(selectedDriverId)) {
       selectedDriverId = null;
     }
 
     String docType = existing?['document_type'] ?? 'Driving License';
-    final allowedTypes = ['Driving License', 'Badge', 'Police Verification', 'Aadhaar Card', 'Medical Certificate', 'Fitness Certificate', 'Pollution Certificate'];
+    final allowedTypes = [
+      'Driving License',
+      'Badge',
+      'Police Verification',
+      'Aadhaar Card',
+      'Medical Certificate',
+      'PAN Card'
+    ];
     if (!allowedTypes.contains(docType)) docType = 'Driving License';
 
     String status = existing?['status'] ?? 'Valid';
     final allowedStatuses = ['Valid', 'Expiring Soon', 'Expired', 'Permanent'];
     if (!allowedStatuses.contains(status)) status = 'Valid';
 
-    final docNoController = TextEditingController(text: existing?['document_no']);
-    final authorityController = TextEditingController(text: existing?['issuing_authority'] ?? 'RTO');
-    final issueDateController = TextEditingController(text: existing?['issued_date'] ?? DateFormat('yyyy-MM-dd').format(DateTime.now()));
-    final expiryDateController = TextEditingController(text: existing?['expiry_date'] ?? DateFormat('yyyy-MM-dd').format(DateTime.now().add(const Duration(days: 365))));
-    final fileUrlController = TextEditingController(text: existing?['file_url'] ?? '');
-    
+    final docNoController =
+        TextEditingController(text: existing?['document_no']);
+    final authorityController =
+        TextEditingController(text: existing?['issuing_authority'] ?? 'RTO');
+    final issueDateController = TextEditingController(
+        text: existing?['issued_date'] ??
+            DateFormat('yyyy-MM-dd').format(DateTime.now()));
+    final expiryDateController = TextEditingController(
+        text: existing?['expiry_date'] ??
+            DateFormat('yyyy-MM-dd')
+                .format(DateTime.now().add(const Duration(days: 365))));
+    final fileUrlController =
+        TextEditingController(text: existing?['file_url'] ?? '');
+
     String fileName = existing?['file_name'] ?? '';
     int? fileSize = existing?['file_size'];
     bool isUploading = false;
@@ -5339,7 +6925,9 @@ Generated on: ${DateFormat('yyyy-MM-dd HH:mm:ss').format(DateTime.now())}
         return StatefulBuilder(
           builder: (context, setDialogState) {
             return AlertDialog(
-              title: Text(isEdit ? 'Edit Document' : 'Upload / Add Driver Document', style: GoogleFonts.inter(fontWeight: FontWeight.bold)),
+              title: Text(
+                  isEdit ? 'Edit Document' : 'Upload / Add Driver Document',
+                  style: GoogleFonts.inter(fontWeight: FontWeight.bold)),
               content: SizedBox(
                 width: 520,
                 child: Form(
@@ -5351,29 +6939,63 @@ Generated on: ${DateFormat('yyyy-MM-dd HH:mm:ss').format(DateTime.now())}
                     children: [
                       AppSearchableDropdownFormField<String>.fromMenuItems(
                         initialValue: selectedDriverId,
-                        decoration: const InputDecoration(labelText: 'Select Driver *', border: OutlineInputBorder()),
-                        items: uniqueDrivers.values.map((d) => DropdownMenuItem<String>(value: d['id'].toString(), child: Text('${d['name'] ?? 'Driver'} (${d['driver_code'] ?? 'DRV'})'))).toList(),
+                        decoration: const InputDecoration(
+                            labelText: 'Select Driver *',
+                            border: OutlineInputBorder()),
+                        items: uniqueDrivers.values
+                            .map((d) => DropdownMenuItem<String>(
+                                value: d['id'].toString(),
+                                child: Text(
+                                    '${d['name'] ?? 'Driver'} (${d['driver_code'] ?? 'DRV'})')))
+                            .toList(),
                         validator: (val) => val == null ? 'Required' : null,
-                        onChanged: (val) => setDialogState(() => selectedDriverId = val),
+                        onChanged: (val) =>
+                            setDialogState(() => selectedDriverId = val),
                       ),
                       const SizedBox(height: 12),
                       Row(
                         children: [
                           Expanded(
-                            child: AppSearchableDropdownFormField<String>.fromMenuItems(
+                            child: AppSearchableDropdownFormField<
+                                String>.fromMenuItems(
                               initialValue: docType,
-                              decoration: const InputDecoration(labelText: 'Document Type *', border: OutlineInputBorder()),
-                              items: ['Driving License', 'Badge', 'Police Verification', 'Aadhaar Card', 'Medical Certificate', 'Other'].map((s) => DropdownMenuItem(value: s, child: Text(s))).toList(),
-                              onChanged: (val) => setDialogState(() => docType = val!),
+                              decoration: const InputDecoration(
+                                  labelText: 'Document Type *',
+                                  border: OutlineInputBorder()),
+                              items: [
+                                'Driving License',
+                                'Badge',
+                                'Police Verification',
+                                'Aadhaar Card',
+                                'Medical Certificate',
+                                'Other'
+                              ]
+                                  .map((s) => DropdownMenuItem(
+                                      value: s, child: Text(s)))
+                                  .toList(),
+                              onChanged: (val) =>
+                                  setDialogState(() => docType = val!),
                             ),
                           ),
                           const SizedBox(width: 12),
                           Expanded(
-                            child: AppSearchableDropdownFormField<String>.fromMenuItems(
+                            child: AppSearchableDropdownFormField<
+                                String>.fromMenuItems(
                               initialValue: status,
-                              decoration: const InputDecoration(labelText: 'Status *', border: OutlineInputBorder()),
-                              items: ['Valid', 'Expiring Soon', 'Expired', 'Permanent'].map((s) => DropdownMenuItem(value: s, child: Text(s))).toList(),
-                              onChanged: (val) => setDialogState(() => status = val!),
+                              decoration: const InputDecoration(
+                                  labelText: 'Status *',
+                                  border: OutlineInputBorder()),
+                              items: [
+                                'Valid',
+                                'Expiring Soon',
+                                'Expired',
+                                'Permanent'
+                              ]
+                                  .map((s) => DropdownMenuItem(
+                                      value: s, child: Text(s)))
+                                  .toList(),
+                              onChanged: (val) =>
+                                  setDialogState(() => status = val!),
                             ),
                           ),
                         ],
@@ -5381,8 +7003,11 @@ Generated on: ${DateFormat('yyyy-MM-dd HH:mm:ss').format(DateTime.now())}
                       const SizedBox(height: 12),
                       TextFormField(
                         controller: docNoController,
-                        decoration: const InputDecoration(labelText: 'Document Number *', border: OutlineInputBorder()),
-                        validator: (val) => val == null || val.isEmpty ? 'Required' : null,
+                        decoration: const InputDecoration(
+                            labelText: 'Document Number *',
+                            border: OutlineInputBorder()),
+                        validator: (val) =>
+                            val == null || val.isEmpty ? 'Required' : null,
                       ),
                       const SizedBox(height: 12),
                       Row(
@@ -5393,7 +7018,11 @@ Generated on: ${DateFormat('yyyy-MM-dd HH:mm:ss').format(DateTime.now())}
                               decoration: InputDecoration(
                                 labelText: 'Issue Date (YYYY-MM-DD)',
                                 border: const OutlineInputBorder(),
-                                suffixIcon: IconButton(icon: const Icon(Icons.calendar_today, size: 16), onPressed: () => _selectDate(context, issueDateController)),
+                                suffixIcon: IconButton(
+                                    icon: const Icon(Icons.calendar_today,
+                                        size: 16),
+                                    onPressed: () => _selectDate(
+                                        context, issueDateController)),
                               ),
                             ),
                           ),
@@ -5404,7 +7033,11 @@ Generated on: ${DateFormat('yyyy-MM-dd HH:mm:ss').format(DateTime.now())}
                               decoration: InputDecoration(
                                 labelText: 'Expiry Date (YYYY-MM-DD)',
                                 border: const OutlineInputBorder(),
-                                suffixIcon: IconButton(icon: const Icon(Icons.calendar_today, size: 16), onPressed: () => _selectDate(context, expiryDateController)),
+                                suffixIcon: IconButton(
+                                    icon: const Icon(Icons.calendar_today,
+                                        size: 16),
+                                    onPressed: () => _selectDate(
+                                        context, expiryDateController)),
                               ),
                             ),
                           ),
@@ -5413,63 +7046,92 @@ Generated on: ${DateFormat('yyyy-MM-dd HH:mm:ss').format(DateTime.now())}
                       const SizedBox(height: 12),
                       TextFormField(
                         controller: authorityController,
-                        decoration: const InputDecoration(labelText: 'Issuing Authority', border: OutlineInputBorder()),
+                        decoration: const InputDecoration(
+                            labelText: 'Issuing Authority',
+                            border: OutlineInputBorder()),
                       ),
                       const SizedBox(height: 12),
                       TextFormField(
                         controller: fileUrlController,
-                        decoration: const InputDecoration(labelText: 'File URL / Attachment Path', border: OutlineInputBorder()),
+                        decoration: const InputDecoration(
+                            labelText: 'File URL / Attachment Path',
+                            border: OutlineInputBorder()),
                       ),
                       const SizedBox(height: 12),
-                      Text('Document File Attachment', style: GoogleFonts.inter(fontSize: 12, fontWeight: FontWeight.bold, color: _textSecondary)),
+                      Text('Document File Attachment',
+                          style: GoogleFonts.inter(
+                              fontSize: 12,
+                              fontWeight: FontWeight.bold,
+                              color: _textSecondary)),
                       const SizedBox(height: 8),
                       Row(
                         children: [
                           ElevatedButton.icon(
-                            onPressed: isUploading ? null : () async {
-                              try {
-                                final file = await ImagePicker().pickImage(
-                                  source: ImageSource.gallery,
-                                  imageQuality: 85,
-                                );
-                                if (file != null) {
-                                  setDialogState(() {
-                                    isUploading = true;
-                                    uploadError = null;
-                                  });
-                                  final bytes = await file.readAsBytes();
-                                  final response = await ApiService().multipartPostBytes(
-                                    '/transport/documents/upload',
-                                    bytes,
-                                    file.name,
-                                    'file',
-                                  );
-                                  if (response['success'] == true) {
-                                    setDialogState(() {
-                                      final url = response['data']?['url'] ?? '';
-                                      fileUrlController.text = url;
-                                      fileName = file.name;
-                                      fileSize = bytes.length;
-                                      isUploading = false;
-                                    });
-                                  } else {
-                                    setDialogState(() {
-                                      uploadError = 'Upload failed';
-                                      isUploading = false;
-                                    });
-                                  }
-                                }
-                              } catch (e) {
-                                setDialogState(() {
-                                  uploadError = e.toString();
-                                  isUploading = false;
-                                });
-                              }
-                            },
+                            onPressed: isUploading
+                                ? null
+                                : () async {
+                                    try {
+                                      final result =
+                                          await FilePicker.platform.pickFiles(
+                                        type: FileType.custom,
+                                        allowedExtensions: [
+                                          'pdf',
+                                          'png',
+                                          'jpg',
+                                          'jpeg',
+                                          'webp'
+                                        ],
+                                        withData: true,
+                                      );
+                                      final file = (result != null &&
+                                              result.files.isNotEmpty)
+                                          ? result.files.first
+                                          : null;
+                                      if (file != null && file.bytes != null) {
+                                        setDialogState(() {
+                                          isUploading = true;
+                                          uploadError = null;
+                                        });
+                                        final bytes = file.bytes!;
+                                        final response = await ApiService()
+                                            .multipartPostBytes(
+                                          '/transport/documents/upload',
+                                          bytes,
+                                          file.name,
+                                          'file',
+                                        );
+                                        if (response['success'] == true) {
+                                          setDialogState(() {
+                                            final url =
+                                                response['data']?['url'] ?? '';
+                                            fileUrlController.text = url;
+                                            fileName = file.name;
+                                            fileSize = bytes.length;
+                                            isUploading = false;
+                                          });
+                                        } else {
+                                          setDialogState(() {
+                                            uploadError = 'Upload failed';
+                                            isUploading = false;
+                                          });
+                                        }
+                                      }
+                                    } catch (e) {
+                                      setDialogState(() {
+                                        uploadError = e.toString();
+                                        isUploading = false;
+                                      });
+                                    }
+                                  },
                             icon: isUploading
-                                ? const SizedBox(width: 14, height: 14, child: CircularProgressIndicator(strokeWidth: 2, color: _accent))
+                                ? const SizedBox(
+                                    width: 14,
+                                    height: 14,
+                                    child: CircularProgressIndicator(
+                                        strokeWidth: 2, color: _accent))
                                 : const Icon(Icons.attach_file, size: 16),
-                            label: Text(isUploading ? 'Uploading...' : 'Attach File'),
+                            label: Text(
+                                isUploading ? 'Uploading...' : 'Attach File'),
                             style: ElevatedButton.styleFrom(
                               backgroundColor: _accent.withValues(alpha: 0.1),
                               foregroundColor: _accent,
@@ -5480,7 +7142,8 @@ Generated on: ${DateFormat('yyyy-MM-dd HH:mm:ss').format(DateTime.now())}
                           Expanded(
                             child: Text(
                               fileName.isNotEmpty ? fileName : 'No file chosen',
-                              style: GoogleFonts.inter(fontSize: 12, color: _textSecondary),
+                              style: GoogleFonts.inter(
+                                  fontSize: 12, color: _textSecondary),
                               overflow: TextOverflow.ellipsis,
                             ),
                           ),
@@ -5488,49 +7151,76 @@ Generated on: ${DateFormat('yyyy-MM-dd HH:mm:ss').format(DateTime.now())}
                       ),
                       if (uploadError != null) ...[
                         const SizedBox(height: 4),
-                        Text(uploadError!, style: GoogleFonts.inter(color: _red, fontSize: 11)),
+                        Text(uploadError!,
+                            style:
+                                GoogleFonts.inter(color: _red, fontSize: 11)),
                       ],
                     ],
                   ),
                 ),
               ),
               actions: [
-                TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
+                TextButton(
+                    onPressed: () => Navigator.pop(ctx),
+                    child: const Text('Cancel')),
                 ElevatedButton(
                   onPressed: () async {
                     if (formKey.currentState!.validate()) {
                       final data = {
-                        "school_id": widget.schoolId ?? '11111111-1111-1111-1111-111111111111',
+                        "school_id": widget.schoolId ??
+                            '11111111-1111-1111-1111-111111111111',
                         "driver_id": selectedDriverId,
                         "document_type": docType,
                         "document_no": docNoController.text,
-                        "issued_date": issueDateController.text.isNotEmpty ? issueDateController.text : null,
-                        "expiry_date": status == 'Permanent' ? null : (expiryDateController.text.isNotEmpty ? expiryDateController.text : null),
-                        "issuing_authority": authorityController.text.isNotEmpty ? authorityController.text : 'RTO',
+                        "issued_date": issueDateController.text.isNotEmpty
+                            ? issueDateController.text
+                            : null,
+                        "expiry_date": status == 'Permanent'
+                            ? null
+                            : (expiryDateController.text.isNotEmpty
+                                ? expiryDateController.text
+                                : null),
+                        "issuing_authority": authorityController.text.isNotEmpty
+                            ? authorityController.text
+                            : 'RTO',
                         "status": status,
-                        "file_url": fileUrlController.text.isNotEmpty ? fileUrlController.text : null,
-                        "file_name": fileName.isNotEmpty ? fileName : '${docType.replaceAll(' ', '_')}.pdf',
+                        "file_url": fileUrlController.text.isNotEmpty
+                            ? fileUrlController.text
+                            : null,
+                        "file_name": fileName.isNotEmpty
+                            ? fileName
+                            : '${docType.replaceAll(' ', '_')}.pdf',
                         "file_size": fileSize,
                       };
                       try {
                         if (isEdit) {
-                          await ApiService().put('/transport/drivers/documents/${existing['id']}', data);
+                          await ApiService().put(
+                              '/transport/drivers/documents/${existing['id']}',
+                              data);
                         } else {
-                          await ApiService().post('/transport/drivers/documents', data);
+                          await ApiService()
+                              .post('/transport/drivers/documents', data);
                         }
                         Navigator.pop(ctx);
                         _loadData();
                         ScaffoldMessenger.of(context).showSnackBar(
-                          SnackBar(content: Text(isEdit ? 'Document updated successfully' : 'Document uploaded successfully'), backgroundColor: _green),
+                          SnackBar(
+                              content: Text(isEdit
+                                  ? 'Document updated successfully'
+                                  : 'Document uploaded successfully'),
+                              backgroundColor: _green),
                         );
                       } catch (e) {
                         ScaffoldMessenger.of(context).showSnackBar(
-                          SnackBar(content: Text('Failed to save document: $e'), backgroundColor: _red),
+                          SnackBar(
+                              content: Text('Failed to save document: $e'),
+                              backgroundColor: _red),
                         );
                       }
                     }
                   },
-                  style: ElevatedButton.styleFrom(backgroundColor: _accent, foregroundColor: Colors.white),
+                  style: ElevatedButton.styleFrom(
+                      backgroundColor: _accent, foregroundColor: Colors.white),
                   child: Text(isEdit ? 'Save Changes' : 'Upload Document'),
                 ),
               ],
@@ -5546,27 +7236,37 @@ Generated on: ${DateFormat('yyyy-MM-dd HH:mm:ss').format(DateTime.now())}
       context: context,
       builder: (ctx) {
         return AlertDialog(
-          title: const Text('Delete Document', style: TextStyle(fontWeight: FontWeight.bold)),
-          content: Text('Are you sure you want to delete ${doc['document_type']} (${doc['document_no']})? This action cannot be undone.'),
+          title: const Text('Delete Document',
+              style: TextStyle(fontWeight: FontWeight.bold)),
+          content: Text(
+              'Are you sure you want to delete ${doc['document_type']} (${doc['document_no']})? This action cannot be undone.'),
           actions: [
-            TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
+            TextButton(
+                onPressed: () => Navigator.pop(ctx),
+                child: const Text('Cancel')),
             ElevatedButton(
               onPressed: () async {
                 try {
-                  await ApiService().delete('/transport/drivers/documents/${doc['id']}');
+                  await ApiService()
+                      .delete('/transport/drivers/documents/${doc['id']}');
                   Navigator.pop(ctx);
                   setState(() => _selectedDocument = null);
                   _loadData();
                   ScaffoldMessenger.of(context).showSnackBar(
-                    const SnackBar(content: Text('Document deleted successfully'), backgroundColor: _green),
+                    const SnackBar(
+                        content: Text('Document deleted successfully'),
+                        backgroundColor: _green),
                   );
                 } catch (e) {
                   ScaffoldMessenger.of(context).showSnackBar(
-                    SnackBar(content: Text('Failed to delete document: $e'), backgroundColor: _red),
+                    SnackBar(
+                        content: Text('Failed to delete document: $e'),
+                        backgroundColor: _red),
                   );
                 }
               },
-              style: ElevatedButton.styleFrom(backgroundColor: _red, foregroundColor: Colors.white),
+              style: ElevatedButton.styleFrom(
+                  backgroundColor: _red, foregroundColor: Colors.white),
               child: const Text('Delete'),
             ),
           ],
@@ -5574,8 +7274,6 @@ Generated on: ${DateFormat('yyyy-MM-dd HH:mm:ss').format(DateTime.now())}
       },
     );
   }
-
-
 
   // ──────── Performance CRUD & Export Dialogs ────────
   Future<void> _showPerformanceFormDialog(dynamic existing) async {
@@ -5598,21 +7296,31 @@ Generated on: ${DateFormat('yyyy-MM-dd HH:mm:ss').format(DateTime.now())}
     }
 
     String? selectedDriverId = existing?['driver_id']?.toString();
-    if (selectedDriverId != null && !uniqueDrivers.containsKey(selectedDriverId)) {
+    if (selectedDriverId != null &&
+        !uniqueDrivers.containsKey(selectedDriverId)) {
       selectedDriverId = null;
     }
 
-    String? selectedVehicleId = existing?['vehicle_id']?.toString() ?? existing?['drivers']?['assigned_vehicle_id']?.toString() ?? existing?['drivers']?['vehicle_id']?.toString();
-    if (selectedVehicleId != null && !uniqueVehicles.containsKey(selectedVehicleId)) {
+    String? selectedVehicleId = existing?['vehicle_id']?.toString() ??
+        existing?['drivers']?['assigned_vehicle_id']?.toString() ??
+        existing?['drivers']?['vehicle_id']?.toString();
+    if (selectedVehicleId != null &&
+        !uniqueVehicles.containsKey(selectedVehicleId)) {
       selectedVehicleId = null;
     }
 
-    final attController = TextEditingController(text: existing?['attendance_score']?.toString() ?? '4.8');
-    final safController = TextEditingController(text: existing?['safety_score']?.toString() ?? '4.5');
-    final rtController = TextEditingController(text: existing?['route_adherence_score']?.toString() ?? '4.7');
-    final vcController = TextEditingController(text: existing?['vehicle_care_score']?.toString() ?? '4.6');
-    final fbController = TextEditingController(text: existing?['feedback_score']?.toString() ?? '4.8');
-    final tripsController = TextEditingController(text: existing?['trips_completed']?.toString() ?? '120');
+    final attController = TextEditingController(
+        text: existing?['attendance_score']?.toString() ?? '4.8');
+    final safController = TextEditingController(
+        text: existing?['safety_score']?.toString() ?? '4.5');
+    final rtController = TextEditingController(
+        text: existing?['route_adherence_score']?.toString() ?? '4.7');
+    final vcController = TextEditingController(
+        text: existing?['vehicle_care_score']?.toString() ?? '4.6');
+    final fbController = TextEditingController(
+        text: existing?['feedback_score']?.toString() ?? '4.8');
+    final tripsController = TextEditingController(
+        text: existing?['trips_completed']?.toString() ?? '120');
     final remarksController = TextEditingController(text: existing?['remarks']);
 
     showDialog(
@@ -5621,7 +7329,11 @@ Generated on: ${DateFormat('yyyy-MM-dd HH:mm:ss').format(DateTime.now())}
         return StatefulBuilder(
           builder: (context, setDialogState) {
             return AlertDialog(
-              title: Text(isEdit ? 'Edit Performance Score' : 'Add Driver Performance Record', style: GoogleFonts.inter(fontWeight: FontWeight.bold)),
+              title: Text(
+                  isEdit
+                      ? 'Edit Performance Score'
+                      : 'Add Driver Performance Record',
+                  style: GoogleFonts.inter(fontWeight: FontWeight.bold)),
               content: SizedBox(
                 width: 520,
                 child: Form(
@@ -5633,17 +7345,33 @@ Generated on: ${DateFormat('yyyy-MM-dd HH:mm:ss').format(DateTime.now())}
                     children: [
                       AppSearchableDropdownFormField<String>.fromMenuItems(
                         initialValue: selectedDriverId,
-                        decoration: const InputDecoration(labelText: 'Select Driver *', border: OutlineInputBorder()),
-                        items: uniqueDrivers.values.map((d) => DropdownMenuItem<String>(value: d['id'].toString(), child: Text('${d['name'] ?? 'Driver'} (${d['driver_code'] ?? 'DRV'})'))).toList(),
+                        decoration: const InputDecoration(
+                            labelText: 'Select Driver *',
+                            border: OutlineInputBorder()),
+                        items: uniqueDrivers.values
+                            .map((d) => DropdownMenuItem<String>(
+                                value: d['id'].toString(),
+                                child: Text(
+                                    '${d['name'] ?? 'Driver'} (${d['driver_code'] ?? 'DRV'})')))
+                            .toList(),
                         validator: (val) => val == null ? 'Required' : null,
-                        onChanged: (val) => setDialogState(() => selectedDriverId = val),
+                        onChanged: (val) =>
+                            setDialogState(() => selectedDriverId = val),
                       ),
                       const SizedBox(height: 12),
                       AppSearchableDropdownFormField<String>.fromMenuItems(
                         initialValue: selectedVehicleId,
-                        decoration: const InputDecoration(labelText: 'Vehicle Assigned', border: OutlineInputBorder()),
-                        items: uniqueVehicles.values.map((v) => DropdownMenuItem<String>(value: v['id'].toString(), child: Text('${v['registration_no'] ?? v['bus_number'] ?? 'Bus'} (${v['vehicle_type'] ?? 'Bus'})'))).toList(),
-                        onChanged: (val) => setDialogState(() => selectedVehicleId = val),
+                        decoration: const InputDecoration(
+                            labelText: 'Vehicle Assigned',
+                            border: OutlineInputBorder()),
+                        items: uniqueVehicles.values
+                            .map((v) => DropdownMenuItem<String>(
+                                value: v['id'].toString(),
+                                child: Text(
+                                    '${v['registration_no'] ?? v['bus_number'] ?? 'Bus'} (${v['vehicle_type'] ?? 'Bus'})')))
+                            .toList(),
+                        onChanged: (val) =>
+                            setDialogState(() => selectedVehicleId = val),
                       ),
                       const SizedBox(height: 12),
                       Row(
@@ -5651,16 +7379,24 @@ Generated on: ${DateFormat('yyyy-MM-dd HH:mm:ss').format(DateTime.now())}
                           Expanded(
                             child: TextFormField(
                               controller: attController,
-                              decoration: const InputDecoration(labelText: 'Attendance Score (0-5)', border: OutlineInputBorder()),
-                              keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                              decoration: const InputDecoration(
+                                  labelText: 'Attendance Score (0-5)',
+                                  border: OutlineInputBorder()),
+                              keyboardType:
+                                  const TextInputType.numberWithOptions(
+                                      decimal: true),
                             ),
                           ),
                           const SizedBox(width: 12),
                           Expanded(
                             child: TextFormField(
                               controller: safController,
-                              decoration: const InputDecoration(labelText: 'Safety Score (0-5)', border: OutlineInputBorder()),
-                              keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                              decoration: const InputDecoration(
+                                  labelText: 'Safety Score (0-5)',
+                                  border: OutlineInputBorder()),
+                              keyboardType:
+                                  const TextInputType.numberWithOptions(
+                                      decimal: true),
                             ),
                           ),
                         ],
@@ -5671,16 +7407,24 @@ Generated on: ${DateFormat('yyyy-MM-dd HH:mm:ss').format(DateTime.now())}
                           Expanded(
                             child: TextFormField(
                               controller: rtController,
-                              decoration: const InputDecoration(labelText: 'Route Adherence (0-5)', border: OutlineInputBorder()),
-                              keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                              decoration: const InputDecoration(
+                                  labelText: 'Route Adherence (0-5)',
+                                  border: OutlineInputBorder()),
+                              keyboardType:
+                                  const TextInputType.numberWithOptions(
+                                      decimal: true),
                             ),
                           ),
                           const SizedBox(width: 12),
                           Expanded(
                             child: TextFormField(
                               controller: vcController,
-                              decoration: const InputDecoration(labelText: 'Vehicle Care (0-5)', border: OutlineInputBorder()),
-                              keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                              decoration: const InputDecoration(
+                                  labelText: 'Vehicle Care (0-5)',
+                                  border: OutlineInputBorder()),
+                              keyboardType:
+                                  const TextInputType.numberWithOptions(
+                                      decimal: true),
                             ),
                           ),
                         ],
@@ -5691,15 +7435,21 @@ Generated on: ${DateFormat('yyyy-MM-dd HH:mm:ss').format(DateTime.now())}
                           Expanded(
                             child: TextFormField(
                               controller: fbController,
-                              decoration: const InputDecoration(labelText: 'Parent Feedback (0-5)', border: OutlineInputBorder()),
-                              keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                              decoration: const InputDecoration(
+                                  labelText: 'Parent Feedback (0-5)',
+                                  border: OutlineInputBorder()),
+                              keyboardType:
+                                  const TextInputType.numberWithOptions(
+                                      decimal: true),
                             ),
                           ),
                           const SizedBox(width: 12),
                           Expanded(
                             child: TextFormField(
                               controller: tripsController,
-                              decoration: const InputDecoration(labelText: 'Trips Completed', border: OutlineInputBorder()),
+                              decoration: const InputDecoration(
+                                  labelText: 'Trips Completed',
+                                  border: OutlineInputBorder()),
                               keyboardType: TextInputType.number,
                             ),
                           ),
@@ -5709,49 +7459,73 @@ Generated on: ${DateFormat('yyyy-MM-dd HH:mm:ss').format(DateTime.now())}
                       TextFormField(
                         controller: remarksController,
                         maxLines: 2,
-                        decoration: const InputDecoration(labelText: 'Performance Remarks', border: OutlineInputBorder()),
+                        decoration: const InputDecoration(
+                            labelText: 'Performance Remarks',
+                            border: OutlineInputBorder()),
                       ),
                     ],
                   ),
                 ),
               ),
               actions: [
-                TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
+                TextButton(
+                    onPressed: () => Navigator.pop(ctx),
+                    child: const Text('Cancel')),
                 ElevatedButton(
                   onPressed: () async {
                     if (formKey.currentState!.validate()) {
                       final data = {
-                        "school_id": widget.schoolId ?? '11111111-1111-1111-1111-111111111111',
+                        "school_id": widget.schoolId ??
+                            '11111111-1111-1111-1111-111111111111',
                         "driver_id": selectedDriverId,
                         "vehicle_id": selectedVehicleId,
-                        "attendance_score": double.tryParse(attController.text) ?? 4.5,
-                        "safety_score": double.tryParse(safController.text) ?? 4.5,
-                        "route_adherence_score": double.tryParse(rtController.text) ?? 4.5,
-                        "vehicle_care_score": double.tryParse(vcController.text) ?? 4.5,
-                        "feedback_score": double.tryParse(fbController.text) ?? 4.5,
-                        "trips_completed": int.tryParse(tripsController.text) ?? 100,
-                        "remarks": remarksController.text.isNotEmpty ? remarksController.text : null,
+                        "attendance_score":
+                            double.tryParse(attController.text) ?? 4.5,
+                        "safety_score":
+                            double.tryParse(safController.text) ?? 4.5,
+                        "route_adherence_score":
+                            double.tryParse(rtController.text) ?? 4.5,
+                        "vehicle_care_score":
+                            double.tryParse(vcController.text) ?? 4.5,
+                        "feedback_score":
+                            double.tryParse(fbController.text) ?? 4.5,
+                        "trips_completed":
+                            int.tryParse(tripsController.text) ?? 100,
+                        "remarks": remarksController.text.isNotEmpty
+                            ? remarksController.text
+                            : null,
                       };
                       try {
                         final messenger = ScaffoldMessenger.of(context);
                         if (isEdit) {
-                          await ApiService().put('/transport/drivers/performance/${existing['id']}', data);
+                          await ApiService().put(
+                              '/transport/drivers/performance/${existing['id']}',
+                              data);
                         } else {
-                          await ApiService().post('/transport/drivers/performance', data);
+                          await ApiService()
+                              .post('/transport/drivers/performance', data);
                         }
                         Navigator.pop(ctx);
                         _loadData();
                         messenger.showSnackBar(
-                          SnackBar(content: Text(isEdit ? 'Performance score updated successfully' : 'Performance record added successfully'), backgroundColor: _green),
+                          SnackBar(
+                              content: Text(isEdit
+                                  ? 'Performance score updated successfully'
+                                  : 'Performance record added successfully'),
+                              backgroundColor: _green),
                         );
                       } catch (e) {
                         ScaffoldMessenger.of(context).showSnackBar(
-                          SnackBar(content: Text('Failed to save performance score: $e'), backgroundColor: _red),
+                          SnackBar(
+                              content:
+                                  Text('Failed to save performance score: $e'),
+                              backgroundColor: _red),
                         );
                       }
                     }
                   },
-                  style: ElevatedButton.styleFrom(backgroundColor: _accent, foregroundColor: Colors.white),
+                  style: ElevatedButton.styleFrom(
+                      backgroundColor: _accent, foregroundColor: Colors.white),
                   child: Text(isEdit ? 'Save Changes' : 'Add Record'),
                 ),
               ],
@@ -5767,26 +7541,38 @@ Generated on: ${DateFormat('yyyy-MM-dd HH:mm:ss').format(DateTime.now())}
       context: context,
       builder: (ctx) {
         return AlertDialog(
-          title: const Text('Delete Performance Record', style: TextStyle(fontWeight: FontWeight.bold)),
-          content: const Text('Are you sure you want to delete this performance record? This action cannot be undone.'),
+          title: const Text('Delete Performance Record',
+              style: TextStyle(fontWeight: FontWeight.bold)),
+          content: const Text(
+              'Are you sure you want to delete this performance record? This action cannot be undone.'),
           actions: [
-            TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
+            TextButton(
+                onPressed: () => Navigator.pop(ctx),
+                child: const Text('Cancel')),
             ElevatedButton(
               onPressed: () async {
                 try {
-                  await ApiService().delete('/transport/drivers/performance/${perf['id']}');
+                  await ApiService()
+                      .delete('/transport/drivers/performance/${perf['id']}');
                   Navigator.pop(ctx);
                   _loadData();
                   ScaffoldMessenger.of(context).showSnackBar(
-                    const SnackBar(content: Text('Performance record deleted successfully'), backgroundColor: _green),
+                    const SnackBar(
+                        content:
+                            Text('Performance record deleted successfully'),
+                        backgroundColor: _green),
                   );
                 } catch (e) {
                   ScaffoldMessenger.of(context).showSnackBar(
-                    SnackBar(content: Text('Failed to delete performance record: $e'), backgroundColor: _red),
+                    SnackBar(
+                        content:
+                            Text('Failed to delete performance record: $e'),
+                        backgroundColor: _red),
                   );
                 }
               },
-              style: ElevatedButton.styleFrom(backgroundColor: _red, foregroundColor: Colors.white),
+              style: ElevatedButton.styleFrom(
+                  backgroundColor: _red, foregroundColor: Colors.white),
               child: const Text('Delete'),
             ),
           ],
@@ -5795,13 +7581,53 @@ Generated on: ${DateFormat('yyyy-MM-dd HH:mm:ss').format(DateTime.now())}
     );
   }
 
-  void _exportPerformanceReport() {
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text('Exporting Driver Performance Report (CSV)...'), backgroundColor: _green),
-    );
+  String _csvEsc(dynamic val) {
+    final s = '${val ?? ''}'.replaceAll('"', '""');
+    return '"$s"';
   }
 
-
+  void _exportPerformanceReport() {
+    if (_driverPerformance.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+            content: Text('No driver performance records to export.'),
+            backgroundColor: _orange),
+      );
+      return;
+    }
+    final buf = StringBuffer();
+    buf.writeln(
+        'Driver,Driver Code,Attendance,Safety,Route Adherence,Vehicle Care,Feedback,Overall Score,Trips Completed,Remarks');
+    for (final p in _driverPerformance) {
+      final drv = p['drivers'] ?? {};
+      final att = _toDouble(p['attendance_score']);
+      final saf = _toDouble(p['safety_score']);
+      final rt = _toDouble(p['route_adherence_score']);
+      final vc = _toDouble(p['vehicle_care_score']);
+      final fb = _toDouble(p['feedback_score']);
+      final overall =
+          att * 0.20 + saf * 0.30 + rt * 0.20 + vc * 0.15 + fb * 0.15;
+      buf.writeln([
+        _csvEsc(drv['name'] ?? 'Driver'),
+        _csvEsc(drv['driver_code'] ?? ''),
+        att.toStringAsFixed(1),
+        saf.toStringAsFixed(1),
+        rt.toStringAsFixed(1),
+        vc.toStringAsFixed(1),
+        fb.toStringAsFixed(1),
+        overall.toStringAsFixed(2),
+        _toInt(p['trips_completed']),
+        _csvEsc(p['recent_feedback'] ?? p['remarks'] ?? ''),
+      ].join(','));
+    }
+    final dateTag = DateFormat('yyyyMMdd').format(DateTime.now());
+    downloadFile(buf.toString(), 'driver_performance_$dateTag.csv');
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(
+          content: Text('Driver Performance Report (CSV) downloaded.'),
+          backgroundColor: _green),
+    );
+  }
 
   // ═══════════════════ Dialogs & Actions ═══════════════════
   void _showDriverDetailsDialog(dynamic dev) {
@@ -5809,7 +7635,8 @@ Generated on: ${DateFormat('yyyy-MM-dd HH:mm:ss').format(DateTime.now())}
       context: context,
       builder: (ctx) {
         return Dialog(
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+          shape:
+              RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
           child: Container(
             width: 400,
             padding: const EdgeInsets.all(16),
@@ -5818,9 +7645,15 @@ Generated on: ${DateFormat('yyyy-MM-dd HH:mm:ss').format(DateTime.now())}
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   AppBar(
-                    title: Text(dev['name'] ?? 'Driver Details', style: GoogleFonts.inter(fontWeight: FontWeight.bold, fontSize: 16)),
+                    title: Text(dev['name'] ?? 'Driver Details',
+                        style: GoogleFonts.inter(
+                            fontWeight: FontWeight.bold, fontSize: 16)),
                     automaticallyImplyLeading: false,
-                    actions: [IconButton(icon: const Icon(Icons.close), onPressed: () => Navigator.pop(ctx))],
+                    actions: [
+                      IconButton(
+                          icon: const Icon(Icons.close),
+                          onPressed: () => Navigator.pop(ctx))
+                    ],
                     backgroundColor: Colors.transparent,
                     elevation: 0,
                   ),
@@ -5846,23 +7679,33 @@ Generated on: ${DateFormat('yyyy-MM-dd HH:mm:ss').format(DateTime.now())}
     final bool isEdit = existing != null;
     final formKey = GlobalKey<FormState>();
 
-    final codeController = TextEditingController(text: existing?['driver_code'] ?? 'DRV-${_drivers.length + 1001}');
+    final codeController = TextEditingController(
+        text: existing?['driver_code'] ?? 'DRV-${_drivers.length + 1001}');
     final nameController = TextEditingController(text: existing?['name']);
     final emailController = TextEditingController(text: existing?['email']);
     final phoneController = TextEditingController(text: existing?['phone']);
     final licController = TextEditingController(text: existing?['license_no']);
-    final authorityController = TextEditingController(text: existing?['issuing_authority'] ?? 'RTO Noida');
-    final expController = TextEditingController(text: existing?['experience_years']?.toString() ?? '5');
-    
-    // Dates
-    final dobController = TextEditingController(text: existing?['date_of_birth'] ?? '1990-01-01');
-    final joinedController = TextEditingController(text: existing?['joined_date'] ?? '2024-01-01');
-    final licIssueController = TextEditingController(text: existing?['license_issue_date'] ?? '2020-01-01');
-    final licExpiryController = TextEditingController(text: existing?['license_expiry_date'] ?? '2030-01-01');
+    final authorityController = TextEditingController(
+        text: existing?['issuing_authority'] ?? 'RTO Noida');
+    final expController = TextEditingController(
+        text: existing?['experience_years']?.toString() ?? '5');
 
-    final bloodController = TextEditingController(text: existing?['blood_group'] ?? 'B+');
-    final aadharController = TextEditingController(text: existing?['aadhar_no'] ?? 'XXXX XXXX 1234');
-    final addressController = TextEditingController(text: existing?['address'] ?? 'Sector 62, Noida, UP');
+    // Dates
+    final dobController =
+        TextEditingController(text: existing?['date_of_birth'] ?? '1990-01-01');
+    final joinedController =
+        TextEditingController(text: existing?['joined_date'] ?? '2024-01-01');
+    final licIssueController = TextEditingController(
+        text: existing?['license_issue_date'] ?? '2020-01-01');
+    final licExpiryController = TextEditingController(
+        text: existing?['license_expiry_date'] ?? '2030-01-01');
+
+    final bloodController =
+        TextEditingController(text: existing?['blood_group'] ?? 'B+');
+    final aadharController =
+        TextEditingController(text: existing?['aadhar_no'] ?? 'XXXX XXXX 1234');
+    final addressController = TextEditingController(
+        text: existing?['address'] ?? 'Sector 62, Noida, UP');
 
     String licenseType = existing?['license_type'] ?? 'LMV';
     String status = existing?['status'] ?? 'Active';
@@ -5874,7 +7717,8 @@ Generated on: ${DateFormat('yyyy-MM-dd HH:mm:ss').format(DateTime.now())}
         return StatefulBuilder(
           builder: (context, setDialogState) {
             return AlertDialog(
-              title: Text(isEdit ? 'Edit Driver Details' : 'Add New Driver', style: GoogleFonts.inter(fontWeight: FontWeight.bold)),
+              title: Text(isEdit ? 'Edit Driver Details' : 'Add New Driver',
+                  style: GoogleFonts.inter(fontWeight: FontWeight.bold)),
               content: SizedBox(
                 width: 600,
                 height: 520,
@@ -5889,16 +7733,24 @@ Generated on: ${DateFormat('yyyy-MM-dd HH:mm:ss').format(DateTime.now())}
                           Expanded(
                             child: TextFormField(
                               controller: codeController,
-                              decoration: const InputDecoration(labelText: 'Driver Code *', border: OutlineInputBorder()),
-                              validator: (val) => val == null || val.isEmpty ? 'Required' : null,
+                              decoration: const InputDecoration(
+                                  labelText: 'Driver Code *',
+                                  border: OutlineInputBorder()),
+                              validator: (val) => val == null || val.isEmpty
+                                  ? 'Required'
+                                  : null,
                             ),
                           ),
                           const SizedBox(width: 12),
                           Expanded(
                             child: TextFormField(
                               controller: nameController,
-                              decoration: const InputDecoration(labelText: 'Full Name *', border: OutlineInputBorder()),
-                              validator: (val) => val == null || val.isEmpty ? 'Required' : null,
+                              decoration: const InputDecoration(
+                                  labelText: 'Full Name *',
+                                  border: OutlineInputBorder()),
+                              validator: (val) => val == null || val.isEmpty
+                                  ? 'Required'
+                                  : null,
                             ),
                           ),
                         ],
@@ -5909,15 +7761,21 @@ Generated on: ${DateFormat('yyyy-MM-dd HH:mm:ss').format(DateTime.now())}
                           Expanded(
                             child: TextFormField(
                               controller: phoneController,
-                              decoration: const InputDecoration(labelText: 'Phone Number *', border: OutlineInputBorder()),
-                              validator: (val) => val == null || val.isEmpty ? 'Required' : null,
+                              decoration: const InputDecoration(
+                                  labelText: 'Phone Number *',
+                                  border: OutlineInputBorder()),
+                              validator: (val) => val == null || val.isEmpty
+                                  ? 'Required'
+                                  : null,
                             ),
                           ),
                           const SizedBox(width: 12),
                           Expanded(
                             child: TextFormField(
                               controller: emailController,
-                              decoration: const InputDecoration(labelText: 'Email Address', border: OutlineInputBorder()),
+                              decoration: const InputDecoration(
+                                  labelText: 'Email Address',
+                                  border: OutlineInputBorder()),
                             ),
                           ),
                         ],
@@ -5928,17 +7786,28 @@ Generated on: ${DateFormat('yyyy-MM-dd HH:mm:ss').format(DateTime.now())}
                           Expanded(
                             child: TextFormField(
                               controller: licController,
-                              decoration: const InputDecoration(labelText: 'License Number *', border: OutlineInputBorder()),
-                              validator: (val) => val == null || val.isEmpty ? 'Required' : null,
+                              decoration: const InputDecoration(
+                                  labelText: 'License Number *',
+                                  border: OutlineInputBorder()),
+                              validator: (val) => val == null || val.isEmpty
+                                  ? 'Required'
+                                  : null,
                             ),
                           ),
                           const SizedBox(width: 12),
                           Expanded(
-                            child: AppSearchableDropdownFormField<String>.fromMenuItems(
+                            child: AppSearchableDropdownFormField<
+                                String>.fromMenuItems(
                               initialValue: licenseType,
-                              decoration: const InputDecoration(labelText: 'License Type', border: OutlineInputBorder()),
-                              items: ['LMV', 'HMV'].map((s) => DropdownMenuItem(value: s, child: Text(s))).toList(),
-                              onChanged: (val) => setDialogState(() => licenseType = val!),
+                              decoration: const InputDecoration(
+                                  labelText: 'License Type',
+                                  border: OutlineInputBorder()),
+                              items: ['LMV', 'HMV']
+                                  .map((s) => DropdownMenuItem(
+                                      value: s, child: Text(s)))
+                                  .toList(),
+                              onChanged: (val) =>
+                                  setDialogState(() => licenseType = val!),
                             ),
                           ),
                         ],
@@ -5949,17 +7818,31 @@ Generated on: ${DateFormat('yyyy-MM-dd HH:mm:ss').format(DateTime.now())}
                           Expanded(
                             child: TextFormField(
                               controller: expController,
-                              decoration: const InputDecoration(labelText: 'Experience (Years)', border: OutlineInputBorder()),
+                              decoration: const InputDecoration(
+                                  labelText: 'Experience (Years)',
+                                  border: OutlineInputBorder()),
                               keyboardType: TextInputType.number,
                             ),
                           ),
                           const SizedBox(width: 12),
                           Expanded(
-                            child: AppSearchableDropdownFormField<String>.fromMenuItems(
+                            child: AppSearchableDropdownFormField<
+                                String>.fromMenuItems(
                               initialValue: status,
-                              decoration: const InputDecoration(labelText: 'Status', border: OutlineInputBorder()),
-                              items: ['Active', 'On Duty', 'On Leave', 'Inactive'].map((s) => DropdownMenuItem(value: s, child: Text(s))).toList(),
-                              onChanged: (val) => setDialogState(() => status = val!),
+                              decoration: const InputDecoration(
+                                  labelText: 'Status',
+                                  border: OutlineInputBorder()),
+                              items: [
+                                'Active',
+                                'On Duty',
+                                'On Leave',
+                                'Inactive'
+                              ]
+                                  .map((s) => DropdownMenuItem(
+                                      value: s, child: Text(s)))
+                                  .toList(),
+                              onChanged: (val) =>
+                                  setDialogState(() => status = val!),
                             ),
                           ),
                         ],
@@ -5971,9 +7854,13 @@ Generated on: ${DateFormat('yyyy-MM-dd HH:mm:ss').format(DateTime.now())}
                             child: TextFormField(
                               controller: dobController,
                               decoration: InputDecoration(
-                                labelText: 'Date of Birth (YYYY-MM-DD)', 
+                                labelText: 'Date of Birth (YYYY-MM-DD)',
                                 border: const OutlineInputBorder(),
-                                suffixIcon: IconButton(icon: const Icon(Icons.calendar_today, size: 16), onPressed: () => _selectDate(context, dobController)),
+                                suffixIcon: IconButton(
+                                    icon: const Icon(Icons.calendar_today,
+                                        size: 16),
+                                    onPressed: () =>
+                                        _selectDate(context, dobController)),
                               ),
                             ),
                           ),
@@ -5981,7 +7868,9 @@ Generated on: ${DateFormat('yyyy-MM-dd HH:mm:ss').format(DateTime.now())}
                           Expanded(
                             child: TextFormField(
                               controller: bloodController,
-                              decoration: const InputDecoration(labelText: 'Blood Group', border: OutlineInputBorder()),
+                              decoration: const InputDecoration(
+                                  labelText: 'Blood Group',
+                                  border: OutlineInputBorder()),
                             ),
                           ),
                         ],
@@ -5993,9 +7882,13 @@ Generated on: ${DateFormat('yyyy-MM-dd HH:mm:ss').format(DateTime.now())}
                             child: TextFormField(
                               controller: licIssueController,
                               decoration: InputDecoration(
-                                labelText: 'License Issue Date', 
+                                labelText: 'License Issue Date',
                                 border: const OutlineInputBorder(),
-                                suffixIcon: IconButton(icon: const Icon(Icons.calendar_today, size: 16), onPressed: () => _selectDate(context, licIssueController)),
+                                suffixIcon: IconButton(
+                                    icon: const Icon(Icons.calendar_today,
+                                        size: 16),
+                                    onPressed: () => _selectDate(
+                                        context, licIssueController)),
                               ),
                             ),
                           ),
@@ -6004,9 +7897,13 @@ Generated on: ${DateFormat('yyyy-MM-dd HH:mm:ss').format(DateTime.now())}
                             child: TextFormField(
                               controller: licExpiryController,
                               decoration: InputDecoration(
-                                labelText: 'License Expiry Date', 
+                                labelText: 'License Expiry Date',
                                 border: const OutlineInputBorder(),
-                                suffixIcon: IconButton(icon: const Icon(Icons.calendar_today, size: 16), onPressed: () => _selectDate(context, licExpiryController)),
+                                suffixIcon: IconButton(
+                                    icon: const Icon(Icons.calendar_today,
+                                        size: 16),
+                                    onPressed: () => _selectDate(
+                                        context, licExpiryController)),
                               ),
                             ),
                           ),
@@ -6018,7 +7915,9 @@ Generated on: ${DateFormat('yyyy-MM-dd HH:mm:ss').format(DateTime.now())}
                           Expanded(
                             child: TextFormField(
                               controller: authorityController,
-                              decoration: const InputDecoration(labelText: 'Issuing Authority', border: OutlineInputBorder()),
+                              decoration: const InputDecoration(
+                                  labelText: 'Issuing Authority',
+                                  border: OutlineInputBorder()),
                             ),
                           ),
                           const SizedBox(width: 12),
@@ -6026,9 +7925,13 @@ Generated on: ${DateFormat('yyyy-MM-dd HH:mm:ss').format(DateTime.now())}
                             child: TextFormField(
                               controller: joinedController,
                               decoration: InputDecoration(
-                                labelText: 'Joined Date', 
+                                labelText: 'Joined Date',
                                 border: const OutlineInputBorder(),
-                                suffixIcon: IconButton(icon: const Icon(Icons.calendar_today, size: 16), onPressed: () => _selectDate(context, joinedController)),
+                                suffixIcon: IconButton(
+                                    icon: const Icon(Icons.calendar_today,
+                                        size: 16),
+                                    onPressed: () =>
+                                        _selectDate(context, joinedController)),
                               ),
                             ),
                           ),
@@ -6037,25 +7940,34 @@ Generated on: ${DateFormat('yyyy-MM-dd HH:mm:ss').format(DateTime.now())}
                       const SizedBox(height: 12),
                       AppSearchableDropdownFormField<String>.fromMenuItems(
                         initialValue: assignedVehicleId,
-                        decoration: const InputDecoration(labelText: 'Assign Vehicle', border: OutlineInputBorder()),
+                        decoration: const InputDecoration(
+                            labelText: 'Assign Vehicle',
+                            border: OutlineInputBorder()),
                         items: [
-                          const DropdownMenuItem<String>(value: null, child: Text('Unassigned / None')),
+                          const DropdownMenuItem<String>(
+                              value: null, child: Text('Unassigned / None')),
                           ..._vehicles.map((v) {
-                            final label = '${v['registration_no'] ?? v['bus_number'] ?? 'Bus'} (${v['vehicle_type'] ?? 'Bus'})';
-                            return DropdownMenuItem<String>(value: v['id'].toString(), child: Text(label));
+                            final label =
+                                '${v['registration_no'] ?? v['bus_number'] ?? 'Bus'} (${v['vehicle_type'] ?? 'Bus'})';
+                            return DropdownMenuItem<String>(
+                                value: v['id'].toString(), child: Text(label));
                           }),
                         ],
-                        onChanged: (val) => setDialogState(() => assignedVehicleId = val),
+                        onChanged: (val) =>
+                            setDialogState(() => assignedVehicleId = val),
                       ),
                       const SizedBox(height: 12),
                       TextFormField(
                         controller: aadharController,
-                        decoration: const InputDecoration(labelText: 'Aadhar Card Number', border: OutlineInputBorder()),
+                        decoration: const InputDecoration(
+                            labelText: 'Aadhar Card Number',
+                            border: OutlineInputBorder()),
                       ),
                       const SizedBox(height: 12),
                       TextFormField(
                         controller: addressController,
-                        decoration: const InputDecoration(labelText: 'Address', border: OutlineInputBorder()),
+                        decoration: const InputDecoration(
+                            labelText: 'Address', border: OutlineInputBorder()),
                       ),
                     ],
                   ),
@@ -6070,14 +7982,18 @@ Generated on: ${DateFormat('yyyy-MM-dd HH:mm:ss').format(DateTime.now())}
                   onPressed: () async {
                     if (formKey.currentState!.validate()) {
                       final data = {
-                        "school_id": widget.schoolId ?? '11111111-1111-1111-1111-111111111111',
+                        "school_id": widget.schoolId ??
+                            '11111111-1111-1111-1111-111111111111',
                         "driver_code": codeController.text,
                         "name": nameController.text,
                         "phone": phoneController.text,
-                        "email": emailController.text.isNotEmpty ? emailController.text : null,
+                        "email": emailController.text.isNotEmpty
+                            ? emailController.text
+                            : null,
                         "license_no": licController.text,
                         "license_type": licenseType,
-                        "experience_years": int.tryParse(expController.text) ?? 5,
+                        "experience_years":
+                            int.tryParse(expController.text) ?? 5,
                         "status": status,
                         "assigned_vehicle_id": assignedVehicleId,
                         "issuing_authority": authorityController.text,
@@ -6092,23 +8008,32 @@ Generated on: ${DateFormat('yyyy-MM-dd HH:mm:ss').format(DateTime.now())}
 
                       try {
                         if (isEdit) {
-                          await ApiService().put('/transport/drivers/${existing['id']}', data);
+                          await ApiService().put(
+                              '/transport/drivers/${existing['id']}', data);
                         } else {
                           await ApiService().post('/transport/drivers', data);
                         }
                         Navigator.pop(ctx);
                         _loadData();
                         ScaffoldMessenger.of(context).showSnackBar(
-                          SnackBar(content: Text(isEdit ? 'Driver updated successfully' : 'Driver added successfully'), backgroundColor: _green),
+                          SnackBar(
+                              content: Text(isEdit
+                                  ? 'Driver updated successfully'
+                                  : 'Driver added successfully'),
+                              backgroundColor: _green),
                         );
                       } catch (e) {
                         ScaffoldMessenger.of(context).showSnackBar(
-                          SnackBar(content: Text('Failed to save driver details: $e'), backgroundColor: _red),
+                          SnackBar(
+                              content:
+                                  Text('Failed to save driver details: $e'),
+                              backgroundColor: _red),
                         );
                       }
                     }
                   },
-                  style: ElevatedButton.styleFrom(backgroundColor: _accent, foregroundColor: Colors.white),
+                  style: ElevatedButton.styleFrom(
+                      backgroundColor: _accent, foregroundColor: Colors.white),
                   child: Text(isEdit ? 'Save Changes' : 'Add Driver'),
                 ),
               ],
@@ -6124,8 +8049,10 @@ Generated on: ${DateFormat('yyyy-MM-dd HH:mm:ss').format(DateTime.now())}
       context: context,
       builder: (ctx) {
         return AlertDialog(
-          title: Text('Delete Driver', style: GoogleFonts.inter(fontWeight: FontWeight.bold)),
-          content: Text('Are you sure you want to delete driver ${dev['name']} (${dev['driver_code']})? This action cannot be undone.'),
+          title: Text('Delete Driver',
+              style: GoogleFonts.inter(fontWeight: FontWeight.bold)),
+          content: Text(
+              'Are you sure you want to delete driver ${dev['name']} (${dev['driver_code']})? This action cannot be undone.'),
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(ctx),
@@ -6136,22 +8063,28 @@ Generated on: ${DateFormat('yyyy-MM-dd HH:mm:ss').format(DateTime.now())}
                 try {
                   await ApiService().delete('/transport/drivers/${dev['id']}');
                   Navigator.pop(ctx);
-                  if (_selectedDriver != null && _selectedDriver['id'] == dev['id']) {
+                  if (_selectedDriver != null &&
+                      _selectedDriver['id'] == dev['id']) {
                     setState(() {
                       _selectedDriver = null;
                     });
                   }
                   _loadData();
                   ScaffoldMessenger.of(context).showSnackBar(
-                    const SnackBar(content: Text('Driver deleted successfully'), backgroundColor: _green),
+                    const SnackBar(
+                        content: Text('Driver deleted successfully'),
+                        backgroundColor: _green),
                   );
                 } catch (e) {
                   ScaffoldMessenger.of(context).showSnackBar(
-                    SnackBar(content: Text('Failed to delete driver: $e'), backgroundColor: _red),
+                    SnackBar(
+                        content: Text('Failed to delete driver: $e'),
+                        backgroundColor: _red),
                   );
                 }
               },
-              style: ElevatedButton.styleFrom(backgroundColor: _red, foregroundColor: Colors.white),
+              style: ElevatedButton.styleFrom(
+                  backgroundColor: _red, foregroundColor: Colors.white),
               child: const Text('Delete'),
             ),
           ],

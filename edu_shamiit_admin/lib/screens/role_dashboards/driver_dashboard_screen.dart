@@ -78,10 +78,11 @@ class _DriverDashboardScreenState extends ConsumerState<DriverDashboardScreen>
 
 
 
-  // Timer for GPS simulation
+  // Timer for telemetry broadcasting
   Timer? _telemetryTimer;
-  double _busPositionRatio = 0.38;
+  double _busPositionRatio = 0.0;
   List<LatLng> _routePoints = [];
+  final Map<String, TextEditingController> _stopEtaControllers = {};
 
   // Bulk selection maps
   final Map<String, bool> _selectedStudents = {};
@@ -120,6 +121,10 @@ class _DriverDashboardScreenState extends ConsumerState<DriverDashboardScreen>
     _telemetryTimer?.cancel();
     _studentTabController.dispose();
     _searchController.dispose();
+    for (final c in _stopEtaControllers.values) {
+      c.dispose();
+    }
+    _stopEtaControllers.clear();
     super.dispose();
   }
 
@@ -346,12 +351,12 @@ class _DriverDashboardScreenState extends ConsumerState<DriverDashboardScreen>
           if (routeData != null && routeData.isNotEmpty) {
             _selectedRoute = routeData;
             _selectedRouteId = routeData['id']?.toString() ?? _selectedRouteId;
-            final busLabel = routeData['registration_no'] ?? routeData['bus_number'] ?? routeData['assigned_bus'] ?? tripData?['registration_no'] ?? 'UP18181';
+            final busLabel = routeData['registration_no'] ?? routeData['bus_number'] ?? routeData['assigned_bus'] ?? tripData?['registration_no'] ?? 'Unassigned';
             _registrationNo = busLabel.toString();
             _busNumber = busLabel.toString();
             _startTime = routeData['start_time']?.toString() ?? '08:00 AM';
-            _totalDistanceKm = (routeData['distance_km'] as num?)?.toDouble() ?? 55.13;
-            _totalTimeMinutes = (routeData['travel_time_mins'] as num?)?.toInt() ?? 52;
+            _totalDistanceKm = (routeData['distance_km'] as num?)?.toDouble() ?? 0.0;
+            _totalTimeMinutes = (routeData['travel_time_mins'] as num?)?.toInt() ?? 0;
           }
 
           if (_activeTrip != null) {
@@ -425,6 +430,9 @@ class _DriverDashboardScreenState extends ConsumerState<DriverDashboardScreen>
         });
 
         _loadOSRMRouteForStops();
+        if (_isTripActive && !_isTripPaused) {
+          _startTelemetryBroadcasting();
+        }
       }
     } catch (e, st) {
       debugPrint("[DRIVER_DASH] Error loading trip state: $e");
@@ -607,9 +615,9 @@ class _DriverDashboardScreenState extends ConsumerState<DriverDashboardScreen>
         final payload = {
           "latitude": busLoc.latitude,
           "longitude": busLoc.longitude,
-          "speed": _currentSpeedKmh > 0 ? _currentSpeedKmh : 35.5,
+          "speed": _currentSpeedKmh,
           "heading": _vehicleHeading,
-          "accuracy_m": 5.0,
+          "accuracy_m": _lastGpsPosition != null ? 5.0 : 25.0,
           "live_status": _isTripPaused ? "paused" : "on_route",
           "students_on_board": _getOnBoardCount(),
           "bus_position_ratio": _busPositionRatio,
@@ -624,10 +632,11 @@ class _DriverDashboardScreenState extends ConsumerState<DriverDashboardScreen>
               payload);
         }
 
-        setState(() {
-          _busPositionRatio = (_currentStopIndex / (_routePoints.isNotEmpty ? _routePoints.length : 1)) + 0.03;
-          if (_busPositionRatio > 1.0) _busPositionRatio = 0.0;
-        });
+        if (mounted && _routePoints.isNotEmpty) {
+          setState(() {
+            _busPositionRatio = (_currentStopIndex / _routePoints.length).clamp(0.0, 1.0);
+          });
+        }
       } catch (e) {
         debugPrint("Error sending location telemetry: $e");
       }
@@ -635,11 +644,12 @@ class _DriverDashboardScreenState extends ConsumerState<DriverDashboardScreen>
   }
 
   LatLng _getBusLocation() {
-    if (_routePoints.isEmpty) return const LatLng(28.6280, 77.3780);
+    if (_lastGpsPosition != null) return _lastGpsPosition!;
+    if (_routePoints.isEmpty) return const LatLng(20.5937, 78.9629);
     if (_routePoints.length == 1) return _routePoints.first;
 
     final totalSegments = _routePoints.length - 1;
-    final currentSegmentFloat = _busPositionRatio * totalSegments;
+    final currentSegmentFloat = (_busPositionRatio.clamp(0.0, 1.0)) * totalSegments;
     final currentSegmentIndex =
         currentSegmentFloat.floor().clamp(0, totalSegments - 1);
     final segmentRatio = currentSegmentFloat - currentSegmentIndex;
@@ -650,7 +660,6 @@ class _DriverDashboardScreenState extends ConsumerState<DriverDashboardScreen>
     final lat = p1.latitude + (p2.latitude - p1.latitude) * segmentRatio;
     final lng = p1.longitude + (p2.longitude - p1.longitude) * segmentRatio;
 
-    // Auto-calculate Navigation Compass Bearing (0° - 360° True North)
     final double deltaLat = p2.latitude - p1.latitude;
     final double deltaLng = (p2.longitude - p1.longitude) * math.cos(p1.latitude * math.pi / 180.0);
     if (deltaLat != 0 || deltaLng != 0) {
@@ -662,11 +671,11 @@ class _DriverDashboardScreenState extends ConsumerState<DriverDashboardScreen>
 
   String _getMapTileUrl() {
     if (_mapType == "Satellite") {
-      return "https://mt1.google.com/vt/lyrs=y&x={x}&y={y}&z={z}";
+      return "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}";
     } else if (_mapType == "Terrain") {
       return "https://{s}.tile.opentopomap.org/{z}/{x}/{y}.png";
     }
-    return "https://tile.openstreetmap.org/{z}/{x}/{y}.png";
+    return "https://basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}.png";
   }
 
   // Real GPS & Sensor Telemetry State
@@ -2439,14 +2448,24 @@ class _DriverDashboardScreenState extends ConsumerState<DriverDashboardScreen>
                             "Class ${s['class_name'] ?? ''}  •  Status: ${s['status']}",
                             style: const TextStyle(fontSize: 10)),
                         trailing: TextButton(
-                          onPressed: () {
+                          onPressed: () async {
+                            final newStatus = s['status'] == 'picked' ? 'yet_to_pick' : 'picked';
                             setState(() {
-                              s['status'] = s['status'] == 'picked'
-                                  ? 'yet_to_pick'
-                                  : 'picked';
+                              s['status'] = newStatus;
                               _syncSelectedMap();
                             });
                             Navigator.pop(context);
+                            await _batchSyncStopAndStudents(
+                              stopId: stop['id']?.toString(),
+                              students: [
+                                {
+                                  'student_id': s['id'],
+                                  'status': newStatus,
+                                  'stop_id': s['stop_id'] ?? stop['id'],
+                                }
+                              ],
+                              currentStopIndex: _currentStopIndex,
+                            );
                           },
                           child: Text(
                               s['status'] == 'picked' ? "On Board" : "Pick"),
@@ -2461,7 +2480,7 @@ class _DriverDashboardScreenState extends ConsumerState<DriverDashboardScreen>
         ),
         actions: [
           TextButton(
-            onPressed: () {
+            onPressed: () async {
               setState(() {
                 for (var s in stopStudents) {
                   s['status'] = 'picked';
@@ -2470,6 +2489,17 @@ class _DriverDashboardScreenState extends ConsumerState<DriverDashboardScreen>
                 _syncCurrentStopIndex();
               });
               Navigator.pop(context);
+              await _batchSyncStopAndStudents(
+                stopId: stop['id']?.toString(),
+                students: stopStudents
+                    .map((s) => {
+                          'student_id': s['id'],
+                          'status': 'picked',
+                          'stop_id': s['stop_id'] ?? stop['id'],
+                        })
+                    .toList(),
+                currentStopIndex: _currentStopIndex,
+              );
             },
             child: const Text("Mark All Picked"),
           ),
@@ -2593,6 +2623,11 @@ class _DriverDashboardScreenState extends ConsumerState<DriverDashboardScreen>
     setState(() {
       _isTripPaused = !_isTripPaused;
     });
+    if (_isTripPaused) {
+      _telemetryTimer?.cancel();
+    } else if (_isTripActive) {
+      _startTelemetryBroadcasting();
+    }
 
     await _executeTripAction(_isTripPaused ? 'pause' : 'resume');
 
@@ -2732,14 +2767,23 @@ class _DriverDashboardScreenState extends ConsumerState<DriverDashboardScreen>
 
   Future<void> _markAllStudentsStatusAtCurrentStop(String status) async {
     if (_stops.isEmpty || _selectedStopIndexForChecklist >= _stops.length) return;
-    final currentStudents = _getStudentsAtSelectedStop();
     final currentStopId = _stops[_selectedStopIndexForChecklist]['id'];
+    final targetStudents = status == 'dropped'
+        ? _students
+            .where((s) =>
+                s['status'] == 'picked' &&
+                (s['drop_stop_id'] == null || s['drop_stop_id'] == currentStopId || s['stop_id'] == currentStopId))
+            .toList()
+        : _getStudentsAtSelectedStop();
     debugPrint(
-        "[DRIVER_DASH] _markAllStudentsStatusAtCurrentStop: Marking ${currentStudents.length} students as '$status' at stop $_selectedStopIndexForChecklist ($currentStopId)");
+        "[DRIVER_DASH] _markAllStudentsStatusAtCurrentStop: Marking ${targetStudents.length} students as '$status' at stop $_selectedStopIndexForChecklist ($currentStopId)");
     setState(() {
       for (var st in _students) {
-        if (currentStudents.any((cs) => cs['id'] == st['id'])) {
+        if (targetStudents.any((cs) => cs['id'] == st['id'])) {
           st['status'] = status;
+          if (status == 'dropped') {
+            st['drop_stop_id'] = currentStopId;
+          }
         }
       }
       _stops[_selectedStopIndexForChecklist]['status'] = 'completed';
@@ -2751,11 +2795,11 @@ class _DriverDashboardScreenState extends ConsumerState<DriverDashboardScreen>
       await _autoCompletePreviousStoppages(_selectedStopIndexForChecklist);
     }
 
-    final studentPayload = currentStudents
+    final studentPayload = targetStudents
         .map((s) => {
               "student_id": s['id'],
               "status": status,
-              "stop_id": currentStopId,
+              "stop_id": s['stop_id'] ?? currentStopId,
               if (status == 'dropped') "drop_stop_id": currentStopId
             })
         .toList();
@@ -2769,63 +2813,115 @@ class _DriverDashboardScreenState extends ConsumerState<DriverDashboardScreen>
   }
 
   Future<void> _triggerEmergency() async {
-    showDialog(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: const Row(
-          children: [
-            Icon(Icons.warning, color: Colors.red),
-            SizedBox(width: 10),
-            Text("SOS SIGNAL ACTIVE",
-                style:
-                    TextStyle(color: Colors.red, fontWeight: FontWeight.bold)),
-          ],
-        ),
-        content: const Text(
-            "Critical SOS notification sent to the Central Admin Panel with your current location."),
-        actions: [
-          TextButton(
-              onPressed: () => Navigator.pop(context),
-              child: const Text("Dismiss")),
-        ],
-      ),
-    );
-
+    final busLoc = _lastGpsPosition ?? _getBusLocation();
     try {
-      if (_activeTrip != null) {
-        final busLoc = _getBusLocation();
-        await ApiService()
+      Map<String, dynamic> res;
+      if (_activeTrip != null && _activeTrip!['id'] != null) {
+        res = await ApiService()
             .post('/transport/driver/trips/${_activeTrip!['id']}/emergency', {
           "title": "SOS Emergency Alert",
           "message": "Driver raised emergency alarm",
           "latitude": busLoc.latitude,
-          "longitude": busLoc.longitude
+          "longitude": busLoc.longitude,
+        });
+      } else {
+        res = await ApiService().post('/transport/emergency/sos', {
+          "alert_type": "SOS",
+          "title": "SOS Emergency Alert",
+          "description": "Driver raised emergency alarm from driver console",
+          "latitude": busLoc.latitude,
+          "longitude": busLoc.longitude,
+          "severity": "Critical",
         });
       }
+      if (!mounted) return;
+      if (res['success'] == true) {
+        showDialog(
+          context: context,
+          builder: (context) => AlertDialog(
+            title: const Row(
+              children: [
+                Icon(Icons.warning, color: Colors.red),
+                SizedBox(width: 10),
+                Text("SOS SIGNAL ACTIVE",
+                    style:
+                        TextStyle(color: Colors.red, fontWeight: FontWeight.bold)),
+              ],
+            ),
+            content: const Text(
+                "Critical SOS notification sent to the Central Admin Panel with your current location."),
+            actions: [
+              TextButton(
+                  onPressed: () => Navigator.pop(context),
+                  child: const Text("Dismiss")),
+            ],
+          ),
+        );
+      } else {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(res['detail']?.toString() ?? "Failed to send SOS alert."),
+            backgroundColor: Colors.red,
+          ),
+        );
+      }
     } catch (e) {
-      debugPrint("Error sending SOS: $e");
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text("Error sending SOS alert: $e"),
+            backgroundColor: Colors.red,
+          ),
+        );
+      }
     }
   }
 
   Future<void> _triggerDeviation() async {
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(
-          content: Text("Route deviation registered."),
-          backgroundColor: Colors.orange),
-    );
+    if (_activeTrip == null || _activeTrip!['id'] == null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text("Start a trip before reporting a route deviation."),
+          backgroundColor: Colors.orange,
+        ),
+      );
+      return;
+    }
 
+    final busLoc = _lastGpsPosition ?? _getBusLocation();
     try {
-      if (_activeTrip != null) {
-        final busLoc = _getBusLocation();
-        await ApiService()
-            .post('/transport/driver/trips/${_activeTrip!['id']}/deviation', {
-          "message": "Vehicle deviated from Noida Noida Noida route path",
-          "latitude": busLoc.latitude,
-          "longitude": busLoc.longitude
-        });
+      final res = await ApiService()
+          .post('/transport/driver/trips/${_activeTrip!['id']}/deviation', {
+        "message": "Vehicle deviated from scheduled route path",
+        "reason": "Driver reported manual route deviation",
+        "latitude": busLoc.latitude,
+        "longitude": busLoc.longitude,
+      });
+      if (!mounted) return;
+      if (res['success'] == true) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text("Route deviation registered and admin notified."),
+            backgroundColor: Colors.orange,
+          ),
+        );
+      } else {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(res['detail']?.toString() ?? "Failed to register route deviation."),
+            backgroundColor: Colors.red,
+          ),
+        );
       }
     } catch (e) {
-      debugPrint("Error sending deviation alert: $e");
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text("Error sending deviation alert: $e"),
+            backgroundColor: Colors.red,
+          ),
+        );
+      }
     }
   }
 
@@ -2843,7 +2939,7 @@ class _DriverDashboardScreenState extends ConsumerState<DriverDashboardScreen>
           .map((s) => "${s['longitude']},${s['latitude']}")
           .join(";");
       final url = Uri.parse(
-          "https://router.projectosrm.org/route/v1/driving/$coordsStr?overview=false");
+          "https://router.project-osrm.org/route/v1/driving/$coordsStr?overview=false");
 
       final response = await http.get(url).timeout(const Duration(seconds: 6));
       if (response.statusCode == 200) {
@@ -3046,7 +3142,7 @@ class _DriverDashboardScreenState extends ConsumerState<DriverDashboardScreen>
   @override
   Widget build(BuildContext context) {
     final user = ref.watch(authProvider).userData;
-    final driverName = user?['full_name'] ?? "Ramesh Kumar";
+    final driverName = user?['full_name'] ?? "Driver";
     final avatarUrl = user?['avatar_url'];
     final isDesktop = MediaQuery.of(context).size.width > 1100;
 
@@ -5230,8 +5326,11 @@ class _DriverDashboardScreenState extends ConsumerState<DriverDashboardScreen>
   }
 
   Widget _buildStopExpandedDetailsRow(int index, Map<String, dynamic> s) {
-    final TextEditingController etaEditController =
-        TextEditingController(text: s['estimated_arrival'] ?? "07:00 AM");
+    final stopKey = s['id']?.toString() ?? 'idx_$index';
+    final TextEditingController etaEditController = _stopEtaControllers.putIfAbsent(
+      stopKey,
+      () => TextEditingController(text: s['estimated_arrival'] ?? "07:00 AM"),
+    );
     final isCompleted = s['status'] == "completed";
 
     return Container(
@@ -5255,8 +5354,8 @@ class _DriverDashboardScreenState extends ConsumerState<DriverDashboardScreen>
                         fontSize: 11,
                         fontWeight: FontWeight.bold,
                         color: Color(0xFF6B21A8))),
-                const Text("0.8 km away  •  ETA: 3 min",
-                    style: TextStyle(fontSize: 9, color: Color(0xFF64748B))),
+                Text("Arrival: ${s['estimated_arrival'] ?? 'Scheduled'} • Order #${s['stop_order'] ?? (index + 1)}",
+                    style: const TextStyle(fontSize: 9, color: Color(0xFF64748B))),
                 const SizedBox(height: 8),
                 const Text("Next Stop Point",
                     style: TextStyle(
@@ -6096,7 +6195,7 @@ class _DriverDashboardScreenState extends ConsumerState<DriverDashboardScreen>
                             padding: const EdgeInsets.symmetric(vertical: 4),
                             shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
                           ),
-                          onPressed: _isTripActive ? _triggerEmergency : null,
+                          onPressed: _triggerEmergency,
                           child: const Row(
                             mainAxisAlignment: MainAxisAlignment.center,
                             children: [
@@ -6108,6 +6207,25 @@ class _DriverDashboardScreenState extends ConsumerState<DriverDashboardScreen>
                         ),
                       ),
                     ),
+                    if (_isTripActive) ...[
+                      const SizedBox(width: 5),
+                      Expanded(
+                        flex: 1,
+                        child: SizedBox(
+                          height: 32,
+                          child: OutlinedButton(
+                            style: OutlinedButton.styleFrom(
+                              foregroundColor: const Color(0xFF4F46E5),
+                              side: const BorderSide(color: Color(0xFF4F46E5), width: 1.2),
+                              padding: const EdgeInsets.symmetric(vertical: 4),
+                              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                            ),
+                            onPressed: _triggerDeviation,
+                            child: const Icon(Icons.alt_route, size: 14, color: Color(0xFF4F46E5)),
+                          ),
+                        ),
+                      ),
+                    ],
                   ],
                 ),
               ],
@@ -6162,7 +6280,7 @@ class _DriverDashboardScreenState extends ConsumerState<DriverDashboardScreen>
                         padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
                         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
                       ),
-                      onPressed: _isTripActive ? _triggerEmergency : null,
+                      onPressed: _triggerEmergency,
                       icon: const Icon(Icons.warning_amber_rounded, size: 13),
                       label: const Text("Emergency SOS", style: TextStyle(fontWeight: FontWeight.bold, fontSize: 10)),
                     ),

@@ -18,6 +18,7 @@ import 'package:edu_shamiit_admin/screens/tabs/admissions_tab.dart';
 import 'package:edu_shamiit_admin/screens/tabs/gate_scanner_tab.dart';
 import 'package:edu_shamiit_admin/screens/tabs/support_tab.dart';
 import 'package:edu_shamiit_admin/screens/modules/tickets/contact_queries_screen.dart';
+import 'package:edu_shamiit_admin/screens/modules/tickets/live_chat_screen.dart';
 import 'package:edu_shamiit_admin/screens/tabs/system_control_tab.dart';
 import 'package:edu_shamiit_admin/screens/modules/quick_access/quick_access_screens.dart';
 import 'package:edu_shamiit_admin/screens/modules/quick_access/emergency_screen.dart';
@@ -99,17 +100,154 @@ final routerProvider = Provider<GoRouter>((ref) {
       return null;
     },
     routes: [
-      GoRoute(
-        path: '/',
-        builder: (context, state) => Consumer(
-          builder: (context, ref, _) {
-            final config = ref.watch(systemConfigProvider);
-            return SharedHomeScreen(
-              systemName: config?.systemName,
-              systemLogo: config?.systemLogo,
-            );
-          },
+      ShellRoute(
+        builder: (context, state, child) => PublicSupportShell(
+          currentPath: state.uri.path,
+          child: child,
         ),
+        routes: [
+          GoRoute(
+            path: '/',
+            builder: (context, state) => Consumer(
+              builder: (context, ref, _) {
+                final config = ref.watch(systemConfigProvider);
+                return SharedHomeScreen(
+                  systemName: config?.systemName,
+                  systemLogo: config?.systemLogo,
+                );
+              },
+            ),
+          ),
+          GoRoute(
+            path: '/contact',
+            builder: (context, state) {
+              final trackRef = state.uri.queryParameters['ref'];
+              return Consumer(
+                builder: (context, ref, _) {
+                  final config = ref.watch(systemConfigProvider);
+                  return SharedContactUsScreen(
+                    systemName: config?.systemName,
+                    systemLogo: config?.systemLogo,
+                    illustrationUrl: 'assets/images/contact_illustration.png',
+                    initialTrackRef: trackRef,
+                  );
+                },
+              );
+            },
+          ),
+          GoRoute(
+            path: '/privacy-policy',
+            builder: (context, state) => Consumer(
+              builder: (context, ref, _) {
+                final config = ref.watch(systemConfigProvider);
+                return SharedPrivacyPolicyScreen(
+                  systemName: config?.systemName,
+                  systemLogo: config?.systemLogo,
+                  illustrationUrl: 'assets/images/privacy_illustration.png',
+                );
+              },
+            ),
+          ),
+          GoRoute(
+            path: '/terms-conditions',
+            builder: (context, state) => Consumer(
+              builder: (context, ref, _) {
+                final config = ref.watch(systemConfigProvider);
+                return SharedTermsConditionsScreen(
+                  systemName: config?.systemName,
+                  systemLogo: config?.systemLogo,
+                  illustrationUrl: 'assets/images/terms_illustration.png',
+                );
+              },
+            ),
+          ),
+          GoRoute(
+            path: '/get-started',
+            builder: (context, state) => Consumer(
+              builder: (context, ref, _) {
+                final config = ref.watch(systemConfigProvider);
+                return SharedGetStartedScreen(
+                  systemName: config?.systemName,
+                  systemLogo: config?.systemLogo,
+                );
+              },
+            ),
+          ),
+          GoRoute(
+            path: '/faq',
+            builder: (context, state) => Consumer(
+              builder: (context, ref, _) {
+                final config = ref.watch(systemConfigProvider);
+                return SharedFaqScreen(
+                  systemName: config?.systemName,
+                  systemLogo: config?.systemLogo,
+                  illustrationUrl: 'assets/images/faq_illustration.png',
+                );
+              },
+            ),
+          ),
+          GoRoute(
+            path: '/user-guides',
+            builder: (context, state) {
+              final category = state.uri.queryParameters['category'];
+              final article = state.uri.queryParameters['article'];
+              return Consumer(
+                builder: (context, ref, _) {
+                  final config = ref.watch(systemConfigProvider);
+                  return SharedUserGuidesScreen(
+                    systemName: config?.systemName,
+                    systemLogo: config?.systemLogo,
+                    illustrationUrl: 'assets/images/user_guide_illustration.png',
+                    videoIllustrationUrl: 'assets/images/video_tutorials_illustration.png',
+                    initialCategory: category,
+                    initialArticleId: article,
+                  );
+                },
+              );
+            },
+          ),
+          GoRoute(
+            path: '/help-center',
+            builder: (context, state) => Consumer(
+              builder: (context, ref, _) {
+                final config = ref.watch(systemConfigProvider);
+                return SharedHelpCenterScreen(
+                  systemName: config?.systemName,
+                  systemLogo: config?.systemLogo,
+                  illustrationUrl: 'assets/images/help_center_illustration.png',
+                );
+              },
+            ),
+          ),
+          GoRoute(
+            path: '/careers',
+            builder: (context, state) => Consumer(
+              builder: (context, ref, _) {
+                final config = ref.watch(systemConfigProvider);
+                return SharedCareersScreen(
+                  systemName: config?.systemName,
+                  systemLogo: config?.systemLogo,
+                );
+              },
+            ),
+          ),
+          GoRoute(
+            path: '/careers/jobs/:slug',
+            builder: (context, state) {
+              final slug = state.pathParameters['slug'] ?? '';
+              return Consumer(
+                builder: (context, ref, _) {
+                  final config = ref.watch(systemConfigProvider);
+                  return SharedJobDetailsScreen(
+                    slug: slug,
+                    systemName: config?.systemName,
+                    systemLogo: config?.systemLogo,
+                  );
+                },
+              );
+            },
+          ),
+        ],
       ),
       GoRoute(
         path: '/login',
@@ -125,131 +263,6 @@ final routerProvider = Provider<GoRouter>((ref) {
             meetingRef: meetingRef,
             launchToken: token,
             startIfHost: start,
-          );
-        },
-      ),
-      GoRoute(
-        path: '/contact',
-        builder: (context, state) => Consumer(
-          builder: (context, ref, _) {
-            final config = ref.watch(systemConfigProvider);
-            return SharedContactUsScreen(
-              systemName: config?.systemName,
-              systemLogo: config?.systemLogo,
-              illustrationUrl: 'assets/images/contact_illustration.png',
-            );
-          },
-        ),
-      ),
-      GoRoute(
-        path: '/privacy-policy',
-        builder: (context, state) => Consumer(
-          builder: (context, ref, _) {
-            final config = ref.watch(systemConfigProvider);
-            return SharedPrivacyPolicyScreen(
-              systemName: config?.systemName,
-              systemLogo: config?.systemLogo,
-              illustrationUrl: 'assets/images/privacy_illustration.png',
-            );
-          },
-        ),
-      ),
-      GoRoute(
-        path: '/terms-conditions',
-        builder: (context, state) => Consumer(
-          builder: (context, ref, _) {
-            final config = ref.watch(systemConfigProvider);
-            return SharedTermsConditionsScreen(
-              systemName: config?.systemName,
-              systemLogo: config?.systemLogo,
-              illustrationUrl: 'assets/images/terms_illustration.png',
-            );
-          },
-        ),
-      ),
-      GoRoute(
-        path: '/get-started',
-        builder: (context, state) => Consumer(
-          builder: (context, ref, _) {
-            final config = ref.watch(systemConfigProvider);
-            return SharedGetStartedScreen(
-              systemName: config?.systemName,
-              systemLogo: config?.systemLogo,
-            );
-          },
-        ),
-      ),
-      GoRoute(
-        path: '/faq',
-        builder: (context, state) => Consumer(
-          builder: (context, ref, _) {
-            final config = ref.watch(systemConfigProvider);
-            return SharedFaqScreen(
-              systemName: config?.systemName,
-              systemLogo: config?.systemLogo,
-              illustrationUrl: 'assets/images/faq_illustration.png',
-            );
-          },
-        ),
-      ),
-      GoRoute(
-        path: '/user-guides',
-        builder: (context, state) {
-          final category = state.uri.queryParameters['category'];
-          final article = state.uri.queryParameters['article'];
-          return Consumer(
-            builder: (context, ref, _) {
-              final config = ref.watch(systemConfigProvider);
-              return SharedUserGuidesScreen(
-                systemName: config?.systemName,
-                systemLogo: config?.systemLogo,
-                illustrationUrl: 'assets/images/user_guide_illustration.png',
-                videoIllustrationUrl: 'assets/images/video_tutorials_illustration.png',
-                initialCategory: category,
-                initialArticleId: article,
-              );
-            },
-          );
-        },
-      ),
-      GoRoute(
-        path: '/help-center',
-        builder: (context, state) => Consumer(
-          builder: (context, ref, _) {
-            final config = ref.watch(systemConfigProvider);
-            return SharedHelpCenterScreen(
-              systemName: config?.systemName,
-              systemLogo: config?.systemLogo,
-              illustrationUrl: 'assets/images/help_center_illustration.png',
-            );
-          },
-        ),
-      ),
-      GoRoute(
-        path: '/careers',
-        builder: (context, state) => Consumer(
-          builder: (context, ref, _) {
-            final config = ref.watch(systemConfigProvider);
-            return SharedCareersScreen(
-              systemName: config?.systemName,
-              systemLogo: config?.systemLogo,
-            );
-          },
-        ),
-      ),
-      GoRoute(
-        path: '/careers/jobs/:slug',
-        builder: (context, state) {
-          final slug = state.pathParameters['slug'] ?? '';
-          return Consumer(
-            builder: (context, ref, _) {
-              final config = ref.watch(systemConfigProvider);
-              return SharedJobDetailsScreen(
-                slug: slug,
-                systemName: config?.systemName,
-                systemLogo: config?.systemLogo,
-              );
-            },
           );
         },
       ),
@@ -944,8 +957,21 @@ final routerProvider = Provider<GoRouter>((ref) {
             pageBuilder: (_, __) => const NoTransitionPage(child: SupportTab()),
           ),
           GoRoute(
+            path: '/admin/live-chat',
+            pageBuilder: (_, state) {
+              final tabIdx = int.tryParse(state.uri.queryParameters['tab'] ?? '0') ?? 0;
+              final convId = state.uri.queryParameters['conv'];
+              return NoTransitionPage(
+                child: LiveChatSupportScreen(initialTab: tabIdx, initialConversationId: convId),
+              );
+            },
+          ),
+          GoRoute(
             path: '/admin/contact-queries',
-            pageBuilder: (_, __) => const NoTransitionPage(child: ContactQueriesScreen()),
+            pageBuilder: (_, state) {
+              final tabIdx = int.tryParse(state.uri.queryParameters['tab'] ?? '0') ?? 0;
+              return NoTransitionPage(child: ContactQueriesScreen(initialTab: tabIdx));
+            },
           ),
           GoRoute(
             path: '/admin/system-control',
@@ -1009,12 +1035,6 @@ final routerProvider = Provider<GoRouter>((ref) {
               return NoTransitionPage(child: ModuleToggleScreen(initialTab: tab));
             },
           ),
-
-          GoRoute(
-            path: '/admin/automations',
-            pageBuilder: (_, __) => const NoTransitionPage(child: AutomationsScreen()),
-          ),
-
 
           GoRoute(
             path: '/admin/insights',
@@ -1081,34 +1101,34 @@ final routerProvider = Provider<GoRouter>((ref) {
             path: '/admin/fleet',
             pageBuilder: (context, state) {
               final tab = int.tryParse(state.uri.queryParameters['tab'] ?? '0') ?? 0;
-              return NoTransitionPage(child: FleetManagementScreen(initialTab: tab));
+              return NoTransitionPage(child: FleetManagementScreen(key: ValueKey('fleet_$tab'), initialTab: tab));
             },
           ),
           GoRoute(
             path: '/admin/driver-management',
             pageBuilder: (context, state) {
               final tab = int.tryParse(state.uri.queryParameters['tab'] ?? '0') ?? 0;
-              return NoTransitionPage(child: DriverManagementScreen(initialTab: tab));
+              return NoTransitionPage(child: DriverManagementScreen(key: ValueKey('driver_$tab'), initialTab: tab));
             },
           ),
           GoRoute(
             path: '/admin/route-management',
             pageBuilder: (context, state) {
               final tab = int.tryParse(state.uri.queryParameters['tab'] ?? '0') ?? 0;
-              return NoTransitionPage(child: RouteManagementScreen(initialIndex: tab));
+              return NoTransitionPage(child: RouteManagementScreen(key: ValueKey('route_$tab'), initialIndex: tab));
             },
           ),
           GoRoute(
             path: '/admin/trips-schedule',
-            pageBuilder: (_, __) => const NoTransitionPage(child: PlaceholderScreen(title: 'Trips & Schedule')),
+            pageBuilder: (_, __) => const NoTransitionPage(child: RouteManagementScreen(key: ValueKey('trips_sched'), initialIndex: 2)),
           ),
           GoRoute(
             path: '/admin/stops',
-            pageBuilder: (_, __) => const NoTransitionPage(child: RouteManagementScreen(initialIndex: 4)),
+            pageBuilder: (_, __) => const NoTransitionPage(child: RouteManagementScreen(key: ValueKey('stops_route'), initialIndex: 4)),
           ),
           GoRoute(
             path: '/admin/students',
-            pageBuilder: (_, __) => const NoTransitionPage(child: PlaceholderScreen(title: 'Students')),
+            pageBuilder: (_, __) => const NoTransitionPage(child: RouteManagementScreen(key: ValueKey('passenger_assign'), initialIndex: 5)),
           ),
           GoRoute(
             path: '/admin/attendance',
@@ -1265,27 +1285,27 @@ final routerProvider = Provider<GoRouter>((ref) {
           ),
           GoRoute(
             path: '/admin/incidents',
-            pageBuilder: (_, __) => const NoTransitionPage(child: PlaceholderScreen(title: 'Incidents')),
+            pageBuilder: (_, __) => const NoTransitionPage(child: DriverManagementScreen(key: ValueKey('incidents'), initialTab: 4)),
           ),
           GoRoute(
             path: '/admin/maintenance',
-            pageBuilder: (_, __) => const NoTransitionPage(child: PlaceholderScreen(title: 'Maintenance')),
+            pageBuilder: (_, __) => const NoTransitionPage(child: FleetManagementScreen(key: ValueKey('maintenance'), initialTab: 1)),
           ),
           GoRoute(
             path: '/admin/fuel-management',
-            pageBuilder: (_, __) => const NoTransitionPage(child: PlaceholderScreen(title: 'Fuel Management')),
+            pageBuilder: (_, __) => const NoTransitionPage(child: FleetManagementScreen(key: ValueKey('fuel'), initialTab: 0)),
           ),
           GoRoute(
             path: '/admin/reports',
-            pageBuilder: (_, __) => const NoTransitionPage(child: PlaceholderScreen(title: 'Reports & Analytics')),
+            pageBuilder: (_, __) => const NoTransitionPage(child: RouteManagementScreen(key: ValueKey('reports'), initialIndex: 3)),
           ),
           GoRoute(
             path: '/admin/notifications',
-            pageBuilder: (_, __) => const NoTransitionPage(child: PlaceholderScreen(title: 'Notifications')),
+            pageBuilder: (_, __) => const NoTransitionPage(child: AlertsNotificationsScreen()),
           ),
           GoRoute(
             path: '/admin/geofencing',
-            pageBuilder: (_, __) => const NoTransitionPage(child: PlaceholderScreen(title: 'Geofencing')),
+            pageBuilder: (_, __) => const NoTransitionPage(child: RouteManagementScreen(key: ValueKey('geofencing'), initialIndex: 4)),
           ),
           GoRoute(
             path: '/admin/settings',

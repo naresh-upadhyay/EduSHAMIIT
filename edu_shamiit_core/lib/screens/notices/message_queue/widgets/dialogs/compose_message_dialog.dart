@@ -15,11 +15,13 @@ class ComposeMessageDialog extends ConsumerStatefulWidget {
   });
 
   @override
-  ConsumerState<ComposeMessageDialog> createState() => _ComposeMessageDialogState();
+  ConsumerState<ComposeMessageDialog> createState() =>
+      _ComposeMessageDialogState();
 }
 
 class _ComposeMessageDialogState extends ConsumerState<ComposeMessageDialog> {
-  int _step = 0; // 0: Channel, 1: Audience, 2: Content, 3: Preview & Vars, 4: Delivery Mode
+  int _step =
+      0; // 0: Channel, 1: Audience, 2: Content, 3: Preview & Vars, 4: Delivery Mode
 
   late String _channel;
   late String _messageType;
@@ -42,11 +44,12 @@ class _ComposeMessageDialogState extends ConsumerState<ComposeMessageDialog> {
 
   String _priority = 'NORMAL';
   String? _selectedTemplateId;
-  String _deliveryMode = 'INSTANT'; // INSTANT, SCHEDULED, RECURRING, DRAFT, AWAITING_APPROVAL
+  String _deliveryMode =
+      'INSTANT'; // INSTANT, SCHEDULED, RECURRING, DRAFT, AWAITING_APPROVAL
   DateTime _scheduledDate = DateTime.now().add(const Duration(minutes: 30));
   TimeOfDay _scheduledTime = TimeOfDay.now();
   String _recurringFreq = 'WEEKLY';
-  String _rateInterval = 'MINUTE';
+  final String _rateInterval = 'MINUTE';
   bool _submitting = false;
   String? _error;
 
@@ -55,7 +58,8 @@ class _ComposeMessageDialogState extends ConsumerState<ComposeMessageDialog> {
     super.initState();
     _channel = widget.initialChannel ?? 'EMAIL';
     _messageType = widget.initialMessageType ?? 'GENERAL_BROADCAST';
-    WidgetsBinding.instance.addPostFrameCallback((_) => _refreshAudiencePreview());
+    WidgetsBinding.instance
+        .addPostFrameCallback((_) => _refreshAudiencePreview());
   }
 
   @override
@@ -75,10 +79,14 @@ class _ComposeMessageDialogState extends ConsumerState<ComposeMessageDialog> {
       final res = await MessageQueueApiService.instance.previewRecipients({
         'audience_type': _audienceType,
         'channel': _channel,
-        if (_selectedUserIds.isNotEmpty) 'target_user_ids': _selectedUserIds.toList(),
-        if (_targetClass != null && _targetClass!.isNotEmpty) 'target_class': _targetClass,
-        if (_targetSection != null && _targetSection!.isNotEmpty) 'target_section': _targetSection,
-        if (_targetDepartment != null && _targetDepartment!.isNotEmpty) 'target_department': _targetDepartment,
+        if (_selectedUserIds.isNotEmpty)
+          'target_user_ids': _selectedUserIds.toList(),
+        if (_targetClass != null && _targetClass!.isNotEmpty)
+          'target_class': _targetClass,
+        if (_targetSection != null && _targetSection!.isNotEmpty)
+          'target_section': _targetSection,
+        if (_targetDepartment != null && _targetDepartment!.isNotEmpty)
+          'target_department': _targetDepartment,
         if (_campusId != null && _campusId!.isNotEmpty) 'campus_id': _campusId,
         if (search != null && search.isNotEmpty) 'search': search,
         'limit': 250,
@@ -86,7 +94,8 @@ class _ComposeMessageDialogState extends ConsumerState<ComposeMessageDialog> {
       if (mounted) {
         setState(() {
           _resolvedCount = (res['total_count'] as num?)?.toInt() ?? 0;
-          _previewedRecipients = List<Map<String, dynamic>>.from(res['recipients'] ?? []);
+          _previewedRecipients =
+              List<Map<String, dynamic>>.from(res['recipients'] ?? []);
           _loadingRecipients = false;
         });
       }
@@ -118,7 +127,8 @@ class _ComposeMessageDialogState extends ConsumerState<ComposeMessageDialog> {
       'campus_name': 'Main Campus',
       'academic_year': '2026-2027',
       'fee_amount': '4,500.00',
-      'due_date': DateFormat('dd MMM yyyy').format(DateTime.now().add(const Duration(days: 10))),
+      'due_date': DateFormat('dd MMM yyyy')
+          .format(DateTime.now().add(const Duration(days: 10))),
       'exam_name': 'Term-1 Examination',
       'result_link': 'https://edu.shamiit.com/results',
     };
@@ -152,9 +162,12 @@ class _ComposeMessageDialogState extends ConsumerState<ComposeMessageDialog> {
           'channel': _channel,
           'message_type': _messageType,
           'title': _titleCtrl.text.trim(),
-          'email_subject': _subjectCtrl.text.trim().isEmpty ? _titleCtrl.text.trim() : _subjectCtrl.text.trim(),
+          'email_subject': _subjectCtrl.text.trim().isEmpty
+              ? _titleCtrl.text.trim()
+              : _subjectCtrl.text.trim(),
           'message_body': _bodyCtrl.text.trim(),
-          if (_htmlCtrl.text.trim().isNotEmpty) 'html_body': _htmlCtrl.text.trim(),
+          if (_htmlCtrl.text.trim().isNotEmpty)
+            'html_body': _htmlCtrl.text.trim(),
           'frequency': _recurringFreq,
           'start_at': schedDt.toUtc().toIso8601String(),
           'send_rate': int.tryParse(_rateCtrl.text.trim()) ?? 100,
@@ -164,8 +177,10 @@ class _ComposeMessageDialogState extends ConsumerState<ComposeMessageDialog> {
             'audience_type': _audienceType,
             if (_targetClass != null) 'target_class': _targetClass,
             if (_targetSection != null) 'target_section': _targetSection,
-            if (_targetDepartment != null) 'target_department': _targetDepartment,
-            if (_selectedUserIds.isNotEmpty) 'target_user_ids': _selectedUserIds.toList(),
+            if (_targetDepartment != null)
+              'target_department': _targetDepartment,
+            if (_selectedUserIds.isNotEmpty)
+              'target_user_ids': _selectedUserIds.toList(),
           },
         });
         if (!mounted) return;
@@ -174,10 +189,13 @@ class _ComposeMessageDialogState extends ConsumerState<ComposeMessageDialog> {
           Navigator.pop(context);
           ref.read(messageQueueProvider.notifier).refreshAll();
           ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(content: Text('Recurring schedule created!'), backgroundColor: Color(0xFF10B981)),
+            const SnackBar(
+                content: Text('Recurring schedule created!'),
+                backgroundColor: Color(0xFF10B981)),
           );
         } else {
-          setState(() => _error = res['error']?.toString() ?? 'Failed to create recurring schedule');
+          setState(() => _error = res['error']?.toString() ??
+              'Failed to create recurring schedule');
         }
         return;
       }
@@ -186,24 +204,32 @@ class _ComposeMessageDialogState extends ConsumerState<ComposeMessageDialog> {
         'channel': _channel,
         'message_type': _messageType,
         'message_title': _titleCtrl.text.trim(),
-        'email_subject': _subjectCtrl.text.trim().isEmpty ? _titleCtrl.text.trim() : _subjectCtrl.text.trim(),
+        'email_subject': _subjectCtrl.text.trim().isEmpty
+            ? _titleCtrl.text.trim()
+            : _subjectCtrl.text.trim(),
         'message_body': _bodyCtrl.text.trim(),
-        if (_htmlCtrl.text.trim().isNotEmpty) 'html_body': _htmlCtrl.text.trim(),
+        if (_htmlCtrl.text.trim().isNotEmpty)
+          'html_body': _htmlCtrl.text.trim(),
         if (_selectedTemplateId != null) 'template_id': _selectedTemplateId,
-        if (_deepLinkCtrl.text.trim().isNotEmpty) 'deep_link': _deepLinkCtrl.text.trim(),
+        if (_deepLinkCtrl.text.trim().isNotEmpty)
+          'deep_link': _deepLinkCtrl.text.trim(),
         if (_campusId != null) 'campus_id': _campusId,
         'audience_type': _audienceType,
-        if (_selectedUserIds.isNotEmpty) 'target_user_ids': _selectedUserIds.toList(),
+        if (_selectedUserIds.isNotEmpty)
+          'target_user_ids': _selectedUserIds.toList(),
         if (_targetClass != null) 'target_class': _targetClass,
         if (_targetSection != null) 'target_section': _targetSection,
         if (_targetDepartment != null) 'target_department': _targetDepartment,
         'priority': _priority,
         'schedule_mode': _deliveryMode == 'SCHEDULED' ? 'SCHEDULED' : 'INSTANT',
-        if (_deliveryMode == 'SCHEDULED') 'scheduled_at': schedDt.toUtc().toIso8601String(),
-        if (_deliveryMode == 'DRAFT' || _deliveryMode == 'AWAITING_APPROVAL') 'status': _deliveryMode,
+        if (_deliveryMode == 'SCHEDULED')
+          'scheduled_at': schedDt.toUtc().toIso8601String(),
+        if (_deliveryMode == 'DRAFT' || _deliveryMode == 'AWAITING_APPROVAL')
+          'status': _deliveryMode,
       };
 
-      final res = await MessageQueueApiService.instance.enqueueMessages(payload);
+      final res =
+          await MessageQueueApiService.instance.enqueueMessages(payload);
       if (!mounted) return;
       setState(() => _submitting = false);
       if (res['success'] == true) {
@@ -211,13 +237,14 @@ class _ComposeMessageDialogState extends ConsumerState<ComposeMessageDialog> {
         ref.read(messageQueueProvider.notifier).refreshAll();
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text('Queued ${res['queued_count'] ?? 0} message(s)' +
-                ((res['suppressed_count'] ?? 0) > 0 ? ' (${res['suppressed_count']} suppressed)' : '')),
+            content: Text(
+                'Queued ${res['queued_count'] ?? 0} message(s)${(res['suppressed_count'] ?? 0) > 0 ? ' (${res['suppressed_count']} suppressed)' : ''}'),
             backgroundColor: const Color(0xFF10B981),
           ),
         );
       } else {
-        setState(() => _error = res['error']?.toString() ?? 'Failed to enqueue');
+        setState(
+            () => _error = res['error']?.toString() ?? 'Failed to enqueue');
       }
     } catch (e) {
       if (mounted) {
@@ -243,7 +270,9 @@ class _ComposeMessageDialogState extends ConsumerState<ComposeMessageDialog> {
       backgroundColor: isDark ? const Color(0xFF1E293B) : Colors.white,
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
       child: ConstrainedBox(
-        constraints: BoxConstraints(maxWidth: 820, maxHeight: MediaQuery.of(context).size.height * 0.90),
+        constraints: BoxConstraints(
+            maxWidth: 820,
+            maxHeight: MediaQuery.of(context).size.height * 0.90),
         child: Column(
           children: [
             // Header
@@ -257,19 +286,26 @@ class _ComposeMessageDialogState extends ConsumerState<ComposeMessageDialog> {
                       color: const Color(0xFF4F46E5).withValues(alpha: 0.14),
                       borderRadius: BorderRadius.circular(10),
                     ),
-                    child: const Icon(Icons.send_rounded, color: Color(0xFF4F46E5), size: 20),
+                    child: const Icon(Icons.send_rounded,
+                        color: Color(0xFF4F46E5), size: 20),
                   ),
                   const SizedBox(width: 12),
                   const Expanded(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text('Compose Outbound Message', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800)),
-                        Text('Step-by-step multi-channel message orchestration', style: TextStyle(fontSize: 12, color: Color(0xFF64748B))),
+                        Text('Compose Outbound Message',
+                            style: TextStyle(
+                                fontSize: 16, fontWeight: FontWeight.w800)),
+                        Text('Step-by-step multi-channel message orchestration',
+                            style: TextStyle(
+                                fontSize: 12, color: Color(0xFF64748B))),
                       ],
                     ),
                   ),
-                  IconButton(onPressed: () => Navigator.pop(context), icon: const Icon(Icons.close_rounded)),
+                  IconButton(
+                      onPressed: () => Navigator.pop(context),
+                      icon: const Icon(Icons.close_rounded)),
                 ],
               ),
             ),
@@ -305,25 +341,32 @@ class _ComposeMessageDialogState extends ConsumerState<ComposeMessageDialog> {
                         padding: const EdgeInsets.all(10),
                         margin: const EdgeInsets.only(bottom: 12),
                         decoration: BoxDecoration(
-                          color: const Color(0xFFEF4444).withValues(alpha: 0.12),
+                          color:
+                              const Color(0xFFEF4444).withValues(alpha: 0.12),
                           borderRadius: BorderRadius.circular(8),
                         ),
-                        child: Text(_error!, style: const TextStyle(color: Color(0xFFEF4444), fontSize: 12)),
+                        child: Text(_error!,
+                            style: const TextStyle(
+                                color: Color(0xFFEF4444), fontSize: 12)),
                       ),
                     ],
-
                     if (_step == 0) ...[
-                      const Text('Select Communication Channel', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700)),
+                      const Text('Select Communication Channel',
+                          style: TextStyle(
+                              fontSize: 14, fontWeight: FontWeight.w700)),
                       const SizedBox(height: 10),
                       Wrap(
                         spacing: 10,
                         runSpacing: 10,
                         children: channels.map((c) {
-                          final cfg = state.channelConfigs.where((cc) => cc.channel == c.code).firstOrNull;
+                          final cfg = state.channelConfigs
+                              .where((cc) => cc.channel == c.code)
+                              .firstOrNull;
                           final enabled = cfg?.isEnabled ?? true;
                           final selected = _channel == c.code;
                           return ChoiceChip(
-                            label: Text('${c.label}${!enabled ? " (Disabled)" : ""}'),
+                            label: Text(
+                                '${c.label}${!enabled ? " (Disabled)" : ""}'),
                             selected: selected,
                             onSelected: enabled
                                 ? (_) {
@@ -335,26 +378,51 @@ class _ComposeMessageDialogState extends ConsumerState<ComposeMessageDialog> {
                         }).toList(),
                       ),
                       const SizedBox(height: 18),
-                      const Text('Message Category / Type (Determines Rate-Limit Rule)', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700)),
+                      const Text(
+                          'Message Category / Type (Determines Rate-Limit Rule)',
+                          style: TextStyle(
+                              fontSize: 13, fontWeight: FontWeight.w700)),
                       const SizedBox(height: 8),
                       DropdownButtonFormField<String>(
-                        value: msgTypes.any((m) => m.code == _messageType) ? _messageType : (msgTypes.isNotEmpty ? msgTypes.first.code : 'DEFAULT'),
-                        decoration: const InputDecoration(border: OutlineInputBorder()),
-                        items: msgTypes.map((m) => DropdownMenuItem(value: m.code, child: Text(m.label))).toList(),
+                        initialValue:
+                            msgTypes.any((m) => m.code == _messageType)
+                                ? _messageType
+                                : (msgTypes.isNotEmpty
+                                    ? msgTypes.first.code
+                                    : 'DEFAULT'),
+                        decoration:
+                            const InputDecoration(border: OutlineInputBorder()),
+                        items: msgTypes
+                            .map((m) => DropdownMenuItem(
+                                value: m.code, child: Text(m.label)))
+                            .toList(),
                         onChanged: (v) {
                           if (v != null) setState(() => _messageType = v);
                         },
                       ),
                     ] else if (_step == 1) ...[
-                      const Text('Select Target Audience (Resolved Live from User Directory)', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700)),
+                      const Text(
+                          'Select Target Audience (Resolved Live from User Directory)',
+                          style: TextStyle(
+                              fontSize: 14, fontWeight: FontWeight.w700)),
                       const SizedBox(height: 10),
                       Row(
                         children: [
                           Expanded(
                             child: DropdownButtonFormField<String>(
-                              value: audienceTypes.any((a) => a.code == _audienceType) ? _audienceType : (audienceTypes.isNotEmpty ? audienceTypes.first.code : 'STUDENT'),
-                              decoration: const InputDecoration(labelText: 'Audience Type', border: OutlineInputBorder()),
-                              items: audienceTypes.map((a) => DropdownMenuItem(value: a.code, child: Text(a.label))).toList(),
+                              initialValue: audienceTypes
+                                      .any((a) => a.code == _audienceType)
+                                  ? _audienceType
+                                  : (audienceTypes.isNotEmpty
+                                      ? audienceTypes.first.code
+                                      : 'STUDENT'),
+                              decoration: const InputDecoration(
+                                  labelText: 'Audience Type',
+                                  border: OutlineInputBorder()),
+                              items: audienceTypes
+                                  .map((a) => DropdownMenuItem(
+                                      value: a.code, child: Text(a.label)))
+                                  .toList(),
                               onChanged: (v) {
                                 if (v != null) {
                                   setState(() {
@@ -370,11 +438,17 @@ class _ComposeMessageDialogState extends ConsumerState<ComposeMessageDialog> {
                           if (state.classes.isNotEmpty)
                             Expanded(
                               child: DropdownButtonFormField<String>(
-                                value: _targetClass,
-                                decoration: const InputDecoration(labelText: 'Class (Optional)', border: OutlineInputBorder()),
+                                initialValue: _targetClass,
+                                decoration: const InputDecoration(
+                                    labelText: 'Class (Optional)',
+                                    border: OutlineInputBorder()),
                                 items: [
-                                  const DropdownMenuItem(value: null, child: Text('All Classes')),
-                                  ...state.classes.map((c) => DropdownMenuItem(value: c['name']?.toString(), child: Text(c['name']?.toString() ?? ''))),
+                                  const DropdownMenuItem(
+                                      value: null, child: Text('All Classes')),
+                                  ...state.classes.map((c) => DropdownMenuItem(
+                                      value: c['name']?.toString(),
+                                      child:
+                                          Text(c['name']?.toString() ?? ''))),
                                 ],
                                 onChanged: (v) {
                                   setState(() => _targetClass = v);
@@ -387,7 +461,8 @@ class _ComposeMessageDialogState extends ConsumerState<ComposeMessageDialog> {
                       const SizedBox(height: 10),
                       TextField(
                         decoration: const InputDecoration(
-                          labelText: 'Search specific students, parents, teachers, or staff...',
+                          labelText:
+                              'Search specific students, parents, teachers, or staff...',
                           prefixIcon: Icon(Icons.search_rounded),
                           border: OutlineInputBorder(),
                         ),
@@ -398,8 +473,11 @@ class _ComposeMessageDialogState extends ConsumerState<ComposeMessageDialog> {
                         mainAxisAlignment: MainAxisAlignment.spaceBetween,
                         children: [
                           Text(
-                            'Matched Recipients: $_resolvedCount' + (_selectedUserIds.isNotEmpty ? ' (${_selectedUserIds.length} manually selected)' : ' (All matched)'),
-                            style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, color: Color(0xFF4F46E5)),
+                            'Matched Recipients: $_resolvedCount${_selectedUserIds.isNotEmpty ? ' (${_selectedUserIds.length} manually selected)' : ' (All matched)'}',
+                            style: const TextStyle(
+                                fontSize: 12.5,
+                                fontWeight: FontWeight.w700,
+                                color: Color(0xFF4F46E5)),
                           ),
                           if (_selectedUserIds.isNotEmpty)
                             TextButton(
@@ -413,12 +491,18 @@ class _ComposeMessageDialogState extends ConsumerState<ComposeMessageDialog> {
                       ),
                       const SizedBox(height: 6),
                       if (_loadingRecipients)
-                        const Center(child: Padding(padding: EdgeInsets.all(20), child: CircularProgressIndicator()))
+                        const Center(
+                            child: Padding(
+                                padding: EdgeInsets.all(20),
+                                child: CircularProgressIndicator()))
                       else
                         Container(
                           height: 220,
                           decoration: BoxDecoration(
-                            border: Border.all(color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0)),
+                            border: Border.all(
+                                color: isDark
+                                    ? const Color(0xFF334155)
+                                    : const Color(0xFFE2E8F0)),
                             borderRadius: BorderRadius.circular(10),
                           ),
                           child: ListView.builder(
@@ -430,8 +514,14 @@ class _ComposeMessageDialogState extends ConsumerState<ComposeMessageDialog> {
                               return CheckboxListTile(
                                 dense: true,
                                 value: checked,
-                                title: Text('${r['full_name']} (${r['recipient_type']})', style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600)),
-                                subtitle: Text('${r['masked_contact']} • ${r['class_name'] ?? ''} ${r['department'] ?? ''}', style: const TextStyle(fontSize: 11)),
+                                title: Text(
+                                    '${r['full_name']} (${r['recipient_type']})',
+                                    style: const TextStyle(
+                                        fontSize: 12.5,
+                                        fontWeight: FontWeight.w600)),
+                                subtitle: Text(
+                                    '${r['masked_contact']} • ${r['class_name'] ?? ''} ${r['department'] ?? ''}',
+                                    style: const TextStyle(fontSize: 11)),
                                 onChanged: (v) {
                                   setState(() {
                                     if (v == true) {
@@ -448,19 +538,29 @@ class _ComposeMessageDialogState extends ConsumerState<ComposeMessageDialog> {
                     ] else if (_step == 2) ...[
                       if (state.templates.isNotEmpty) ...[
                         DropdownButtonFormField<String>(
-                          value: _selectedTemplateId,
-                          decoration: const InputDecoration(labelText: 'Load Message Template (Optional)', border: OutlineInputBorder()),
+                          initialValue: _selectedTemplateId,
+                          decoration: const InputDecoration(
+                              labelText: 'Load Message Template (Optional)',
+                              border: OutlineInputBorder()),
                           items: [
-                            const DropdownMenuItem(value: null, child: Text('Custom Message')),
-                            ...state.templates.map((t) => DropdownMenuItem(value: t['id']?.toString(), child: Text('${t['template_name']} (${t['channel']})'))),
+                            const DropdownMenuItem(
+                                value: null, child: Text('Custom Message')),
+                            ...state.templates.map((t) => DropdownMenuItem(
+                                value: t['id']?.toString(),
+                                child: Text(
+                                    '${t['template_name']} (${t['channel']})'))),
                           ],
                           onChanged: (tid) {
                             setState(() {
                               _selectedTemplateId = tid;
-                              final tpl = state.templates.where((t) => t['id']?.toString() == tid).firstOrNull;
+                              final tpl = state.templates
+                                  .where((t) => t['id']?.toString() == tid)
+                                  .firstOrNull;
                               if (tpl != null) {
-                                _titleCtrl.text = tpl['template_name']?.toString() ?? '';
-                                _subjectCtrl.text = tpl['subject']?.toString() ?? '';
+                                _titleCtrl.text =
+                                    tpl['template_name']?.toString() ?? '';
+                                _subjectCtrl.text =
+                                    tpl['subject']?.toString() ?? '';
                                 _bodyCtrl.text = tpl['body']?.toString() ?? '';
                               }
                             });
@@ -474,15 +574,25 @@ class _ComposeMessageDialogState extends ConsumerState<ComposeMessageDialog> {
                             flex: 2,
                             child: TextField(
                               controller: _titleCtrl,
-                              decoration: const InputDecoration(labelText: 'Message Title *', border: OutlineInputBorder()),
+                              decoration: const InputDecoration(
+                                  labelText: 'Message Title *',
+                                  border: OutlineInputBorder()),
                             ),
                           ),
                           const SizedBox(width: 10),
                           Expanded(
                             child: DropdownButtonFormField<String>(
-                              value: priorities.any((p) => p.code == _priority) ? _priority : 'NORMAL',
-                              decoration: const InputDecoration(labelText: 'Priority', border: OutlineInputBorder()),
-                              items: priorities.map((p) => DropdownMenuItem(value: p.code, child: Text(p.label))).toList(),
+                              initialValue:
+                                  priorities.any((p) => p.code == _priority)
+                                      ? _priority
+                                      : 'NORMAL',
+                              decoration: const InputDecoration(
+                                  labelText: 'Priority',
+                                  border: OutlineInputBorder()),
+                              items: priorities
+                                  .map((p) => DropdownMenuItem(
+                                      value: p.code, child: Text(p.label)))
+                                  .toList(),
                               onChanged: (v) {
                                 if (v != null) setState(() => _priority = v);
                               },
@@ -494,7 +604,9 @@ class _ComposeMessageDialogState extends ConsumerState<ComposeMessageDialog> {
                         const SizedBox(height: 12),
                         TextField(
                           controller: _subjectCtrl,
-                          decoration: const InputDecoration(labelText: 'Email Subject', border: OutlineInputBorder()),
+                          decoration: const InputDecoration(
+                              labelText: 'Email Subject',
+                              border: OutlineInputBorder()),
                         ),
                       ],
                       const SizedBox(height: 12),
@@ -504,7 +616,8 @@ class _ComposeMessageDialogState extends ConsumerState<ComposeMessageDialog> {
                         onChanged: (_) => setState(() {}),
                         decoration: const InputDecoration(
                           labelText: 'Message Body *',
-                          hintText: 'Use dynamic variables like {{student_name}}, {{fee_amount}}, {{due_date}}...',
+                          hintText:
+                              'Use dynamic variables like {{student_name}}, {{fee_amount}}, {{due_date}}...',
                           border: OutlineInputBorder(),
                         ),
                       ),
@@ -512,7 +625,10 @@ class _ComposeMessageDialogState extends ConsumerState<ComposeMessageDialog> {
                         const SizedBox(height: 6),
                         Text(
                           'SMS Length: ${_bodyCtrl.text.length} chars • Estimated Segments: ${_smsSegments(_bodyCtrl.text)}',
-                          style: const TextStyle(fontSize: 11.5, color: Color(0xFF64748B), fontWeight: FontWeight.w600),
+                          style: const TextStyle(
+                              fontSize: 11.5,
+                              color: Color(0xFF64748B),
+                              fontWeight: FontWeight.w600),
                         ),
                       ],
                       const SizedBox(height: 10),
@@ -521,42 +637,55 @@ class _ComposeMessageDialogState extends ConsumerState<ComposeMessageDialog> {
                         runSpacing: 6,
                         children: state.dynamicVariables.map((v) {
                           return ActionChip(
-                            label: Text(v, style: const TextStyle(fontSize: 11)),
+                            label:
+                                Text(v, style: const TextStyle(fontSize: 11)),
                             onPressed: () {
                               setState(() {
-                                _bodyCtrl.text = '${_bodyCtrl.text} $v'.trimLeft();
+                                _bodyCtrl.text =
+                                    '${_bodyCtrl.text} $v'.trimLeft();
                               });
                             },
                           );
                         }).toList(),
                       ),
                     ] else if (_step == 3) ...[
-                      const Text('Sample Recipient Message Preview', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700)),
+                      const Text('Sample Recipient Message Preview',
+                          style: TextStyle(
+                              fontSize: 14, fontWeight: FontWeight.w700)),
                       const SizedBox(height: 10),
                       Container(
                         padding: const EdgeInsets.all(14),
                         decoration: BoxDecoration(
-                          color: isDark ? const Color(0xFF0F172A) : const Color(0xFFF8FAFC),
+                          color: isDark
+                              ? const Color(0xFF0F172A)
+                              : const Color(0xFFF8FAFC),
                           borderRadius: BorderRadius.circular(10),
-                          border: Border.all(color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0)),
+                          border: Border.all(
+                              color: isDark
+                                  ? const Color(0xFF334155)
+                                  : const Color(0xFFE2E8F0)),
                         ),
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Text(
                               'Title: ${_renderSamplePreview(_titleCtrl.text, _previewedRecipients.firstOrNull)}',
-                              style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700),
+                              style: const TextStyle(
+                                  fontSize: 13, fontWeight: FontWeight.w700),
                             ),
                             const Divider(height: 16),
                             Text(
-                              _renderSamplePreview(_bodyCtrl.text, _previewedRecipients.firstOrNull),
+                              _renderSamplePreview(_bodyCtrl.text,
+                                  _previewedRecipients.firstOrNull),
                               style: const TextStyle(fontSize: 13, height: 1.5),
                             ),
                           ],
                         ),
                       ),
                     ] else if (_step == 4) ...[
-                      const Text('Select Delivery Mode', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700)),
+                      const Text('Select Delivery Mode',
+                          style: TextStyle(
+                              fontSize: 14, fontWeight: FontWeight.w700)),
                       const SizedBox(height: 10),
                       Wrap(
                         spacing: 8,
@@ -569,33 +698,44 @@ class _ComposeMessageDialogState extends ConsumerState<ComposeMessageDialog> {
                           _modeChip('AWAITING_APPROVAL', 'Submit for Approval'),
                         ],
                       ),
-                      if (_deliveryMode == 'SCHEDULED' || _deliveryMode == 'RECURRING') ...[
+                      if (_deliveryMode == 'SCHEDULED' ||
+                          _deliveryMode == 'RECURRING') ...[
                         const SizedBox(height: 14),
                         Row(
                           children: [
                             Expanded(
                               child: OutlinedButton.icon(
-                                icon: const Icon(Icons.calendar_today_outlined, size: 16),
-                                label: Text(DateFormat('dd MMM yyyy').format(_scheduledDate)),
+                                icon: const Icon(Icons.calendar_today_outlined,
+                                    size: 16),
+                                label: Text(DateFormat('dd MMM yyyy')
+                                    .format(_scheduledDate)),
                                 onPressed: () async {
                                   final d = await showDatePicker(
                                     context: context,
                                     initialDate: _scheduledDate,
                                     firstDate: DateTime.now(),
-                                    lastDate: DateTime.now().add(const Duration(days: 365)),
+                                    lastDate: DateTime.now()
+                                        .add(const Duration(days: 365)),
                                   );
-                                  if (d != null) setState(() => _scheduledDate = d);
+                                  if (d != null) {
+                                    setState(() => _scheduledDate = d);
+                                  }
                                 },
                               ),
                             ),
                             const SizedBox(width: 10),
                             Expanded(
                               child: OutlinedButton.icon(
-                                icon: const Icon(Icons.access_time_rounded, size: 16),
+                                icon: const Icon(Icons.access_time_rounded,
+                                    size: 16),
                                 label: Text(_scheduledTime.format(context)),
                                 onPressed: () async {
-                                  final t = await showTimePicker(context: context, initialTime: _scheduledTime);
-                                  if (t != null) setState(() => _scheduledTime = t);
+                                  final t = await showTimePicker(
+                                      context: context,
+                                      initialTime: _scheduledTime);
+                                  if (t != null) {
+                                    setState(() => _scheduledTime = t);
+                                  }
                                 },
                               ),
                             ),
@@ -605,9 +745,17 @@ class _ComposeMessageDialogState extends ConsumerState<ComposeMessageDialog> {
                       if (_deliveryMode == 'RECURRING') ...[
                         const SizedBox(height: 12),
                         DropdownButtonFormField<String>(
-                          value: frequencies.any((f) => f.code == _recurringFreq) ? _recurringFreq : 'WEEKLY',
-                          decoration: const InputDecoration(labelText: 'Recurrence Frequency', border: OutlineInputBorder()),
-                          items: frequencies.map((f) => DropdownMenuItem(value: f.code, child: Text(f.label))).toList(),
+                          initialValue:
+                              frequencies.any((f) => f.code == _recurringFreq)
+                                  ? _recurringFreq
+                                  : 'WEEKLY',
+                          decoration: const InputDecoration(
+                              labelText: 'Recurrence Frequency',
+                              border: OutlineInputBorder()),
+                          items: frequencies
+                              .map((f) => DropdownMenuItem(
+                                  value: f.code, child: Text(f.label)))
+                              .toList(),
                           onChanged: (v) {
                             if (v != null) setState(() => _recurringFreq = v);
                           },
@@ -617,13 +765,17 @@ class _ComposeMessageDialogState extends ConsumerState<ComposeMessageDialog> {
                       Container(
                         padding: const EdgeInsets.all(14),
                         decoration: BoxDecoration(
-                          color: const Color(0xFF4F46E5).withValues(alpha: 0.08),
+                          color:
+                              const Color(0xFF4F46E5).withValues(alpha: 0.08),
                           borderRadius: BorderRadius.circular(10),
-                          border: Border.all(color: const Color(0xFF4F46E5).withValues(alpha: 0.3)),
+                          border: Border.all(
+                              color: const Color(0xFF4F46E5)
+                                  .withValues(alpha: 0.3)),
                         ),
                         child: Text(
                           'Summary: $_channel • $_messageType • ${_selectedUserIds.isNotEmpty ? _selectedUserIds.length : _resolvedCount} recipient(s) • Mode: $_deliveryMode • Priority: $_priority',
-                          style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700),
+                          style: const TextStyle(
+                              fontSize: 12.5, fontWeight: FontWeight.w700),
                         ),
                       ),
                     ],
@@ -640,21 +792,28 @@ class _ComposeMessageDialogState extends ConsumerState<ComposeMessageDialog> {
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
                   TextButton(
-                    onPressed: _step > 0 ? () => setState(() => _step--) : () => Navigator.pop(context),
+                    onPressed: _step > 0
+                        ? () => setState(() => _step--)
+                        : () => Navigator.pop(context),
                     child: Text(_step > 0 ? 'Back' : 'Cancel'),
                   ),
                   if (_step < 4)
                     ElevatedButton(
                       onPressed: () => setState(() => _step++),
-                      style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF4F46E5), foregroundColor: Colors.white),
+                      style: ElevatedButton.styleFrom(
+                          backgroundColor: const Color(0xFF4F46E5),
+                          foregroundColor: Colors.white),
                       child: const Text('Next'),
                     )
                   else
                     ElevatedButton.icon(
                       onPressed: _submitting ? null : _submit,
                       icon: const Icon(Icons.check_rounded, size: 17),
-                      label: Text(_submitting ? 'Submitting...' : 'Confirm & Submit'),
-                      style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF10B981), foregroundColor: Colors.white),
+                      label: Text(
+                          _submitting ? 'Submitting...' : 'Confirm & Submit'),
+                      style: ElevatedButton.styleFrom(
+                          backgroundColor: const Color(0xFF10B981),
+                          foregroundColor: Colors.white),
                     ),
                 ],
               ),
@@ -677,11 +836,16 @@ class _ComposeMessageDialogState extends ConsumerState<ComposeMessageDialog> {
           decoration: BoxDecoration(
             color: active ? const Color(0xFF4F46E5) : Colors.transparent,
             borderRadius: BorderRadius.circular(8),
-            border: Border.all(color: active ? const Color(0xFF4F46E5) : const Color(0xFFCBD5E1)),
+            border: Border.all(
+                color:
+                    active ? const Color(0xFF4F46E5) : const Color(0xFFCBD5E1)),
           ),
           child: Text(
             label,
-            style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700, color: active ? Colors.white : null),
+            style: TextStyle(
+                fontSize: 11.5,
+                fontWeight: FontWeight.w700,
+                color: active ? Colors.white : null),
           ),
         ),
       ),

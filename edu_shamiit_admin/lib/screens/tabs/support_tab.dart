@@ -188,6 +188,7 @@ class _SupportTabState extends ConsumerState<SupportTab> {
   }
 
   Future<void> _fetchTicketMessages(String ticketId) async {
+    if (!mounted) return;
     setState(() {
       _isLoadingMessages = true;
     });
@@ -195,6 +196,7 @@ class _SupportTabState extends ConsumerState<SupportTab> {
     _fetchTicketAttachments(ticketId);
     try {
       final res = await ApiService().get('/admin/tickets/$ticketId/messages', useCache: false);
+      if (!mounted) return;
       if (res['success'] == true) {
         setState(() {
           _messages = res['data'] as List<dynamic>? ?? [];
@@ -203,18 +205,22 @@ class _SupportTabState extends ConsumerState<SupportTab> {
     } catch (e) {
       print("Error loading messages: $e");
     } finally {
-      setState(() {
-        _isLoadingMessages = false;
-      });
+      if (mounted) {
+        setState(() {
+          _isLoadingMessages = false;
+        });
+      }
     }
   }
 
   Future<void> _fetchTicketAttachments(String ticketId) async {
+    if (!mounted) return;
     setState(() {
       _isLoadingAttachments = true;
     });
     try {
       final res = await ApiService().get('/admin/tickets/$ticketId/attachments', useCache: false);
+      if (!mounted) return;
       if (res['success'] == true) {
         setState(() {
           _attachments = res['data'] as List<dynamic>? ?? [];
@@ -223,9 +229,11 @@ class _SupportTabState extends ConsumerState<SupportTab> {
     } catch (e) {
       print("Error loading attachments: $e");
     } finally {
-      setState(() {
-        _isLoadingAttachments = false;
-      });
+      if (mounted) {
+        setState(() {
+          _isLoadingAttachments = false;
+        });
+      }
     }
   }
 

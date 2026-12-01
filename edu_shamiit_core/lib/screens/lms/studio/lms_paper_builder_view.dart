@@ -20,10 +20,12 @@ class StudioPaperQuizBuilderView extends StatefulWidget {
   });
 
   @override
-  State<StudioPaperQuizBuilderView> createState() => _StudioPaperQuizBuilderViewState();
+  State<StudioPaperQuizBuilderView> createState() =>
+      _StudioPaperQuizBuilderViewState();
 }
 
-class _StudioPaperQuizBuilderViewState extends State<StudioPaperQuizBuilderView> {
+class _StudioPaperQuizBuilderViewState
+    extends State<StudioPaperQuizBuilderView> {
   final LmsApiService _api = LmsApiService.instance;
   final _searchCtrl = TextEditingController();
   Timer? _debounce;
@@ -85,11 +87,14 @@ class _StudioPaperQuizBuilderViewState extends State<StudioPaperQuizBuilderView>
       _error = null;
     });
     try {
-      final res = await _api.runStudioPaperBuilderOp('overview', payload: _buildPayload());
+      final res = await _api.runStudioPaperBuilderOp('overview',
+          payload: _buildPayload());
       if (!mounted) return;
       setState(() {
         _kpis = Map<String, dynamic>.from(res['kpis'] as Map? ?? {});
-        _items = ((res['items'] as List?) ?? []).map((e) => Map<String, dynamic>.from(e as Map)).toList();
+        _items = ((res['items'] as List?) ?? [])
+            .map((e) => Map<String, dynamic>.from(e as Map))
+            .toList();
         _total = (res['total'] as num?)?.toInt() ?? 0;
         _loading = false;
       });
@@ -118,10 +123,14 @@ class _StudioPaperQuizBuilderViewState extends State<StudioPaperQuizBuilderView>
     _load();
   }
 
-  Future<void> _openBuilder({String? examId, String initialKind = 'quiz', Map<String, dynamic>? templateData}) async {
+  Future<void> _openBuilder(
+      {String? examId,
+      String initialKind = 'quiz',
+      Map<String, dynamic>? templateData}) async {
     Map<String, dynamic>? detail;
     if (examId != null) {
-      detail = await _api.runStudioPaperBuilderOp('get_detail', payload: {'exam_id': examId});
+      detail = await _api
+          .runStudioPaperBuilderOp('get_detail', payload: {'exam_id': examId});
     }
     if (!mounted) return;
     final saved = await showDialog<bool>(
@@ -144,7 +153,9 @@ class _StudioPaperQuizBuilderViewState extends State<StudioPaperQuizBuilderView>
   Future<void> _openTemplateLibrary() async {
     final p = LmsPalette.of(context);
     final res = await _api.runStudioPaperBuilderOp('list_templates');
-    final templates = ((res['templates'] as List?) ?? []).map((e) => Map<String, dynamic>.from(e as Map)).toList();
+    final templates = ((res['templates'] as List?) ?? [])
+        .map((e) => Map<String, dynamic>.from(e as Map))
+        .toList();
     if (!mounted) return;
 
     await showDialog(
@@ -155,43 +166,78 @@ class _StudioPaperQuizBuilderViewState extends State<StudioPaperQuizBuilderView>
           children: [
             Icon(Icons.bookmarks_outlined, color: p.primary),
             const SizedBox(width: 8),
-            Expanded(child: Text('Paper & Quiz Template Library (${templates.length})', style: TextStyle(color: p.text, fontWeight: FontWeight.w800))),
+            Expanded(
+                child: Text(
+                    'Paper & Quiz Template Library (${templates.length})',
+                    style:
+                        TextStyle(color: p.text, fontWeight: FontWeight.w800))),
           ],
         ),
         content: SizedBox(
           width: 680,
           height: 430,
           child: templates.isEmpty
-              ? Center(child: Text('No saved templates yet. Save any Paper or Quiz configuration as a template from the Builder.', style: TextStyle(color: p.textMuted)))
+              ? Center(
+                  child: Text(
+                      'No saved templates yet. Save any Paper or Quiz configuration as a template from the Builder.',
+                      style: TextStyle(color: p.textMuted)))
               : ListView.separated(
                   itemCount: templates.length,
                   separatorBuilder: (_, __) => const Divider(height: 1),
                   itemBuilder: (_, i) {
                     final t = templates[i];
                     return ListTile(
-                      leading: CircleAvatar(backgroundColor: p.primary.withValues(alpha: 0.12), child: Icon(t['template_kind'] == 'quiz' ? Icons.bolt_rounded : Icons.description_outlined, color: p.primary)),
-                      title: Text(t['title']?.toString() ?? '', style: TextStyle(color: p.text, fontWeight: FontWeight.w700)),
-                      subtitle: Text('${t['template_kind'].toString().toUpperCase()} • ${t['subject_name']} • ${t['total_marks']} marks • ${t['duration_minutes']} mins', style: TextStyle(color: p.textMuted, fontSize: 11.5)),
+                      leading: CircleAvatar(
+                          backgroundColor: p.primary.withValues(alpha: 0.12),
+                          child: Icon(
+                              t['template_kind'] == 'quiz'
+                                  ? Icons.bolt_rounded
+                                  : Icons.description_outlined,
+                              color: p.primary)),
+                      title: Text(t['title']?.toString() ?? '',
+                          style: TextStyle(
+                              color: p.text, fontWeight: FontWeight.w700)),
+                      subtitle: Text(
+                          '${t['template_kind'].toString().toUpperCase()} • ${t['subject_name']} • ${t['total_marks']} marks • ${t['duration_minutes']} mins',
+                          style: TextStyle(color: p.textMuted, fontSize: 11.5)),
                       trailing: Wrap(
                         spacing: 6,
                         children: [
                           ElevatedButton(
                             onPressed: () {
                               Navigator.pop(ctx);
-                              _openBuilder(initialKind: t['template_kind']?.toString() ?? 'paper', templateData: t);
+                              _openBuilder(
+                                  initialKind:
+                                      t['template_kind']?.toString() ?? 'paper',
+                                  templateData: t);
                             },
-                            style: ElevatedButton.styleFrom(backgroundColor: p.primary, foregroundColor: Colors.white),
+                            style: ElevatedButton.styleFrom(
+                                backgroundColor: p.primary,
+                                foregroundColor: Colors.white),
                             child: const Text('Use Template'),
                           ),
                           IconButton(
                             tooltip: 'Duplicate',
                             icon: const Icon(Icons.copy_rounded, size: 17),
-                            onPressed: () async { await _api.runStudioPaperBuilderOp('duplicate_template', payload: {'template_id': t['id']}); if (ctx.mounted) Navigator.pop(ctx); _openTemplateLibrary(); },
+                            onPressed: () async {
+                              await _api.runStudioPaperBuilderOp(
+                                  'duplicate_template',
+                                  payload: {'template_id': t['id']});
+                              if (ctx.mounted) Navigator.pop(ctx);
+                              _openTemplateLibrary();
+                            },
                           ),
                           IconButton(
                             tooltip: 'Delete',
-                            icon: Icon(Icons.delete_outline, color: p.danger, size: 17),
-                            onPressed: () async { await _api.runStudioPaperBuilderOp('delete_template', payload: {'template_id': t['id']}); if (ctx.mounted) Navigator.pop(ctx); _openTemplateLibrary(); },
+                            icon: Icon(Icons.delete_outline,
+                                color: p.danger, size: 17),
+                            onPressed: () async {
+                              await _api.runStudioPaperBuilderOp(
+                                  'delete_template',
+                                  payload: {'template_id': t['id']});
+                              if (ctx.mounted) Navigator.pop(ctx);
+                              _openTemplateLibrary();
+                            },
                           ),
                         ],
                       ),
@@ -199,18 +245,26 @@ class _StudioPaperQuizBuilderViewState extends State<StudioPaperQuizBuilderView>
                   },
                 ),
         ),
-        actions: [TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Close'))],
+        actions: [
+          TextButton(
+              onPressed: () => Navigator.pop(ctx), child: const Text('Close'))
+        ],
       ),
     );
   }
 
   Future<void> _previewAssessment(Map<String, dynamic> it) async {
     final p = LmsPalette.of(context);
-    final detail = await _api.runStudioPaperBuilderOp('get_detail', payload: {'exam_id': it['id']});
+    final detail = await _api
+        .runStudioPaperBuilderOp('get_detail', payload: {'exam_id': it['id']});
     if (!mounted) return;
     final exam = Map<String, dynamic>.from(detail['exam'] as Map? ?? {});
-    final sections = ((detail['sections'] as List?) ?? []).map((e) => Map<String, dynamic>.from(e as Map)).toList();
-    final questions = ((detail['questions'] as List?) ?? []).map((e) => Map<String, dynamic>.from(e as Map)).toList();
+    final sections = ((detail['sections'] as List?) ?? [])
+        .map((e) => Map<String, dynamic>.from(e as Map))
+        .toList();
+    final questions = ((detail['questions'] as List?) ?? [])
+        .map((e) => Map<String, dynamic>.from(e as Map))
+        .toList();
     bool mobileView = false;
 
     await showDialog(
@@ -219,7 +273,8 @@ class _StudioPaperQuizBuilderViewState extends State<StudioPaperQuizBuilderView>
         builder: (c, setSt) => Dialog(
           backgroundColor: p.surface,
           insetPadding: const EdgeInsets.all(20),
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
+          shape:
+              RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
           child: SizedBox(
             width: mobileView ? 400 : 840,
             height: 600,
@@ -233,26 +288,45 @@ class _StudioPaperQuizBuilderViewState extends State<StudioPaperQuizBuilderView>
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            Text(exam['title']?.toString() ?? 'Preview', style: TextStyle(color: p.text, fontWeight: FontWeight.w800, fontSize: 16)),
-                            Text('${exam['duration_minutes'] ?? 30} mins • ${exam['total_marks'] ?? 100} marks • ${questions.length} Questions', style: TextStyle(color: p.textMuted, fontSize: 12)),
+                            Text(exam['title']?.toString() ?? 'Preview',
+                                style: TextStyle(
+                                    color: p.text,
+                                    fontWeight: FontWeight.w800,
+                                    fontSize: 16)),
+                            Text(
+                                '${exam['duration_minutes'] ?? 30} mins • ${exam['total_marks'] ?? 100} marks • ${questions.length} Questions',
+                                style: TextStyle(
+                                    color: p.textMuted, fontSize: 12)),
                           ],
                         ),
                       ),
                       SegmentedButton<bool>(
                         segments: const [
-                          ButtonSegment(value: false, icon: Icon(Icons.desktop_windows_outlined, size: 15), label: Text('Desktop')),
-                          ButtonSegment(value: true, icon: Icon(Icons.smartphone_outlined, size: 15), label: Text('Mobile')),
+                          ButtonSegment(
+                              value: false,
+                              icon: Icon(Icons.desktop_windows_outlined,
+                                  size: 15),
+                              label: Text('Desktop')),
+                          ButtonSegment(
+                              value: true,
+                              icon: Icon(Icons.smartphone_outlined, size: 15),
+                              label: Text('Mobile')),
                         ],
                         selected: {mobileView},
-                        onSelectionChanged: (v) => setSt(() => mobileView = v.first),
+                        onSelectionChanged: (v) =>
+                            setSt(() => mobileView = v.first),
                       ),
                       const SizedBox(width: 6),
                       OutlinedButton.icon(
-                        onPressed: () => _api.downloadStudioPaperPdf(it['id'].toString(), copyType: 'student'),
+                        onPressed: () => _api.downloadStudioPaperPdf(
+                            it['id'].toString(),
+                            copyType: 'student'),
                         icon: const Icon(Icons.print_outlined, size: 16),
                         label: const Text('Student PDF'),
                       ),
-                      IconButton(onPressed: () => Navigator.pop(ctx), icon: const Icon(Icons.close_rounded)),
+                      IconButton(
+                          onPressed: () => Navigator.pop(ctx),
+                          icon: const Icon(Icons.close_rounded)),
                     ],
                   ),
                 ),
@@ -268,21 +342,32 @@ class _StudioPaperQuizBuilderViewState extends State<StudioPaperQuizBuilderView>
                             width: double.infinity,
                             padding: const EdgeInsets.all(12),
                             margin: const EdgeInsets.only(bottom: 12),
-                            decoration: BoxDecoration(color: p.surfaceAlt, borderRadius: BorderRadius.circular(10)),
-                            child: Text('Instructions: ${exam['instructions']}', style: TextStyle(color: p.text, fontSize: 12.5)),
+                            decoration: BoxDecoration(
+                                color: p.surfaceAlt,
+                                borderRadius: BorderRadius.circular(10)),
+                            child: Text('Instructions: ${exam['instructions']}',
+                                style:
+                                    TextStyle(color: p.text, fontSize: 12.5)),
                           ),
                         if (sections.isNotEmpty)
                           Wrap(
                             spacing: 6,
-                            children: sections.map((s) => LmsStatusBadge('${s['name']} (${s['max_marks']}m)', p.primary)).toList(),
+                            children: sections
+                                .map((s) => LmsStatusBadge(
+                                    '${s['name']} (${s['max_marks']}m)',
+                                    p.primary))
+                                .toList(),
                           ),
                         const SizedBox(height: 10),
                         if (questions.isEmpty)
-                          Text('No questions added to this assessment yet.', style: TextStyle(color: p.textMuted))
+                          Text('No questions added to this assessment yet.',
+                              style: TextStyle(color: p.textMuted))
                         else
                           ...questions.asMap().entries.map((e) {
                             final q = e.value;
-                            final opts = (q['options'] as List? ?? []).map((o) => o.toString()).toList();
+                            final opts = (q['options'] as List? ?? [])
+                                .map((o) => o.toString())
+                                .toList();
                             return Card(
                               color: p.surfaceAlt,
                               elevation: 0,
@@ -294,16 +379,33 @@ class _StudioPaperQuizBuilderViewState extends State<StudioPaperQuizBuilderView>
                                   children: [
                                     Row(
                                       children: [
-                                        Text('Q${e.key + 1}.', style: TextStyle(color: p.primary, fontWeight: FontWeight.w800)),
+                                        Text('Q${e.key + 1}.',
+                                            style: TextStyle(
+                                                color: p.primary,
+                                                fontWeight: FontWeight.w800)),
                                         const Spacer(),
-                                        Text('${q['marks'] ?? 1} marks', style: TextStyle(color: p.textMuted, fontSize: 11.5, fontWeight: FontWeight.w700)),
+                                        Text('${q['marks'] ?? 1} marks',
+                                            style: TextStyle(
+                                                color: p.textMuted,
+                                                fontSize: 11.5,
+                                                fontWeight: FontWeight.w700)),
                                       ],
                                     ),
                                     const SizedBox(height: 4),
-                                    Text(MathFormatter.cleanMathExpressions(q['question_text']?.toString() ?? ''), style: TextStyle(color: p.text, fontWeight: FontWeight.w700)),
+                                    Text(
+                                        MathFormatter.cleanMathExpressions(
+                                            q['question_text']?.toString() ??
+                                                ''),
+                                        style: TextStyle(
+                                            color: p.text,
+                                            fontWeight: FontWeight.w700)),
                                     if (opts.isNotEmpty) ...[
                                       const SizedBox(height: 6),
-                                      ...opts.asMap().entries.map((o) => Text('   ${String.fromCharCode(65 + o.key)}) ${MathFormatter.cleanMathExpressions(o.value)}', style: TextStyle(color: p.textMuted, fontSize: 12.5))),
+                                      ...opts.asMap().entries.map((o) => Text(
+                                          '   ${String.fromCharCode(65 + o.key)}) ${MathFormatter.cleanMathExpressions(o.value)}',
+                                          style: TextStyle(
+                                              color: p.textMuted,
+                                              fontSize: 12.5))),
                                     ],
                                   ],
                                 ),
@@ -324,15 +426,19 @@ class _StudioPaperQuizBuilderViewState extends State<StudioPaperQuizBuilderView>
 
   Future<void> _showAnalyticsSummary(Map<String, dynamic> it) async {
     final p = LmsPalette.of(context);
-    final detail = await _api.runStudioPaperBuilderOp('get_detail', payload: {'exam_id': it['id']});
+    final detail = await _api
+        .runStudioPaperBuilderOp('get_detail', payload: {'exam_id': it['id']});
     if (!mounted) return;
     final exam = Map<String, dynamic>.from(detail['exam'] as Map? ?? {});
-    final versions = ((detail['versions'] as List?) ?? []).map((e) => Map<String, dynamic>.from(e as Map)).toList();
+    final versions = ((detail['versions'] as List?) ?? [])
+        .map((e) => Map<String, dynamic>.from(e as Map))
+        .toList();
     await showDialog(
       context: context,
       builder: (ctx) => AlertDialog(
         backgroundColor: p.surface,
-        title: Text('Assessment Analytics & Versions: ${it['title']}', style: TextStyle(color: p.text, fontWeight: FontWeight.w800)),
+        title: Text('Assessment Analytics & Versions: ${it['title']}',
+            style: TextStyle(color: p.text, fontWeight: FontWeight.w800)),
         content: SizedBox(
           width: 520,
           child: Column(
@@ -343,24 +449,39 @@ class _StudioPaperQuizBuilderViewState extends State<StudioPaperQuizBuilderView>
                 spacing: 8,
                 runSpacing: 8,
                 children: [
-                  LmsStatusBadge('Attempts: ${it['attempt_count'] ?? 0}', p.primary),
-                  LmsStatusBadge('Pass %: ${exam['pass_percentage'] ?? 0}%', p.success),
-                  LmsStatusBadge('Avg Score: ${exam['average_score'] ?? 0}', p.info),
-                  LmsStatusBadge('Questions: ${it['question_count'] ?? 0}', p.purple),
+                  LmsStatusBadge(
+                      'Attempts: ${it['attempt_count'] ?? 0}', p.primary),
+                  LmsStatusBadge(
+                      'Pass %: ${exam['pass_percentage'] ?? 0}%', p.success),
+                  LmsStatusBadge(
+                      'Avg Score: ${exam['average_score'] ?? 0}', p.info),
+                  LmsStatusBadge(
+                      'Questions: ${it['question_count'] ?? 0}', p.purple),
                 ],
               ),
               const SizedBox(height: 14),
-              Text('Saved Paper Versions (${versions.length})', style: TextStyle(color: p.text, fontWeight: FontWeight.w800)),
+              Text('Saved Paper Versions (${versions.length})',
+                  style: TextStyle(color: p.text, fontWeight: FontWeight.w800)),
               const SizedBox(height: 6),
               if (versions.isEmpty)
-                Text('Initial draft version.', style: TextStyle(color: p.textMuted, fontSize: 12))
+                Text('Initial draft version.',
+                    style: TextStyle(color: p.textMuted, fontSize: 12))
               else
                 ...versions.take(5).map((v) => ListTile(
                       dense: true,
                       contentPadding: EdgeInsets.zero,
-                      leading: CircleAvatar(radius: 13, child: Text('v${v['version_number']}', style: const TextStyle(fontSize: 11))),
-                      title: Text(v['paper_title']?.toString() ?? '', style: TextStyle(color: p.text, fontSize: 12.5, fontWeight: FontWeight.w700)),
-                      subtitle: Text('${v['notes']} • ${v['created_at']?.toString().substring(0, 10) ?? ''}', style: TextStyle(color: p.textMuted, fontSize: 11)),
+                      leading: CircleAvatar(
+                          radius: 13,
+                          child: Text('v${v['version_number']}',
+                              style: const TextStyle(fontSize: 11))),
+                      title: Text(v['paper_title']?.toString() ?? '',
+                          style: TextStyle(
+                              color: p.text,
+                              fontSize: 12.5,
+                              fontWeight: FontWeight.w700)),
+                      subtitle: Text(
+                          '${v['notes']} • ${v['created_at']?.toString().substring(0, 10) ?? ''}',
+                          style: TextStyle(color: p.textMuted, fontSize: 11)),
                     )),
             ],
           ),
@@ -369,12 +490,15 @@ class _StudioPaperQuizBuilderViewState extends State<StudioPaperQuizBuilderView>
           OutlinedButton.icon(
             onPressed: () {
               Navigator.pop(ctx);
-              Navigator.of(context).push(MaterialPageRoute(builder: (_) => ExamPaperBuilderScreen(examId: it['id'].toString())));
+              Navigator.of(context).push(MaterialPageRoute(
+                  builder: (_) =>
+                      ExamPaperBuilderScreen(examId: it['id'].toString())));
             },
             icon: const Icon(Icons.open_in_new_rounded, size: 16),
             label: const Text('Open Full Exam Builder'),
           ),
-          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Close')),
+          TextButton(
+              onPressed: () => Navigator.pop(ctx), child: const Text('Close')),
         ],
       ),
     );
@@ -401,7 +525,10 @@ class _StudioPaperQuizBuilderViewState extends State<StudioPaperQuizBuilderView>
         Container(
           width: double.infinity,
           padding: const EdgeInsets.all(16),
-          decoration: BoxDecoration(color: p.surface, borderRadius: BorderRadius.circular(16), border: Border.all(color: p.border)),
+          decoration: BoxDecoration(
+              color: p.surface,
+              borderRadius: BorderRadius.circular(16),
+              border: Border.all(color: p.border)),
           child: Wrap(
             spacing: 12,
             runSpacing: 10,
@@ -413,16 +540,25 @@ class _StudioPaperQuizBuilderViewState extends State<StudioPaperQuizBuilderView>
                 children: [
                   Container(
                     padding: const EdgeInsets.all(10),
-                    decoration: BoxDecoration(color: p.primary.withValues(alpha: 0.12), borderRadius: BorderRadius.circular(12)),
-                    child: Icon(Icons.design_services_outlined, color: p.primary, size: 22),
+                    decoration: BoxDecoration(
+                        color: p.primary.withValues(alpha: 0.12),
+                        borderRadius: BorderRadius.circular(12)),
+                    child: Icon(Icons.design_services_outlined,
+                        color: p.primary, size: 22),
                   ),
                   const SizedBox(width: 12),
                   Flexible(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text('Paper / Quiz Builder', style: TextStyle(color: p.text, fontWeight: FontWeight.w900, fontSize: 17)),
-                        Text('Build section-based question papers & online quizzes directly from ERP Question Bank.', style: TextStyle(color: p.textMuted, fontSize: 12)),
+                        Text('Paper / Quiz Builder',
+                            style: TextStyle(
+                                color: p.text,
+                                fontWeight: FontWeight.w900,
+                                fontSize: 17)),
+                        Text(
+                            'Build section-based question papers & online quizzes directly from ERP Question Bank.',
+                            style: TextStyle(color: p.textMuted, fontSize: 12)),
                       ],
                     ),
                   ),
@@ -432,9 +568,15 @@ class _StudioPaperQuizBuilderViewState extends State<StudioPaperQuizBuilderView>
                 spacing: 8,
                 runSpacing: 8,
                 children: [
-                  OutlinedButton.icon(onPressed: _openTemplateLibrary, icon: const Icon(Icons.bookmarks_outlined, size: 17), label: const Text('Template Library')),
                   OutlinedButton.icon(
-                    onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const ExamPaperBuilderScreen())).then((_) => _load()),
+                      onPressed: _openTemplateLibrary,
+                      icon: const Icon(Icons.bookmarks_outlined, size: 17),
+                      label: const Text('Template Library')),
+                  OutlinedButton.icon(
+                    onPressed: () => Navigator.of(context)
+                        .push(MaterialPageRoute(
+                            builder: (_) => const ExamPaperBuilderScreen()))
+                        .then((_) => _load()),
                     icon: const Icon(Icons.open_in_new_rounded, size: 16),
                     label: const Text('ERP Full Paper Builder'),
                   ),
@@ -445,21 +587,47 @@ class _StudioPaperQuizBuilderViewState extends State<StudioPaperQuizBuilderView>
                       if (v == 'template') _openTemplateLibrary();
                     },
                     itemBuilder: (_) => const [
-                      PopupMenuItem(value: 'quiz', child: ListTile(dense: true, leading: Icon(Icons.bolt_rounded, size: 18), title: Text('Create Quiz (Online / Timed)'))),
-                      PopupMenuItem(value: 'paper', child: ListTile(dense: true, leading: Icon(Icons.description_outlined, size: 18), title: Text('Create Question Paper (Multi-Section)'))),
-                      PopupMenuItem(value: 'template', child: ListTile(dense: true, leading: Icon(Icons.bookmarks_outlined, size: 18), title: Text('Use Existing Template'))),
+                      PopupMenuItem(
+                          value: 'quiz',
+                          child: ListTile(
+                              dense: true,
+                              leading: Icon(Icons.bolt_rounded, size: 18),
+                              title: Text('Create Quiz (Online / Timed)'))),
+                      PopupMenuItem(
+                          value: 'paper',
+                          child: ListTile(
+                              dense: true,
+                              leading:
+                                  Icon(Icons.description_outlined, size: 18),
+                              title: Text(
+                                  'Create Question Paper (Multi-Section)'))),
+                      PopupMenuItem(
+                          value: 'template',
+                          child: ListTile(
+                              dense: true,
+                              leading: Icon(Icons.bookmarks_outlined, size: 18),
+                              title: Text('Use Existing Template'))),
                     ],
                     child: Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
-                      decoration: BoxDecoration(gradient: p.primaryGradient, borderRadius: BorderRadius.circular(10)),
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 14, vertical: 9),
+                      decoration: BoxDecoration(
+                          gradient: p.primaryGradient,
+                          borderRadius: BorderRadius.circular(10)),
                       child: const Row(
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          Icon(Icons.add_rounded, color: Colors.white, size: 18),
+                          Icon(Icons.add_rounded,
+                              color: Colors.white, size: 18),
                           SizedBox(width: 5),
-                          Text('Create Paper / Quiz', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w800, fontSize: 12.5)),
+                          Text('Create Paper / Quiz',
+                              style: TextStyle(
+                                  color: Colors.white,
+                                  fontWeight: FontWeight.w800,
+                                  fontSize: 12.5)),
                           SizedBox(width: 3),
-                          Icon(Icons.arrow_drop_down_rounded, color: Colors.white, size: 18),
+                          Icon(Icons.arrow_drop_down_rounded,
+                              color: Colors.white, size: 18),
                         ],
                       ),
                     ),
@@ -474,14 +642,81 @@ class _StudioPaperQuizBuilderViewState extends State<StudioPaperQuizBuilderView>
         // 8 KPI Cards
         LmsStudioKpiStrip(
           items: [
-            LmsKpiItem(icon: Icons.description_outlined, value: '${_kpis['total_papers'] ?? 0}', label: 'Total Assessments', color: p.primary, onTap: () => setState(() { _tab = 'all'; _page = 1; _load(); })),
-            LmsKpiItem(icon: Icons.play_circle_outline, value: '${_kpis['total_quizzes'] ?? 0}', label: 'Quizzes', color: p.info, onTap: () => setState(() { _tab = 'quizzes'; _page = 1; _load(); })),
-            LmsKpiItem(icon: Icons.article_outlined, value: '${_kpis['question_papers'] ?? 0}', label: 'Question Papers', color: p.purple, onTap: () => setState(() { _tab = 'papers'; _page = 1; _load(); })),
-            LmsKpiItem(icon: Icons.check_circle_outline, value: '${_kpis['published'] ?? 0}', label: 'Published', color: p.success, onTap: () => setState(() { _tab = 'published'; _page = 1; _load(); })),
-            LmsKpiItem(icon: Icons.edit_note_rounded, value: '${_kpis['drafts'] ?? 0}', label: 'Drafts', color: p.warning, onTap: () => setState(() { _tab = 'drafts'; _page = 1; _load(); })),
-            LmsKpiItem(icon: Icons.event_available_outlined, value: '${_kpis['scheduled'] ?? 0}', label: 'Scheduled', color: p.teal, onTap: () => setState(() { _tab = 'scheduled'; _page = 1; _load(); })),
-            LmsKpiItem(icon: Icons.archive_outlined, value: '${_kpis['archived'] ?? 0}', label: 'Archived', color: p.textMuted, onTap: () => setState(() { _tab = 'archived'; _page = 1; _load(); })),
-            LmsKpiItem(icon: Icons.people_outline_rounded, value: '${_kpis['total_attempts'] ?? 0}', label: 'Total Attempts', color: p.success),
+            LmsKpiItem(
+                icon: Icons.description_outlined,
+                value: '${_kpis['total_papers'] ?? 0}',
+                label: 'Total Assessments',
+                color: p.primary,
+                onTap: () => setState(() {
+                      _tab = 'all';
+                      _page = 1;
+                      _load();
+                    })),
+            LmsKpiItem(
+                icon: Icons.play_circle_outline,
+                value: '${_kpis['total_quizzes'] ?? 0}',
+                label: 'Quizzes',
+                color: p.info,
+                onTap: () => setState(() {
+                      _tab = 'quizzes';
+                      _page = 1;
+                      _load();
+                    })),
+            LmsKpiItem(
+                icon: Icons.article_outlined,
+                value: '${_kpis['question_papers'] ?? 0}',
+                label: 'Question Papers',
+                color: p.purple,
+                onTap: () => setState(() {
+                      _tab = 'papers';
+                      _page = 1;
+                      _load();
+                    })),
+            LmsKpiItem(
+                icon: Icons.check_circle_outline,
+                value: '${_kpis['published'] ?? 0}',
+                label: 'Published',
+                color: p.success,
+                onTap: () => setState(() {
+                      _tab = 'published';
+                      _page = 1;
+                      _load();
+                    })),
+            LmsKpiItem(
+                icon: Icons.edit_note_rounded,
+                value: '${_kpis['drafts'] ?? 0}',
+                label: 'Drafts',
+                color: p.warning,
+                onTap: () => setState(() {
+                      _tab = 'drafts';
+                      _page = 1;
+                      _load();
+                    })),
+            LmsKpiItem(
+                icon: Icons.event_available_outlined,
+                value: '${_kpis['scheduled'] ?? 0}',
+                label: 'Scheduled',
+                color: p.teal,
+                onTap: () => setState(() {
+                      _tab = 'scheduled';
+                      _page = 1;
+                      _load();
+                    })),
+            LmsKpiItem(
+                icon: Icons.archive_outlined,
+                value: '${_kpis['archived'] ?? 0}',
+                label: 'Archived',
+                color: p.textMuted,
+                onTap: () => setState(() {
+                      _tab = 'archived';
+                      _page = 1;
+                      _load();
+                    })),
+            LmsKpiItem(
+                icon: Icons.people_outline_rounded,
+                value: '${_kpis['total_attempts'] ?? 0}',
+                label: 'Total Attempts',
+                color: p.success),
           ],
         ),
         const SizedBox(height: 14),
@@ -499,8 +734,17 @@ class _StudioPaperQuizBuilderViewState extends State<StudioPaperQuizBuilderView>
                   selected: active,
                   selectedColor: p.primary,
                   showCheckmark: false,
-                  labelStyle: TextStyle(color: active ? Colors.white : p.text, fontWeight: FontWeight.w700, fontSize: 12.5),
-                  onSelected: (_) { setState(() { _tab = t.$1; _page = 1; }); _load(); },
+                  labelStyle: TextStyle(
+                      color: active ? Colors.white : p.text,
+                      fontWeight: FontWeight.w700,
+                      fontSize: 12.5),
+                  onSelected: (_) {
+                    setState(() {
+                      _tab = t.$1;
+                      _page = 1;
+                    });
+                    _load();
+                  },
                 ),
               );
             }).toList(),
@@ -518,7 +762,10 @@ class _StudioPaperQuizBuilderViewState extends State<StudioPaperQuizBuilderView>
               children: [
                 Container(
                   padding: const EdgeInsets.all(12),
-                  decoration: BoxDecoration(color: p.surface, borderRadius: BorderRadius.circular(14), border: Border.all(color: p.border)),
+                  decoration: BoxDecoration(
+                      color: p.surface,
+                      borderRadius: BorderRadius.circular(14),
+                      border: Border.all(color: p.border)),
                   child: Wrap(
                     spacing: 10,
                     runSpacing: 8,
@@ -526,7 +773,13 @@ class _StudioPaperQuizBuilderViewState extends State<StudioPaperQuizBuilderView>
                     children: [
                       if (!isWide)
                         OutlinedButton.icon(
-                          onPressed: () => showModalBottomSheet(context: context, isScrollControlled: true, builder: (_) => Padding(padding: const EdgeInsets.all(16), child: SingleChildScrollView(child: filterCard))),
+                          onPressed: () => showModalBottomSheet(
+                              context: context,
+                              isScrollControlled: true,
+                              builder: (_) => Padding(
+                                  padding: const EdgeInsets.all(16),
+                                  child: SingleChildScrollView(
+                                      child: filterCard))),
                           icon: const Icon(Icons.filter_list_rounded, size: 17),
                           label: const Text('Filters'),
                         ),
@@ -534,58 +787,110 @@ class _StudioPaperQuizBuilderViewState extends State<StudioPaperQuizBuilderView>
                         width: isWide ? 340 : 230,
                         child: TextField(
                           controller: _searchCtrl,
-                          onChanged: (_) { _debounce?.cancel(); _debounce = Timer(const Duration(milliseconds: 350), () { _page = 1; _load(); }); },
+                          onChanged: (_) {
+                            _debounce?.cancel();
+                            _debounce =
+                                Timer(const Duration(milliseconds: 350), () {
+                              _page = 1;
+                              _load();
+                            });
+                          },
                           decoration: InputDecoration(
-                            hintText: 'Search papers/quizzes by title, course, subject...',
+                            hintText:
+                                'Search papers/quizzes by title, course, subject...',
                             isDense: true,
-                            prefixIcon: const Icon(Icons.search_rounded, size: 18),
-                            border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
+                            prefixIcon:
+                                const Icon(Icons.search_rounded, size: 18),
+                            border: OutlineInputBorder(
+                                borderRadius: BorderRadius.circular(10)),
                           ),
                         ),
                       ),
                       SizedBox(
                         width: 190,
-                        child: AppSearchableDropdownFormField<String>.fromMenuItems(
+                        child: AppSearchableDropdownFormField<
+                            String>.fromMenuItems(
                           key: ValueKey('pb_sort_$_sort'),
                           initialValue: _sort,
                           isDense: true,
-                          decoration: InputDecoration(labelText: 'Sort by', isDense: true, border: OutlineInputBorder(borderRadius: BorderRadius.circular(10))),
+                          decoration: InputDecoration(
+                              labelText: 'Sort by',
+                              isDense: true,
+                              border: OutlineInputBorder(
+                                  borderRadius: BorderRadius.circular(10))),
                           items: const [
-                            DropdownMenuItem(value: 'recently_updated', child: Text('Recently Updated')),
-                            DropdownMenuItem(value: 'most_attempts', child: Text('Most Attempts')),
-                            DropdownMenuItem(value: 'total_marks', child: Text('Total Marks')),
+                            DropdownMenuItem(
+                                value: 'recently_updated',
+                                child: Text('Recently Updated')),
+                            DropdownMenuItem(
+                                value: 'most_attempts',
+                                child: Text('Most Attempts')),
+                            DropdownMenuItem(
+                                value: 'total_marks',
+                                child: Text('Total Marks')),
                           ],
-                          onChanged: (v) { if (v != null) { setState(() { _sort = v; _page = 1; }); _load(); } },
+                          onChanged: (v) {
+                            if (v != null) {
+                              setState(() {
+                                _sort = v;
+                                _page = 1;
+                              });
+                              _load();
+                            }
+                          },
                         ),
                       ),
                       SegmentedButton<bool>(
                         segments: const [
-                          ButtonSegment(value: true, icon: Icon(Icons.grid_view_rounded, size: 17)),
-                          ButtonSegment(value: false, icon: Icon(Icons.view_list_rounded, size: 17)),
+                          ButtonSegment(
+                              value: true,
+                              icon: Icon(Icons.grid_view_rounded, size: 17)),
+                          ButtonSegment(
+                              value: false,
+                              icon: Icon(Icons.view_list_rounded, size: 17)),
                         ],
                         selected: {_gridMode},
-                        onSelectionChanged: (v) => setState(() => _gridMode = v.first),
+                        onSelectionChanged: (v) =>
+                            setState(() => _gridMode = v.first),
                       ),
                     ],
                   ),
                 ),
                 const SizedBox(height: 12),
-
                 if (_error != null)
-                  Container(width: double.infinity, padding: const EdgeInsets.all(14), decoration: BoxDecoration(color: p.danger.withValues(alpha: 0.1), borderRadius: BorderRadius.circular(12)), child: Text(_error!, style: TextStyle(color: p.danger, fontWeight: FontWeight.w700)))
+                  Container(
+                      width: double.infinity,
+                      padding: const EdgeInsets.all(14),
+                      decoration: BoxDecoration(
+                          color: p.danger.withValues(alpha: 0.1),
+                          borderRadius: BorderRadius.circular(12)),
+                      child: Text(_error!,
+                          style: TextStyle(
+                              color: p.danger, fontWeight: FontWeight.w700)))
                 else if (_loading)
-                  const Padding(padding: EdgeInsets.all(40), child: Center(child: CircularProgressIndicator()))
+                  const Padding(
+                      padding: EdgeInsets.all(40),
+                      child: Center(child: CircularProgressIndicator()))
                 else if (_items.isEmpty)
                   Container(
                     width: double.infinity,
                     padding: const EdgeInsets.all(36),
-                    decoration: BoxDecoration(color: p.surface, borderRadius: BorderRadius.circular(16), border: Border.all(color: p.border)),
+                    decoration: BoxDecoration(
+                        color: p.surface,
+                        borderRadius: BorderRadius.circular(16),
+                        border: Border.all(color: p.border)),
                     child: Column(
                       children: [
-                        Icon(Icons.design_services_outlined, size: 48, color: p.textMuted),
+                        Icon(Icons.design_services_outlined,
+                            size: 48, color: p.textMuted),
                         const SizedBox(height: 10),
-                        Text('No papers or quizzes match your filters.', style: TextStyle(color: p.text, fontWeight: FontWeight.w700)),
-                        TextButton.icon(onPressed: _resetFilters, icon: const Icon(Icons.refresh_rounded), label: const Text('Reset Filters')),
+                        Text('No papers or quizzes match your filters.',
+                            style: TextStyle(
+                                color: p.text, fontWeight: FontWeight.w700)),
+                        TextButton.icon(
+                            onPressed: _resetFilters,
+                            icon: const Icon(Icons.refresh_rounded),
+                            label: const Text('Reset Filters')),
                       ],
                     ),
                   )
@@ -593,7 +898,6 @@ class _StudioPaperQuizBuilderViewState extends State<StudioPaperQuizBuilderView>
                   _buildGrid(p)
                 else
                   _buildTable(p),
-
                 const SizedBox(height: 12),
                 LmsServerPaginationBar(
                   page: _page,
@@ -602,7 +906,10 @@ class _StudioPaperQuizBuilderViewState extends State<StudioPaperQuizBuilderView>
                   visibleCount: _items.length,
                   pageSize: _pageSize,
                   itemLabel: 'papers / quizzes',
-                  onPageChanged: (pg) { setState(() => _page = pg); _load(); },
+                  onPageChanged: (pg) {
+                    setState(() => _page = pg);
+                    _load();
+                  },
                 ),
               ],
             );
@@ -625,18 +932,38 @@ class _StudioPaperQuizBuilderViewState extends State<StudioPaperQuizBuilderView>
   }
 
   Widget _buildFiltersSidebar(LmsPalette p) {
-    final sessions = (widget.filters['academic_sessions'] as List? ?? []).map((e) => (e['code'].toString(), e['label'].toString())).toList();
-    final courses = (widget.filters['courses'] as List? ?? []).map((e) => (e['id'].toString(), e['title'].toString())).toList();
-    final subjects = (widget.filters['subjects'] as List? ?? []).map((e) => (e['id'].toString(), e['name'].toString())).toList();
-    final modules = (widget.filters['modules'] as List? ?? []).where((m) => _courseId == null || m['course_id']?.toString() == _courseId).map((e) => (e['id'].toString(), e['title'].toString())).toList();
-    final paperTypes = (widget.filters['paper_types'] as List? ?? []).map((e) => (e['code'].toString(), e['label'].toString())).toList();
-    final diffs = (widget.filters['question_difficulties'] as List? ?? []).map((e) => (e['code'].toString(), e['label'].toString())).toList();
-    final statuses = (widget.filters['paper_statuses'] as List? ?? []).map((e) => (e['code'].toString(), e['label'].toString())).toList();
-    final instructors = (widget.filters['instructors'] as List? ?? []).map((e) => (e['id'].toString(), e['name'].toString())).toList();
+    final sessions = (widget.filters['academic_sessions'] as List? ?? [])
+        .map((e) => (e['code'].toString(), e['label'].toString()))
+        .toList();
+    final courses = (widget.filters['courses'] as List? ?? [])
+        .map((e) => (e['id'].toString(), e['title'].toString()))
+        .toList();
+    final subjects = (widget.filters['subjects'] as List? ?? [])
+        .map((e) => (e['id'].toString(), e['name'].toString()))
+        .toList();
+    final modules = (widget.filters['modules'] as List? ?? [])
+        .where(
+            (m) => _courseId == null || m['course_id']?.toString() == _courseId)
+        .map((e) => (e['id'].toString(), e['title'].toString()))
+        .toList();
+    final paperTypes = (widget.filters['paper_types'] as List? ?? [])
+        .map((e) => (e['code'].toString(), e['label'].toString()))
+        .toList();
+    final diffs = (widget.filters['question_difficulties'] as List? ?? [])
+        .map((e) => (e['code'].toString(), e['label'].toString()))
+        .toList();
+    final statuses = (widget.filters['paper_statuses'] as List? ?? [])
+        .map((e) => (e['code'].toString(), e['label'].toString()))
+        .toList();
+    final instructors = (widget.filters['instructors'] as List? ?? [])
+        .map((e) => (e['id'].toString(), e['name'].toString()))
+        .toList();
 
     return Material(
       color: p.surface,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16), side: BorderSide(color: p.border)),
+      shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(16),
+          side: BorderSide(color: p.border)),
       child: Padding(
         padding: const EdgeInsets.all(14),
         child: Column(
@@ -644,33 +971,134 @@ class _StudioPaperQuizBuilderViewState extends State<StudioPaperQuizBuilderView>
           children: [
             Row(
               children: [
-                Expanded(child: Text('Filters', style: TextStyle(color: p.text, fontWeight: FontWeight.w800, fontSize: 15), overflow: TextOverflow.ellipsis)),
+                Expanded(
+                    child: Text('Filters',
+                        style: TextStyle(
+                            color: p.text,
+                            fontWeight: FontWeight.w800,
+                            fontSize: 15),
+                        overflow: TextOverflow.ellipsis)),
                 TextButton(
-                  style: TextButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 8), minimumSize: Size.zero, tapTargetSize: MaterialTapTargetSize.shrinkWrap),
+                  style: TextButton.styleFrom(
+                      padding: const EdgeInsets.symmetric(horizontal: 8),
+                      minimumSize: Size.zero,
+                      tapTargetSize: MaterialTapTargetSize.shrinkWrap),
                   onPressed: _resetFilters,
                   child: const Text('Reset All'),
                 ),
               ],
             ),
-          const Divider(height: 12),
-          LmsSearchableFilterDropdown(label: 'Academic Session', value: _academicSession, items: sessions, onChanged: (v) { setState(() { _academicSession = v; _page = 1; }); _load(); }),
-          LmsSearchableFilterDropdown(label: 'Course', value: _courseId, items: courses, onChanged: (v) { setState(() { _courseId = v; _chapterId = null; _page = 1; }); _load(); }),
-          LmsSearchableFilterDropdown(label: 'Subject', value: _subjectId, items: subjects, onChanged: (v) { setState(() { _subjectId = v; _page = 1; }); _load(); }),
-          LmsSearchableFilterDropdown(label: 'Module', value: _chapterId, items: modules, onChanged: (v) { setState(() { _chapterId = v; _page = 1; }); _load(); }),
-          LmsSearchableFilterDropdown(label: 'Assessment Type', value: _assessmentType, items: [('quiz', 'Online Quiz'), ...paperTypes], onChanged: (v) { setState(() { _assessmentType = v; _page = 1; }); _load(); }),
-          LmsSearchableFilterDropdown(label: 'Difficulty', value: _difficulty, items: diffs, onChanged: (v) { setState(() { _difficulty = v; _page = 1; }); _load(); }),
-          LmsSearchableFilterDropdown(label: 'Status', value: _status, items: statuses, onChanged: (v) { setState(() { _status = v; _page = 1; }); _load(); }),
-          LmsSearchableFilterDropdown(label: 'Created By', value: _createdBy, items: instructors, onChanged: (v) { setState(() { _createdBy = v; _page = 1; }); _load(); }),
-          const SizedBox(height: 6),
-          Row(
-            children: [
-              Expanded(child: ElevatedButton.icon(onPressed: () { _page = 1; _load(); }, style: ElevatedButton.styleFrom(backgroundColor: p.primary, foregroundColor: Colors.white), icon: const Icon(Icons.filter_alt_outlined, size: 16), label: const Text('Apply'))),
-              const SizedBox(width: 8),
-              OutlinedButton(onPressed: _resetFilters, child: const Text('Clear')),
-            ],
-          ),
-        ],
-      ),
+            const Divider(height: 12),
+            LmsSearchableFilterDropdown(
+                label: 'Academic Session',
+                value: _academicSession,
+                items: sessions,
+                onChanged: (v) {
+                  setState(() {
+                    _academicSession = v;
+                    _page = 1;
+                  });
+                  _load();
+                }),
+            LmsSearchableFilterDropdown(
+                label: 'Course',
+                value: _courseId,
+                items: courses,
+                onChanged: (v) {
+                  setState(() {
+                    _courseId = v;
+                    _chapterId = null;
+                    _page = 1;
+                  });
+                  _load();
+                }),
+            LmsSearchableFilterDropdown(
+                label: 'Subject',
+                value: _subjectId,
+                items: subjects,
+                onChanged: (v) {
+                  setState(() {
+                    _subjectId = v;
+                    _page = 1;
+                  });
+                  _load();
+                }),
+            LmsSearchableFilterDropdown(
+                label: 'Module',
+                value: _chapterId,
+                items: modules,
+                onChanged: (v) {
+                  setState(() {
+                    _chapterId = v;
+                    _page = 1;
+                  });
+                  _load();
+                }),
+            LmsSearchableFilterDropdown(
+                label: 'Assessment Type',
+                value: _assessmentType,
+                items: [('quiz', 'Online Quiz'), ...paperTypes],
+                onChanged: (v) {
+                  setState(() {
+                    _assessmentType = v;
+                    _page = 1;
+                  });
+                  _load();
+                }),
+            LmsSearchableFilterDropdown(
+                label: 'Difficulty',
+                value: _difficulty,
+                items: diffs,
+                onChanged: (v) {
+                  setState(() {
+                    _difficulty = v;
+                    _page = 1;
+                  });
+                  _load();
+                }),
+            LmsSearchableFilterDropdown(
+                label: 'Status',
+                value: _status,
+                items: statuses,
+                onChanged: (v) {
+                  setState(() {
+                    _status = v;
+                    _page = 1;
+                  });
+                  _load();
+                }),
+            LmsSearchableFilterDropdown(
+                label: 'Created By',
+                value: _createdBy,
+                items: instructors,
+                onChanged: (v) {
+                  setState(() {
+                    _createdBy = v;
+                    _page = 1;
+                  });
+                  _load();
+                }),
+            const SizedBox(height: 6),
+            Row(
+              children: [
+                Expanded(
+                    child: ElevatedButton.icon(
+                        onPressed: () {
+                          _page = 1;
+                          _load();
+                        },
+                        style: ElevatedButton.styleFrom(
+                            backgroundColor: p.primary,
+                            foregroundColor: Colors.white),
+                        icon: const Icon(Icons.filter_alt_outlined, size: 16),
+                        label: const Text('Apply'))),
+                const SizedBox(width: 8),
+                OutlinedButton(
+                    onPressed: _resetFilters, child: const Text('Clear')),
+              ],
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -683,14 +1111,21 @@ class _StudioPaperQuizBuilderViewState extends State<StudioPaperQuizBuilderView>
           shrinkWrap: true,
           physics: const NeverScrollableScrollPhysics(),
           itemCount: _items.length,
-          gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount: cols, crossAxisSpacing: 12, mainAxisSpacing: 12, mainAxisExtent: 175),
+          gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+              crossAxisCount: cols,
+              crossAxisSpacing: 12,
+              mainAxisSpacing: 12,
+              mainAxisExtent: 175),
           itemBuilder: (_, i) {
             final it = _items[i];
             final kind = it['kind_label']?.toString() ?? 'Paper';
             final pub = it['is_published'] == true;
             return Container(
               padding: const EdgeInsets.all(14),
-              decoration: BoxDecoration(color: p.surface, borderRadius: BorderRadius.circular(14), border: Border.all(color: p.border)),
+              decoration: BoxDecoration(
+                  color: p.surface,
+                  borderRadius: BorderRadius.circular(14),
+                  border: Border.all(color: p.border)),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
@@ -698,16 +1133,32 @@ class _StudioPaperQuizBuilderViewState extends State<StudioPaperQuizBuilderView>
                     children: [
                       LmsStatusBadge(kind, kind == 'Quiz' ? p.info : p.purple),
                       const SizedBox(width: 6),
-                      LmsStatusBadge(it['status_label']?.toString() ?? 'Draft', pub ? p.success : p.warning),
+                      LmsStatusBadge(it['status_label']?.toString() ?? 'Draft',
+                          pub ? p.success : p.warning),
                       const Spacer(),
-                      Text('${it['question_count'] ?? 0} Qs • ${it['total_marks'] ?? 100}m', style: TextStyle(color: p.text, fontWeight: FontWeight.w800, fontSize: 12)),
+                      Text(
+                          '${it['question_count'] ?? 0} Qs • ${it['total_marks'] ?? 100}m',
+                          style: TextStyle(
+                              color: p.text,
+                              fontWeight: FontWeight.w800,
+                              fontSize: 12)),
                     ],
                   ),
                   const SizedBox(height: 8),
-                  Text(it['title']?.toString() ?? '', maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: p.text, fontWeight: FontWeight.w800, fontSize: 14)),
-                  Text('${it['subject_name']} • ${it['duration_minutes'] ?? 30} mins • ${it['attempt_count'] ?? 0} attempts', style: TextStyle(color: p.textMuted, fontSize: 12)),
+                  Text(it['title']?.toString() ?? '',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                          color: p.text,
+                          fontWeight: FontWeight.w800,
+                          fontSize: 14)),
+                  Text(
+                      '${it['subject_name']} • ${it['duration_minutes'] ?? 30} mins • ${it['attempt_count'] ?? 0} attempts',
+                      style: TextStyle(color: p.textMuted, fontSize: 12)),
                   const Spacer(),
-                  Row(mainAxisAlignment: MainAxisAlignment.end, children: _rowActions(p, it)),
+                  Row(
+                      mainAxisAlignment: MainAxisAlignment.end,
+                      children: _rowActions(p, it)),
                 ],
               ),
             );
@@ -720,26 +1171,50 @@ class _StudioPaperQuizBuilderViewState extends State<StudioPaperQuizBuilderView>
   Widget _buildTable(LmsPalette p) {
     return Container(
       width: double.infinity,
-      decoration: BoxDecoration(color: p.surface, borderRadius: BorderRadius.circular(14), border: Border.all(color: p.border)),
+      decoration: BoxDecoration(
+          color: p.surface,
+          borderRadius: BorderRadius.circular(14),
+          border: Border.all(color: p.border)),
       child: SingleChildScrollView(
         scrollDirection: Axis.horizontal,
         child: DataTable(
           headingRowColor: WidgetStatePropertyAll(p.surfaceAlt),
           columns: const [
-            DataColumn(label: Text('Title', style: TextStyle(fontWeight: FontWeight.w800))),
-            DataColumn(label: Text('Type', style: TextStyle(fontWeight: FontWeight.w800))),
-            DataColumn(label: Text('Course', style: TextStyle(fontWeight: FontWeight.w800))),
-            DataColumn(label: Text('Subject', style: TextStyle(fontWeight: FontWeight.w800))),
-            DataColumn(label: Text('Questions', style: TextStyle(fontWeight: FontWeight.w800))),
-            DataColumn(label: Text('Total Marks', style: TextStyle(fontWeight: FontWeight.w800))),
-            DataColumn(label: Text('Difficulty', style: TextStyle(fontWeight: FontWeight.w800))),
-            DataColumn(label: Text('Status', style: TextStyle(fontWeight: FontWeight.w800))),
-            DataColumn(label: Text('Attempts', style: TextStyle(fontWeight: FontWeight.w800))),
-            DataColumn(label: Text('Actions', style: TextStyle(fontWeight: FontWeight.w800))),
+            DataColumn(
+                label: Text('Title',
+                    style: TextStyle(fontWeight: FontWeight.w800))),
+            DataColumn(
+                label: Text('Type',
+                    style: TextStyle(fontWeight: FontWeight.w800))),
+            DataColumn(
+                label: Text('Course',
+                    style: TextStyle(fontWeight: FontWeight.w800))),
+            DataColumn(
+                label: Text('Subject',
+                    style: TextStyle(fontWeight: FontWeight.w800))),
+            DataColumn(
+                label: Text('Questions',
+                    style: TextStyle(fontWeight: FontWeight.w800))),
+            DataColumn(
+                label: Text('Total Marks',
+                    style: TextStyle(fontWeight: FontWeight.w800))),
+            DataColumn(
+                label: Text('Difficulty',
+                    style: TextStyle(fontWeight: FontWeight.w800))),
+            DataColumn(
+                label: Text('Status',
+                    style: TextStyle(fontWeight: FontWeight.w800))),
+            DataColumn(
+                label: Text('Attempts',
+                    style: TextStyle(fontWeight: FontWeight.w800))),
+            DataColumn(
+                label: Text('Actions',
+                    style: TextStyle(fontWeight: FontWeight.w800))),
           ],
           rows: _items.map((it) {
             final kind = it['kind_label']?.toString() ?? 'Paper';
-            final diff = it['difficulty_level']?.toString().toLowerCase() ?? 'medium';
+            final diff =
+                it['difficulty_level']?.toString().toLowerCase() ?? 'medium';
             final pub = it['is_published'] == true;
             return DataRow(
               cells: [
@@ -749,20 +1224,53 @@ class _StudioPaperQuizBuilderViewState extends State<StudioPaperQuizBuilderView>
                     crossAxisAlignment: CrossAxisAlignment.start,
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
-                      Text(it['title']?.toString() ?? '', maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: p.text, fontWeight: FontWeight.w700, fontSize: 13)),
-                      Text(it['paper_type']?.toString() ?? '', maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: p.textMuted, fontSize: 11)),
+                      Text(it['title']?.toString() ?? '',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                              color: p.text,
+                              fontWeight: FontWeight.w700,
+                              fontSize: 13)),
+                      Text(it['paper_type']?.toString() ?? '',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(color: p.textMuted, fontSize: 11)),
                     ],
                   ),
                 )),
-                DataCell(LmsStatusBadge(kind, kind == 'Quiz' ? p.info : p.purple)),
-                DataCell(Text((it['course_title']?.toString() ?? '').isEmpty ? '-' : it['course_title'].toString(), style: TextStyle(color: p.textMuted, fontSize: 12))),
-                DataCell(Text(it['subject_name']?.toString() ?? 'General', style: TextStyle(color: p.text, fontSize: 12.5))),
-                DataCell(Text('${it['question_count'] ?? 0}', style: TextStyle(color: p.text, fontWeight: FontWeight.w700))),
-                DataCell(Text('${it['total_marks'] ?? 100}', style: TextStyle(color: p.text, fontWeight: FontWeight.w700))),
-                DataCell(LmsStatusBadge(diff.toUpperCase(), diff == 'hard' ? p.danger : (diff == 'medium' ? p.warning : p.success))),
-                DataCell(LmsStatusBadge(it['status_label']?.toString() ?? 'Draft', pub ? p.success : (it['is_archived'] == true ? p.textMuted : p.warning))),
-                DataCell(Text('${it['attempt_count'] ?? 0}', style: TextStyle(color: p.text, fontWeight: FontWeight.w700))),
-                DataCell(Row(mainAxisSize: MainAxisSize.min, children: _rowActions(p, it))),
+                DataCell(
+                    LmsStatusBadge(kind, kind == 'Quiz' ? p.info : p.purple)),
+                DataCell(Text(
+                    (it['course_title']?.toString() ?? '').isEmpty
+                        ? '-'
+                        : it['course_title'].toString(),
+                    style: TextStyle(color: p.textMuted, fontSize: 12))),
+                DataCell(Text(it['subject_name']?.toString() ?? 'General',
+                    style: TextStyle(color: p.text, fontSize: 12.5))),
+                DataCell(Text('${it['question_count'] ?? 0}',
+                    style:
+                        TextStyle(color: p.text, fontWeight: FontWeight.w700))),
+                DataCell(Text('${it['total_marks'] ?? 100}',
+                    style:
+                        TextStyle(color: p.text, fontWeight: FontWeight.w700))),
+                DataCell(LmsStatusBadge(
+                    diff.toUpperCase(),
+                    diff == 'hard'
+                        ? p.danger
+                        : (diff == 'medium' ? p.warning : p.success))),
+                DataCell(LmsStatusBadge(
+                    it['status_label']?.toString() ?? 'Draft',
+                    pub
+                        ? p.success
+                        : (it['is_archived'] == true
+                            ? p.textMuted
+                            : p.warning))),
+                DataCell(Text('${it['attempt_count'] ?? 0}',
+                    style:
+                        TextStyle(color: p.text, fontWeight: FontWeight.w700))),
+                DataCell(Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: _rowActions(p, it))),
               ],
             );
           }).toList(),
@@ -775,50 +1283,119 @@ class _StudioPaperQuizBuilderViewState extends State<StudioPaperQuizBuilderView>
     final isArch = it['is_archived'] == true;
     final isPub = it['is_published'] == true;
     return [
-      IconButton(tooltip: 'Preview', icon: const Icon(Icons.visibility_outlined, size: 18), onPressed: () => _previewAssessment(it)),
-      IconButton(tooltip: 'Edit Builder', icon: const Icon(Icons.edit_outlined, size: 18), onPressed: () => _openBuilder(examId: it['id'].toString())),
-      IconButton(tooltip: 'Analytics & Versions', icon: const Icon(Icons.analytics_outlined, size: 18), onPressed: () => _showAnalyticsSummary(it)),
+      IconButton(
+          tooltip: 'Preview',
+          icon: const Icon(Icons.visibility_outlined, size: 18),
+          onPressed: () => _previewAssessment(it)),
+      IconButton(
+          tooltip: 'Edit Builder',
+          icon: const Icon(Icons.edit_outlined, size: 18),
+          onPressed: () => _openBuilder(examId: it['id'].toString())),
+      IconButton(
+          tooltip: 'Analytics & Versions',
+          icon: const Icon(Icons.analytics_outlined, size: 18),
+          onPressed: () => _showAnalyticsSummary(it)),
       IconButton(
         tooltip: 'Duplicate',
         icon: const Icon(Icons.copy_rounded, size: 17),
-        onPressed: () async { await _api.runStudioPaperBuilderOp('duplicate', payload: {'exam_id': it['id']}); _load(); },
+        onPressed: () async {
+          await _api.runStudioPaperBuilderOp('duplicate',
+              payload: {'exam_id': it['id']});
+          _load();
+        },
       ),
       PopupMenuButton<String>(
         icon: const Icon(Icons.more_horiz_rounded, size: 18),
         onSelected: (v) async {
-          if (v == 'publish' || v == 'unpublish' || v == 'archive' || v == 'restore') {
-            await _api.runStudioPaperBuilderOp(v, payload: {'exam_id': it['id'], 'title': it['title']});
+          if (v == 'publish' ||
+              v == 'unpublish' ||
+              v == 'archive' ||
+              v == 'restore') {
+            await _api.runStudioPaperBuilderOp(v,
+                payload: {'exam_id': it['id'], 'title': it['title']});
             _load();
           } else if (v == 'pdf_student') {
-            _api.downloadStudioPaperPdf(it['id'].toString(), copyType: 'student');
+            _api.downloadStudioPaperPdf(it['id'].toString(),
+                copyType: 'student');
           } else if (v == 'pdf_key') {
-            _api.downloadStudioPaperPdf(it['id'].toString(), copyType: 'answer_key');
+            _api.downloadStudioPaperPdf(it['id'].toString(),
+                copyType: 'answer_key');
           } else if (v == 'save_tpl') {
             await _api.runStudioPaperBuilderOp('save_template', payload: {
               'title': '${it['title']} Template',
-              'template_kind': (it['kind_label']?.toString().toLowerCase() ?? 'paper') == 'quiz' ? 'quiz' : 'paper',
+              'template_kind':
+                  (it['kind_label']?.toString().toLowerCase() ?? 'paper') ==
+                          'quiz'
+                      ? 'quiz'
+                      : 'paper',
               'subject_name': it['subject_name'],
               'difficulty_level': it['difficulty_level'],
               'total_marks': it['total_marks'],
               'duration_minutes': it['duration_minutes'],
             });
-            if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Saved to Template Library!')));
+            if (mounted) {
+              ScaffoldMessenger.of(context).showSnackBar(
+                  const SnackBar(content: Text('Saved to Template Library!')));
+            }
           } else if (v == 'delete') {
             try {
-              await _api.runStudioPaperBuilderOp('delete', payload: {'exam_id': it['id']});
+              await _api.runStudioPaperBuilderOp('delete',
+                  payload: {'exam_id': it['id']});
               _load();
             } catch (e) {
-              if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.toString().replaceFirst('Exception: ', '')), backgroundColor: p.danger));
+              if (mounted) {
+                ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+                    content: Text(e.toString().replaceFirst('Exception: ', '')),
+                    backgroundColor: p.danger));
+              }
             }
           }
         },
         itemBuilder: (_) => [
-          PopupMenuItem(value: isPub ? 'unpublish' : 'publish', child: ListTile(dense: true, leading: Icon(isPub ? Icons.unpublished_outlined : Icons.publish_rounded, size: 18), title: Text(isPub ? 'Unpublish' : 'Publish & Notify Students'))),
-          const PopupMenuItem(value: 'pdf_student', child: ListTile(dense: true, leading: Icon(Icons.picture_as_pdf_outlined, size: 18), title: Text('Download Student PDF'))),
-          const PopupMenuItem(value: 'pdf_key', child: ListTile(dense: true, leading: Icon(Icons.key_outlined, size: 18), title: Text('Download Teacher Answer Key PDF'))),
-          const PopupMenuItem(value: 'save_tpl', child: ListTile(dense: true, leading: Icon(Icons.bookmark_add_outlined, size: 18), title: Text('Save as Template'))),
-          PopupMenuItem(value: isArch ? 'restore' : 'archive', child: ListTile(dense: true, leading: Icon(isArch ? Icons.restore_rounded : Icons.archive_outlined, size: 18), title: Text(isArch ? 'Restore' : 'Archive'))),
-          PopupMenuItem(value: 'delete', child: ListTile(dense: true, leading: Icon(Icons.delete_outline, color: p.danger, size: 18), title: Text('Delete', style: TextStyle(color: p.danger)))),
+          PopupMenuItem(
+              value: isPub ? 'unpublish' : 'publish',
+              child: ListTile(
+                  dense: true,
+                  leading: Icon(
+                      isPub
+                          ? Icons.unpublished_outlined
+                          : Icons.publish_rounded,
+                      size: 18),
+                  title:
+                      Text(isPub ? 'Unpublish' : 'Publish & Notify Students'))),
+          const PopupMenuItem(
+              value: 'pdf_student',
+              child: ListTile(
+                  dense: true,
+                  leading: Icon(Icons.picture_as_pdf_outlined, size: 18),
+                  title: Text('Download Student PDF'))),
+          const PopupMenuItem(
+              value: 'pdf_key',
+              child: ListTile(
+                  dense: true,
+                  leading: Icon(Icons.key_outlined, size: 18),
+                  title: Text('Download Teacher Answer Key PDF'))),
+          const PopupMenuItem(
+              value: 'save_tpl',
+              child: ListTile(
+                  dense: true,
+                  leading: Icon(Icons.bookmark_add_outlined, size: 18),
+                  title: Text('Save as Template'))),
+          PopupMenuItem(
+              value: isArch ? 'restore' : 'archive',
+              child: ListTile(
+                  dense: true,
+                  leading: Icon(
+                      isArch ? Icons.restore_rounded : Icons.archive_outlined,
+                      size: 18),
+                  title: Text(isArch ? 'Restore' : 'Archive'))),
+          PopupMenuItem(
+              value: 'delete',
+              child: ListTile(
+                  dense: true,
+                  leading:
+                      Icon(Icons.delete_outline, color: p.danger, size: 18),
+                  title: Text('Delete', style: TextStyle(color: p.danger)))),
         ],
       ),
     ];
@@ -829,8 +1406,13 @@ class _SectionModel {
   String name;
   String instructions;
   List<Map<String, dynamic>> questions;
-  _SectionModel({required this.name, this.instructions = '', List<Map<String, dynamic>>? questions}) : questions = questions ?? [];
-  int get totalMarks => questions.fold(0, (s, q) => s + ((q['marks'] as num?)?.toInt() ?? 1));
+  _SectionModel(
+      {required this.name,
+      this.instructions = '',
+      List<Map<String, dynamic>>? questions})
+      : questions = questions ?? [];
+  int get totalMarks =>
+      questions.fold(0, (s, q) => s + ((q['marks'] as num?)?.toInt() ?? 1));
 }
 
 /// Complete 6-Stage Enterprise Paper / Quiz Builder Wizard backed by Question Bank + Exams Engine
@@ -854,7 +1436,8 @@ class _PaperQuizWizardDialog extends StatefulWidget {
 }
 
 class _PaperQuizWizardDialogState extends State<_PaperQuizWizardDialog> {
-  int _step = 0; // 0: Basic Info, 1: Sections & QB Picker, 2: Quiz Settings, 3: Availability, 4: Preview & Publish
+  int _step =
+      0; // 0: Basic Info, 1: Sections & QB Picker, 2: Quiz Settings, 3: Availability, 4: Preview & Publish
   String? _examId;
   String _examType = 'quiz';
   String _paperType = 'Practice Quiz';
@@ -903,9 +1486,13 @@ class _PaperQuizWizardDialogState extends State<_PaperQuizWizardDialog> {
     final ex = widget.initialDetail?['exam'] as Map? ?? {};
     final tpl = widget.templateData ?? {};
     _examId = ex['id']?.toString();
-    _examType = ex['exam_type']?.toString() ?? (widget.initialKind == 'paper' ? 'paper' : 'quiz');
-    _paperType = ex['paper_type']?.toString() ?? (_examType == 'quiz' ? 'Practice Quiz' : 'Unit Test');
-    _difficulty = ex['difficulty_level']?.toString() ?? tpl['difficulty_level']?.toString() ?? 'medium';
+    _examType = ex['exam_type']?.toString() ??
+        (widget.initialKind == 'paper' ? 'paper' : 'quiz');
+    _paperType = ex['paper_type']?.toString() ??
+        (_examType == 'quiz' ? 'Practice Quiz' : 'Unit Test');
+    _difficulty = ex['difficulty_level']?.toString() ??
+        tpl['difficulty_level']?.toString() ??
+        'medium';
     _language = ex['language_code']?.toString() ?? 'EN';
     _courseId = ex['course_id']?.toString();
     _chapterId = ex['chapter_id']?.toString();
@@ -921,31 +1508,50 @@ class _PaperQuizWizardDialogState extends State<_PaperQuizWizardDialog> {
     _showExpl = ex['show_explanations'] ?? true;
     _resultVis = ex['result_visibility']?.toString() ?? 'after_submit';
 
-    _titleCtrl = TextEditingController(text: ex['title']?.toString() ?? (tpl['title'] != null ? '${tpl['title']} Draft' : ''));
-    _descCtrl = TextEditingController(text: ex['description']?.toString() ?? tpl['description']?.toString() ?? '');
-    _instrCtrl = TextEditingController(text: ex['instructions']?.toString() ?? 'Read every question carefully before submitting.');
-    _durCtrl = TextEditingController(text: (ex['duration_minutes'] ?? tpl['duration_minutes'] ?? 30).toString());
-    _passCtrl = TextEditingController(text: (ex['passing_marks'] ?? 40).toString());
-    _attemptsCtrl = TextEditingController(text: (ex['max_attempts'] ?? 1).toString());
+    _titleCtrl = TextEditingController(
+        text: ex['title']?.toString() ??
+            (tpl['title'] != null ? '${tpl['title']} Draft' : ''));
+    _descCtrl = TextEditingController(
+        text: ex['description']?.toString() ??
+            tpl['description']?.toString() ??
+            '');
+    _instrCtrl = TextEditingController(
+        text: ex['instructions']?.toString() ??
+            'Read every question carefully before submitting.');
+    _durCtrl = TextEditingController(
+        text: (ex['duration_minutes'] ?? tpl['duration_minutes'] ?? 30)
+            .toString());
+    _passCtrl =
+        TextEditingController(text: (ex['passing_marks'] ?? 40).toString());
+    _attemptsCtrl =
+        TextEditingController(text: (ex['max_attempts'] ?? 1).toString());
     _xpCtrl = TextEditingController(text: (ex['xp_reward'] ?? 100).toString());
 
     for (final c in (ex['target_classes'] as List? ?? [])) {
       _targetClassNames.add(c.toString());
     }
 
-    final secs = ((widget.initialDetail?['sections'] as List?) ?? []).map((e) => Map<String, dynamic>.from(e as Map)).toList();
-    final qs = ((widget.initialDetail?['questions'] as List?) ?? []).map((e) => Map<String, dynamic>.from(e as Map)).toList();
+    final secs = ((widget.initialDetail?['sections'] as List?) ?? [])
+        .map((e) => Map<String, dynamic>.from(e as Map))
+        .toList();
+    final qs = ((widget.initialDetail?['questions'] as List?) ?? [])
+        .map((e) => Map<String, dynamic>.from(e as Map))
+        .toList();
     if (secs.isNotEmpty) {
       for (final s in secs) {
         final sid = s['id']?.toString();
         _sections.add(_SectionModel(
           name: s['name']?.toString() ?? 'Section A',
           instructions: s['instructions']?.toString() ?? '',
-          questions: qs.where((q) => q['section_id']?.toString() == sid).toList(),
+          questions:
+              qs.where((q) => q['section_id']?.toString() == sid).toList(),
         ));
       }
     } else {
-      _sections.add(_SectionModel(name: 'Section A — Core Questions', instructions: 'Attempt all questions.', questions: qs));
+      _sections.add(_SectionModel(
+          name: 'Section A — Core Questions',
+          instructions: 'Attempt all questions.',
+          questions: qs));
     }
     _fetchQb();
   }
@@ -962,9 +1568,13 @@ class _PaperQuizWizardDialogState extends State<_PaperQuizWizardDialog> {
     super.dispose();
   }
 
-  int get _totalQuestions => _sections.fold(0, (s, sec) => s + sec.questions.length);
+  int get _totalQuestions =>
+      _sections.fold(0, (s, sec) => s + sec.questions.length);
   int get _totalMarks => _sections.fold(0, (s, sec) => s + sec.totalMarks);
-  Set<String> get _selectedQbIds => _sections.expand((s) => s.questions).map((q) => (q['question_bank_id'] ?? q['id']).toString()).toSet();
+  Set<String> get _selectedQbIds => _sections
+      .expand((s) => s.questions)
+      .map((q) => (q['question_bank_id'] ?? q['id']).toString())
+      .toSet();
 
   Future<void> _fetchQb() async {
     setState(() => _loadingQb = true);
@@ -980,7 +1590,9 @@ class _PaperQuizWizardDialogState extends State<_PaperQuizWizardDialog> {
       });
       if (!mounted) return;
       setState(() {
-        _qbItems = ((res['items'] as List?) ?? []).map((e) => Map<String, dynamic>.from(e as Map)).toList();
+        _qbItems = ((res['items'] as List?) ?? [])
+            .map((e) => Map<String, dynamic>.from(e as Map))
+            .toList();
         _loadingQb = false;
       });
     } catch (_) {
@@ -989,7 +1601,8 @@ class _PaperQuizWizardDialogState extends State<_PaperQuizWizardDialog> {
   }
 
   Future<void> _autoPickQuestions() async {
-    final res = await widget.api.runStudioPaperBuilderOp('auto_pick_questions', payload: {
+    final res = await widget.api
+        .runStudioPaperBuilderOp('auto_pick_questions', payload: {
       'count': 5,
       if (_subjectId != null) 'subject_id': _subjectId,
       if (_courseId != null) 'course_id': _courseId,
@@ -997,10 +1610,14 @@ class _PaperQuizWizardDialogState extends State<_PaperQuizWizardDialog> {
       if (_qbType != null) 'question_type': _qbType,
       'exclude_ids': _selectedQbIds.toList(),
     });
-    final picked = ((res['questions'] as List?) ?? []).map((e) => Map<String, dynamic>.from(e as Map)).toList();
+    final picked = ((res['questions'] as List?) ?? [])
+        .map((e) => Map<String, dynamic>.from(e as Map))
+        .toList();
     if (!mounted) return;
     if (picked.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('No additional matching questions found in Question Bank.')));
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+          content: Text(
+              'No additional matching questions found in Question Bank.')));
       return;
     }
     setState(() => _sections[_activeSectionIdx].questions.addAll(picked));
@@ -1008,16 +1625,21 @@ class _PaperQuizWizardDialogState extends State<_PaperQuizWizardDialog> {
 
   Future<void> _save(String publishMode) async {
     if (_titleCtrl.text.trim().length < 2) {
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Please enter an assessment title.')));
+      ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Please enter an assessment title.')));
       return;
     }
-    if (publishMode == 'publish' && _totalQuestions == 0) {
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Add at least one Question Bank item before publishing.')));
+    if ((publishMode == 'publish' || publishMode == 'schedule') &&
+        _totalQuestions == 0) {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+          content:
+              Text('Add at least one Question Bank item before publishing.')));
       return;
     }
     setState(() => _saving = true);
     try {
-      await widget.api.runStudioPaperBuilderOp('save_full_assessment', payload: {
+      await widget.api
+          .runStudioPaperBuilderOp('save_full_assessment', payload: {
         if (_examId != null) 'exam_id': _examId,
         'title': _titleCtrl.text.trim(),
         'description': _descCtrl.text.trim(),
@@ -1052,9 +1674,12 @@ class _PaperQuizWizardDialogState extends State<_PaperQuizWizardDialog> {
                   'instructions': s.instructions,
                   'questions': s.questions
                       .map((q) => {
-                            'question_bank_id': (q['question_bank_id'] ?? q['id']).toString(),
+                            'question_bank_id':
+                                (q['question_bank_id'] ?? q['id']).toString(),
                             'marks': (q['marks'] as num?)?.toInt() ?? 1,
-                            'negative_marks': (q['negative_marks'] as num?)?.toDouble() ?? 0.0,
+                            'negative_marks':
+                                (q['negative_marks'] as num?)?.toDouble() ??
+                                    0.0,
                           })
                       .toList(),
                 })
@@ -1064,7 +1689,9 @@ class _PaperQuizWizardDialogState extends State<_PaperQuizWizardDialog> {
     } catch (e) {
       if (mounted) {
         setState(() => _saving = false);
-        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.toString().replaceFirst('Exception: ', '')), backgroundColor: Colors.redAccent));
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+            content: Text(e.toString().replaceFirst('Exception: ', '')),
+            backgroundColor: Colors.redAccent));
       }
     }
   }
@@ -1072,7 +1699,13 @@ class _PaperQuizWizardDialogState extends State<_PaperQuizWizardDialog> {
   @override
   Widget build(BuildContext context) {
     final p = LmsPalette.of(context);
-    const steps = ['1. Basic Info', '2. Sections & Questions', '3. Quiz Settings', '4. Availability', '5. Preview & Publish'];
+    const steps = [
+      '1. Basic Info',
+      '2. Sections & Questions',
+      '3. Quiz Settings',
+      '4. Availability',
+      '5. Preview & Publish'
+    ];
 
     return Dialog(
       backgroundColor: p.surface,
@@ -1091,13 +1724,22 @@ class _PaperQuizWizardDialogState extends State<_PaperQuizWizardDialog> {
                   const SizedBox(width: 10),
                   Expanded(
                     child: Text(
-                      _examId == null ? 'Build New ${_examType == 'quiz' ? 'Online Quiz' : 'Question Paper'}' : 'Edit ${_titleCtrl.text}',
-                      style: TextStyle(color: p.text, fontWeight: FontWeight.w800, fontSize: 16),
+                      _examId == null
+                          ? 'Build New ${_examType == 'quiz' ? 'Online Quiz' : 'Question Paper'}'
+                          : 'Edit ${_titleCtrl.text}',
+                      style: TextStyle(
+                          color: p.text,
+                          fontWeight: FontWeight.w800,
+                          fontSize: 16),
                     ),
                   ),
-                  LmsStatusBadge('$_totalQuestions Questions • $_totalMarks Marks', p.primary),
+                  LmsStatusBadge(
+                      '$_totalQuestions Questions • $_totalMarks Marks',
+                      p.primary),
                   const SizedBox(width: 8),
-                  IconButton(onPressed: () => Navigator.pop(context, false), icon: const Icon(Icons.close_rounded)),
+                  IconButton(
+                      onPressed: () => Navigator.pop(context, false),
+                      icon: const Icon(Icons.close_rounded)),
                 ],
               ),
             ),
@@ -1118,7 +1760,10 @@ class _PaperQuizWizardDialogState extends State<_PaperQuizWizardDialog> {
                         selected: active,
                         selectedColor: p.primary,
                         showCheckmark: false,
-                        labelStyle: TextStyle(color: active ? Colors.white : p.text, fontWeight: FontWeight.w700, fontSize: 12),
+                        labelStyle: TextStyle(
+                            color: active ? Colors.white : p.text,
+                            fontWeight: FontWeight.w700,
+                            fontSize: 12),
                         onSelected: (_) => setState(() => _step = e.key),
                       ),
                     );
@@ -1144,7 +1789,8 @@ class _PaperQuizWizardDialogState extends State<_PaperQuizWizardDialog> {
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
                   OutlinedButton(
-                    onPressed: _step == 0 ? null : () => setState(() => _step--),
+                    onPressed:
+                        _step == 0 ? null : () => setState(() => _step--),
                     child: const Text('Previous Step'),
                   ),
                   Wrap(
@@ -1157,16 +1803,23 @@ class _PaperQuizWizardDialogState extends State<_PaperQuizWizardDialog> {
                       if (_step < 4)
                         ElevatedButton(
                           onPressed: () => setState(() => _step++),
-                          style: ElevatedButton.styleFrom(backgroundColor: p.primary, foregroundColor: Colors.white),
+                          style: ElevatedButton.styleFrom(
+                              backgroundColor: p.primary,
+                              foregroundColor: Colors.white),
                           child: const Text('Next Step'),
                         )
                       else ...[
-                        OutlinedButton(onPressed: _saving ? null : () => _save('schedule'), child: const Text('Schedule')),
+                        OutlinedButton(
+                            onPressed: _saving ? null : () => _save('schedule'),
+                            child: const Text('Schedule')),
                         ElevatedButton.icon(
                           onPressed: _saving ? null : () => _save('publish'),
-                          style: ElevatedButton.styleFrom(backgroundColor: p.success, foregroundColor: Colors.white),
+                          style: ElevatedButton.styleFrom(
+                              backgroundColor: p.success,
+                              foregroundColor: Colors.white),
                           icon: const Icon(Icons.publish_rounded, size: 17),
-                          label: Text(_saving ? 'Publishing...' : 'Publish Now'),
+                          label:
+                              Text(_saving ? 'Publishing...' : 'Publish Now'),
                         ),
                       ],
                     ],
@@ -1181,17 +1834,33 @@ class _PaperQuizWizardDialogState extends State<_PaperQuizWizardDialog> {
   }
 
   Widget _buildStepBasicInfo(LmsPalette p) {
-    final courses = (widget.filters['courses'] as List? ?? []).map((e) => (e['id'].toString(), e['title'].toString())).toList();
-    final subjects = (widget.filters['subjects'] as List? ?? []).map((e) => (e['id'].toString(), e['name'].toString())).toList();
-    final modules = (widget.filters['modules'] as List? ?? []).where((m) => _courseId == null || m['course_id']?.toString() == _courseId).map((e) => (e['id'].toString(), e['title'].toString())).toList();
-    final paperTypes = (widget.filters['paper_types'] as List? ?? []).map((e) => (e['label'].toString(), e['label'].toString())).toList();
-    final diffs = (widget.filters['question_difficulties'] as List? ?? []).map((e) => (e['code'].toString(), e['label'].toString())).toList();
+    final courses = (widget.filters['courses'] as List? ?? [])
+        .map((e) => (e['id'].toString(), e['title'].toString()))
+        .toList();
+    final subjects = (widget.filters['subjects'] as List? ?? [])
+        .map((e) => (e['id'].toString(), e['name'].toString()))
+        .toList();
+    final modules = (widget.filters['modules'] as List? ?? [])
+        .where(
+            (m) => _courseId == null || m['course_id']?.toString() == _courseId)
+        .map((e) => (e['id'].toString(), e['title'].toString()))
+        .toList();
+    final paperTypes = (widget.filters['paper_types'] as List? ?? [])
+        .map((e) => (e['label'].toString(), e['label'].toString()))
+        .toList();
+    final diffs = (widget.filters['question_difficulties'] as List? ?? [])
+        .map((e) => (e['code'].toString(), e['label'].toString()))
+        .toList();
 
     return SingleChildScrollView(
       padding: const EdgeInsets.all(18),
       child: Column(
         children: [
-          TextField(controller: _titleCtrl, decoration: const InputDecoration(labelText: 'Assessment Title *', border: OutlineInputBorder())),
+          TextField(
+              controller: _titleCtrl,
+              decoration: const InputDecoration(
+                  labelText: 'Assessment Title *',
+                  border: OutlineInputBorder())),
           const SizedBox(height: 10),
           Row(
             children: [
@@ -1199,7 +1868,10 @@ class _PaperQuizWizardDialogState extends State<_PaperQuizWizardDialog> {
                 child: LmsSearchableFilterDropdown(
                   label: 'Assessment Kind',
                   value: _examType,
-                  items: const [('quiz', 'Online Quiz'), ('paper', 'Question Paper')],
+                  items: const [
+                    ('quiz', 'Online Quiz'),
+                    ('paper', 'Question Paper')
+                  ],
                   onChanged: (v) => setState(() => _examType = v ?? 'quiz'),
                 ),
               ),
@@ -1209,33 +1881,74 @@ class _PaperQuizWizardDialogState extends State<_PaperQuizWizardDialog> {
                   label: 'Paper Type',
                   value: _paperType,
                   items: [('Practice Quiz', 'Practice Quiz'), ...paperTypes],
-                  onChanged: (v) => setState(() => _paperType = v ?? _paperType),
+                  onChanged: (v) =>
+                      setState(() => _paperType = v ?? _paperType),
                 ),
               ),
               const SizedBox(width: 8),
-              Expanded(child: LmsSearchableFilterDropdown(label: 'Difficulty', value: _difficulty, items: diffs, onChanged: (v) => setState(() => _difficulty = v ?? 'medium'))),
+              Expanded(
+                  child: LmsSearchableFilterDropdown(
+                      label: 'Difficulty',
+                      value: _difficulty,
+                      items: diffs,
+                      onChanged: (v) =>
+                          setState(() => _difficulty = v ?? 'medium'))),
             ],
           ),
           Row(
             children: [
-              Expanded(child: LmsSearchableFilterDropdown(label: 'Subject', value: _subjectId, items: subjects, onChanged: (v) { setState(() => _subjectId = v); _fetchQb(); })),
+              Expanded(
+                  child: LmsSearchableFilterDropdown(
+                      label: 'Subject',
+                      value: _subjectId,
+                      items: subjects,
+                      onChanged: (v) {
+                        setState(() => _subjectId = v);
+                        _fetchQb();
+                      })),
               const SizedBox(width: 8),
-              Expanded(child: LmsSearchableFilterDropdown(label: 'Course', value: _courseId, items: courses, onChanged: (v) => setState(() { _courseId = v; _chapterId = null; }))),
+              Expanded(
+                  child: LmsSearchableFilterDropdown(
+                      label: 'Course',
+                      value: _courseId,
+                      items: courses,
+                      onChanged: (v) => setState(() {
+                            _courseId = v;
+                            _chapterId = null;
+                          }))),
               const SizedBox(width: 8),
-              Expanded(child: LmsSearchableFilterDropdown(label: 'Module', value: _chapterId, items: modules, onChanged: (v) => setState(() => _chapterId = v))),
+              Expanded(
+                  child: LmsSearchableFilterDropdown(
+                      label: 'Module',
+                      value: _chapterId,
+                      items: modules,
+                      onChanged: (v) => setState(() => _chapterId = v))),
             ],
           ),
-          TextField(controller: _descCtrl, maxLines: 2, decoration: const InputDecoration(labelText: 'Description', border: OutlineInputBorder())),
+          TextField(
+              controller: _descCtrl,
+              maxLines: 2,
+              decoration: const InputDecoration(
+                  labelText: 'Description', border: OutlineInputBorder())),
           const SizedBox(height: 10),
-          TextField(controller: _instrCtrl, maxLines: 3, decoration: const InputDecoration(labelText: 'Student Instructions', border: OutlineInputBorder())),
+          TextField(
+              controller: _instrCtrl,
+              maxLines: 3,
+              decoration: const InputDecoration(
+                  labelText: 'Student Instructions',
+                  border: OutlineInputBorder())),
         ],
       ),
     );
   }
 
   Widget _buildStepSectionsAndQb(LmsPalette p) {
-    final qtypes = (widget.filters['question_types'] as List? ?? []).map((e) => (e['code'].toString(), e['label'].toString())).toList();
-    final diffs = (widget.filters['question_difficulties'] as List? ?? []).map((e) => (e['code'].toString(), e['label'].toString())).toList();
+    final qtypes = (widget.filters['question_types'] as List? ?? [])
+        .map((e) => (e['code'].toString(), e['label'].toString()))
+        .toList();
+    final diffs = (widget.filters['question_difficulties'] as List? ?? [])
+        .map((e) => (e['code'].toString(), e['label'].toString()))
+        .toList();
     final activeSec = _sections[_activeSectionIdx];
 
     return Padding(
@@ -1248,7 +1961,10 @@ class _PaperQuizWizardDialogState extends State<_PaperQuizWizardDialog> {
             flex: 6,
             child: Container(
               padding: const EdgeInsets.all(12),
-              decoration: BoxDecoration(color: p.surfaceAlt, borderRadius: BorderRadius.circular(14), border: Border.all(color: p.border)),
+              decoration: BoxDecoration(
+                  color: p.surfaceAlt,
+                  borderRadius: BorderRadius.circular(14),
+                  border: Border.all(color: p.border)),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
@@ -1258,31 +1974,93 @@ class _PaperQuizWizardDialogState extends State<_PaperQuizWizardDialog> {
                         child: SingleChildScrollView(
                           scrollDirection: Axis.horizontal,
                           child: Row(
-                            children: _sections.asMap().entries.map((e) => Padding(
-                                  padding: const EdgeInsets.only(right: 6),
-                                  child: ChoiceChip(
-                                    label: Text('${e.value.name} (${e.value.questions.length}Q / ${e.value.totalMarks}m)'),
-                                    selected: _activeSectionIdx == e.key,
-                                    onSelected: (_) => setState(() => _activeSectionIdx = e.key),
-                                  ),
-                                )).toList(),
+                            children: _sections
+                                .asMap()
+                                .entries
+                                .map((e) => Padding(
+                                      padding: const EdgeInsets.only(right: 6),
+                                      child: ChoiceChip(
+                                        label: Text(
+                                            '${e.value.name} (${e.value.questions.length}Q / ${e.value.totalMarks}m)'),
+                                        selected: _activeSectionIdx == e.key,
+                                        onSelected: (_) => setState(
+                                            () => _activeSectionIdx = e.key),
+                                      ),
+                                    ))
+                                .toList(),
                           ),
                         ),
                       ),
                       TextButton.icon(
                         onPressed: () => setState(() {
-                          _sections.add(_SectionModel(name: 'Section ${String.fromCharCode(65 + _sections.length)}'));
+                          _sections.add(_SectionModel(
+                              name:
+                                  'Section ${String.fromCharCode(65 + _sections.length)}'));
                           _activeSectionIdx = _sections.length - 1;
                         }),
                         icon: const Icon(Icons.add_rounded, size: 17),
                         label: const Text('Add Section'),
                       ),
+                      IconButton(
+                        tooltip: 'Rename Active Section',
+                        icon: const Icon(
+                            Icons.drive_file_rename_outline_rounded,
+                            size: 18),
+                        onPressed: () async {
+                          final renameCtrl =
+                              TextEditingController(text: activeSec.name);
+                          try {
+                            final ok = await showDialog<bool>(
+                              context: context,
+                              builder: (c) => AlertDialog(
+                                title: const Text('Rename Section'),
+                                content: TextField(
+                                  controller: renameCtrl,
+                                  decoration: const InputDecoration(
+                                      labelText: 'Section Name',
+                                      border: OutlineInputBorder()),
+                                ),
+                                actions: [
+                                  TextButton(
+                                      onPressed: () => Navigator.pop(c, false),
+                                      child: const Text('Cancel')),
+                                  ElevatedButton(
+                                      onPressed: () => Navigator.pop(c, true),
+                                      child: const Text('Rename')),
+                                ],
+                              ),
+                            );
+                            if (ok == true &&
+                                renameCtrl.text.trim().isNotEmpty &&
+                                mounted) {
+                              setState(() =>
+                                  activeSec.name = renameCtrl.text.trim());
+                            }
+                          } finally {
+                            renameCtrl.dispose();
+                          }
+                        },
+                      ),
+                      if (_sections.length > 1)
+                        IconButton(
+                          tooltip: 'Delete Active Section',
+                          icon: Icon(Icons.delete_outline_rounded,
+                              size: 18, color: p.danger),
+                          onPressed: () => setState(() {
+                            _sections.removeAt(_activeSectionIdx);
+                            _activeSectionIdx = (_activeSectionIdx - 1)
+                                .clamp(0, _sections.length - 1);
+                          }),
+                        ),
                     ],
                   ),
                   const SizedBox(height: 8),
                   Expanded(
                     child: activeSec.questions.isEmpty
-                        ? Center(child: Text('Pick questions from the Question Bank on the right or click Auto-Pick.', style: TextStyle(color: p.textMuted)))
+                        ? Center(
+                            child: Text(
+                                'Pick questions from the Question Bank on the right or click Auto-Pick.',
+                                style: TextStyle(color: p.textMuted)))
                         : ReorderableListView.builder(
                             itemCount: activeSec.questions.length,
                             onReorder: (oldI, newI) {
@@ -1295,17 +2073,35 @@ class _PaperQuizWizardDialogState extends State<_PaperQuizWizardDialog> {
                             itemBuilder: (_, i) {
                               final q = activeSec.questions[i];
                               return Card(
-                                key: ValueKey('sec_${_activeSectionIdx}_${q['id'] ?? i}'),
+                                key: ValueKey(
+                                    'sec_${_activeSectionIdx}_${q['id'] ?? i}'),
                                 color: p.surface,
                                 margin: const EdgeInsets.only(bottom: 6),
                                 child: ListTile(
                                   dense: true,
-                                  leading: CircleAvatar(radius: 13, child: Text('${i + 1}', style: const TextStyle(fontSize: 11))),
-                                  title: Text(MathFormatter.cleanMathExpressions(q['question_text']?.toString() ?? ''), maxLines: 2, overflow: TextOverflow.ellipsis, style: TextStyle(color: p.text, fontWeight: FontWeight.w700, fontSize: 12.5)),
-                                  subtitle: Text('${q['question_type'].toString().toUpperCase()} • ${q['difficulty']} • ${q['marks'] ?? 1} marks', style: TextStyle(color: p.textMuted, fontSize: 11)),
+                                  leading: CircleAvatar(
+                                      radius: 13,
+                                      child: Text('${i + 1}',
+                                          style:
+                                              const TextStyle(fontSize: 11))),
+                                  title: Text(
+                                      MathFormatter.cleanMathExpressions(
+                                          q['question_text']?.toString() ?? ''),
+                                      maxLines: 2,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: TextStyle(
+                                          color: p.text,
+                                          fontWeight: FontWeight.w700,
+                                          fontSize: 12.5)),
+                                  subtitle: Text(
+                                      '${q['question_type'].toString().toUpperCase()} • ${q['difficulty']} • ${q['marks'] ?? 1} marks',
+                                      style: TextStyle(
+                                          color: p.textMuted, fontSize: 11)),
                                   trailing: IconButton(
-                                    icon: Icon(Icons.remove_circle_outline, color: p.danger, size: 18),
-                                    onPressed: () => setState(() => activeSec.questions.removeAt(i)),
+                                    icon: Icon(Icons.remove_circle_outline,
+                                        color: p.danger, size: 18),
+                                    onPressed: () => setState(
+                                        () => activeSec.questions.removeAt(i)),
                                   ),
                                 ),
                               );
@@ -1322,27 +2118,59 @@ class _PaperQuizWizardDialogState extends State<_PaperQuizWizardDialog> {
             flex: 5,
             child: Container(
               padding: const EdgeInsets.all(12),
-              decoration: BoxDecoration(color: p.surfaceAlt, borderRadius: BorderRadius.circular(14), border: Border.all(color: p.border)),
+              decoration: BoxDecoration(
+                  color: p.surfaceAlt,
+                  borderRadius: BorderRadius.circular(14),
+                  border: Border.all(color: p.border)),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
-                      Text('ERP Question Bank', style: TextStyle(color: p.text, fontWeight: FontWeight.w800)),
-                      TextButton.icon(onPressed: _autoPickQuestions, icon: const Icon(Icons.shuffle_rounded, size: 16), label: const Text('Auto-Pick 5')),
+                      Text('ERP Question Bank',
+                          style: TextStyle(
+                              color: p.text, fontWeight: FontWeight.w800)),
+                      TextButton.icon(
+                          onPressed: _autoPickQuestions,
+                          icon: const Icon(Icons.shuffle_rounded, size: 16),
+                          label: const Text('Auto-Pick 5')),
                     ],
                   ),
                   TextField(
-                    onChanged: (v) { _qbSearch = v; _fetchQb(); },
-                    decoration: InputDecoration(hintText: 'Search Question Bank...', isDense: true, prefixIcon: const Icon(Icons.search_rounded, size: 17), border: OutlineInputBorder(borderRadius: BorderRadius.circular(8))),
+                    onChanged: (v) {
+                      _qbSearch = v;
+                      _fetchQb();
+                    },
+                    decoration: InputDecoration(
+                        hintText: 'Search Question Bank...',
+                        isDense: true,
+                        prefixIcon: const Icon(Icons.search_rounded, size: 17),
+                        border: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(8))),
                   ),
                   const SizedBox(height: 6),
                   Row(
                     children: [
-                      Expanded(child: LmsSearchableFilterDropdown(label: 'Type', value: _qbType, items: qtypes, onChanged: (v) { _qbType = v; _fetchQb(); })),
+                      Expanded(
+                          child: LmsSearchableFilterDropdown(
+                              label: 'Type',
+                              value: _qbType,
+                              items: qtypes,
+                              onChanged: (v) {
+                                _qbType = v;
+                                _fetchQb();
+                              })),
                       const SizedBox(width: 6),
-                      Expanded(child: LmsSearchableFilterDropdown(label: 'Difficulty', value: _qbDiff, items: diffs, onChanged: (v) { _qbDiff = v; _fetchQb(); })),
+                      Expanded(
+                          child: LmsSearchableFilterDropdown(
+                              label: 'Difficulty',
+                              value: _qbDiff,
+                              items: diffs,
+                              onChanged: (v) {
+                                _qbDiff = v;
+                                _fetchQb();
+                              })),
                     ],
                   ),
                   Expanded(
@@ -1356,13 +2184,29 @@ class _PaperQuizWizardDialogState extends State<_PaperQuizWizardDialog> {
                               final added = _selectedQbIds.contains(qid);
                               return ListTile(
                                 dense: true,
-                                title: Text(MathFormatter.cleanMathExpressions(q['question_text']?.toString() ?? ''), maxLines: 2, overflow: TextOverflow.ellipsis, style: TextStyle(color: p.text, fontSize: 12, fontWeight: FontWeight.w600)),
-                                subtitle: Text('${q['question_type']} • ${q['difficulty']} • ${q['marks']}m', style: TextStyle(color: p.textMuted, fontSize: 11)),
+                                title: Text(
+                                    MathFormatter.cleanMathExpressions(
+                                        q['question_text']?.toString() ?? ''),
+                                    maxLines: 2,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: TextStyle(
+                                        color: p.text,
+                                        fontSize: 12,
+                                        fontWeight: FontWeight.w600)),
+                                subtitle: Text(
+                                    '${q['question_type']} • ${q['difficulty']} • ${q['marks']}m',
+                                    style: TextStyle(
+                                        color: p.textMuted, fontSize: 11)),
                                 trailing: added
                                     ? LmsStatusBadge('Added', p.success)
                                     : IconButton(
-                                        icon: Icon(Icons.add_circle_outline, color: p.primary),
-                                        onPressed: () => setState(() => activeSec.questions.add({...q, 'question_bank_id': qid})),
+                                        icon: Icon(Icons.add_circle_outline,
+                                            color: p.primary),
+                                        onPressed: () => setState(() =>
+                                            activeSec.questions.add({
+                                              ...q,
+                                              'question_bank_id': qid
+                                            })),
                                       ),
                               );
                             },
@@ -1384,36 +2228,89 @@ class _PaperQuizWizardDialogState extends State<_PaperQuizWizardDialog> {
         children: [
           Row(
             children: [
-              Expanded(child: TextField(controller: _durCtrl, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'Duration (Minutes)', border: OutlineInputBorder()))),
+              Expanded(
+                  child: TextField(
+                      controller: _durCtrl,
+                      keyboardType: TextInputType.number,
+                      decoration: const InputDecoration(
+                          labelText: 'Duration (Minutes)',
+                          border: OutlineInputBorder()))),
               const SizedBox(width: 10),
-              Expanded(child: TextField(controller: _passCtrl, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'Pass Marks', border: OutlineInputBorder()))),
+              Expanded(
+                  child: TextField(
+                      controller: _passCtrl,
+                      keyboardType: TextInputType.number,
+                      decoration: const InputDecoration(
+                          labelText: 'Pass Marks',
+                          border: OutlineInputBorder()))),
               const SizedBox(width: 10),
-              Expanded(child: TextField(controller: _attemptsCtrl, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'Max Attempts', border: OutlineInputBorder()))),
+              Expanded(
+                  child: TextField(
+                      controller: _attemptsCtrl,
+                      keyboardType: TextInputType.number,
+                      decoration: const InputDecoration(
+                          labelText: 'Max Attempts',
+                          border: OutlineInputBorder()))),
               const SizedBox(width: 10),
-              Expanded(child: TextField(controller: _xpCtrl, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'XP Reward', border: OutlineInputBorder()))),
+              Expanded(
+                  child: TextField(
+                      controller: _xpCtrl,
+                      keyboardType: TextInputType.number,
+                      decoration: const InputDecoration(
+                          labelText: 'XP Reward',
+                          border: OutlineInputBorder()))),
             ],
           ),
           const SizedBox(height: 12),
-          SwitchListTile(value: _shuffleQ, title: const Text('Shuffle Questions'), onChanged: (v) => setState(() => _shuffleQ = v)),
-          SwitchListTile(value: _shuffleOpt, title: const Text('Shuffle Answer Options'), onChanged: (v) => setState(() => _shuffleOpt = v)),
-          SwitchListTile(value: _negMarking, title: const Text('Enable Negative Marking'), onChanged: (v) => setState(() => _negMarking = v)),
-          SwitchListTile(value: _autoSubmit, title: const Text('Auto Submit on Timer Expiry'), onChanged: (v) => setState(() => _autoSubmit = v)),
-          SwitchListTile(value: _allowBack, title: const Text('Allow Back Navigation Between Questions'), onChanged: (v) => setState(() => _allowBack = v)),
-          SwitchListTile(value: _showTimer, title: const Text('Show Countdown Timer'), onChanged: (v) => setState(() => _showTimer = v)),
-          SwitchListTile(value: _showCorrect, title: const Text('Show Correct Answers & Explanations After Submission'), onChanged: (v) => setState(() { _showCorrect = v; _showExpl = v; })),
+          SwitchListTile(
+              value: _shuffleQ,
+              title: const Text('Shuffle Questions'),
+              onChanged: (v) => setState(() => _shuffleQ = v)),
+          SwitchListTile(
+              value: _shuffleOpt,
+              title: const Text('Shuffle Answer Options'),
+              onChanged: (v) => setState(() => _shuffleOpt = v)),
+          SwitchListTile(
+              value: _negMarking,
+              title: const Text('Enable Negative Marking'),
+              onChanged: (v) => setState(() => _negMarking = v)),
+          SwitchListTile(
+              value: _autoSubmit,
+              title: const Text('Auto Submit on Timer Expiry'),
+              onChanged: (v) => setState(() => _autoSubmit = v)),
+          SwitchListTile(
+              value: _allowBack,
+              title: const Text('Allow Back Navigation Between Questions'),
+              onChanged: (v) => setState(() => _allowBack = v)),
+          SwitchListTile(
+              value: _showTimer,
+              title: const Text('Show Countdown Timer'),
+              onChanged: (v) => setState(() => _showTimer = v)),
+          SwitchListTile(
+              value: _showCorrect,
+              title: const Text(
+                  'Show Correct Answers & Explanations After Submission'),
+              onChanged: (v) => setState(() {
+                    _showCorrect = v;
+                    _showExpl = v;
+                  })),
         ],
       ),
     );
   }
 
   Widget _buildStepAvailability(LmsPalette p) {
-    final classes = (widget.filters['classes'] as List? ?? []).map((e) => Map<String, dynamic>.from(e as Map)).toList();
+    final classes = (widget.filters['classes'] as List? ?? [])
+        .map((e) => Map<String, dynamic>.from(e as Map))
+        .toList();
     return SingleChildScrollView(
       padding: const EdgeInsets.all(18),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text('Target Classes / Course Scope', style: TextStyle(color: p.text, fontWeight: FontWeight.w800, fontSize: 14.5)),
+          Text('Target Classes / Course Scope',
+              style: TextStyle(
+                  color: p.text, fontWeight: FontWeight.w800, fontSize: 14.5)),
           const SizedBox(height: 8),
           Wrap(
             spacing: 8,
@@ -1424,7 +2321,13 @@ class _PaperQuizWizardDialogState extends State<_PaperQuizWizardDialog> {
               return FilterChip(
                 label: Text(nm),
                 selected: sel,
-                onSelected: (v) => setState(() { if (v) _targetClassNames.add(nm); else _targetClassNames.remove(nm); }),
+                onSelected: (v) => setState(() {
+                  if (v) {
+                    _targetClassNames.add(nm);
+                  } else {
+                    _targetClassNames.remove(nm);
+                  }
+                }),
               );
             }).toList(),
           ),
@@ -1453,26 +2356,41 @@ class _PaperQuizWizardDialogState extends State<_PaperQuizWizardDialog> {
           Container(
             width: double.infinity,
             padding: const EdgeInsets.all(14),
-            decoration: BoxDecoration(color: p.primary.withValues(alpha: 0.08), borderRadius: BorderRadius.circular(12)),
+            decoration: BoxDecoration(
+                color: p.primary.withValues(alpha: 0.08),
+                borderRadius: BorderRadius.circular(12)),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text('Publishing Readiness Summary', style: TextStyle(color: p.primary, fontWeight: FontWeight.w800, fontSize: 14.5)),
+                Text('Publishing Readiness Summary',
+                    style: TextStyle(
+                        color: p.primary,
+                        fontWeight: FontWeight.w800,
+                        fontSize: 14.5)),
                 const SizedBox(height: 6),
-                Text('Title: ${_titleCtrl.text.trim()}  •  Type: ${_examType.toUpperCase()}  •  Questions: $_totalQuestions  •  Marks: $_totalMarks  •  Duration: ${_durCtrl.text} mins',
-                    style: TextStyle(color: p.text, fontWeight: FontWeight.w600, fontSize: 12.5)),
+                Text(
+                    'Title: ${_titleCtrl.text.trim()}  •  Type: ${_examType.toUpperCase()}  •  Questions: $_totalQuestions  •  Marks: $_totalMarks  •  Duration: ${_durCtrl.text} mins',
+                    style: TextStyle(
+                        color: p.text,
+                        fontWeight: FontWeight.w600,
+                        fontSize: 12.5)),
               ],
             ),
           ),
           const SizedBox(height: 12),
           Row(
             children: [
-              Text('Student Preview', style: TextStyle(color: p.text, fontWeight: FontWeight.w800)),
+              Text('Student Preview',
+                  style: TextStyle(color: p.text, fontWeight: FontWeight.w800)),
               const Spacer(),
               SegmentedButton<bool>(
-                segments: const [ButtonSegment(value: false, label: Text('Desktop')), ButtonSegment(value: true, label: Text('Mobile'))],
+                segments: const [
+                  ButtonSegment(value: false, label: Text('Desktop')),
+                  ButtonSegment(value: true, label: Text('Mobile'))
+                ],
                 selected: {_mobilePreview},
-                onSelectionChanged: (v) => setState(() => _mobilePreview = v.first),
+                onSelectionChanged: (v) =>
+                    setState(() => _mobilePreview = v.first),
               ),
             ],
           ),
@@ -1481,16 +2399,23 @@ class _PaperQuizWizardDialogState extends State<_PaperQuizWizardDialog> {
             child: Container(
               width: _mobilePreview ? 360 : 880,
               padding: const EdgeInsets.all(14),
-              decoration: BoxDecoration(color: p.surfaceAlt, borderRadius: BorderRadius.circular(14), border: Border.all(color: p.border)),
+              decoration: BoxDecoration(
+                  color: p.surfaceAlt,
+                  borderRadius: BorderRadius.circular(14),
+                  border: Border.all(color: p.border)),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   for (final sec in _sections) ...[
-                    Text(sec.name, style: TextStyle(color: p.primary, fontWeight: FontWeight.w800)),
+                    Text(sec.name,
+                        style: TextStyle(
+                            color: p.primary, fontWeight: FontWeight.w800)),
                     const SizedBox(height: 6),
                     ...sec.questions.asMap().entries.map((q) => Padding(
                           padding: const EdgeInsets.only(bottom: 8),
-                          child: Text('Q${q.key + 1}. ${MathFormatter.cleanMathExpressions(q.value['question_text']?.toString() ?? '')} (${q.value['marks'] ?? 1}m)', style: TextStyle(color: p.text, fontSize: 13)),
+                          child: Text(
+                              'Q${q.key + 1}. ${MathFormatter.cleanMathExpressions(q.value['question_text']?.toString() ?? '')} (${q.value['marks'] ?? 1}m)',
+                              style: TextStyle(color: p.text, fontSize: 13)),
                         )),
                   ],
                 ],

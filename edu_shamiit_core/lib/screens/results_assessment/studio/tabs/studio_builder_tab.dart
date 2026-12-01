@@ -81,14 +81,18 @@ class _StudioBuilderTabState extends ConsumerState<StudioBuilderTab> {
 
   void _syncGeometryControllers(Map<String, dynamic>? cmp) {
     if (cmp == null) return;
-    if (!_geoXFocus.hasFocus)
+    if (!_geoXFocus.hasFocus) {
       _xCtrl.text = '${((cmp['x'] as num?) ?? 0).round()}';
-    if (!_geoYFocus.hasFocus)
+    }
+    if (!_geoYFocus.hasFocus) {
       _yCtrl.text = '${((cmp['y'] as num?) ?? 0).round()}';
-    if (!_geoWFocus.hasFocus)
+    }
+    if (!_geoWFocus.hasFocus) {
       _wCtrl.text = '${((cmp['w'] as num?) ?? 100).round()}';
-    if (!_geoHFocus.hasFocus)
+    }
+    if (!_geoHFocus.hasFocus) {
       _hCtrl.text = '${((cmp['h'] as num?) ?? 40).round()}';
+    }
   }
 
   Future<void> _confirmAndDeleteComponent(
@@ -521,9 +525,10 @@ class _StudioBuilderTabState extends ConsumerState<StudioBuilderTab> {
                       final ok = await notifier.saveBuilderTemplate(
                           createVersion: true,
                           changeSummary: 'Explicit Draft Save');
-                      if (ok)
+                      if (ok) {
                         _toast(
                             'Draft revision saved (${st.activeTemplate?['version_label'] ?? ''}).');
+                      }
                     },
                     style: OutlinedButton.styleFrom(
                       foregroundColor: t.textPrimary,
@@ -604,8 +609,9 @@ class _StudioBuilderTabState extends ConsumerState<StudioBuilderTab> {
 
   void _nudgeSelected(double dx, double dy) {
     final st = ref.read(studioProvider);
-    if (st.editingTextComponentId != null || st.selectedComponentIds.isEmpty)
+    if (st.editingTextComponentId != null || st.selectedComponentIds.isEmpty) {
       return;
+    }
     final notifier = ref.read(studioProvider.notifier);
     for (final cid in st.selectedComponentIds) {
       notifier.updateComponent(cid, (c) {
@@ -674,10 +680,14 @@ class _StudioBuilderTabState extends ConsumerState<StudioBuilderTab> {
     final compQuery = _compSearchCtrl.text.trim().toLowerCase();
     final filteredCatalog = kStudioComponentCatalog.where((m) {
       if (_selectedCatalogCategory != 'ALL' &&
-          m.category != _selectedCatalogCategory) return false;
+          m.category != _selectedCatalogCategory) {
+        return false;
+      }
       if (compQuery.isNotEmpty &&
           !m.title.toLowerCase().contains(compQuery) &&
-          !m.category.toLowerCase().contains(compQuery)) return false;
+          !m.category.toLowerCase().contains(compQuery)) {
+        return false;
+      }
       return true;
     }).toList();
 
@@ -992,9 +1002,10 @@ class _StudioBuilderTabState extends ConsumerState<StudioBuilderTab> {
                     onPressed: () async {
                       final res = await notifier.runAiAssist(
                           _aiPromptCtrl.text.trim(), 'generate_from_prompt');
-                      if (res != null)
+                      if (res != null) {
                         _toast(
                             '${res['summary'] ?? 'AI Layout generated cleanly!'}');
+                      }
                     },
                     icon: const Icon(Icons.send_rounded,
                         size: 16, color: Colors.white),
@@ -1258,8 +1269,9 @@ class _StudioBuilderTabState extends ConsumerState<StudioBuilderTab> {
                         ],
                         selected: {st.previewDevice},
                         onSelectionChanged: (s) {
-                          if (s.first != 'desktop')
+                          if (s.first != 'desktop') {
                             setState(() => _autoFitMode = false);
+                          }
                           notifier.setCanvasControls(previewDevice: s.first);
                         },
                       ),
@@ -1399,8 +1411,9 @@ class _StudioBuilderTabState extends ConsumerState<StudioBuilderTab> {
                 focusNode: _canvasFocusNode,
                 autofocus: false,
                 onKeyEvent: (node, event) {
-                  if (event is! KeyDownEvent && event is! KeyRepeatEvent)
+                  if (event is! KeyDownEvent && event is! KeyRepeatEvent) {
                     return KeyEventResult.ignored;
+                  }
                   final curSt = ref.read(studioProvider);
                   if (!node.hasPrimaryFocus ||
                       curSt.editingTextComponentId != null) {

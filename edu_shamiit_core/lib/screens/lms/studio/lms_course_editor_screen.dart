@@ -325,7 +325,7 @@ class _LmsCourseEditorScreenState extends State<LmsCourseEditorScreen> with Sing
   }
 
   Future<void> _handleBackWithGuard() async {
-    if (_dirty && _courseId != null) {
+    if (_dirty) {
       final choice = await showDialog<String>(
         context: context,
         builder: (c) => AlertDialog(
@@ -339,7 +339,10 @@ class _LmsCourseEditorScreenState extends State<LmsCourseEditorScreen> with Sing
         ),
       );
       if (choice == 'stay' || choice == null) return;
-      if (choice == 'save') await _saveCourse(asDraft: null);
+      if (choice == 'save') {
+        final ok = await _saveCourse(asDraft: _courseId == null ? true : null);
+        if (!ok) return;
+      }
     }
     if (mounted) Navigator.of(context).pop(true);
   }
@@ -349,7 +352,12 @@ class _LmsCourseEditorScreenState extends State<LmsCourseEditorScreen> with Sing
     final p = LmsPalette.of(context);
     final isWide = MediaQuery.of(context).size.width >= 980;
 
-    return Scaffold(
+    return PopScope(
+      canPop: !_dirty,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) _handleBackWithGuard();
+      },
+      child: Scaffold(
       backgroundColor: p.bg,
       body: SafeArea(
         child: _loading
@@ -484,23 +492,30 @@ class _LmsCourseEditorScreenState extends State<LmsCourseEditorScreen> with Sing
                           controller: _tabCtrl,
                           isScrollable: true,
                           tabAlignment: TabAlignment.start,
-                          labelColor: p.primary,
+                          labelColor: Colors.white,
                           unselectedLabelColor: p.textMuted,
+                          labelPadding: const EdgeInsets.symmetric(horizontal: 14),
                           indicatorSize: TabBarIndicatorSize.tab,
                           dividerColor: Colors.transparent,
                           indicator: BoxDecoration(
-                            color: p.primary.withValues(alpha: 0.11),
+                            color: p.primary,
                             borderRadius: BorderRadius.circular(10),
-                            border: Border.all(color: p.primary.withValues(alpha: 0.35)),
+                            boxShadow: [
+                              BoxShadow(
+                                color: p.primary.withValues(alpha: 0.28),
+                                blurRadius: 8,
+                                offset: const Offset(0, 2),
+                              ),
+                            ],
                           ),
                           tabs: const [
-                            Tab(icon: Icon(Icons.info_outline_rounded, size: 17), text: 'Course Details'),
-                            Tab(icon: Icon(Icons.account_tree_outlined, size: 17), text: 'Curriculum & Lessons'),
-                            Tab(icon: Icon(Icons.folder_copy_outlined, size: 17), text: 'Resources'),
-                            Tab(icon: Icon(Icons.assignment_outlined, size: 17), text: 'Assignments'),
-                            Tab(icon: Icon(Icons.groups_outlined, size: 17), text: 'Enrolments'),
-                            Tab(icon: Icon(Icons.emoji_events_outlined, size: 17), text: 'Completion, XP & Publish'),
-                            Tab(icon: Icon(Icons.settings_outlined, size: 17), text: 'Settings'),
+                            Tab(height: 36, child: Row(mainAxisSize: MainAxisSize.min, children: [Icon(Icons.info_outline_rounded, size: 16), SizedBox(width: 6), Text('Course Details', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 12.5))])),
+                            Tab(height: 36, child: Row(mainAxisSize: MainAxisSize.min, children: [Icon(Icons.account_tree_outlined, size: 16), SizedBox(width: 6), Text('Curriculum & Lessons', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 12.5))])),
+                            Tab(height: 36, child: Row(mainAxisSize: MainAxisSize.min, children: [Icon(Icons.folder_copy_outlined, size: 16), SizedBox(width: 6), Text('Resources', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 12.5))])),
+                            Tab(height: 36, child: Row(mainAxisSize: MainAxisSize.min, children: [Icon(Icons.assignment_outlined, size: 16), SizedBox(width: 6), Text('Assignments', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 12.5))])),
+                            Tab(height: 36, child: Row(mainAxisSize: MainAxisSize.min, children: [Icon(Icons.groups_outlined, size: 16), SizedBox(width: 6), Text('Enrolments', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 12.5))])),
+                            Tab(height: 36, child: Row(mainAxisSize: MainAxisSize.min, children: [Icon(Icons.emoji_events_outlined, size: 16), SizedBox(width: 6), Text('Completion, XP & Publish', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 12.5))])),
+                            Tab(height: 36, child: Row(mainAxisSize: MainAxisSize.min, children: [Icon(Icons.settings_outlined, size: 16), SizedBox(width: 6), Text('Settings', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 12.5))])),
                           ],
                         ),
                       ],
@@ -550,6 +565,7 @@ class _LmsCourseEditorScreenState extends State<LmsCourseEditorScreen> with Sing
                 ],
               ),
       ),
+    ),
     );
   }
 
@@ -721,12 +737,87 @@ class _LmsCourseEditorScreenState extends State<LmsCourseEditorScreen> with Sing
           const SizedBox(height: 12),
           Text('Course Description *', style: TextStyle(color: p.text, fontWeight: FontWeight.w700, fontSize: 12.5)),
           const SizedBox(height: 6),
-          TextField(
-            controller: _descCtrl,
-            maxLines: 4,
-            onChanged: (_) => _markDirty(),
-            decoration: InputDecoration(hintText: 'Describe concepts, scope and outcomes...', filled: true, fillColor: p.surfaceAlt, border: OutlineInputBorder(borderRadius: BorderRadius.circular(10))),
-          ),
+          Builder(builder: (ctx) {
+            void applyFmt(String before, String after, String placeholder) {
+              final val = _descCtrl.value;
+              final sel = val.selection;
+              final text = val.text;
+              final start = sel.isValid ? sel.start : text.length;
+              final end = sel.isValid ? sel.end : text.length;
+              final selected = start < end ? text.substring(start, end) : placeholder;
+              final inserted = '$before$selected$after';
+              _descCtrl.value = TextEditingValue(
+                text: text.replaceRange(start, end, inserted),
+                selection: TextSelection.collapsed(offset: start + inserted.length),
+              );
+              _markDirty();
+            }
+            Widget fmtBtn(Widget child, String tip, VoidCallback onTap) => Tooltip(
+              message: tip,
+              child: InkWell(
+                onTap: onTap,
+                borderRadius: BorderRadius.circular(6),
+                child: Container(
+                  width: 28,
+                  height: 26,
+                  alignment: Alignment.center,
+                  child: child,
+                ),
+              ),
+            );
+            return Container(
+              decoration: BoxDecoration(
+                color: p.surfaceAlt,
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(color: p.border),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
+                    decoration: BoxDecoration(
+                      color: p.surface.withValues(alpha: 0.7),
+                      borderRadius: const BorderRadius.vertical(top: Radius.circular(11)),
+                      border: Border(bottom: BorderSide(color: p.border)),
+                    ),
+                    child: SingleChildScrollView(
+                      scrollDirection: Axis.horizontal,
+                      child: Row(
+                        children: [
+                          fmtBtn(Text('B', style: TextStyle(color: p.text, fontWeight: FontWeight.w900, fontSize: 13)), 'Bold', () => applyFmt('**', '**', 'bold text')),
+                          fmtBtn(Text('I', style: TextStyle(color: p.text, fontStyle: FontStyle.italic, fontWeight: FontWeight.w700, fontSize: 13)), 'Italic', () => applyFmt('*', '*', 'italic text')),
+                          fmtBtn(Text('U', style: TextStyle(color: p.text, decoration: TextDecoration.underline, fontWeight: FontWeight.w700, fontSize: 13)), 'Underline', () => applyFmt('<u>', '</u>', 'underlined')),
+                          Container(width: 1, height: 16, margin: const EdgeInsets.symmetric(horizontal: 4), color: p.border),
+                          fmtBtn(Icon(Icons.format_list_bulleted_rounded, size: 16, color: p.textMuted), 'Bulleted list', () => applyFmt('\n- ', '', 'list item')),
+                          fmtBtn(Icon(Icons.format_list_numbered_rounded, size: 16, color: p.textMuted), 'Numbered list', () => applyFmt('\n1. ', '', 'list item')),
+                          Container(width: 1, height: 16, margin: const EdgeInsets.symmetric(horizontal: 4), color: p.border),
+                          fmtBtn(Icon(Icons.link_rounded, size: 16, color: p.textMuted), 'Insert link', () => applyFmt('[', '](https://)', 'link text')),
+                          fmtBtn(Icon(Icons.image_outlined, size: 16, color: p.textMuted), 'Insert image markdown', () => applyFmt('![', '](https://)', 'image caption')),
+                          fmtBtn(Icon(Icons.table_chart_outlined, size: 15.5, color: p.textMuted), 'Insert table', () => applyFmt('\n| Column A | Column B |\n| --- | --- |\n| ', ' | Value |\n', 'Item')),
+                        ],
+                      ),
+                    ),
+                  ),
+                  TextField(
+                    controller: _descCtrl,
+                    maxLines: 4,
+                    minLines: 4,
+                    onChanged: (_) => _markDirty(),
+                    style: TextStyle(color: p.text, fontSize: 13, height: 1.4),
+                    decoration: InputDecoration(
+                      hintText: 'Describe concepts, scope and outcomes...',
+                      hintStyle: TextStyle(color: p.textMuted, fontSize: 12.5),
+                      border: InputBorder.none,
+                      enabledBorder: InputBorder.none,
+                      focusedBorder: InputBorder.none,
+                      contentPadding: const EdgeInsets.all(12),
+                    ),
+                  ),
+                ],
+              ),
+            );
+          }),
           const SizedBox(height: 14),
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -778,6 +869,68 @@ class _LmsCourseEditorScreenState extends State<LmsCourseEditorScreen> with Sing
       ),
     );
 
+    Widget compactToggleRow(IconData icon, String label, bool value, ValueChanged<bool> onChanged) {
+      return InkWell(
+        onTap: () => onChanged(!value),
+        borderRadius: BorderRadius.circular(8),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: 5.5, horizontal: 2),
+          child: Row(
+            children: [
+              Icon(icon, size: 16, color: value ? p.primary : p.textMuted),
+              const SizedBox(width: 9),
+              Expanded(
+                child: Text(
+                  label,
+                  style: TextStyle(color: p.text, fontSize: 12.5, fontWeight: FontWeight.w600),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ),
+              const SizedBox(width: 8),
+              AnimatedContainer(
+                duration: const Duration(milliseconds: 160),
+                width: 38,
+                height: 21,
+                padding: const EdgeInsets.all(2.5),
+                decoration: BoxDecoration(
+                  color: value ? p.primary : p.border,
+                  borderRadius: BorderRadius.circular(999),
+                ),
+                child: AnimatedAlign(
+                  duration: const Duration(milliseconds: 160),
+                  alignment: value ? Alignment.centerRight : Alignment.centerLeft,
+                  child: Container(
+                    width: 16,
+                    height: 16,
+                    decoration: const BoxDecoration(color: Colors.white, shape: BoxShape.circle),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      );
+    }
+
+    Widget squareDangerBtn(VoidCallback onTap, String tooltip) => Tooltip(
+      message: tooltip,
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(10),
+        child: Container(
+          width: 38,
+          height: 38,
+          decoration: BoxDecoration(
+            color: p.danger.withValues(alpha: 0.10),
+            borderRadius: BorderRadius.circular(10),
+            border: Border.all(color: p.danger.withValues(alpha: 0.28)),
+          ),
+          child: Icon(Icons.delete_outline_rounded, size: 18, color: p.danger),
+        ),
+      ),
+    );
+
     final colMid = Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(color: p.surface, borderRadius: BorderRadius.circular(16), border: Border.all(color: p.border)),
@@ -786,62 +939,120 @@ class _LmsCourseEditorScreenState extends State<LmsCourseEditorScreen> with Sing
         children: [
           Text('Course Thumbnail *', style: TextStyle(color: p.text, fontWeight: FontWeight.w700, fontSize: 13)),
           const SizedBox(height: 8),
-          ClipRRect(
-            borderRadius: BorderRadius.circular(12),
+          Container(
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(12),
+              border: Border.all(color: p.border),
+              color: p.surfaceAlt,
+            ),
+            clipBehavior: Clip.antiAlias,
             child: AspectRatio(
               aspectRatio: 16 / 9,
-              child: Image.network(
-                LmsPalette.resolveUrl(_thumbCtrl.text),
-                fit: BoxFit.cover,
-                errorBuilder: (_, __, ___) => Container(color: p.surfaceAlt, child: Icon(Icons.image_outlined, size: 40, color: p.textMuted)),
-              ),
+              child: _thumbCtrl.text.trim().isEmpty
+                  ? Center(child: Icon(Icons.image_outlined, size: 38, color: p.textMuted))
+                  : Image.network(
+                      LmsPalette.resolveUrl(_thumbCtrl.text),
+                      fit: BoxFit.cover,
+                      errorBuilder: (_, __, ___) => Center(child: Icon(Icons.image_outlined, size: 38, color: p.textMuted)),
+                    ),
             ),
           ),
-          const SizedBox(height: 8),
+          const SizedBox(height: 9),
           Row(
             children: [
               Expanded(
-                child: OutlinedButton.icon(
-                  onPressed: () => _pickAndUploadImage(_thumbCtrl),
-                  icon: const Icon(Icons.upload_rounded, size: 17),
-                  label: const Text('Change Image'),
+                child: SizedBox(
+                  height: 38,
+                  child: OutlinedButton.icon(
+                    onPressed: () => _pickAndUploadImage(_thumbCtrl),
+                    icon: Icon(Icons.upload_rounded, size: 16, color: p.primary),
+                    label: Text('Change Image', style: TextStyle(color: p.primary, fontWeight: FontWeight.w700, fontSize: 12.5)),
+                    style: OutlinedButton.styleFrom(
+                      side: BorderSide(color: p.border),
+                      backgroundColor: p.surfaceAlt,
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                    ),
+                  ),
                 ),
               ),
-              const SizedBox(width: 6),
-              IconButton(
-                onPressed: () {
-                  setState(() => _thumbCtrl.clear());
-                  _markDirty();
-                },
-                icon: Icon(Icons.delete_outline_rounded, color: p.danger),
-              ),
+              const SizedBox(width: 8),
+              squareDangerBtn(() {
+                setState(() => _thumbCtrl.clear());
+                _markDirty();
+              }, 'Remove thumbnail'),
             ],
           ),
-          const SizedBox(height: 12),
+          const SizedBox(height: 5),
+          Text('JPG, PNG (Max 5 MB)', style: TextStyle(color: p.textMuted, fontSize: 11)),
+          const SizedBox(height: 14),
           Text('Course Cover (Banner)', style: TextStyle(color: p.text, fontWeight: FontWeight.w700, fontSize: 13)),
-          const SizedBox(height: 6),
+          const SizedBox(height: 8),
+          Container(
+            height: 82,
+            width: double.infinity,
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(12),
+              border: Border.all(color: p.border),
+              color: p.surfaceAlt,
+            ),
+            clipBehavior: Clip.antiAlias,
+            child: _bannerCtrl.text.trim().isEmpty
+                ? Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      Icon(Icons.panorama_outlined, size: 22, color: p.textMuted),
+                      const SizedBox(width: 8),
+                      Text('Wide cover banner (16:5)', style: TextStyle(color: p.textMuted, fontSize: 11.5, fontWeight: FontWeight.w600)),
+                    ],
+                  )
+                : Image.network(
+                    LmsPalette.resolveUrl(_bannerCtrl.text),
+                    fit: BoxFit.cover,
+                    errorBuilder: (_, __, ___) => Center(child: Icon(Icons.panorama_outlined, size: 26, color: p.textMuted)),
+                  ),
+          ),
+          const SizedBox(height: 9),
           Row(
             children: [
               Expanded(
-                child: OutlinedButton.icon(
-                  onPressed: () => _pickAndUploadImage(_bannerCtrl),
-                  icon: const Icon(Icons.panorama_outlined, size: 17),
-                  label: Text(_bannerCtrl.text.isEmpty ? 'Upload Cover Banner' : 'Change Cover'),
+                child: SizedBox(
+                  height: 38,
+                  child: OutlinedButton.icon(
+                    onPressed: () => _pickAndUploadImage(_bannerCtrl),
+                    icon: Icon(Icons.upload_rounded, size: 16, color: p.primary),
+                    label: Text(
+                      _bannerCtrl.text.isEmpty ? 'Upload Cover' : 'Change Cover',
+                      style: TextStyle(color: p.primary, fontWeight: FontWeight.w700, fontSize: 12.5),
+                    ),
+                    style: OutlinedButton.styleFrom(
+                      side: BorderSide(color: p.border),
+                      backgroundColor: p.surfaceAlt,
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                    ),
+                  ),
                 ),
               ),
-              if (_bannerCtrl.text.isNotEmpty)
-                IconButton(onPressed: () { setState(() => _bannerCtrl.clear()); _markDirty(); }, icon: Icon(Icons.delete_outline, color: p.danger)),
+              if (_bannerCtrl.text.isNotEmpty) ...[
+                const SizedBox(width: 8),
+                squareDangerBtn(() {
+                  setState(() => _bannerCtrl.clear());
+                  _markDirty();
+                }, 'Remove cover banner'),
+              ],
             ],
           ),
-          const Divider(height: 22),
+          const SizedBox(height: 5),
+          Text('JPG, PNG (Max 10 MB)', style: TextStyle(color: p.textMuted, fontSize: 11)),
+          Divider(height: 22, color: p.border),
           Text('Course Settings', style: TextStyle(color: p.text, fontWeight: FontWeight.w800, fontSize: 13.5)),
-          SwitchListTile(dense: true, contentPadding: EdgeInsets.zero, value: _pubStatus == 'published', onChanged: (v) { setState(() => _pubStatus = v ? 'published' : 'draft'); _markDirty(); }, title: Text('Active / Published', style: TextStyle(color: p.text, fontSize: 12.5))),
-          SwitchListTile(dense: true, contentPadding: EdgeInsets.zero, value: _isFeatured, onChanged: (v) { setState(() => _isFeatured = v); _markDirty(); }, title: Text('Featured Course', style: TextStyle(color: p.text, fontSize: 12.5))),
-          SwitchListTile(dense: true, contentPadding: EdgeInsets.zero, value: _allowDiscussions, onChanged: (v) { setState(() => _allowDiscussions = v); _markDirty(); }, title: Text('Allow Discussions', style: TextStyle(color: p.text, fontSize: 12.5))),
-          SwitchListTile(dense: true, contentPadding: EdgeInsets.zero, value: _allowQa, onChanged: (v) { setState(() => _allowQa = v); _markDirty(); }, title: Text('Allow Q&A', style: TextStyle(color: p.text, fontSize: 12.5))),
-          SwitchListTile(dense: true, contentPadding: EdgeInsets.zero, value: _allowBookmarks, onChanged: (v) { setState(() => _allowBookmarks = v); _markDirty(); }, title: Text('Allow Bookmarks', style: TextStyle(color: p.text, fontSize: 12.5))),
-          SwitchListTile(dense: true, contentPadding: EdgeInsets.zero, value: _allowNotes, onChanged: (v) { setState(() => _allowNotes = v); _markDirty(); }, title: Text('Allow Student Notes', style: TextStyle(color: p.text, fontSize: 12.5))),
-          SwitchListTile(dense: true, contentPadding: EdgeInsets.zero, value: _allowDownloads, onChanged: (v) { setState(() => _allowDownloads = v); _markDirty(); }, title: Text('Allow Downloads', style: TextStyle(color: p.text, fontSize: 12.5))),
+          const SizedBox(height: 6),
+          compactToggleRow(Icons.fact_check_outlined, 'Active / Published', _pubStatus == 'published', (v) { setState(() => _pubStatus = v ? 'published' : 'draft'); _markDirty(); }),
+          compactToggleRow(Icons.star_outline_rounded, 'Featured Course', _isFeatured, (v) { setState(() => _isFeatured = v); _markDirty(); }),
+          compactToggleRow(Icons.forum_outlined, 'Allow Discussions', _allowDiscussions, (v) { setState(() => _allowDiscussions = v); _markDirty(); }),
+          compactToggleRow(Icons.help_outline_rounded, 'Allow Q&A', _allowQa, (v) { setState(() => _allowQa = v); _markDirty(); }),
+          compactToggleRow(Icons.bookmark_border_rounded, 'Allow Bookmarks', _allowBookmarks, (v) { setState(() => _allowBookmarks = v); _markDirty(); }),
+          compactToggleRow(Icons.edit_note_rounded, 'Allow Student Notes', _allowNotes, (v) { setState(() => _allowNotes = v); _markDirty(); }),
+          compactToggleRow(Icons.download_outlined, 'Allow Downloads', _allowDownloads, (v) { setState(() => _allowDownloads = v); _markDirty(); }),
         ],
       ),
     );
@@ -926,97 +1137,262 @@ class _LmsCourseEditorScreenState extends State<LmsCourseEditorScreen> with Sing
               final lessons = ((ch['lessons'] as List?) ?? []).map((e) => Map<String, dynamic>.from(e as Map)).toList();
               final expanded = _expandedChapters.contains(chId);
 
-              return Card(
-                color: p.surfaceAlt,
-                elevation: 0,
+              Widget squareActionBtn(IconData icon, Color tint, String tip, VoidCallback onTap) => Tooltip(
+                message: tip,
+                child: InkWell(
+                  onTap: onTap,
+                  borderRadius: BorderRadius.circular(8),
+                  child: Container(
+                    width: 28,
+                    height: 28,
+                    decoration: BoxDecoration(
+                      color: tint.withValues(alpha: 0.10),
+                      borderRadius: BorderRadius.circular(8),
+                      border: Border.all(color: tint.withValues(alpha: 0.22)),
+                    ),
+                    child: Icon(icon, size: 14, color: tint),
+                  ),
+                ),
+              );
+
+              Color lessonAccent(String type) {
+                switch (type.toLowerCase()) {
+                  case 'quiz':
+                    return const Color(0xFF8B5CF6);
+                  case 'pdf':
+                    return p.danger;
+                  case 'audio':
+                    return p.success;
+                  case 'presentation':
+                    return p.warning;
+                  case 'interactive':
+                    return const Color(0xFF6366F1);
+                  case 'text':
+                    return const Color(0xFF0EA5E9);
+                  default:
+                    return p.primary;
+                }
+              }
+
+              return Container(
                 margin: const EdgeInsets.only(bottom: 10),
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12), side: BorderSide(color: p.border)),
+                decoration: BoxDecoration(
+                  color: p.surfaceAlt,
+                  borderRadius: BorderRadius.circular(13),
+                  border: Border.all(color: expanded ? p.primary.withValues(alpha: 0.35) : p.border),
+                ),
+                clipBehavior: Clip.antiAlias,
                 child: Column(
                   children: [
-                    ListTile(
-                      dense: true,
-                      leading: Icon(Icons.folder_outlined, color: p.primary),
-                      title: Text(ch['title']?.toString() ?? '', style: TextStyle(color: p.text, fontWeight: FontWeight.w700, fontSize: 13)),
-                      subtitle: Text('${lessons.length} Lessons • ${ch['estimated_duration_minutes'] ?? 0} mins', style: TextStyle(color: p.textMuted, fontSize: 11.5)),
-                      trailing: Wrap(
-                        spacing: 2,
-                        children: [
-                          if (cIdx > 0)
-                            IconButton(
-                              icon: const Icon(Icons.arrow_upward_rounded, size: 16),
-                              tooltip: 'Move Up',
-                              onPressed: () async {
+                    InkWell(
+                      onTap: () => setState(() => expanded ? _expandedChapters.remove(chId) : _expandedChapters.add(chId)),
+                      child: Padding(
+                        padding: const EdgeInsets.fromLTRB(10, 10, 10, 10),
+                        child: Row(
+                          children: [
+                            Icon(Icons.drag_indicator_rounded, size: 16, color: p.textMuted.withValues(alpha: 0.7)),
+                            const SizedBox(width: 6),
+                            Container(
+                              width: 30,
+                              height: 30,
+                              decoration: BoxDecoration(
+                                color: p.primary.withValues(alpha: 0.10),
+                                borderRadius: BorderRadius.circular(8),
+                              ),
+                              child: Icon(Icons.folder_outlined, size: 16.5, color: p.primary),
+                            ),
+                            const SizedBox(width: 10),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    ch['title']?.toString() ?? '',
+                                    style: TextStyle(color: p.text, fontWeight: FontWeight.w700, fontSize: 13),
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                  ),
+                                  const SizedBox(height: 1.5),
+                                  Text(
+                                    '${lessons.length} ${lessons.length == 1 ? 'Lesson' : 'Lessons'} • ${ch['estimated_duration_minutes'] ?? 0} mins',
+                                    style: TextStyle(color: p.textMuted, fontSize: 11.5, fontWeight: FontWeight.w500),
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                  ),
+                                ],
+                              ),
+                            ),
+                            const SizedBox(width: 6),
+                            if (cIdx > 0) ...[
+                              squareActionBtn(Icons.arrow_upward_rounded, p.textMuted, 'Move Up', () async {
                                 final ids = _chapters.map((x) => x['id'].toString()).toList();
                                 final tmp = ids[cIdx - 1];
                                 ids[cIdx - 1] = ids[cIdx];
                                 ids[cIdx] = tmp;
                                 await _api.runCurriculumOp('reorder_chapters', {'chapter_ids': ids});
                                 _loadWorkspace();
-                              },
+                              }),
+                              const SizedBox(width: 5),
+                            ],
+                            InkWell(
+                              onTap: () => setState(() => expanded ? _expandedChapters.remove(chId) : _expandedChapters.add(chId)),
+                              borderRadius: BorderRadius.circular(8),
+                              child: SizedBox(
+                                width: 28,
+                                height: 28,
+                                child: Icon(expanded ? Icons.keyboard_arrow_up_rounded : Icons.keyboard_arrow_down_rounded, size: 19, color: p.textMuted),
+                              ),
                             ),
-                          IconButton(
-                            icon: Icon(expanded ? Icons.expand_less_rounded : Icons.expand_more_rounded, size: 19),
-                            onPressed: () => setState(() => expanded ? _expandedChapters.remove(chId) : _expandedChapters.add(chId)),
-                          ),
-                          IconButton(
-                            icon: Icon(Icons.edit_outlined, size: 16, color: p.primary),
-                            onPressed: () async {
+                            const SizedBox(width: 4),
+                            squareActionBtn(Icons.edit_outlined, p.primary, 'Edit Module', () async {
                               final ok = await showStudioModuleModal(context, courseId: _courseId!, filters: widget.filters, existingModules: _chapters, existingModule: ch);
                               if (ok == true) _loadWorkspace();
-                            },
-                          ),
-                          IconButton(
-                            icon: Icon(Icons.delete_outline_rounded, size: 16, color: p.danger),
-                            onPressed: () async {
-                              await _api.runCurriculumOp('delete_chapter', {'chapter_id': chId});
-                              _loadWorkspace();
-                            },
-                          ),
-                        ],
+                            }),
+                            const SizedBox(width: 5),
+                            squareActionBtn(Icons.delete_outline_rounded, p.danger, 'Delete Module', () async {
+                              final confirmed = await showDialog<bool>(
+                                context: context,
+                                builder: (c) => AlertDialog(
+                                  title: const Text('Delete Module'),
+                                  content: Text('Delete "${ch['title'] ?? 'this module'}" and its lessons? This cannot be undone.'),
+                                  actions: [
+                                    TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('Cancel')),
+                                    ElevatedButton(
+                                      style: ElevatedButton.styleFrom(backgroundColor: p.danger, foregroundColor: Colors.white),
+                                      onPressed: () => Navigator.pop(c, true),
+                                      child: const Text('Delete'),
+                                    ),
+                                  ],
+                                ),
+                              );
+                              if (confirmed != true) return;
+                              try {
+                                await _api.runCurriculumOp('delete_chapter', {'chapter_id': chId});
+                                _loadWorkspace();
+                              } catch (e) {
+                                if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.toString().replaceFirst('Exception: ', ''))));
+                              }
+                            }),
+                          ],
+                        ),
                       ),
                     ),
                     if (expanded) ...[
-                      const Divider(height: 1),
-                      ...lessons.map((l) => ListTile(
-                            dense: true,
-                            contentPadding: const EdgeInsets.symmetric(horizontal: 14),
-                            leading: Icon(_lessonIcon(l['lesson_type']?.toString()), size: 17, color: p.primary),
-                            title: Text(l['title']?.toString() ?? '', style: TextStyle(color: p.text, fontWeight: FontWeight.w600, fontSize: 12.5)),
-                            subtitle: Text('${(l['lesson_type'] ?? 'text').toString().toUpperCase()} • ${l['duration_minutes'] ?? 10} min • +${l['xp_reward'] ?? 50} XP', style: TextStyle(color: p.textMuted, fontSize: 11)),
-                            trailing: Wrap(
-                              spacing: 2,
-                              children: [
-                                Icon(l['is_published'] != false ? Icons.check_circle_rounded : Icons.edit_note_rounded, size: 15, color: l['is_published'] != false ? p.success : p.warning),
-                                IconButton(
-                                  icon: const Icon(Icons.edit_outlined, size: 15),
-                                  onPressed: () async {
-                                    final ok = await showStudioLessonModal(
-                                      context,
-                                      courseId: _courseId!,
-                                      chapterId: chId,
-                                      chapterTitle: ch['title'].toString(),
-                                      filters: widget.filters,
-                                      siblingLessons: lessons,
-                                      subjectId: _subjectId,
-                                      existingLesson: l,
-                                    );
-                                    if (ok == true) _loadWorkspace();
-                                  },
+                      Container(
+                        color: p.surface,
+                        padding: const EdgeInsets.fromLTRB(12, 6, 10, 6),
+                        child: Column(
+                          children: [
+                            ...lessons.asMap().entries.map((lEntry) {
+                              final lIdx = lEntry.key;
+                              final l = lEntry.value;
+                              final lType = (l['lesson_type'] ?? 'text').toString();
+                              final accent = lessonAccent(lType);
+                              final isQuiz = lType.toLowerCase() == 'quiz';
+                              final isPub = l['is_published'] != false;
+                              return InkWell(
+                                onTap: () => setState(() {
+                                  _selectedNode = l;
+                                  _selectedNodeType = 'lesson';
+                                }),
+                                borderRadius: BorderRadius.circular(10),
+                                child: Padding(
+                                  padding: const EdgeInsets.symmetric(vertical: 6, horizontal: 4),
+                                  child: Row(
+                                    children: [
+                                      Container(
+                                        width: 12,
+                                        height: 22,
+                                        alignment: Alignment.centerLeft,
+                                        child: Container(
+                                          width: 10,
+                                          height: 1.5,
+                                          color: p.border,
+                                        ),
+                                      ),
+                                      Container(
+                                        width: 28,
+                                        height: 28,
+                                        decoration: BoxDecoration(
+                                          color: accent.withValues(alpha: 0.12),
+                                          borderRadius: BorderRadius.circular(8),
+                                          border: Border.all(color: accent.withValues(alpha: 0.25)),
+                                        ),
+                                        child: Icon(_lessonIcon(lType), size: 15, color: accent),
+                                      ),
+                                      const SizedBox(width: 10),
+                                      Expanded(
+                                        child: Column(
+                                          crossAxisAlignment: CrossAxisAlignment.start,
+                                          children: [
+                                            Text(
+                                              l['title']?.toString() ?? '',
+                                              style: TextStyle(color: p.text, fontWeight: FontWeight.w600, fontSize: 12.5),
+                                              maxLines: 1,
+                                              overflow: TextOverflow.ellipsis,
+                                            ),
+                                            Text(
+                                              '${lType.isEmpty ? 'Lesson' : '${lType[0].toUpperCase()}${lType.substring(1)}'} • ${l['duration_minutes'] ?? 10} mins • +${l['xp_reward'] ?? 50} XP',
+                                              style: TextStyle(color: p.textMuted, fontSize: 11),
+                                              maxLines: 1,
+                                              overflow: TextOverflow.ellipsis,
+                                            ),
+                                          ],
+                                        ),
+                                      ),
+                                      const SizedBox(width: 6),
+                                      Icon(
+                                        isPub ? Icons.check_circle_outline_rounded : Icons.schedule_rounded,
+                                        size: 16,
+                                        color: isQuiz ? const Color(0xFF8B5CF6) : (isPub ? p.success : p.warning),
+                                      ),
+                                      const SizedBox(width: 8),
+                                      squareActionBtn(Icons.edit_outlined, p.primary, 'Edit Lesson ${lIdx + 1}', () async {
+                                        final ok = await showStudioLessonModal(
+                                          context,
+                                          courseId: _courseId!,
+                                          chapterId: chId,
+                                          chapterTitle: ch['title'].toString(),
+                                          filters: widget.filters,
+                                          siblingLessons: lessons,
+                                          subjectId: _subjectId,
+                                          existingLesson: l,
+                                        );
+                                        if (ok == true) _loadWorkspace();
+                                      }),
+                                      const SizedBox(width: 5),
+                                      squareActionBtn(Icons.delete_outline_rounded, p.danger, 'Delete Lesson', () async {
+                                        final confirmed = await showDialog<bool>(
+                                          context: context,
+                                          builder: (c) => AlertDialog(
+                                            title: const Text('Delete Lesson'),
+                                            content: Text('Delete "${l['title'] ?? 'this lesson'}"? This cannot be undone.'),
+                                            actions: [
+                                              TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('Cancel')),
+                                              ElevatedButton(
+                                                style: ElevatedButton.styleFrom(backgroundColor: p.danger, foregroundColor: Colors.white),
+                                                onPressed: () => Navigator.pop(c, true),
+                                                child: const Text('Delete'),
+                                              ),
+                                            ],
+                                          ),
+                                        );
+                                        if (confirmed != true) return;
+                                        try {
+                                          await _api.deleteLesson(l['id'].toString());
+                                          _loadWorkspace();
+                                        } catch (e) {
+                                          if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.toString().replaceFirst('Exception: ', ''))));
+                                        }
+                                      }),
+                                    ],
+                                  ),
                                 ),
-                                IconButton(
-                                  icon: Icon(Icons.delete_outline_rounded, size: 15, color: p.danger),
-                                  onPressed: () async {
-                                    await _api.deleteLesson(l['id'].toString());
-                                    _loadWorkspace();
-                                  },
-                                ),
-                              ],
-                            ),
-                            onTap: () => setState(() {
-                              _selectedNode = l;
-                              _selectedNodeType = 'lesson';
+                              );
                             }),
-                          )),
+                          ],
+                        ),
+                      ),
                       Padding(
                         padding: const EdgeInsets.fromLTRB(12, 4, 12, 10),
                         child: Wrap(

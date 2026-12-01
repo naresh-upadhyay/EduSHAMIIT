@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
+import 'package:edu_shamiit_core/utils/math_formatter.dart';
 import '../services/lms_api_service.dart';
 import 'lms_palette.dart';
 
@@ -39,6 +40,9 @@ class _LmsQuizPlayerWidgetState extends State<LmsQuizPlayerWidget> {
   bool _started = false;
   bool _submitting = false;
   bool _isLocked = false;
+  bool _canRetry = false;
+  int _attemptsUsed = 0;
+  int _maxAttempts = 1;
   int _currentIndex = 0;
   int _remainingSeconds = 600;
   int _elapsedSeconds = 0;
@@ -71,10 +75,12 @@ class _LmsQuizPlayerWidgetState extends State<LmsQuizPlayerWidget> {
   @override
   void didUpdateWidget(covariant LmsQuizPlayerWidget oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (oldWidget.topicId != widget.topicId) {
+    if (oldWidget.topicId != widget.topicId || oldWidget.courseId != widget.courseId) {
       _timer?.cancel();
       _started = false;
       _isLocked = false;
+      _canRetry = false;
+      _attemptsUsed = 0;
       _result = null;
       _answers.clear();
       _disposeTextCtrls();
@@ -101,10 +107,13 @@ class _LmsQuizPlayerWidgetState extends State<LmsQuizPlayerWidget> {
       final exam = Map<String, dynamic>.from(res['exam'] as Map? ?? {});
       final qs = (res['questions'] as List? ?? []).map((e) => Map<String, dynamic>.from(e as Map)).toList();
       final latestSub = res['latest_submission'];
-      final locked = res['is_locked'] == true || latestSub != null;
+      final maxAtt = ((res['max_attempts'] ?? exam['max_attempts'] ?? 1) as num).toInt().clamp(1, 99);
+      final usedAtt = ((res['attempts_used'] ?? exam['attempts_used'] ?? (latestSub != null ? 1 : 0)) as num).toInt();
+      final locked = res['is_locked'] == true;
+      final canRetry = !locked && (res['can_retry'] == true || usedAtt < maxAtt);
       Map<String, dynamic>? restoredResult;
 
-      if (locked && latestSub is Map) {
+      if (latestSub is Map) {
         final eval = Map<String, dynamic>.from(latestSub['evaluation_details'] as Map? ?? {});
         final subAns = Map<String, dynamic>.from(latestSub['answers'] as Map? ?? {});
         _answers
@@ -140,7 +149,11 @@ class _LmsQuizPlayerWidgetState extends State<LmsQuizPlayerWidget> {
           'total_marks': eval['total_marks'] ?? exam['total_marks'] ?? 100,
           'percentage': eval['percentage'] ?? 0,
           'passed': latestSub['is_pass'] == true,
-          'is_locked': true,
+          'is_locked': locked,
+          'can_retry': canRetry,
+          'attempts_used': usedAtt,
+          'max_attempts': maxAtt,
+          'show_correct_answers': exam['show_correct_answers'] != false,
           'xp_earned': eval['xp_earned'] ?? 0,
           'max_xp': eval['max_xp'] ?? exam['xp_reward'] ?? 150,
           'correct_count': eval['correct_count'] ?? 0,
@@ -154,6 +167,9 @@ class _LmsQuizPlayerWidgetState extends State<LmsQuizPlayerWidget> {
         _exam = exam;
         _questions = qs;
         _isLocked = locked;
+        _canRetry = canRetry;
+        _attemptsUsed = usedAtt;
+        _maxAttempts = maxAtt;
         _result = restoredResult;
         _remainingSeconds = ((exam['duration_minutes'] as num?)?.toInt() ?? 10) * 60;
         _loading = false;
@@ -188,6 +204,22 @@ class _LmsQuizPlayerWidgetState extends State<LmsQuizPlayerWidget> {
     });
   }
 
+  void _retakeQuiz() {
+    _timer?.cancel();
+    _answers.clear();
+    _disposeTextCtrls();
+    _flagged.clear();
+    setState(() {
+      _result = null;
+      _isLocked = false;
+      _remainingSeconds = ((_exam['duration_minutes'] as num?)?.toInt() ?? 10) * 60;
+      _started = true;
+      _currentIndex = 0;
+      _elapsedSeconds = 0;
+    });
+    _startQuiz();
+  }
+
   Future<void> _submitQuiz({bool autoSubmit = false}) async {
     if (_submitting || _isLocked) return;
     _timer?.cancel();
@@ -200,9 +232,15 @@ class _LmsQuizPlayerWidgetState extends State<LmsQuizPlayerWidget> {
         timeTakenSeconds: _elapsedSeconds,
       );
       if (!mounted) return;
+      final used = ((res['attempts_used'] ?? (_attemptsUsed + 1)) as num).toInt();
+      final maxA = ((res['max_attempts'] ?? _maxAttempts) as num).toInt();
+      final locked = res['is_locked'] == true;
       setState(() {
         _result = res;
-        _isLocked = true;
+        _isLocked = locked;
+        _attemptsUsed = used;
+        _maxAttempts = maxA;
+        _canRetry = !locked && (res['can_retry'] == true || used < maxA);
         _submitting = false;
       });
       widget.onCompleted();
@@ -310,17 +348,29 @@ class _LmsQuizPlayerWidgetState extends State<LmsQuizPlayerWidget> {
     final q = _questions[_currentIndex];
     final qid = q['id'].toString();
     final qType = (q['question_type'] ?? 'mcq').toString().toLowerCase().trim();
-    final options = (q['options'] as List? ?? []).map((e) => e.toString()).toList();
+    final rawOptions = (q['options'] as List? ?? []);
+    final isMatchFollowing = qType == 'match_following' || qType == 'matching' || qType == 'match_the_following';
+    final matchPairs = isMatchFollowing
+        ? rawOptions.whereType<Map>().map((m) => Map<String, dynamic>.from(m)).toList()
+        : <Map<String, dynamic>>[];
+    final options = isMatchFollowing
+        ? <String>[]
+        : rawOptions.map((e) => e.toString()).toList();
     final isMulti = qType == 'multi_select' && options.isNotEmpty;
     final isNumericOrFill = qType == 'numerical' || qType.contains('fill');
-    final isSubjective = options.isEmpty ||
-        ['subjective', 'short_answer', 'short', 'long_answer', 'long', 'essay', 'descriptive', 'numerical', 'fill_blank', 'fill_blanks'].contains(qType);
+    final isSubjective = !isMatchFollowing &&
+        (options.isEmpty ||
+            ['subjective', 'short_answer', 'short', 'long_answer', 'long', 'essay', 'descriptive', 'numerical', 'fill_blank', 'fill_blanks'].contains(qType));
     final selected = _answers[qid]?.toString();
     final selectedMulti = (_answers[qid] is List)
         ? (_answers[qid] as List).map((e) => e.toString()).toSet()
         : <String>{};
     final qImg = LmsPalette.resolveUrl(q['image_url']?.toString());
     final isFlagged = _flagged.contains(qid);
+    final allowBack = _exam['allow_back_navigation'] != false;
+    final showTimer = _exam['show_timer'] != false;
+    final negEnabled = _exam['negative_marking'] == true;
+    final negMarks = ((q['negative_marks'] as num?)?.toDouble() ?? 0.0);
 
     return LayoutBuilder(
       builder: (context, constraints) {
@@ -334,7 +384,7 @@ class _LmsQuizPlayerWidgetState extends State<LmsQuizPlayerWidget> {
               Row(
                 children: [
                   IconButton(
-                    onPressed: _currentIndex > 0 ? () => setState(() => _currentIndex--) : null,
+                    onPressed: (allowBack && _currentIndex > 0) ? () => setState(() => _currentIndex--) : null,
                     icon: const Icon(Icons.chevron_left_rounded),
                   ),
                   Text('Question ${_currentIndex + 1} of ${_questions.length}', style: TextStyle(color: p.text, fontWeight: FontWeight.w800, fontSize: 15.5)),
@@ -354,6 +404,14 @@ class _LmsQuizPlayerWidgetState extends State<LmsQuizPlayerWidget> {
                     decoration: BoxDecoration(color: p.xpBg, borderRadius: BorderRadius.circular(8)),
                     child: Text('+${q['marks'] ?? 10} Marks', style: TextStyle(color: p.xpGold, fontSize: 11.5, fontWeight: FontWeight.w800)),
                   ),
+                  if (negEnabled && negMarks > 0) ...[
+                    const SizedBox(width: 6),
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                      decoration: BoxDecoration(color: p.danger.withValues(alpha: 0.12), borderRadius: BorderRadius.circular(8)),
+                      child: Text('-$negMarks Neg', style: TextStyle(color: p.danger, fontSize: 11.5, fontWeight: FontWeight.w800)),
+                    ),
+                  ],
                 ],
               ),
               const SizedBox(height: 8),
@@ -367,9 +425,76 @@ class _LmsQuizPlayerWidgetState extends State<LmsQuizPlayerWidget> {
                 ),
               ),
               const SizedBox(height: 14),
-              Text(q['question_text']?.toString() ?? '', style: TextStyle(color: p.text, fontSize: 16, fontWeight: FontWeight.w700, height: 1.35)),
+              Text(
+                MathFormatter.cleanMathExpressions(q['question_text']?.toString() ?? ''),
+                style: TextStyle(color: p.text, fontSize: 16, fontWeight: FontWeight.w700, height: 1.35),
+              ),
               const SizedBox(height: 14),
-              if (options.isNotEmpty && !isSubjective)
+              if (isMatchFollowing && matchPairs.isNotEmpty) ...[
+                Builder(builder: (_) {
+                  final curMap = (_answers[qid] is Map)
+                      ? Map<String, String>.from((_answers[qid] as Map).map((k, v) => MapEntry(k.toString(), v.toString())))
+                      : <String, String>{};
+                  final rightChoices = matchPairs
+                      .map((m) => (m['right'] ?? '').toString().trim())
+                      .where((s) => s.isNotEmpty)
+                      .toSet()
+                      .toList()
+                    ..sort();
+                  return Column(
+                    children: matchPairs.map((pair) {
+                      final leftLbl = (pair['left'] ?? '').toString().trim();
+                      final curPick = curMap[leftLbl];
+                      return Container(
+                        margin: const EdgeInsets.only(bottom: 8),
+                        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                        decoration: BoxDecoration(
+                          color: p.surfaceAlt,
+                          borderRadius: BorderRadius.circular(12),
+                          border: Border.all(color: curPick != null ? p.primary : p.border),
+                        ),
+                        child: Row(
+                          children: [
+                            Expanded(
+                              flex: 5,
+                              child: Text(
+                                MathFormatter.cleanMathExpressions(leftLbl),
+                                style: TextStyle(color: p.text, fontWeight: FontWeight.w700, fontSize: 13.5),
+                              ),
+                            ),
+                            Padding(
+                              padding: const EdgeInsets.symmetric(horizontal: 8),
+                              child: Icon(Icons.arrow_forward_rounded, size: 16, color: p.textMuted),
+                            ),
+                            Expanded(
+                              flex: 6,
+                              child: DropdownButtonFormField<String>(
+                                key: ValueKey('qmatch_${qid}_${leftLbl}_${curPick ?? ''}'),
+                                initialValue: rightChoices.contains(curPick) ? curPick : null,
+                                isExpanded: true,
+                                decoration: const InputDecoration(
+                                  isDense: true,
+                                  hintText: 'Select match...',
+                                  border: OutlineInputBorder(),
+                                ),
+                                items: rightChoices
+                                    .map((r) => DropdownMenuItem(value: r, child: Text(MathFormatter.cleanMathExpressions(r), overflow: TextOverflow.ellipsis)))
+                                    .toList(),
+                                onChanged: (val) => setState(() {
+                                  if (val != null) {
+                                    curMap[leftLbl] = val;
+                                    _answers[qid] = Map<String, String>.from(curMap);
+                                  }
+                                }),
+                              ),
+                            ),
+                          ],
+                        ),
+                      );
+                    }).toList(),
+                  );
+                }),
+              ] else if (options.isNotEmpty && !isSubjective)
                 ...List.generate(options.length, (i) {
                   final opt = options[i];
                   final letter = String.fromCharCode(65 + i);
@@ -412,7 +537,7 @@ class _LmsQuizPlayerWidgetState extends State<LmsQuizPlayerWidget> {
                               size: 20,
                             ),
                             const SizedBox(width: 10),
-                            Expanded(child: Text('$letter. $opt', style: TextStyle(color: p.text, fontWeight: active ? FontWeight.w700 : FontWeight.w500, fontSize: 14))),
+                            Expanded(child: Text('$letter. ${MathFormatter.cleanMathExpressions(opt)}', style: TextStyle(color: p.text, fontWeight: active ? FontWeight.w700 : FontWeight.w500, fontSize: 14))),
                           ],
                         ),
                       ),
@@ -483,7 +608,15 @@ class _LmsQuizPlayerWidgetState extends State<LmsQuizPlayerWidget> {
                 const SizedBox(height: 10),
                 ClipRRect(
                   borderRadius: BorderRadius.circular(12),
-                  child: SizedBox(height: 170, width: double.infinity, child: Image.network(qImg, fit: BoxFit.contain)),
+                  child: SizedBox(
+                    height: 170,
+                    width: double.infinity,
+                    child: Image.network(
+                      qImg,
+                      fit: BoxFit.contain,
+                      errorBuilder: (_, __, ___) => Center(child: Icon(Icons.broken_image_outlined, color: p.textMuted)),
+                    ),
+                  ),
                 ),
               ],
               const SizedBox(height: 14),
@@ -519,7 +652,7 @@ class _LmsQuizPlayerWidgetState extends State<LmsQuizPlayerWidget> {
                     spacing: 8,
                     children: [
                       OutlinedButton(
-                        onPressed: _currentIndex > 0 ? () => setState(() => _currentIndex--) : null,
+                        onPressed: (allowBack && _currentIndex > 0) ? () => setState(() => _currentIndex--) : null,
                         child: const Text('← Previous'),
                       ),
                       ElevatedButton(
@@ -541,21 +674,23 @@ class _LmsQuizPlayerWidgetState extends State<LmsQuizPlayerWidget> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Row(
-                children: [
-                  Icon(Icons.timer_outlined, color: p.primary, size: 22),
-                  const SizedBox(width: 8),
-                  Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text('Time Remaining', style: TextStyle(color: p.textMuted, fontSize: 11.5, fontWeight: FontWeight.w600)),
-                      Text(LmsPalette.formatSecondsClock(_remainingSeconds), style: TextStyle(color: _remainingSeconds < 60 ? p.danger : p.text, fontWeight: FontWeight.w800, fontSize: 21)),
-                    ],
-                  ),
-                ],
-              ),
-              const SizedBox(height: 12),
-              Text('Question Palette (${_answers.length} / ${_questions.length} answered)', style: TextStyle(color: p.text, fontWeight: FontWeight.w700, fontSize: 13)),
+              if (showTimer) ...[
+                Row(
+                  children: [
+                    Icon(Icons.timer_outlined, color: p.primary, size: 22),
+                    const SizedBox(width: 8),
+                    Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text('Time Remaining', style: TextStyle(color: p.textMuted, fontSize: 11.5, fontWeight: FontWeight.w600)),
+                        Text(LmsPalette.formatSecondsClock(_remainingSeconds), style: TextStyle(color: _remainingSeconds < 60 ? p.danger : p.text, fontWeight: FontWeight.w800, fontSize: 21)),
+                      ],
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 12),
+              ],
+              Text('Attempt ${_attemptsUsed + 1} of $_maxAttempts • Question Palette (${_answers.length} / ${_questions.length})', style: TextStyle(color: p.text, fontWeight: FontWeight.w700, fontSize: 12.5)),
               const SizedBox(height: 8),
               Wrap(
                 spacing: 6,
@@ -565,8 +700,9 @@ class _LmsQuizPlayerWidgetState extends State<LmsQuizPlayerWidget> {
                   final ans = _answers.containsKey(id);
                   final cur = i == _currentIndex;
                   final flg = _flagged.contains(id);
+                  final canNav = allowBack || i >= _currentIndex;
                   return InkWell(
-                    onTap: () => setState(() => _currentIndex = i),
+                    onTap: canNav ? () => setState(() => _currentIndex = i) : null,
                     child: Container(
                       width: 36,
                       height: 36,
@@ -576,7 +712,7 @@ class _LmsQuizPlayerWidgetState extends State<LmsQuizPlayerWidget> {
                         borderRadius: BorderRadius.circular(8),
                         border: Border.all(color: cur ? p.primary : (flg ? p.warning : (ans ? p.success : p.border)), width: cur ? 2 : 1),
                       ),
-                      child: Text('${i + 1}', style: TextStyle(color: cur ? p.primary : p.text, fontWeight: FontWeight.w700, fontSize: 13)),
+                      child: Text('${i + 1}', style: TextStyle(color: cur ? p.primary : (canNav ? p.text : p.textMuted), fontWeight: FontWeight.w700, fontSize: 13)),
                     ),
                   );
                 }),
@@ -616,6 +752,9 @@ class _LmsQuizPlayerWidgetState extends State<LmsQuizPlayerWidget> {
     final examId = res['exam_id']?.toString() ?? '';
     final xpEarned = (res['xp_earned'] as num?)?.toInt() ?? 0;
     final maxXp = (res['max_xp'] as num?)?.toInt() ?? ((_exam['xp_reward'] as num?)?.toInt() ?? 150);
+    final showAnswers = res['show_correct_answers'] != false && _exam['show_correct_answers'] != false;
+    final locked = res['is_locked'] == true || _isLocked;
+    final canRetry = !locked && (res['can_retry'] == true || _canRetry) && _attemptsUsed < _maxAttempts;
     final perQ = (res['per_question'] as List? ?? []).map((e) => Map<String, dynamic>.from(e as Map)).toList();
 
     return Container(
@@ -648,7 +787,7 @@ class _LmsQuizPlayerWidgetState extends State<LmsQuizPlayerWidget> {
                 Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(passed ? 'Quiz Completed & Passed!' : 'Quiz Submitted & Locked', style: TextStyle(color: p.text, fontWeight: FontWeight.w800, fontSize: 18)),
+                    Text(passed ? 'Quiz Completed & Passed!' : (canRetry ? 'Attempt $_attemptsUsed of $_maxAttempts Submitted' : 'Quiz Submitted & Locked'), style: TextStyle(color: p.text, fontWeight: FontWeight.w800, fontSize: 18)),
                     const SizedBox(height: 3),
                     Text(
                       'Score: ${res['score']} / ${res['total_marks']} (${res['percentage']}%)  •  Correct: ${res['correct_count']}  •  Incorrect: ${res['incorrect_count']}  •  Skipped: ${res['unanswered_count'] ?? 0}',
@@ -674,9 +813,12 @@ class _LmsQuizPlayerWidgetState extends State<LmsQuizPlayerWidget> {
                   child: Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      Icon(Icons.lock_rounded, color: p.textMuted, size: 15),
+                      Icon(locked ? Icons.lock_rounded : Icons.refresh_rounded, color: p.textMuted, size: 15),
                       const SizedBox(width: 5),
-                      Text('Locked After Submission', style: TextStyle(color: p.textMuted, fontWeight: FontWeight.w700, fontSize: 11.5)),
+                      Text(
+                        locked ? 'Locked (Attempts: $_attemptsUsed/$_maxAttempts)' : 'Attempts Remaining: ${_maxAttempts - _attemptsUsed}',
+                        style: TextStyle(color: p.textMuted, fontWeight: FontWeight.w700, fontSize: 11.5),
+                      ),
                     ],
                   ),
                 ),
@@ -684,20 +826,26 @@ class _LmsQuizPlayerWidgetState extends State<LmsQuizPlayerWidget> {
             ),
           ),
           const SizedBox(height: 18),
-          Text('Question-by-Question Answer Key & Explanations', style: TextStyle(color: p.text, fontWeight: FontWeight.w800, fontSize: 15.5)),
+          Text(
+            showAnswers ? 'Question-by-Question Answer Key & Explanations' : 'Question Results Summary (Answer Key Hidden by Instructor Policy)',
+            style: TextStyle(color: p.text, fontWeight: FontWeight.w800, fontSize: 15.5),
+          ),
           const SizedBox(height: 10),
           ...List.generate(perQ.length, (i) {
             final pq = perQ[i];
             final st = (pq['status'] ?? 'skipped').toString().toLowerCase();
             final ok = st == 'correct';
-            final partial = st == 'partial' || st == 'pending_evaluation';
+            final partial = st == 'partial' || st == 'pending_evaluation' || st == 'pending_review';
             final statusColor = ok ? p.success : (partial ? p.warning : p.danger);
             final qMeta = i < _questions.length ? _questions[i] : const <String, dynamic>{};
-            final qText = (pq['question_text'] ?? qMeta['question_text'] ?? '').toString();
+            final qText = MathFormatter.cleanMathExpressions((pq['question_text'] ?? qMeta['question_text'] ?? '').toString());
             final rawAns = pq['student_answer'] ?? _answers[pq['question_id']?.toString()];
-            final studentAns = rawAns is List ? rawAns.join(', ') : (rawAns?.toString().trim() ?? '');
-            final correctAns = (pq['correct_answer'] ?? qMeta['correct_answer'] ?? pq['model_answer'] ?? qMeta['model_answer'] ?? '').toString().trim();
-            final expl = (pq['explanation'] ?? qMeta['explanation'] ?? '').toString().trim();
+            final studentAnsRaw = rawAns is List
+                ? rawAns.join(', ')
+                : (rawAns is Map ? rawAns.entries.map((e) => '${e.key}=${e.value}').join('; ') : (rawAns?.toString().trim() ?? ''));
+            final studentAns = MathFormatter.cleanMathExpressions(studentAnsRaw);
+            final correctAns = MathFormatter.cleanMathExpressions((pq['correct_answer'] ?? qMeta['correct_answer'] ?? pq['model_answer'] ?? qMeta['model_answer'] ?? '').toString().trim());
+            final expl = MathFormatter.cleanMathExpressions((pq['explanation'] ?? qMeta['explanation'] ?? '').toString().trim());
             final maxQMarks = pq['max_marks'] ?? qMeta['marks'] ?? 1;
 
             return Container(
@@ -717,12 +865,12 @@ class _LmsQuizPlayerWidgetState extends State<LmsQuizPlayerWidget> {
                         padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 3),
                         decoration: BoxDecoration(color: statusColor.withValues(alpha: 0.14), borderRadius: BorderRadius.circular(8)),
                         child: Text(
-                          'Q${i + 1} • ${ok ? 'Correct' : (partial ? 'Partial' : (st == 'skipped' ? 'Skipped' : 'Incorrect'))}',
+                          'Q${i + 1} • ${ok ? 'Correct' : (st == 'pending_review' ? 'Pending Review' : (partial ? 'Partial' : (st == 'skipped' ? 'Skipped' : 'Incorrect')))}',
                           style: TextStyle(color: statusColor, fontWeight: FontWeight.w800, fontSize: 12),
                         ),
                       ),
                       const Spacer(),
-                      Text('+${pq['marks_awarded'] ?? 0} / $maxQMarks Marks', style: TextStyle(color: p.text, fontWeight: FontWeight.w800, fontSize: 12)),
+                      Text('${pq['marks_awarded'] ?? 0} / $maxQMarks Marks', style: TextStyle(color: p.text, fontWeight: FontWeight.w800, fontSize: 12)),
                     ],
                   ),
                   if (qText.isNotEmpty) ...[
@@ -741,29 +889,31 @@ class _LmsQuizPlayerWidgetState extends State<LmsQuizPlayerWidget> {
                           'Your Answer: ${studentAns.isEmpty ? 'Not Answered' : studentAns}',
                           style: TextStyle(color: studentAns.isEmpty ? p.textMuted : statusColor, fontWeight: FontWeight.w700, fontSize: 12.5),
                         ),
-                        const SizedBox(height: 5),
-                        Container(
-                          width: double.infinity,
-                          padding: const EdgeInsets.all(9),
-                          decoration: BoxDecoration(color: p.success.withValues(alpha: 0.09), borderRadius: BorderRadius.circular(8), border: Border.all(color: p.success.withValues(alpha: 0.25))),
-                          child: Row(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Icon(Icons.check_circle_rounded, color: p.success, size: 16),
-                              const SizedBox(width: 7),
-                              Expanded(
-                                child: Text(
-                                  'Correct / Model Answer: ${correctAns.isEmpty ? 'Refer to course notes & explanation' : correctAns}',
-                                  style: TextStyle(color: p.success, fontWeight: FontWeight.w800, fontSize: 12.5),
+                        if (showAnswers) ...[
+                          const SizedBox(height: 5),
+                          Container(
+                            width: double.infinity,
+                            padding: const EdgeInsets.all(9),
+                            decoration: BoxDecoration(color: p.success.withValues(alpha: 0.09), borderRadius: BorderRadius.circular(8), border: Border.all(color: p.success.withValues(alpha: 0.25))),
+                            child: Row(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Icon(Icons.check_circle_rounded, color: p.success, size: 16),
+                                const SizedBox(width: 7),
+                                Expanded(
+                                  child: Text(
+                                    'Correct / Model Answer: ${correctAns.isEmpty ? 'Refer to course notes & explanation' : correctAns}',
+                                    style: TextStyle(color: p.success, fontWeight: FontWeight.w800, fontSize: 12.5),
+                                  ),
                                 ),
-                              ),
-                            ],
+                              ],
+                            ),
                           ),
-                        ),
+                        ],
                       ],
                     ),
                   ),
-                  if (expl.isNotEmpty) ...[
+                  if (expl.isNotEmpty && showAnswers) ...[
                     const SizedBox(height: 8),
                     Row(
                       crossAxisAlignment: CrossAxisAlignment.start,
@@ -783,6 +933,13 @@ class _LmsQuizPlayerWidgetState extends State<LmsQuizPlayerWidget> {
             spacing: 10,
             runSpacing: 8,
             children: [
+              if (canRetry)
+                ElevatedButton.icon(
+                  onPressed: _retakeQuiz,
+                  style: ElevatedButton.styleFrom(backgroundColor: p.warning, foregroundColor: Colors.white, padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(11))),
+                  icon: const Icon(Icons.replay_rounded, size: 17),
+                  label: Text('Retake Quiz (Attempt ${_attemptsUsed + 1}/$_maxAttempts)'),
+                ),
               ElevatedButton.icon(
                 onPressed: () {
                   final loc = GoRouterState.of(context).uri.path;
