@@ -542,30 +542,40 @@ BEGIN
 
     -- 7. Seed Realistic Discussion & Q&A Starter Threads
     IF v_teacher_bio IS NOT NULL THEN
-        INSERT INTO public.lms_discussions (id, school_id, course_id, topic_id, author_id, post_kind, title, body, likes_count, is_pinned, is_answered)
-        VALUES
-        (
-            'c9111111-0000-0000-0000-000000000001', v_school_id, c_resp_sys, 'f1000001-0000-0000-0000-000000000003',
-            v_teacher_bio, 'discussion',
-            'Welcome to Human Respiratory System! Tips for mastering diaphragm mechanics',
-            'Tip: Place your hand on your abdomen while taking a slow deep breath—you can actually feel the diaphragm moving downward as your lungs expand!',
-            18, TRUE, TRUE
-        ),
-        (
-            'c9111111-0000-0000-0000-000000000002', v_school_id, c_resp_sys, 'f1000001-0000-0000-0000-000000000002',
-            '10000000-0000-0000-0000-000000000001', 'qa',
-            'Why does the trachea have C-shaped cartilage rings instead of complete O-rings?',
-            'In Lesson 2 it mentions C-shaped rings on the trachea. Why aren''t they closed all the way around?',
-            12, FALSE, TRUE
-        )
-        ON CONFLICT (id) DO NOTHING;
+        DECLARE
+            v_student_author UUID;
+        BEGIN
+            SELECT id INTO v_student_author
+            FROM public.profiles
+            WHERE school_id = v_school_id
+            ORDER BY CASE WHEN id = '10000000-0000-0000-0000-000000000001'::UUID THEN 0 WHEN LOWER(role) = 'student' THEN 1 ELSE 2 END, created_at ASC
+            LIMIT 1;
 
-        INSERT INTO public.lms_discussions (id, school_id, course_id, topic_id, parent_id, author_id, post_kind, body, likes_count, is_useful)
-        VALUES (
-            'c9111111-0000-0000-0000-000000000003', v_school_id, c_resp_sys, 'f1000001-0000-0000-0000-000000000002',
-            'c9111111-0000-0000-0000-000000000002', v_teacher_bio, 'qa',
-            'Great question! The open back of each C-ring faces the esophagus right behind the trachea, allowing the esophagus to expand smoothly when you swallow food while keeping the airway propped open.',
-            14, TRUE
-        ) ON CONFLICT (id) DO NOTHING;
+            INSERT INTO public.lms_discussions (id, school_id, course_id, topic_id, author_id, post_kind, title, body, likes_count, is_pinned, is_answered)
+            VALUES
+            (
+                'c9111111-0000-0000-0000-000000000001', v_school_id, c_resp_sys, 'f1000001-0000-0000-0000-000000000003',
+                v_teacher_bio, 'discussion',
+                'Welcome to Human Respiratory System! Tips for mastering diaphragm mechanics',
+                'Tip: Place your hand on your abdomen while taking a slow deep breath—you can actually feel the diaphragm moving downward as your lungs expand!',
+                18, TRUE, TRUE
+            ),
+            (
+                'c9111111-0000-0000-0000-000000000002', v_school_id, c_resp_sys, 'f1000001-0000-0000-0000-000000000002',
+                COALESCE(v_student_author, v_teacher_bio), 'qa',
+                'Why does the trachea have C-shaped cartilage rings instead of complete O-rings?',
+                'In Lesson 2 it mentions C-shaped rings on the trachea. Why aren''t they closed all the way around?',
+                12, FALSE, TRUE
+            )
+            ON CONFLICT (id) DO NOTHING;
+
+            INSERT INTO public.lms_discussions (id, school_id, course_id, topic_id, parent_id, author_id, post_kind, body, likes_count, is_useful)
+            VALUES (
+                'c9111111-0000-0000-0000-000000000003', v_school_id, c_resp_sys, 'f1000001-0000-0000-0000-000000000002',
+                'c9111111-0000-0000-0000-000000000002', v_teacher_bio, 'qa',
+                'Great question! The open back of each C-ring faces the esophagus right behind the trachea, allowing the esophagus to expand smoothly when you swallow food while keeping the airway propped open.',
+                14, TRUE
+            ) ON CONFLICT (id) DO NOTHING;
+        END;
     END IF;
 END $$;

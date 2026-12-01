@@ -128,7 +128,8 @@ CREATE INDEX IF NOT EXISTS idx_veh_fuel_logs_school_date
     ON public.vehicle_fuel_logs (school_id, filled_at DESC);
 
 -- 6. Fix get_vehicle_dashboard_summary to compute real live_status & today trips instead of treating status='active' as 'on_route'
-CREATE OR REPLACE FUNCTION public.get_vehicle_dashboard_summary(p_school_id uuid)
+DROP FUNCTION IF EXISTS public.get_vehicle_dashboard_summary(uuid);
+CREATE OR REPLACE FUNCTION public.get_vehicle_dashboard_summary(p_school_id uuid DEFAULT NULL)
 RETURNS jsonb
 LANGUAGE plpgsql
 STABLE SECURITY DEFINER
@@ -195,6 +196,7 @@ END;
 $function$;
 
 -- 7. Fix fn_driver_trip_action: preserve pickup stop_id on drop, store drop_stop_id, reset vehicle visibility on completion, and return trip_status
+DROP FUNCTION IF EXISTS public.fn_driver_trip_action(uuid, varchar, jsonb, uuid);
 CREATE OR REPLACE FUNCTION public.fn_driver_trip_action(
     p_trip_id UUID,
     p_action VARCHAR,
