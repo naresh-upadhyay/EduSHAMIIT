@@ -5,13 +5,22 @@ Executes against live FastAPI container (http://127.0.0.1:8082) and PostgreSQL (
 Run with: python -m pytest "tests/test_live_chat_ai_e2e.py" -v
 """
 
+import asyncio
 import io
+import itertools
+import json
 import os
+import re
 import subprocess
 import uuid
-import psycopg2
+import asyncpg
 import pytest
 import requests
+
+try:
+    import psycopg2  # type: ignore
+except ImportError:
+    psycopg2 = None  # type: ignore
 
 API_BASE = os.environ.get("TEST_API_BASE", "http://127.0.0.1:8082/api")
 DB_URL = os.environ.get(
@@ -20,8 +29,85 @@ DB_URL = os.environ.get(
 )
 
 
+class _AsyncpgCursorCompat:
+    def __init__(self, loop: asyncio.AbstractEventLoop, conn: asyncpg.Connection):
+        self._loop = loop
+        self._conn = conn
+        self._rows: list = []
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, exc_type, exc, tb):
+        return False
+
+    def execute(self, sql: str, params=()):
+        counter = itertools.count(1)
+        pg_sql = re.sub(r"%s", lambda _: f"${next(counter)}", sql)
+        norm_params = []
+        for p in params or ():
+            if isinstance(p, list):
+                norm_params.append([str(x) if isinstance(x, uuid.UUID) else x for x in p])
+            else:
+                norm_params.append(p)
+        stripped = pg_sql.lstrip().upper()
+        is_query = stripped.startswith("SELECT") or " RETURNING " in stripped
+        if is_query:
+            records = self._loop.run_until_complete(self._conn.fetch(pg_sql, *norm_params))
+            self._rows = [tuple(r.values()) for r in records]
+        else:
+            self._loop.run_until_complete(self._conn.execute(pg_sql, *norm_params))
+            self._rows = []
+
+    def fetchone(self):
+        return self._rows[0] if self._rows else None
+
+    def fetchall(self):
+        return list(self._rows)
+
+
+class _AsyncpgConnCompat:
+    def __init__(self, dsn: str):
+        self._loop = asyncio.new_event_loop()
+
+        async def _open():
+            conn = await asyncpg.connect(dsn, timeout=8)
+            await conn.set_type_codec(
+                "jsonb",
+                encoder=lambda x: x if isinstance(x, str) else json.dumps(x),
+                decoder=json.loads,
+                schema="pg_catalog",
+            )
+            return conn
+
+        self._conn = self._loop.run_until_complete(_open())
+        self._tx = self._conn.transaction()
+        self._loop.run_until_complete(self._tx.start())
+
+    def cursor(self):
+        return _AsyncpgCursorCompat(self._loop, self._conn)
+
+    def commit(self):
+        self._loop.run_until_complete(self._tx.commit())
+        self._tx = self._conn.transaction()
+        self._loop.run_until_complete(self._tx.start())
+
+    def close(self):
+        try:
+            if getattr(self._tx, "_state", None) and self._tx._state.name == "STARTED":
+                self._loop.run_until_complete(self._tx.rollback())
+        except Exception:
+            pass
+        try:
+            self._loop.run_until_complete(self._conn.close())
+        finally:
+            self._loop.close()
+
+
 def get_db():
-    return psycopg2.connect(DB_URL, connect_timeout=8)
+    if psycopg2 is not None:
+        return psycopg2.connect(DB_URL, connect_timeout=8)
+    return _AsyncpgConnCompat(DB_URL)
 
 
 def get_admin_auth_headers():
@@ -157,6 +243,20 @@ def test_B_human_handover_accept_internal_note_and_isolation(lc_ctx):
     conv_id = lc_ctx["conv_id"]
     session_token = lc_ctx["session_token"]
     headers = lc_ctx["headers"]
+
+    # Ensure 24/7 schedule so test passes regardless of wall-clock time of day
+    cfg = requests.get(f"{API_BASE}/live-chat/admin/config", headers=headers, timeout=10).json()["draft_config"]
+    cfg.setdefault("operations", {})
+    cfg["operations"].update({
+        "live_chat_online": True,
+        "schedule": {
+            "timezone": "Asia/Kolkata",
+            "working_days": {d: {"enabled": True, "start": "00:00", "end": "23:59"} for d in ("mon", "tue", "wed", "thu", "fri", "sat", "sun")},
+            "holidays": [],
+        },
+    })
+    assert requests.put(f"{API_BASE}/live-chat/admin/config/draft", json=cfg, headers=headers, timeout=10).status_code == 200
+    assert requests.post(f"{API_BASE}/live-chat/admin/config/publish", headers=headers, timeout=10).status_code == 200
 
     # 1. Request human handover (with visitor contact info)
     h = requests.post(
@@ -780,3 +880,126 @@ def test_J_roles_all_institute_staff_assign_unassign_and_team_removal(lc_ctx):
             requests.delete(f"{API_BASE}/live-chat/admin/teams/{created_team_id}", headers=headers, timeout=10)
         if temp_assigned:
             requests.delete(f"{API_BASE}/live-chat/admin/agents/{target_pid}", headers=headers, timeout=10)
+
+
+def test_K_stored_procedures_crud_and_catalog(lc_ctx):
+    """Verify migration 637 PostgreSQL stored functions exist and drive all Live Chat CRUD endpoints."""
+    headers = lc_ctx["headers"]
+    conn = get_db()
+    try:
+        with conn.cursor() as cur:
+            cur.execute(
+                "SELECT proname FROM pg_proc WHERE pronamespace = 'public'::regnamespace AND proname LIKE 'fn_lc_%';"
+            )
+            fn_names = {r[0] for r in cur.fetchall()}
+    finally:
+        conn.close()
+
+    expected_fns = {
+        "fn_lc_resolve_school_and_profile",
+        "fn_lc_write_audit_log",
+        "fn_lc_verify_visitor_conversation",
+        "fn_lc_verify_visitor_session",
+        "fn_lc_run_automation_for_message",
+        "fn_lc_notify_agents_in_app",
+        "fn_lc_get_availability_context",
+        "fn_lc_stop_conversation_ring",
+        "fn_lc_timeout_conversation_ring",
+        "fn_lc_start_conversation_ring",
+        "fn_lc_set_handover_unavailable",
+        "fn_lc_get_public_messages",
+        "fn_lc_record_visitor_message",
+        "fn_lc_get_ai_chat_context",
+        "fn_lc_save_ai_message",
+        "fn_lc_admin_get_lookups",
+        "fn_lc_admin_get_active_rings",
+        "fn_lc_admin_accept_handover",
+        "fn_lc_admin_handover_to_ai",
+        "fn_lc_admin_add_reply_or_note",
+        "fn_lc_admin_get_agents_and_teams",
+        "fn_lc_admin_bulk_manage_agents",
+        "fn_lc_admin_upsert_agent_profile",
+        "fn_lc_admin_remove_agent_from_roster",
+        "fn_lc_admin_save_team",
+        "fn_lc_admin_delete_team",
+        "fn_lc_admin_remove_team_member",
+        "fn_lc_admin_list_canned_responses",
+        "fn_lc_admin_save_canned_response",
+        "fn_lc_admin_delete_canned_response",
+        "fn_lc_admin_list_knowledge_base",
+        "fn_lc_admin_save_knowledge_article",
+        "fn_lc_admin_delete_knowledge_article",
+        "fn_lc_admin_list_automation_rules",
+        "fn_lc_admin_save_automation_rule",
+        "fn_lc_admin_delete_automation_rule",
+        "fn_lc_admin_get_config",
+        "fn_lc_admin_save_config_draft",
+        "fn_lc_admin_publish_config",
+        "fn_lc_admin_revert_config_draft",
+        "fn_lc_admin_get_reports_enriched",
+        "fn_lc_admin_get_audit_logs",
+        "fn_lc_admin_list_visitors",
+    }
+    missing = expected_fns - fn_names
+    assert not missing, f"Missing stored functions in DB: {missing}"
+
+    # 1. Canned responses CRUD via SPs
+    canned_id = None
+    rule_id = None
+    try:
+        cr_res = requests.post(
+            f"{API_BASE}/live-chat/admin/canned-responses",
+            json={
+                "template_code": "LC_SP_TEST_01",
+                "template_name": "SP Verification Reply",
+                "subject": "/sptest",
+                "body": "Hello {{visitor_name}}, SP check ok.",
+                "language": "English",
+                "is_active": True,
+            },
+            headers=headers,
+            timeout=10,
+        )
+        assert cr_res.status_code == 200, cr_res.text
+        canned_id = cr_res.json()["data"]["id"]
+        cr_list = requests.get(f"{API_BASE}/live-chat/admin/canned-responses", headers=headers, timeout=10)
+        assert cr_list.status_code == 200 and any(x["id"] == canned_id for x in cr_list.json()["data"])
+
+        # 2. Automation rule CRUD via SPs
+        ar_res = requests.post(
+            f"{API_BASE}/live-chat/admin/automation-rules",
+            json={
+                "rule_name": "SP Test Keyword Rule",
+                "description": "Temp verification",
+                "trigger_event": "ON_VISITOR_MESSAGE",
+                "condition_json": {"keywords": ["sp_verify_kw"]},
+                "action_json": {"suggest_actions": [{"label": "Help", "route": "/contact"}]},
+                "execution_order": 99,
+                "is_active": False,
+            },
+            headers=headers,
+            timeout=10,
+        )
+        assert ar_res.status_code == 200, ar_res.text
+        rule_id = ar_res.json()["data"]["id"]
+        ar_list = requests.get(f"{API_BASE}/live-chat/admin/automation-rules", headers=headers, timeout=10)
+        assert ar_list.status_code == 200 and any(x["id"] == rule_id for x in ar_list.json()["data"])
+
+        # 3. Visitors + Active rings + Enriched Reports via SPs
+        vis_res = requests.get(f"{API_BASE}/live-chat/admin/visitors", headers=headers, timeout=10)
+        assert vis_res.status_code == 200 and isinstance(vis_res.json().get("data"), list)
+
+        ring_res = requests.get(f"{API_BASE}/live-chat/admin/active-rings", headers=headers, timeout=10)
+        assert ring_res.status_code == 200 and isinstance(ring_res.json().get("rings"), list)
+
+        rep_res = requests.get(f"{API_BASE}/live-chat/admin/reports", params={"days": 7}, headers=headers, timeout=10)
+        assert rep_res.status_code == 200
+        rep = rep_res.json()
+        assert len(rep.get("daily_trend") or []) == 7
+        assert len(rep.get("hourly_distribution") or []) == 24
+        assert "ai_performance" in rep
+    finally:
+        if canned_id:
+            requests.delete(f"{API_BASE}/live-chat/admin/canned-responses/{canned_id}", headers=headers, timeout=10)
+        if rule_id:
+            requests.delete(f"{API_BASE}/live-chat/admin/automation-rules/{rule_id}", headers=headers, timeout=10)
