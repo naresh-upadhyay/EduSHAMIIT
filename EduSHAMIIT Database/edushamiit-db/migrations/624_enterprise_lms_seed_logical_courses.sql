@@ -27,6 +27,12 @@ DECLARE
     v_teacher_bio UUID;
     v_teacher_math UUID;
     v_teacher_eng UUID;
+    -- Resolved Academic Subjects (satisfies courses_academic_subject_id_fkey across fresh/existing DBs)
+    v_acad_science UUID;
+    v_acad_math UUID;
+    v_acad_english UUID;
+    v_acad_social UUID;
+    v_acad_cs UUID;
     -- Deterministic Course IDs
     c_bio_mastery UUID := 'c0000001-0000-0000-0000-000000000001';
     c_resp_sys    UUID := 'c0000002-0000-0000-0000-000000000002';
@@ -67,7 +73,7 @@ BEGIN
     v_teacher_math := COALESCE(v_teacher_math, v_teacher_bio);
     v_teacher_eng := v_teacher_bio;
 
-    -- Ensure canonical subject rows exist in public.subjects
+    -- Ensure canonical subject rows exist in public.subjects (without failing if name already exists)
     INSERT INTO public.subjects (id, school_id, name) VALUES
         (v_sub_science, v_school_id, 'Science'),
         (v_sub_math, v_school_id, 'Mathematics'),
@@ -77,7 +83,45 @@ BEGIN
         (v_sub_physics, v_school_id, 'Physics'),
         (v_sub_chemistry, v_school_id, 'Chemistry'),
         (v_sub_biology, v_school_id, 'Biology')
-    ON CONFLICT (id) DO NOTHING;
+    ON CONFLICT DO NOTHING;
+
+    SELECT COALESCE((SELECT id FROM public.subjects WHERE school_id = v_school_id AND LOWER(name) = 'science' LIMIT 1), v_sub_science) INTO v_sub_science;
+    SELECT COALESCE((SELECT id FROM public.subjects WHERE school_id = v_school_id AND LOWER(name) = 'mathematics' LIMIT 1), v_sub_math) INTO v_sub_math;
+    SELECT COALESCE((SELECT id FROM public.subjects WHERE school_id = v_school_id AND LOWER(name) = 'english' LIMIT 1), v_sub_english) INTO v_sub_english;
+    SELECT COALESCE((SELECT id FROM public.subjects WHERE school_id = v_school_id AND LOWER(name) = 'social science' LIMIT 1), v_sub_social) INTO v_sub_social;
+    SELECT COALESCE((SELECT id FROM public.subjects WHERE school_id = v_school_id AND LOWER(name) = 'computer science' LIMIT 1), v_sub_cs) INTO v_sub_cs;
+    SELECT COALESCE((SELECT id FROM public.subjects WHERE school_id = v_school_id AND LOWER(name) = 'physics' LIMIT 1), v_sub_physics) INTO v_sub_physics;
+    SELECT COALESCE((SELECT id FROM public.subjects WHERE school_id = v_school_id AND LOWER(name) = 'chemistry' LIMIT 1), v_sub_chemistry) INTO v_sub_chemistry;
+
+    -- Resolve or seed public.academic_subjects so courses_academic_subject_id_fkey never fails on fresh/VPS schemas
+    INSERT INTO public.academic_subjects (id, school_id, name, code) VALUES
+        (v_sub_science, v_school_id, 'Science', 'SCI'),
+        (v_sub_math, v_school_id, 'Mathematics', 'MATH'),
+        (v_sub_english, v_school_id, 'English', 'ENG'),
+        (v_sub_social, v_school_id, 'Social Science', 'SST'),
+        (v_sub_cs, v_school_id, 'Computer Science', 'CS')
+    ON CONFLICT DO NOTHING;
+
+    SELECT COALESCE(
+        (SELECT id FROM public.academic_subjects WHERE school_id = v_school_id AND deleted_at IS NULL AND (id = v_sub_science OR LOWER(name) = 'science' OR UPPER(code) IN ('SCI', 'SCIENCE')) LIMIT 1),
+        (SELECT id FROM public.academic_subjects WHERE school_id = v_school_id AND deleted_at IS NULL LIMIT 1)
+    ) INTO v_acad_science;
+    SELECT COALESCE(
+        (SELECT id FROM public.academic_subjects WHERE school_id = v_school_id AND deleted_at IS NULL AND (id = v_sub_math OR LOWER(name) IN ('mathematics', 'maths', 'math') OR UPPER(code) IN ('MATH', 'MAT', 'MTH')) LIMIT 1),
+        v_acad_science
+    ) INTO v_acad_math;
+    SELECT COALESCE(
+        (SELECT id FROM public.academic_subjects WHERE school_id = v_school_id AND deleted_at IS NULL AND (id = v_sub_english OR LOWER(name) = 'english' OR UPPER(code) IN ('ENG', 'ENGLISH')) LIMIT 1),
+        v_acad_science
+    ) INTO v_acad_english;
+    SELECT COALESCE(
+        (SELECT id FROM public.academic_subjects WHERE school_id = v_school_id AND deleted_at IS NULL AND (id = v_sub_social OR LOWER(name) LIKE '%social%' OR UPPER(code) IN ('SST', 'SOC')) LIMIT 1),
+        v_acad_science
+    ) INTO v_acad_social;
+    SELECT COALESCE(
+        (SELECT id FROM public.academic_subjects WHERE school_id = v_school_id AND deleted_at IS NULL AND (id = v_sub_cs OR LOWER(name) LIKE '%computer%' OR UPPER(code) IN ('CS', 'CSC')) LIMIT 1),
+        v_acad_science
+    ) INTO v_acad_cs;
 
     -- 1. Seed 9 Cohesive Courses across Science, Math, English, Social Science, CS, Physics, Chemistry
     INSERT INTO public.courses (
@@ -88,7 +132,7 @@ BEGIN
         rating_avg, rating_count, enrollment_count, learning_objectives, status
     ) VALUES
     (
-        c_bio_mastery, v_school_id, v_sub_science, v_sub_science, v_cls_8, v_sec_8a,
+        c_bio_mastery, v_school_id, v_sub_science, v_acad_science, v_cls_8, v_sec_8a,
         v_teacher_bio, 'BIO-101', 'Human Biology Mastery',
         'A complete, step-by-step learning path from cellular foundations and vital organ systems to physiological homeostasis and clinical applications.',
         '/api/lms/assets/image/biology_dna.png',
@@ -97,7 +141,7 @@ BEGIN
         'active'
     ),
     (
-        c_resp_sys, v_school_id, v_sub_science, v_sub_science, v_cls_8, v_sec_8a,
+        c_resp_sys, v_school_id, v_sub_science, v_acad_science, v_cls_8, v_sec_8a,
         v_teacher_bio, 'SCI-201', 'Human Respiratory System',
         'Explore every stage of human respiration—from nasal filtration and alveoli gas exchange to diaphragm mechanics, hemoglobin transport, and respiratory wellness.',
         '/api/lms/assets/image/lungs_respiratory.png',
@@ -106,7 +150,7 @@ BEGIN
         'active'
     ),
     (
-        c_chem_react, v_school_id, v_sub_chemistry, v_sub_science, v_cls_10, v_sec_10a,
+        c_chem_react, v_school_id, v_sub_chemistry, v_acad_science, v_cls_10, v_sec_10a,
         v_teacher_bio, 'CHM-301', 'Chemical Reactions & Equations',
         'Master balancing chemical equations, reaction stoichiometry, exothermic vs endothermic energetics, redox processes, and real-world corrosion chemistry.',
         '/api/lms/assets/image/chemical_reactions.png',
@@ -115,7 +159,7 @@ BEGIN
         'active'
     ),
     (
-        c_earth_mov, v_school_id, v_sub_social, v_sub_social, v_cls_8, v_sec_8a,
+        c_earth_mov, v_school_id, v_sub_social, v_acad_social, v_cls_8, v_sec_8a,
         v_teacher_eng, 'GEO-102', 'Earth and Its Movements',
         'Visual journey through Earth rotation, axial tilt, orbital revolution, equinoxes, solstices, time zones, and seasonal climate cycles.',
         '/api/lms/assets/image/earth_movements.png',
@@ -124,7 +168,7 @@ BEGIN
         'active'
     ),
     (
-        c_algebra, v_school_id, v_sub_math, v_sub_math, v_cls_10, v_sec_10a,
+        c_algebra, v_school_id, v_sub_math, v_acad_math, v_cls_10, v_sec_10a,
         v_teacher_math, 'MAT-204', 'Algebra Fundamentals',
         'Build crystal-clear fluency in linear expressions, polynomial factorization, quadratic equations (x² + 2x - 3 = 0), and graphical roots.',
         '/api/lms/assets/image/algebra_quadratic.png',
@@ -133,7 +177,7 @@ BEGIN
         'active'
     ),
     (
-        c_essay, v_school_id, v_sub_english, v_sub_english, v_cls_10, v_sec_10a,
+        c_essay, v_school_id, v_sub_english, v_acad_english, v_cls_10, v_sec_10a,
         v_teacher_eng, 'ENG-401', 'Essay Writing & Comprehension',
         'Advance analytical reading strategies, persuasive thesis architecture, evidence synthesis, and rhetorical clarity for academic essays.',
         '/api/lms/assets/image/essay_books.png',
@@ -142,7 +186,7 @@ BEGIN
         'active'
     ),
     (
-        c_force, v_school_id, v_sub_physics, v_sub_science, v_cls_9, NULL,
+        c_force, v_school_id, v_sub_physics, v_acad_science, v_cls_9, NULL,
         v_teacher_math, 'PHY-305', 'Force and Motion',
         'Rigorous problem-solving on balanced forces, Newton''s Three Laws of Motion, inertia, momentum conservation, and free-body diagrams.',
         '/api/lms/assets/image/force_motion.png',
@@ -151,7 +195,7 @@ BEGIN
         'active'
     ),
     (
-        c_python, v_school_id, v_sub_cs, v_sub_cs, v_cls_8, v_sec_8a,
+        c_python, v_school_id, v_sub_cs, v_acad_cs, v_cls_8, v_sec_8a,
         v_teacher_math, 'CS-101', 'Introduction to Programming',
         'Hands-on foundation in algorithmic thinking, variables, conditionals, loops, functions, and clean problem decomposition using Python.',
         '/api/lms/assets/image/python_code.png',
@@ -160,7 +204,7 @@ BEGIN
         'active'
     ),
     (
-        c_photo, v_school_id, v_sub_science, v_sub_science, v_cls_8, v_sec_8a,
+        c_photo, v_school_id, v_sub_science, v_acad_science, v_cls_8, v_sec_8a,
         v_teacher_bio, 'SCI-108', 'Photosynthesis in Plants',
         'Understand chlorophyll light absorption, stomatal gas exchange, light-dependent vs Calvin cycle stages, and food synthesis in autotrophs.',
         '/api/lms/assets/image/photosynthesis_leaf.png',

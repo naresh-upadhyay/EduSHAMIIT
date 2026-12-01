@@ -24,23 +24,45 @@ ALTER TABLE public.vehicles
     ADD COLUMN IF NOT EXISTS transmission TEXT DEFAULT 'Manual',
     ADD COLUMN IF NOT EXISTS luggage_capacity TEXT DEFAULT '500 L',
     ADD COLUMN IF NOT EXISTS odometer_km INT DEFAULT 0,
-    ADD COLUMN IF NOT EXISTS notes TEXT;
+    ADD COLUMN IF NOT EXISTS notes TEXT,
+    ADD COLUMN IF NOT EXISTS registration_no TEXT,
+    ADD COLUMN IF NOT EXISTS bus_number TEXT,
+    ADD COLUMN IF NOT EXISTS is_visible BOOLEAN DEFAULT TRUE;
 
-UPDATE public.vehicles
-SET
-    total_capacity = COALESCE(total_capacity, seating_capacity, 52),
-    model = COALESCE(model, make_model),
-    year_of_mfg = COALESCE(year_of_mfg, year),
-    registration_no = COALESCE(registration_no, vehicle_no),
-    bus_number = COALESCE(bus_number, vehicle_no)
-WHERE total_capacity IS NULL
-   OR model IS NULL
-   OR year_of_mfg IS NULL
-   OR registration_no IS NULL
-   OR bus_number IS NULL;
+DO $$
+DECLARE
+    v_has_seating BOOLEAN;
+    v_has_make BOOLEAN;
+    v_has_year BOOLEAN;
+    v_has_veh_no BOOLEAN;
+BEGIN
+    SELECT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema='public' AND table_name='vehicles' AND column_name='seating_capacity') INTO v_has_seating;
+    SELECT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema='public' AND table_name='vehicles' AND column_name='make_model') INTO v_has_make;
+    SELECT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema='public' AND table_name='vehicles' AND column_name='year') INTO v_has_year;
+    SELECT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema='public' AND table_name='vehicles' AND column_name='vehicle_no') INTO v_has_veh_no;
+
+    UPDATE public.vehicles
+    SET total_capacity = COALESCE(total_capacity, 52)
+    WHERE total_capacity IS NULL;
+
+    IF v_has_seating THEN
+        EXECUTE 'UPDATE public.vehicles SET total_capacity = COALESCE(seating_capacity, 52) WHERE seating_capacity IS NOT NULL AND (total_capacity IS NULL OR total_capacity = 52)';
+    END IF;
+    IF v_has_make THEN
+        EXECUTE 'UPDATE public.vehicles SET model = COALESCE(model, make_model) WHERE model IS NULL';
+    END IF;
+    IF v_has_year THEN
+        EXECUTE 'UPDATE public.vehicles SET year_of_mfg = COALESCE(year_of_mfg, year) WHERE year_of_mfg IS NULL';
+    END IF;
+    IF v_has_veh_no THEN
+        EXECUTE 'UPDATE public.vehicles SET registration_no = COALESCE(registration_no, vehicle_no), bus_number = COALESCE(bus_number, vehicle_no) WHERE registration_no IS NULL OR bus_number IS NULL';
+    END IF;
+END $$;
 
 -- 2. Ensure transport_routes has directionality, live tracking & attendant metadata
 ALTER TABLE public.transport_routes
+    ADD COLUMN IF NOT EXISTS live_status TEXT DEFAULT 'offline',
+    ADD COLUMN IF NOT EXISTS is_visible BOOLEAN DEFAULT TRUE,
     ADD COLUMN IF NOT EXISTS route_type TEXT DEFAULT 'Pickup & Drop',
     ADD COLUMN IF NOT EXISTS next_stop TEXT,
     ADD COLUMN IF NOT EXISTS next_stop_eta TEXT,

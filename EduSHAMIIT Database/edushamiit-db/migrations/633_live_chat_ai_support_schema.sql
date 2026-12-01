@@ -11,6 +11,12 @@ CREATE SEQUENCE IF NOT EXISTS public.seq_live_chat_ref START WITH 4284 INCREMENT
 -- 1. Extend existing knowledge_base for Public vs Internal Isolation
 -- =========================================================================
 ALTER TABLE public.knowledge_base
+    ADD COLUMN IF NOT EXISTS title TEXT,
+    ADD COLUMN IF NOT EXISTS subject TEXT,
+    ADD COLUMN IF NOT EXISTS category TEXT,
+    ADD COLUMN IF NOT EXISTS created_by UUID REFERENCES public.profiles(id) ON DELETE SET NULL,
+    ADD COLUMN IF NOT EXISTS updated_by UUID REFERENCES public.profiles(id) ON DELETE SET NULL,
+    ADD COLUMN IF NOT EXISTS updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     ADD COLUMN IF NOT EXISTS is_public BOOLEAN NOT NULL DEFAULT FALSE,
     ADD COLUMN IF NOT EXISTS content_type VARCHAR(50) NOT NULL DEFAULT 'HELP_ARTICLE',
     ADD COLUMN IF NOT EXISTS status VARCHAR(30) NOT NULL DEFAULT 'PUBLISHED',
@@ -18,6 +24,11 @@ ALTER TABLE public.knowledge_base
     ADD COLUMN IF NOT EXISTS tags JSONB NOT NULL DEFAULT '[]'::jsonb,
     ADD COLUMN IF NOT EXISTS version INTEGER NOT NULL DEFAULT 1,
     ADD COLUMN IF NOT EXISTS indexing_status VARCHAR(30) NOT NULL DEFAULT 'INDEXED';
+
+UPDATE public.knowledge_base
+SET title = COALESCE(title, subject),
+    category = COALESCE(category, source)
+WHERE title IS NULL OR category IS NULL;
 
 CREATE INDEX IF NOT EXISTS idx_kb_public_published
     ON public.knowledge_base(school_id, is_public, status) WHERE is_public = TRUE AND status = 'PUBLISHED';
