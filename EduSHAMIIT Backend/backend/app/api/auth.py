@@ -23,6 +23,8 @@ import asyncio
 import psycopg2
 import psycopg2.extras
 from app.middleware.auth import get_current_user, require_bulk_admin, resolve_school_id
+
+logger = logging.getLogger(__name__)
 from app.services.bulk_spreadsheet import (
     build_csv_bytes,
     build_xlsx_bytes,
@@ -1558,17 +1560,24 @@ async def get_user_stats(
     user=Depends(get_current_user)
 ):
     try:
-        sb = get_supabase()
-        
         caller_role = user.get("role", "").lower()
         target_school_id = school_id
         if caller_role != "super_admin":
             target_school_id = user.get("school_id")
-            
-        query = sb.table("profiles").select("*")
+
+        try:
+            from app.services.db_pool import call_sp
+            sp_stats = await call_sp("fn_perf_get_users_stats", "%s::UUID", (target_school_id,))
+            if isinstance(sp_stats, dict) and "total_users" in sp_stats:
+                return {"success": True, "data": sp_stats}
+        except Exception as sp_err:
+            logger.warning(f"[get_user_stats] SP fallback triggered: {sp_err}")
+
+        sb = get_supabase()
+        query = sb.table("profiles").select("id, email, role, status, lockout_until, created_at")
         if target_school_id:
             query = query.eq("school_id", target_school_id)
-            
+
         res = await query.aexecute()
         users = res.data or []
         
@@ -1681,30 +1690,63 @@ async def list_users(
     school_id: Optional[str] = None,
     status: Optional[str] = None,
     department: Optional[str] = None,
+    limit: Optional[int] = Query(None, ge=1, le=5000),
+    offset: int = Query(0, ge=0),
     user=Depends(get_current_user)
 ):
     try:
-        sb = get_supabase()
-        
-        # We start by querying the profiles table and joining the schools table to fetch school name and subscription status.
-        query = sb.table("profiles").select("*, schools:schools!profiles_school_id_fkey(name, subscription_status)")
-        
         caller_role = user.get("role", "").lower()
+        effective_school_id = school_id
         if caller_role != "super_admin":
             caller_school_id = user.get("school_id")
             if not caller_school_id:
                 raise HTTPException(status_code=403, detail="Access denied: No school ID associated with your account")
-            query = query.eq("school_id", caller_school_id)
-        else:
-            if school_id:
-                query = query.eq("school_id", school_id)
+            effective_school_id = caller_school_id
+
+        eff_role = role if (role and role != "All") else None
+        eff_search = (q or search or "").strip() or None
+        eff_status = status if (status and status.lower() != "all") else None
+        eff_dept = department if (department and department.lower() != "all") else None
+
+        try:
+            from app.services.db_pool import call_sp
+            sp_res = await call_sp(
+                "fn_perf_get_users_list",
+                "%s, %s::UUID, %s, %s, %s, %s::INT, %s::INT",
+                (eff_role, effective_school_id, eff_search, eff_status, eff_dept, limit, offset),
+            )
+            if isinstance(sp_res, dict) and isinstance(sp_res.get("users"), list):
+                seen_user_ids = set()
+                seen_user_emails = set()
+                unique_users = []
+                for u in sp_res["users"]:
+                    uid = str(u.get("id") or "")
+                    uemail = (u.get("email") or "").strip().lower()
+                    if uid and uid in seen_user_ids:
+                        continue
+                    if uemail and uemail in seen_user_emails:
+                        continue
+                    if uid:
+                        seen_user_ids.add(uid)
+                    if uemail:
+                        seen_user_emails.add(uemail)
+                    unique_users.append(u)
+                return {"success": True, "data": unique_users, "total": sp_res.get("count", len(unique_users))}
+        except Exception as sp_err:
+            logger.warning(f"[list_users] SP fallback triggered: {sp_err}")
+
+        sb = get_supabase()
+        
+        # We start by querying the profiles table and joining the schools table to fetch school name and subscription status.
+        query = sb.table("profiles").select("*, schools:schools!profiles_school_id_fkey(name, subscription_status)")
+        if effective_school_id:
+            query = query.eq("school_id", effective_school_id)
                 
-        if role and role != "All":
-            query = query.eq("role", role)
+        if eff_role:
+            query = query.eq("role", eff_role)
             
-        search_term = (q or search or "").strip()
-        if search_term:
-            query = query.or_(f"full_name.ilike.%{search_term}%,email.ilike.%{search_term}%,user_id.ilike.%{search_term}%")
+        if eff_search:
+            query = query.or_(f"full_name.ilike.%{eff_search}%,email.ilike.%{eff_search}%,user_id.ilike.%{eff_search}%")
             
         res = await query.order("created_at", ascending=False).aexecute()
         users = res.data or []

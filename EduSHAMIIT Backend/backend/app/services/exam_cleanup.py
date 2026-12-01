@@ -8,13 +8,44 @@ async def auto_submit_expired_exams():
     try:
         sb = get_supabase()
 
-        exams_res = await sb.table("exams").select("*").neq("status", "draft").aexecute()
+        # Fast-path check: only query exams & monitoring if there are actually active/paused exam sessions
+        active_sessions_res = (
+            await sb.table("exam_sessions")
+            .select("*")
+            .in_("status", ["in_progress", "active", "paused"])
+            .aexecute()
+        )
+        all_active_sessions = active_sessions_res.data or []
+        if not all_active_sessions:
+            return
+
+        sessions_by_exam = {}
+        for sess in all_active_sessions:
+            eid = sess.get("exam_id")
+            if eid:
+                sessions_by_exam.setdefault(eid, []).append(sess)
+
+        if not sessions_by_exam:
+            return
+
+        exams_res = (
+            await sb.table("exams")
+            .select("id, school_id, start_time, duration_minutes, status")
+            .in_("id", list(sessions_by_exam.keys()))
+            .neq("status", "draft")
+            .aexecute()
+        )
         exams = exams_res.data or []
         if not exams:
             return
 
         now = datetime.now(timezone.utc)
-        mon_res = await sb.table("exam_monitoring_sessions").select("*").aexecute()
+        mon_res = (
+            await sb.table("exam_monitoring_sessions")
+            .select("exam_id, status, extended_minutes, paused_total_seconds")
+            .in_("exam_id", [e["id"] for e in exams if e.get("id")])
+            .aexecute()
+        )
         mon_map = {m.get("exam_id"): m for m in (mon_res.data or []) if m.get("exam_id")}
 
         for exam in exams:
@@ -48,14 +79,7 @@ async def auto_submit_expired_exams():
                 except Exception as e:
                     print(f"[ExamCleanup] Error parsing time for exam {exam_id}: {e}")
 
-            sessions_res = (
-                await sb.table("exam_sessions")
-                .select("*")
-                .eq("exam_id", exam_id)
-                .in_("status", ["in_progress", "active", "paused"])
-                .aexecute()
-            )
-            sessions = sessions_res.data or []
+            sessions = sessions_by_exam.get(exam_id, [])
             if not sessions and not exam_window_expired:
                 continue
 

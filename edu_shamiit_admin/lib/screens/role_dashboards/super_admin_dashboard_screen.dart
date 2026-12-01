@@ -50,6 +50,12 @@ class _SuperAdminDashboardScreenState extends ConsumerState<SuperAdminDashboardS
   @override
   void initState() {
     super.initState();
+    final user = ref.read(authProvider).userData;
+    final role = (user?['role'] ?? '').toString().toLowerCase();
+    final sid = user?['school_id']?.toString();
+    if (role != 'super_admin' && role != 'superadmin' && sid != null && sid.isNotEmpty) {
+      _selectedSchoolId = sid;
+    }
     _fetchStats();
     _fetchUnreadNotifications();
     // Prevent browser from intercepting Ctrl+K (Chrome address bar focus)
@@ -613,6 +619,357 @@ class _SuperAdminDashboardScreenState extends ConsumerState<SuperAdminDashboardS
     return [{'id': 'all', 'name': 'All Campuses (Enterprise)'}];
   }
 
+  Widget _buildInstitutePill(bool isDark) {
+    final inst = _data['institute'] as Map<String, dynamic>?;
+    final user = ref.watch(authProvider).userData;
+    final instName = (inst?['name'] ?? user?['school_name'] ?? 'My Institute').toString();
+    return Container(
+      height: 40,
+      padding: const EdgeInsets.symmetric(horizontal: 12),
+      decoration: BoxDecoration(
+        color: isDark ? const Color(0xFF1E293B) : Colors.white,
+        borderRadius: BorderRadius.circular(10),
+        border: Border.all(
+          color: isDark ? Colors.white10 : const Color(0xFFE2E8F0),
+        ),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          const Icon(Icons.apartment_rounded, size: 15, color: Color(0xFF4F46E5)),
+          const SizedBox(width: 8),
+          ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 200),
+            child: Text(
+              instName,
+              overflow: TextOverflow.ellipsis,
+              style: GoogleFonts.outfit(
+                fontSize: 12,
+                fontWeight: FontWeight.w600,
+                color: isDark ? Colors.white : const Color(0xFF0F172A),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildInstituteInfoCard(
+      BuildContext context, bool isDark, Map<String, dynamic> inst) {
+    final name = (inst['name'] ?? 'Institute').toString();
+    final board = (inst['board'] ?? '').toString().trim();
+    final status = (inst['subscription_status'] ?? 'active').toString().toUpperCase();
+    final tier = (inst['subscription_tier'] ?? 'standard').toString().toUpperCase();
+    final address = (inst['address'] ?? '').toString().trim();
+    final phone = (inst['phone'] ?? '').toString().trim();
+    final ownerName = (inst['owner_name'] ?? '').toString().trim();
+    final ownerEmail = (inst['owner_email'] ?? '').toString().trim();
+    final logoUrl = inst['logo_url']?.toString();
+    final existingUsers = (inst['existing_users'] as num?)?.toInt() ?? 0;
+    final maxStudents = (inst['max_students'] as num?)?.toInt() ?? 0;
+    final studentsCount = (inst['students_count'] as num?)?.toInt() ?? 0;
+    final staffCount = (inst['staff_count'] as num?)?.toInt() ?? 0;
+    final campusesCount = (inst['campuses_count'] as num?)?.toInt() ?? 0;
+
+    final endDateRaw = inst['subscription_end_date']?.toString() ?? '';
+    String renewalText = '';
+    if (endDateRaw.length >= 10) {
+      renewalText = endDateRaw.substring(0, 10);
+    }
+
+    final Color statusColor = status == 'ACTIVE'
+        ? const Color(0xFF10B981)
+        : (status == 'NEW' || status == 'PENDING_APPROVAL')
+            ? const Color(0xFFF59E0B)
+            : const Color(0xFFEF4444);
+
+    final initials = name
+        .split(RegExp(r'\s+'))
+        .where((s) => s.isNotEmpty)
+        .take(2)
+        .map((s) => s[0].toUpperCase())
+        .join();
+
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(18),
+      decoration: BoxDecoration(
+        color: isDark ? const Color(0xFF13182C) : Colors.white,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(
+          color: isDark ? Colors.white10 : const Color(0xFFE2E8F0),
+        ),
+        boxShadow: isDark
+            ? []
+            : [
+                BoxShadow(
+                  color: Colors.black.withValues(alpha: 0.03),
+                  blurRadius: 12,
+                  offset: const Offset(0, 4),
+                ),
+              ],
+      ),
+      child: Wrap(
+        spacing: 20,
+        runSpacing: 14,
+        crossAxisAlignment: WrapCrossAlignment.center,
+        alignment: WrapAlignment.spaceBetween,
+        children: [
+          Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Container(
+                width: 52,
+                height: 52,
+                decoration: BoxDecoration(
+                  gradient: (logoUrl == null || logoUrl.isEmpty)
+                      ? const LinearGradient(
+                          colors: [Color(0xFF4F46E5), Color(0xFF7C3AED)],
+                        )
+                      : null,
+                  image: (logoUrl != null && logoUrl.isNotEmpty)
+                      ? DecorationImage(
+                          image: NetworkImage(logoUrl),
+                          fit: BoxFit.cover,
+                        )
+                      : null,
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: (logoUrl == null || logoUrl.isEmpty)
+                    ? Center(
+                        child: Text(
+                          initials.isEmpty ? 'IN' : initials,
+                          style: GoogleFonts.outfit(
+                            fontSize: 18,
+                            fontWeight: FontWeight.bold,
+                            color: Colors.white,
+                          ),
+                        ),
+                      )
+                    : null,
+              ),
+              const SizedBox(width: 14),
+              ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 460),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Wrap(
+                      spacing: 8,
+                      runSpacing: 6,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      children: [
+                        Text(
+                          name,
+                          style: GoogleFonts.outfit(
+                            fontSize: 17,
+                            fontWeight: FontWeight.bold,
+                            color: isDark ? Colors.white : const Color(0xFF0F172A),
+                          ),
+                        ),
+                        Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                          decoration: BoxDecoration(
+                            color: statusColor.withValues(alpha: 0.14),
+                            borderRadius: BorderRadius.circular(20),
+                            border: Border.all(color: statusColor.withValues(alpha: 0.35)),
+                          ),
+                          child: Text(
+                            status,
+                            style: GoogleFonts.outfit(
+                              fontSize: 10,
+                              fontWeight: FontWeight.w700,
+                              color: statusColor,
+                            ),
+                          ),
+                        ),
+                        Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                          decoration: BoxDecoration(
+                            color: const Color(0xFF4F46E5).withValues(alpha: 0.12),
+                            borderRadius: BorderRadius.circular(20),
+                          ),
+                          child: Text(
+                            '$tier PLAN',
+                            style: GoogleFonts.outfit(
+                              fontSize: 10,
+                              fontWeight: FontWeight.w700,
+                              color: const Color(0xFF6366F1),
+                            ),
+                          ),
+                        ),
+                        if (board.isNotEmpty)
+                          Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                            decoration: BoxDecoration(
+                              color: isDark ? Colors.white10 : const Color(0xFFF1F5F9),
+                              borderRadius: BorderRadius.circular(20),
+                            ),
+                            child: Text(
+                              board,
+                              style: GoogleFonts.outfit(
+                                fontSize: 10,
+                                fontWeight: FontWeight.w600,
+                                color: isDark ? Colors.white70 : const Color(0xFF475569),
+                              ),
+                            ),
+                          ),
+                      ],
+                    ),
+                    const SizedBox(height: 6),
+                    Wrap(
+                      spacing: 14,
+                      runSpacing: 4,
+                      children: [
+                        if (address.isNotEmpty)
+                          Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Icon(Icons.location_on_outlined,
+                                  size: 13, color: isDark ? Colors.white54 : const Color(0xFF64748B)),
+                              const SizedBox(width: 4),
+                              ConstrainedBox(
+                                constraints: const BoxConstraints(maxWidth: 260),
+                                child: Text(
+                                  address,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: GoogleFonts.outfit(
+                                    fontSize: 11.5,
+                                    color: isDark ? Colors.white60 : const Color(0xFF64748B),
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        if (phone.isNotEmpty)
+                          Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Icon(Icons.phone_outlined,
+                                  size: 13, color: isDark ? Colors.white54 : const Color(0xFF64748B)),
+                              const SizedBox(width: 4),
+                              Text(
+                                phone,
+                                style: GoogleFonts.outfit(
+                                  fontSize: 11.5,
+                                  color: isDark ? Colors.white60 : const Color(0xFF64748B),
+                                ),
+                              ),
+                            ],
+                          ),
+                        if (ownerName.isNotEmpty || ownerEmail.isNotEmpty)
+                          Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Icon(Icons.verified_user_outlined,
+                                  size: 13, color: isDark ? Colors.white54 : const Color(0xFF64748B)),
+                              const SizedBox(width: 4),
+                              Text(
+                                ownerName.isNotEmpty && ownerEmail.isNotEmpty
+                                    ? '$ownerName ($ownerEmail)'
+                                    : (ownerName.isNotEmpty ? ownerName : ownerEmail),
+                                style: GoogleFonts.outfit(
+                                  fontSize: 11.5,
+                                  color: isDark ? Colors.white60 : const Color(0xFF64748B),
+                                ),
+                              ),
+                            ],
+                          ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+          Wrap(
+            spacing: 12,
+            runSpacing: 8,
+            children: [
+              _buildInstituteStatChip(
+                isDark,
+                'Students',
+                maxStudents > 0 ? '$studentsCount / $maxStudents' : '$studentsCount',
+                Icons.school_outlined,
+                const Color(0xFF4F46E5),
+              ),
+              _buildInstituteStatChip(
+                isDark,
+                'Staff',
+                '$staffCount',
+                Icons.badge_outlined,
+                const Color(0xFF10B981),
+              ),
+              _buildInstituteStatChip(
+                isDark,
+                'Total Users',
+                '$existingUsers',
+                Icons.groups_outlined,
+                const Color(0xFF0EA5E9),
+              ),
+              if (campusesCount > 0)
+                _buildInstituteStatChip(
+                  isDark,
+                  'Campuses',
+                  '$campusesCount',
+                  Icons.domain_outlined,
+                  const Color(0xFF8B5CF6),
+                ),
+              if (renewalText.isNotEmpty)
+                _buildInstituteStatChip(
+                  isDark,
+                  'Valid Until',
+                  renewalText,
+                  Icons.event_available_outlined,
+                  const Color(0xFFF59E0B),
+                ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildInstituteStatChip(
+      bool isDark, String label, String value, IconData icon, Color color) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+      decoration: BoxDecoration(
+        color: isDark ? const Color(0xFF0F172A) : const Color(0xFFF8FAFC),
+        borderRadius: BorderRadius.circular(10),
+        border: Border.all(color: isDark ? Colors.white10 : const Color(0xFFE2E8F0)),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(icon, size: 15, color: color),
+          const SizedBox(width: 8),
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                label,
+                style: GoogleFonts.outfit(
+                  fontSize: 10,
+                  color: isDark ? Colors.white54 : const Color(0xFF64748B),
+                ),
+              ),
+              Text(
+                value,
+                style: GoogleFonts.outfit(
+                  fontSize: 13,
+                  fontWeight: FontWeight.bold,
+                  color: isDark ? Colors.white : const Color(0xFF0F172A),
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
@@ -705,6 +1062,14 @@ class _SuperAdminDashboardScreenState extends ConsumerState<SuperAdminDashboardS
                   _buildTopBar(context, isDark),
                   const SizedBox(height: 16),
                   _buildHeaderRow(context, isDark),
+                  if (_data['institute'] is Map) ...[
+                    const SizedBox(height: 16),
+                    _buildInstituteInfoCard(
+                      context,
+                      isDark,
+                      Map<String, dynamic>.from(_data['institute'] as Map),
+                    ),
+                  ],
                   const SizedBox(height: 18),
                   
                   // ZONE 1: INSTITUTIONAL VITALS (6 Core Metric Badges)
@@ -804,7 +1169,11 @@ class _SuperAdminDashboardScreenState extends ConsumerState<SuperAdminDashboardS
               ),
               const SizedBox(width: 12),
               if (Responsive.isDesktop(context))
-                _buildCampusSelector(isDark),
+                if (((ref.watch(authProvider).userData?['role'] ?? '').toString().toLowerCase() == 'super_admin') ||
+                    ((ref.watch(authProvider).userData?['role'] ?? '').toString().toLowerCase() == 'superadmin'))
+                  _buildCampusSelector(isDark)
+                else
+                  _buildInstitutePill(isDark),
               if (Responsive.isDesktop(context))
                 const SizedBox(width: 12),
               if (Responsive.isDesktop(context))
@@ -1384,7 +1753,14 @@ class _SuperAdminDashboardScreenState extends ConsumerState<SuperAdminDashboardS
   Widget _buildHeaderRow(BuildContext context, bool isDark) {
     final authState = ref.watch(authProvider);
     final user = authState.userData;
-    final userName = user?['full_name'] ?? 'Super Admin';
+    final userName = user?['full_name'] ?? 'Admin';
+    final inst = _data['institute'] as Map<String, dynamic>?;
+    final headerTitle = inst != null && (inst['name']?.toString().isNotEmpty ?? false)
+        ? '${inst['name']} Dashboard'
+        : 'Executive Command Intelligence';
+    final headerSub = inst != null
+        ? 'Welcome, $userName. Real-time institute overview for ${inst['name'] ?? 'your school'}.'
+        : 'Welcome, $userName. Real-time institutional health across Academics, Finance, Transport, Hostel, HR & Campus Safety.';
 
     return Row(
       mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -1395,12 +1771,15 @@ class _SuperAdminDashboardScreenState extends ConsumerState<SuperAdminDashboardS
             children: [
               Row(
                 children: [
-                  Text(
-                    'Executive Command Intelligence',
-                    style: GoogleFonts.outfit(
-                      fontSize: 22,
-                      fontWeight: FontWeight.bold,
-                      color: isDark ? Colors.white : const Color(0xFF0F172A),
+                  Flexible(
+                    child: Text(
+                      headerTitle,
+                      overflow: TextOverflow.ellipsis,
+                      style: GoogleFonts.outfit(
+                        fontSize: 22,
+                        fontWeight: FontWeight.bold,
+                        color: isDark ? Colors.white : const Color(0xFF0F172A),
+                      ),
                     ),
                   ),
                   const SizedBox(width: 10),
@@ -1425,7 +1804,7 @@ class _SuperAdminDashboardScreenState extends ConsumerState<SuperAdminDashboardS
               ),
               const SizedBox(height: 4),
               Text(
-                "Welcome, $userName. Real-time institutional health across Academics, Finance, Transport, Hostel, HR & Campus Safety.",
+                headerSub,
                 style: GoogleFonts.outfit(
                   fontSize: 12,
                   color: isDark ? Colors.white60 : const Color(0xFF64748B),

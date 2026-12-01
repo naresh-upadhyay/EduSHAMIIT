@@ -366,20 +366,18 @@ class _AdminDashboardScreenState extends ConsumerState<AdminDashboardScreen> {
       final user = ref.read(authProvider).userData;
       final role = user?['role']?.toString().toLowerCase();
       final schoolId = user?['school_id']?.toString();
-      if (role == 'director' && schoolId != null) {
-        final schoolRes =
-            await ApiService().get('/admin/schools', useCache: false);
-        if (schoolRes['success'] == true && mounted) {
-          final schools = schoolRes['data']['schools'] as List<dynamic>? ?? [];
-          final currentSchool = schools.firstWhere((s) => s['id'] == schoolId,
-              orElse: () => null);
-          if (currentSchool != null) {
-            setState(() {
-              _schoolToggles =
-                  currentSchool['module_toggles'] as Map<String, dynamic>? ??
-                      {};
-            });
-          }
+      if (role != 'super_admin' &&
+          role != 'superadmin' &&
+          schoolId != null &&
+          schoolId.isNotEmpty) {
+        final instRes =
+            await ApiService().get('/auth/my-institute', useCache: false);
+        if (instRes['success'] == true && instRes['data'] is Map && mounted) {
+          final currentSchool = Map<String, dynamic>.from(instRes['data'] as Map);
+          setState(() {
+            _schoolToggles =
+                currentSchool['module_toggles'] as Map<String, dynamic>? ?? {};
+          });
         }
       }
 
@@ -727,7 +725,9 @@ class _AdminDashboardScreenState extends ConsumerState<AdminDashboardScreen> {
           if (m['is_enabled'] == false) {
             return false;
           }
-          if (role == 'director' && _schoolToggles.containsKey(m['id'])) {
+          if (role != 'super_admin' &&
+              role != 'superadmin' &&
+              _schoolToggles.containsKey(m['id'])) {
             if (_schoolToggles[m['id']] == false) {
               return false;
             }

@@ -19,31 +19,37 @@ async def lifespan(app: FastAPI):
     try:
         from app.services.supabase_client import start_vault_sync_scheduler
         import asyncio
-        asyncio.create_task(start_vault_sync_scheduler(15))
+        asyncio.create_task(start_vault_sync_scheduler(120))
     except Exception as e:
         print(f"[Lifespan] Failed to start vault sync scheduler: {e}", flush=True)
 
-    try:
-        from app.services.minio_client import minio_client, cleanup_orphaned_recordings_from_storage
-        minio_client.ensure_bucket_and_public_policy()
-        
-        # Run orphaned recordings cleanup asynchronously in background at startup
-        import asyncio
-        asyncio.create_task(cleanup_orphaned_recordings_from_storage())
-        
-        # Run expired exams auto-submit scheduler task
-        from app.services.exam_cleanup import start_exam_cleanup_scheduler
-        asyncio.create_task(start_exam_cleanup_scheduler(30))
-    except Exception as e:
-        print(f"[MinIO] Bucket initialization/cleanup/scheduler failed: {e}")
+    from app.services.db_pool import try_acquire_worker_leader
+    is_bg_leader = try_acquire_worker_leader("edushamiit_bg_worker")
 
-    # Start Enterprise Message Queue Scheduler & Dispatch Workers
-    try:
-        from app.services.message_queue_worker import start_message_queue_workers
-        await start_message_queue_workers()
-        print("[MessageQueue] Workers and recurring scheduler started inside lifespan.", flush=True)
-    except Exception as e:
-        print(f"[MessageQueue] Startup failed: {e}", flush=True)
+    if is_bg_leader:
+        try:
+            from app.services.minio_client import minio_client, cleanup_orphaned_recordings_from_storage
+            import asyncio
+            asyncio.create_task(asyncio.to_thread(minio_client.ensure_bucket_and_public_policy))
+
+            # Run orphaned recordings cleanup asynchronously in background at startup
+            asyncio.create_task(cleanup_orphaned_recordings_from_storage())
+
+            # Run expired exams auto-submit scheduler task
+            from app.services.exam_cleanup import start_exam_cleanup_scheduler
+            asyncio.create_task(start_exam_cleanup_scheduler(60))
+        except Exception as e:
+            print(f"[MinIO] Bucket initialization/cleanup/scheduler failed: {e}")
+
+        # Start Enterprise Message Queue Scheduler & Dispatch Workers
+        try:
+            from app.services.message_queue_worker import start_message_queue_workers
+            await start_message_queue_workers()
+            print("[MessageQueue] Workers and recurring scheduler started inside lifespan.", flush=True)
+        except Exception as e:
+            print(f"[MessageQueue] Startup failed: {e}", flush=True)
+    else:
+        print("[Lifespan] Standby worker: singleton background schedulers handled by leader worker.", flush=True)
     yield
     print("EduSHAMIIT API shutting down...")
 
@@ -53,14 +59,6 @@ app = FastAPI(
     description="Backend for EduSHAMIIT Academic App - Shami Innovation and Technologies LLP",
     version="1.0.0",
     lifespan=lifespan,
-)
-
-app.add_middleware(
-    CORSMiddleware,
-    allow_origins=["*"],
-    allow_credentials=True,
-    allow_methods=["*"],
-    allow_headers=["*"],
 )
 
 
@@ -108,10 +106,15 @@ async def api_gateway_logging_middleware(request: Request, call_next):
         ip_address = request.client.host if request.client else "unknown"
         user_id = None
         try:
-            from app.middleware.auth import get_current_user_optional
-            user = await get_current_user_optional(request)
-            if user:
-                user_id = user.get("id")
+            cached_user = getattr(request.state, "_auth_user", None)
+            if cached_user:
+                user_id = cached_user.get("id")
+            else:
+                auth_header = request.headers.get("Authorization") or ""
+                if auth_header.startswith("Bearer "):
+                    from jose import jwt as jose_jwt
+                    claims = jose_jwt.get_unverified_claims(auth_header[7:].strip())
+                    user_id = claims.get("sub")
         except Exception:
             pass
             
@@ -276,8 +279,10 @@ async def enforce_modules_middleware(request: Request, call_next):
                 )
 
         # 2. High-Speed TTL In-Memory Cache for School Module Toggles (30-second TTL)
-        from app.middleware.auth import get_current_user_optional
-        user = await get_current_user_optional(request)
+        if not hasattr(request.state, "_auth_user"):
+            from app.middleware.auth import get_current_user_optional
+            request.state._auth_user = await get_current_user_optional(request)
+        user = request.state._auth_user
         if user and user.get("school_id"):
             school_id = user.get("school_id")
             if school_id in _SCHOOL_TOGGLES_CACHE and (now - _SCHOOL_TOGGLES_CACHE[school_id][1] < 30):

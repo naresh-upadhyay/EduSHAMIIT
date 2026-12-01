@@ -161,12 +161,6 @@ async def list_audit_logs(
     fourteen_days_ago = (datetime.utcnow() - timedelta(days=14)).isoformat()
 
     try:
-        recent_res = await sb.table("audit_logs").select("status, event_type, created_at, user_email").gte("created_at", seven_days_ago).aexecute()
-        recent_data = recent_res.data or []
-
-        prev_res = await sb.table("audit_logs").select("status, event_type, created_at, user_email").gte("created_at", fourteen_days_ago).lt("created_at", seven_days_ago).aexecute()
-        prev_data = prev_res.data or []
-
         def calc_change(curr: int, prev: int) -> tuple:
             if prev == 0:
                 return (0.0 if curr == 0 else 100.0, True)
@@ -174,17 +168,35 @@ async def list_audit_logs(
             change = (diff / prev) * 100.0
             return (round(change, 1), change >= 0)
 
-        curr_total = len(recent_data)
-        curr_failed = sum(1 for x in recent_data if x.get("status") == "Failed" or x.get("event_type") == "Login Failed")
-        curr_critical = sum(1 for x in recent_data if x.get("status") == "Failed" or x.get("event_type") == "Permission Change")
-        curr_users = len(set(x.get("user_email") for x in recent_data if x.get("user_email")))
-        curr_changes = sum(1 for x in recent_data if x.get("event_type") in ("Create", "Update", "Delete", "Bulk Update"))
-
-        prev_total = len(prev_data)
-        prev_failed = sum(1 for x in prev_data if x.get("status") == "Failed" or x.get("event_type") == "Login Failed")
-        prev_critical = sum(1 for x in prev_data if x.get("status") == "Failed" or x.get("event_type") == "Permission Change")
-        prev_users = len(set(x.get("user_email") for x in prev_data if x.get("user_email")))
-        prev_changes = sum(1 for x in prev_data if x.get("event_type") in ("Create", "Update", "Delete", "Bulk Update"))
+        from app.services.db_pool import call_sp
+        target_sid = school_id if (school_id and school_id != "All Institutions") else None
+        sp_metrics = await call_sp("fn_perf_get_audit_log_metrics", "%s::UUID", (target_sid,))
+        if isinstance(sp_metrics, dict):
+            curr_total = int(sp_metrics.get("curr_total", 0))
+            curr_failed = int(sp_metrics.get("curr_failed", 0))
+            curr_critical = int(sp_metrics.get("curr_critical", 0))
+            curr_users = int(sp_metrics.get("curr_users", 0))
+            curr_changes = int(sp_metrics.get("curr_changes", 0))
+            prev_total = int(sp_metrics.get("prev_total", 0))
+            prev_failed = int(sp_metrics.get("prev_failed", 0))
+            prev_critical = int(sp_metrics.get("prev_critical", 0))
+            prev_users = int(sp_metrics.get("prev_users", 0))
+            prev_changes = int(sp_metrics.get("prev_changes", 0))
+        else:
+            recent_res = await sb.table("audit_logs").select("status, event_type, created_at, user_email").gte("created_at", seven_days_ago).aexecute()
+            recent_data = recent_res.data or []
+            prev_res = await sb.table("audit_logs").select("status, event_type, created_at, user_email").gte("created_at", fourteen_days_ago).lt("created_at", seven_days_ago).aexecute()
+            prev_data = prev_res.data or []
+            curr_total = len(recent_data)
+            curr_failed = sum(1 for x in recent_data if x.get("status") == "Failed" or x.get("event_type") == "Login Failed")
+            curr_critical = sum(1 for x in recent_data if x.get("status") == "Failed" or x.get("event_type") == "Permission Change")
+            curr_users = len(set(x.get("user_email") for x in recent_data if x.get("user_email")))
+            curr_changes = sum(1 for x in recent_data if x.get("event_type") in ("Create", "Update", "Delete", "Bulk Update"))
+            prev_total = len(prev_data)
+            prev_failed = sum(1 for x in prev_data if x.get("status") == "Failed" or x.get("event_type") == "Login Failed")
+            prev_critical = sum(1 for x in prev_data if x.get("status") == "Failed" or x.get("event_type") == "Permission Change")
+            prev_users = len(set(x.get("user_email") for x in prev_data if x.get("user_email")))
+            prev_changes = sum(1 for x in prev_data if x.get("event_type") in ("Create", "Update", "Delete", "Bulk Update"))
 
         total_change, total_inc = calc_change(curr_total, prev_total)
         failed_change, failed_inc = calc_change(curr_failed, prev_failed)

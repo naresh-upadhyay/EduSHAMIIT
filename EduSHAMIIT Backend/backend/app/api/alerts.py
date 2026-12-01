@@ -9,6 +9,7 @@ from app.services.supabase_client import get_supabase
 router = APIRouter()
 
 require_super_admin = require_any_role("super_admin")
+require_institute_alerts_reader = require_any_role("super_admin", "superadmin", "director", "admin", "school_admin", "principal")
 
 # ===========================================================
 # Schemas
@@ -55,13 +56,17 @@ async def get_system_alerts(
     status: Optional[str] = None,
     sort_by: Optional[str] = Query("created_at"),
     sort_order: Optional[str] = Query("desc"),
-    user=Depends(require_super_admin)
+    user=Depends(require_institute_alerts_reader)
 ):
     sb = get_supabase()
     user_id = user.get("id")
+    caller_role = (user.get("role") or "").lower()
+    is_super_admin = caller_role in ("super_admin", "superadmin")
     try:
         # Query unified notifications table filtered by system_alert category
         q = sb.table("notifications").select("*").eq("category", "system_alert").count("exact")
+        if not is_super_admin and user.get("school_id"):
+            q = q.eq("school_id", user.get("school_id"))
         
         # Apply filters
         if priority and priority != "All Priorities" and priority != "All Alerts":

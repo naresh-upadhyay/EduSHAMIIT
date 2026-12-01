@@ -222,6 +222,7 @@ class _AdminUsersScreenState extends ConsumerState<AdminUsersScreen> {
             uniqueUsers[key] = u;
           }
         }
+        if (!mounted) return;
         setState(() {
           _users = uniqueUsers.values.toList();
           _selectedUserIds.clear();
@@ -230,15 +231,21 @@ class _AdminUsersScreenState extends ConsumerState<AdminUsersScreen> {
             _currentPage = maxPage > 0 ? maxPage : 1;
           }
         });
-        _fetchStats();
+        if (!_isInitialLoad) {
+          _fetchStats();
+        }
       }
     } catch (e) {
-      _showSnackBar('Failed to load users: $e', isError: true);
+      if (mounted) {
+        _showSnackBar('Failed to load users: $e', isError: true);
+      }
     } finally {
-      setState(() {
-        _loadingUsers = false;
-        _isInitialLoad = false;
-      });
+      if (mounted) {
+        setState(() {
+          _loadingUsers = false;
+          _isInitialLoad = false;
+        });
+      }
     }
   }
 
@@ -471,7 +478,7 @@ class _AdminUsersScreenState extends ConsumerState<AdminUsersScreen> {
       data: isDark ? ThemeData.dark() : ThemeData.light(),
       child: Scaffold(
         backgroundColor: scaffoldBg,
-        body: _isInitialLoad || _loadingSchools
+        body: _isInitialLoad
             ? const Center(child: CircularProgressIndicator())
             : SingleChildScrollView(
                 padding: const EdgeInsets.all(24),
@@ -481,7 +488,7 @@ class _AdminUsersScreenState extends ConsumerState<AdminUsersScreen> {
                     // 1. Title/Header Row
                     _buildHeader(isDark, textPrimary, textSecondary, accentColor),
                     const SizedBox(height: 12),
-                    if (_loadingUsers)
+                    if (_loadingUsers || _loadingSchools)
                       const ClipRRect(
                         borderRadius: BorderRadius.all(Radius.circular(2)),
                         child: LinearProgressIndicator(

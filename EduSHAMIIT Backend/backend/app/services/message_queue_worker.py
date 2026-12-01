@@ -51,25 +51,9 @@ def notify_worker_wakeup():
 
 
 async def exec_mq_sql(sql: str, params: tuple = (), fetch: bool = True) -> List[Dict[str, Any]]:
-    """Execute SQL / Stored Procedure asynchronously in thread pool without holding transactions."""
-    def _run():
-        conn = psycopg2.connect(settings.DATABASE_URL, connect_timeout=8)
-        try:
-            with conn.cursor(cursor_factory=RealDictCursor) as cur:
-                cur.execute(sql, params)
-                if fetch and cur.description:
-                    rows = cur.fetchall()
-                    conn.commit()
-                    return [dict(r) for r in rows]
-                conn.commit()
-                return []
-        except Exception as e:
-            conn.rollback()
-            raise e
-        finally:
-            conn.close()
-
-    return await asyncio.to_thread(_run)
+    """Execute SQL / Stored Procedure asynchronously via shared connection pool."""
+    from app.services.db_pool import exec_sql
+    return await exec_sql(sql, params, fetch=fetch)
 
 
 async def _broadcast_queue_event(school_id: str, payload: Dict[str, Any]):
@@ -586,9 +570,13 @@ async def process_queue_batch_once(worker_id: str = "mq-worker-1", batch_size: i
 
 
 async def start_message_queue_workers():
-    """Start persistent background scheduler & worker loops (idempotent)."""
+    """Start persistent background scheduler & worker loops (idempotent, leader-only across workers)."""
     global _workers_started
     if _workers_started:
+        return
+    from app.services.db_pool import try_acquire_worker_leader
+    if not try_acquire_worker_leader("edushamiit_mq_worker"):
+        logger.info("[Message Queue] Another worker holds leader lock; skipping duplicate worker loops.")
         return
     _workers_started = True
 
@@ -603,7 +591,7 @@ async def start_message_queue_workers():
                     notify_worker_wakeup()
             except Exception as e:
                 logger.warning(f"[MQ Scheduler] Loop error: {e}")
-            await asyncio.sleep(5)
+            await asyncio.sleep(10)
 
     async def worker_loop(worker_id: str):
         ev = get_wakeup_event()
@@ -618,7 +606,7 @@ async def start_message_queue_workers():
                 logger.warning(f"[MQ Worker {worker_id}] Loop error: {e}")
 
             try:
-                await asyncio.wait_for(ev.wait(), timeout=2.5)
+                await asyncio.wait_for(ev.wait(), timeout=5.0)
                 ev.clear()
             except asyncio.TimeoutError:
                 pass

@@ -54,30 +54,14 @@ LC_ATTACHMENT_ROOT.mkdir(parents=True, exist_ok=True)
 # SQL Helper & Permissions
 # ============================================================================
 async def exec_sql(sql: str, params: tuple = (), fetch: bool = True) -> List[Dict[str, Any]]:
-    def _run():
-        conn = psycopg2.connect(settings.DATABASE_URL, connect_timeout=8)
-        try:
-            with conn.cursor(cursor_factory=RealDictCursor) as cur:
-                cur.execute(sql, params)
-                if fetch and cur.description:
-                    rows = cur.fetchall()
-                    conn.commit()
-                    return [dict(r) for r in rows]
-                conn.commit()
-                return []
-        except Exception as e:
-            conn.rollback()
-            raise e
-        finally:
-            conn.close()
-
-    return await asyncio.to_thread(_run)
+    from app.services.db_pool import exec_sql as pooled_exec_sql
+    return await pooled_exec_sql(sql, params, fetch=fetch)
 
 
 async def call_sp(fn_name: str, arg_casts: str = "", params: tuple = ()) -> Any:
     """Invoke a PostgreSQL stored function `public.<fn_name>` and return its `res` value."""
-    rows = await exec_sql(f"SELECT public.{fn_name}({arg_casts}) AS res;", params)
-    return rows[0]["res"] if rows else None
+    from app.services.db_pool import call_sp as pooled_call_sp
+    return await pooled_call_sp(fn_name, arg_casts, params)
 
 
 def _check_lc_permission(user: dict, permission: str):

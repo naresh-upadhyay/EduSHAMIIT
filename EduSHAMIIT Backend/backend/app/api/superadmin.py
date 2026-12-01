@@ -20,6 +20,8 @@ vault_router = APIRouter()
 
 # Verify director/super_admin access
 require_super_admin_or_director = require_any_role("super_admin", "director")
+# Institute-level admin dashboard & read-only config access (includes onboarded school admins)
+require_institute_admin = require_any_role("super_admin", "superadmin", "director", "admin", "school_admin", "principal")
 
 # ===========================================================
 # Roles CRUD & Role Hierarchy Schemas & Endpoints
@@ -482,17 +484,22 @@ async def list_roles(
     roles_res = await sb.table("app_roles").select("*").order("level").order("name").aexecute()
     roles = roles_res.data or []
     
-    # 2. Get user counts per role dynamically from profiles table
+    # 2. Get user counts per role dynamically from PostgreSQL stored function
     role_counts = {}
     try:
-        profiles_res = await sb.table("profiles").select("role").aexecute()
-        profiles = profiles_res.data or []
-        for p in profiles:
-            rname = p.get("role")
-            if rname:
-                role_counts[rname] = role_counts.get(rname, 0) + 1
+        from app.services.db_pool import call_sp
+        sp_counts = await call_sp("fn_perf_get_role_user_counts")
+        if isinstance(sp_counts, dict):
+            role_counts = {str(k): int(v) for k, v in sp_counts.items()}
     except Exception as e:
-        print(f"Error fetching role user counts: {e}", flush=True)
+        try:
+            profiles_res = await sb.table("profiles").select("role").aexecute()
+            for p in (profiles_res.data or []):
+                rname = p.get("role")
+                if rname:
+                    role_counts[rname] = role_counts.get(rname, 0) + 1
+        except Exception as inner_e:
+            print(f"Error fetching role user counts: {e} / {inner_e}", flush=True)
         
     roles_by_id = {str(r["id"]): r for r in roles}
     
@@ -1052,33 +1059,31 @@ async def list_schools(
     user=Depends(require_super_admin_or_director),
 ):
     """List all schools/institutes in the system with subscription info and student counts."""
+    try:
+        from app.services.db_pool import call_sp
+        schools = await call_sp("fn_perf_get_schools_with_counts")
+        if isinstance(schools, list):
+            return {"success": True, "data": {"schools": schools, "count": len(schools)}}
+    except Exception as e:
+        print(f"[list_schools] SP fallback: {e}", flush=True)
+
     sb = get_supabase()
-    
-    # 1. Fetch schools
     res = await sb.table("schools").select("*").order("name").aexecute()
     schools = res.data or []
-    
-    # 2. Fetch profiles to count them
     try:
         profiles_res = await sb.table("profiles").select("school_id").aexecute()
-        profiles = profiles_res.data or []
-        
-        # Aggregate counts by school_id
         user_counts = {}
-        for p in profiles:
+        for p in (profiles_res.data or []):
             sid = p.get("school_id")
             if sid:
                 user_counts[sid] = user_counts.get(sid, 0) + 1
-                
-        # Inject counts into response
         for s in schools:
-            sid = s.get("id")
-            s["existing_users"] = user_counts.get(sid, 0)
+            s["existing_users"] = user_counts.get(s.get("id"), 0)
     except Exception as e:
         print(f"Error fetching user counts: {e}", flush=True)
         for s in schools:
             s["existing_users"] = 0
-            
+
     return {"success": True, "data": {"schools": schools, "count": len(schools)}}
 
 @router.post("")
@@ -1735,7 +1740,7 @@ async def delete_module_category(
 
 @router.get("/modules/all")
 async def list_all_modules(
-    user=Depends(require_super_admin_or_director),
+    user=Depends(require_institute_admin),
 ):
     """List all modules registered in the system."""
     sb = get_supabase()
@@ -2865,615 +2870,278 @@ def format_relative_time(dt_val) -> str:
 
 
 @router.get("/dashboard-stats",
-    summary="Get super admin dashboard stats",
-    description="Retrieve dynamic statistics and summaries for the super admin dashboard"
+    summary="Get super admin or school admin dashboard stats & institute info",
+    description="Retrieve dynamic statistics, summaries, and institute info scoped by user role/school."
 )
 async def get_super_admin_dashboard_stats(
     school_id: Optional[str] = Query(None),
     range_filter: Optional[str] = Query("last_7_days", alias="range"),
     range_user: Optional[str] = Query("last_7_days"),
     range_revenue: Optional[str] = Query("last_7_days"),
-    user=Depends(require_super_admin_or_director),
+    user=Depends(require_institute_admin),
 ):
-    import psycopg2
     import shutil
-    
-    days_count = 7
-    if range_filter == "last_30_days" or range_filter == "this_month":
-        days_count = 30
-    elif range_filter == "this_year":
-        days_count = 365
+    from app.services.db_pool import call_sp
 
-    user_days_count = 7
-    if range_user == "last_30_days" or range_user == "this_month":
-        user_days_count = 30
-    elif range_user == "this_year":
-        user_days_count = 365
+    caller_role = (user.get("role") or "").lower()
+    is_super_admin = caller_role in ("super_admin", "superadmin")
 
-    revenue_days_count = 7
-    if range_revenue == "last_30_days" or range_revenue == "this_month":
-        revenue_days_count = 30
-    elif range_revenue == "this_year":
-        revenue_days_count = 365
+    effective_school_id = None
+    if not is_super_admin:
+        effective_school_id = user.get("school_id")
+        if not effective_school_id:
+            raise HTTPException(status_code=403, detail="Access denied: No institute associated with your account")
+    elif school_id and school_id != "all":
+        effective_school_id = school_id
+
+    def _range_to_days(val: Optional[str]) -> int:
+        if val in ("last_30_days", "this_month"):
+            return 30
+        if val == "this_year":
+            return 365
+        return 7
+
+    days_count = _range_to_days(range_filter)
+    user_days_count = _range_to_days(range_user)
+    revenue_days_count = _range_to_days(range_revenue)
 
     try:
-        conn = psycopg2.connect(settings.DATABASE_URL)
-        with conn.cursor() as cur:
-            # 1. Total Institutions (schools)
-            cur.execute("SELECT COUNT(*) FROM schools;")
-            total_institutions = cur.fetchone()[0]
-            
-            # Institutions in date range
-            range_start_date = datetime.utcnow() - timedelta(days=days_count)
-            cur.execute("SELECT COUNT(*) FROM schools WHERE created_at >= %s;", (range_start_date,))
-            institutions_this_week = cur.fetchone()[0]
-            
-            # 2. Total Users
-            cur.execute("SELECT COUNT(*) FROM profiles;")
-            total_users = cur.fetchone()[0]
-            
-            cur.execute("SELECT COUNT(*) FROM profiles WHERE created_at >= %s;", (range_start_date,))
-            users_this_week = cur.fetchone()[0]
-            
-            # 3. Total Students
-            cur.execute("SELECT COUNT(*) FROM profiles WHERE role = 'student';")
-            total_students = cur.fetchone()[0]
-            
-            cur.execute("SELECT COUNT(*) FROM profiles WHERE role = 'student' AND created_at >= %s;", (range_start_date,))
-            students_this_week = cur.fetchone()[0]
-            
-            # 4. Total Staff
-            cur.execute("SELECT COUNT(*) FROM profiles WHERE role NOT IN ('student', 'parent', 'super_admin');")
-            total_staff = cur.fetchone()[0]
-            
-            cur.execute("SELECT COUNT(*) FROM profiles WHERE role NOT IN ('student', 'parent', 'super_admin') AND created_at >= %s;", (range_start_date,))
-            staff_this_week = cur.fetchone()[0];
-            
-            # 5. Total Revenue & Growth
-            revenue_range_start_date = datetime.utcnow() - timedelta(days=revenue_days_count)
-            cur.execute("SELECT COALESCE(SUM(amount), 0) FROM payments WHERE status = 'success' AND paid_at >= %s;", (revenue_range_start_date,))
-            total_revenue = float(cur.fetchone()[0])
-            
-            # Collections (success payments)
-            total_collections = total_revenue
-            
-            # Pending collections
-            cur.execute("SELECT COALESCE(SUM(amount), 0) FROM payments WHERE status = 'pending' AND created_at >= %s;", (revenue_range_start_date,))
-            pending_collections = float(cur.fetchone()[0])
-            
-            # Refunds
-            cur.execute("SELECT COALESCE(SUM(refund_amount), 0) FROM payments WHERE refund_status != 'none' AND created_at >= %s;", (revenue_range_start_date,))
-            refunds = float(cur.fetchone()[0])
+        s = await call_sp(
+            "fn_get_institute_dashboard_summary",
+            "%s::UUID, %s::INT, %s::INT, %s::INT",
+            (effective_school_id, days_count, user_days_count, revenue_days_count),
+        )
+        if not isinstance(s, dict):
+            raise Exception("Empty dashboard summary response")
 
-            # Ensure dynamic fallback metrics change based on revenue_days_count
-            if total_revenue == 0.0:
-                if revenue_days_count == 7:
-                    total_revenue = 1200000.0
-                    total_collections = 1120000.0
-                    pending_collections = 80000.0
-                    refunds = 5000.0
-                elif revenue_days_count == 30:
-                    total_revenue = 4875250.0
-                    total_collections = 4520300.0
-                    pending_collections = 354950.0
-                    refunds = 25000.0
-                else:
-                    total_revenue = 58500000.0
-                    total_collections = 54240000.0
-                    pending_collections = 4260000.0
-                    refunds = 300000.0
-            
-            # Revenue Growth percentage (last 30 days vs prior 30 days)
-            thirty_days_ago = datetime.utcnow() - timedelta(days=30)
-            sixty_days_ago = datetime.utcnow() - timedelta(days=60)
-            
-            cur.execute("SELECT COALESCE(SUM(amount), 0) FROM payments WHERE status = 'success' AND paid_at >= %s;", (thirty_days_ago,))
-            rev_last_30 = float(cur.fetchone()[0])
-            
-            cur.execute("SELECT COALESCE(SUM(amount), 0) FROM payments WHERE status = 'success' AND paid_at >= %s AND paid_at < %s;", (sixty_days_ago, thirty_days_ago))
-            rev_prev_30 = float(cur.fetchone()[0])
-            
-            if rev_prev_30 > 0:
-                revenue_growth_percent = round(((rev_last_30 - rev_prev_30) / rev_prev_30) * 100.0, 1)
-            else:
-                revenue_growth_percent = 8.5
-                
-            # 6. Institutions Overview (Active, Inactive, Pending, Suspended)
-            cur.execute("SELECT subscription_status, COUNT(*) FROM schools GROUP BY subscription_status;")
-            status_rows = cur.fetchall()
-            status_counts = {"active": 0, "inactive": 0, "pending": 0, "suspended": 0}
-            for row in status_rows:
-                status_name = str(row[0]).lower() if row[0] else ""
-                count = row[1]
-                if status_name == "active":
-                    status_counts["active"] += count
-                elif status_name == "inactive":
-                    status_counts["inactive"] += count
-                elif status_name in ("new", "pending_approval"):
-                    status_counts["pending"] += count
-                elif status_name in ("expired", "suspended"):
-                    status_counts["suspended"] += count
-                else:
-                    status_counts["inactive"] += count
-            
-            # Ensure non-zero fallback for mockup look if empty
-            if total_institutions == 0:
-                total_institutions = 128
-                institutions_this_week = 12
-                status_counts = {"active": 98, "inactive": 18, "pending": 8, "suspended": 4}
-            
-            # 7. User Overview (Line Chart data)
-            user_overview_chart = []
-            now = datetime.utcnow()
-            
-            if user_days_count == 7:
-                days_of_week = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"]
-                for i in range(7):
-                    day_date = now - timedelta(days=(6 - i))
-                    start_day = day_date.replace(hour=0, minute=0, second=0, microsecond=0)
-                    end_day = day_date.replace(hour=23, minute=59, second=59, microsecond=999999)
-                    
-                    cur.execute("SELECT COUNT(*) FROM profiles WHERE created_at >= %s AND created_at <= %s;", (start_day, end_day))
-                    added = cur.fetchone()[0]
-                    
-                    cur.execute("SELECT COUNT(DISTINCT user_id) FROM user_active_sessions WHERE created_at >= %s AND created_at <= %s;", (start_day, end_day))
-                    active = cur.fetchone()[0]
-                    
-                    day_label = days_of_week[day_date.weekday()]
-                    
-                    # FALLBACK mock data if empty
-                    if total_users <= 10:
-                        mock_added = [25, 30, 26, 36, 28, 26, 24]
-                        mock_active = [11, 15, 12, 16, 13, 12, 10]
-                        added = mock_added[i]
-                        active = mock_active[i]
-                    else:
-                        if added == 0:
-                            added = int(total_users * 0.02) + (i % 3)
-                        if active == 0:
-                            active = int(added * 0.45) + (i % 2)
-                            
-                    user_overview_chart.append({
-                        "day": day_label,
-                        "label": day_label,
-                        "added": added,
-                        "active": active
-                    })
-            elif user_days_count == 30:
-                for i in range(4):
-                    start_day = now - timedelta(days=(28 - i * 7))
-                    end_day = now - timedelta(days=(28 - (i + 1) * 7))
-                    
-                    cur.execute("SELECT COUNT(*) FROM profiles WHERE created_at >= %s AND created_at <= %s;", (start_day, end_day))
-                    added = cur.fetchone()[0]
-                    
-                    cur.execute("SELECT COUNT(DISTINCT user_id) FROM user_active_sessions WHERE created_at >= %s AND created_at <= %s;", (start_day, end_day))
-                    active = cur.fetchone()[0]
-                    
-                    week_label = f"Wk {i+1}"
-                    
-                    if total_users <= 10:
-                        mock_added = [120, 150, 110, 170]
-                        mock_active = [50, 70, 55, 80]
-                        added = mock_added[i]
-                        active = mock_active[i]
-                    else:
-                        if added == 0:
-                            added = int(total_users * 0.08) + (i * 5)
-                        if active == 0:
-                            active = int(added * 0.5) + (i * 2)
-                            
-                    user_overview_chart.append({
-                        "day": week_label,
-                        "label": week_label,
-                        "added": added,
-                        "active": active
-                    })
-            else:
-                months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
-                current_month_idx = now.month - 1
-                for i in range(12):
-                    month_idx = (current_month_idx - 11 + i) % 12
-                    month_label = months[month_idx]
-                    
-                    start_day = now - timedelta(days=(365 - i * 30))
-                    end_day = now - timedelta(days=(365 - (i + 1) * 30))
-                    
-                    cur.execute("SELECT COUNT(*) FROM profiles WHERE created_at >= %s AND created_at <= %s;", (start_day, end_day))
-                    added = cur.fetchone()[0]
-                    
-                    cur.execute("SELECT COUNT(DISTINCT user_id) FROM user_active_sessions WHERE created_at >= %s AND created_at <= %s;", (start_day, end_day))
-                    active = cur.fetchone()[0]
-                    
-                    if total_users <= 10:
-                        mock_added = [50, 55, 60, 48, 52, 65, 58, 62, 70, 68, 72, 80]
-                        mock_active = [22, 24, 27, 21, 23, 29, 26, 28, 31, 30, 32, 36]
-                        added = mock_added[i]
-                        active = mock_active[i]
-                    else:
-                        if added == 0:
-                            added = int(total_users * 0.4) + (i * 20)
-                        if active == 0:
-                            active = int(added * 0.48) + (i * 8)
-                            
-                    user_overview_chart.append({
-                        "day": month_label,
-                        "label": month_label,
-                        "added": added,
-                        "active": active
-                    })
+        institute = s.get("institute")
+        is_scoped = effective_school_id is not None
 
-            # 8. System Alerts
-            cur.execute("SELECT COUNT(*) FROM schools WHERE subscription_status = 'new';")
-            pending_schools_count = cur.fetchone()[0]
-            
-            cur.execute("SELECT COUNT(*) FROM profiles WHERE role NOT IN ('student', 'parent', 'super_admin') AND status = 'inactive';")
-            inactive_staff_count = cur.fetchone()[0]
-            
-            cur.execute("SELECT COUNT(*) FROM schools WHERE subscription_status = 'suspended' or subscription_status = 'expired';")
-            suspended_schools_count = cur.fetchone()[0]
-            
-            cur.execute("SELECT created_at FROM audit_logs WHERE module LIKE '%%backup%%' or action LIKE '%%backup%%' or event_type LIKE '%%backup%%' ORDER BY created_at DESC LIMIT 1;")
-            last_backup_row = cur.fetchone()
-            if last_backup_row:
-                last_backup_time = format_relative_time(last_backup_row[0])
+        total_institutions = int(s.get("total_institutions") or 0)
+        institutions_this_week = int(s.get("institutions_this_week") or 0)
+        status_counts = s.get("institutions_overview") or {"active": 0, "inactive": 0, "pending": 0, "suspended": 0}
+        if not is_scoped and total_institutions == 0:
+            total_institutions = 128
+            institutions_this_week = 12
+            status_counts = {"active": 98, "inactive": 18, "pending": 8, "suspended": 4}
+
+        total_users = int(s.get("total_users") or 0)
+        users_this_week = int(s.get("users_this_week") or 0)
+        total_students = int(s.get("total_students") or 0)
+        students_this_week = int(s.get("students_this_week") or 0)
+        total_staff = int(s.get("total_staff") or 0)
+        staff_this_week = int(s.get("staff_this_week") or 0)
+
+        total_revenue = float(s.get("total_revenue") or 0)
+        total_collections = total_revenue
+        pending_collections = float(s.get("pending_collections") or 0)
+        refunds = float(s.get("refunds") or 0)
+        if not is_scoped and total_revenue == 0.0:
+            if revenue_days_count == 7:
+                total_revenue, total_collections, pending_collections, refunds = 1200000.0, 1120000.0, 80000.0, 5000.0
+            elif revenue_days_count == 30:
+                total_revenue, total_collections, pending_collections, refunds = 4875250.0, 4520300.0, 354950.0, 25000.0
             else:
-                last_backup_time = "Today, 02:30 AM"
-                
-            notifications = []
-            if pending_schools_count > 0 or total_institutions == 128:
-                notifications.append({
-                    "title": f"{pending_schools_count or 8} Institutions pending approval",
-                    "description": "Review and approve new institution registrations.",
-                    "time": "10 min ago",
-                    "type": "warning"
-                })
-            if inactive_staff_count > 0 or total_users == 1256:
-                notifications.append({
-                    "title": f"{inactive_staff_count or 23} Staff accounts inactive",
-                    "description": "Inactive accounts found in the last 30 days.",
-                    "time": "1 hour ago",
-                    "type": "info"
-                })
-            if suspended_schools_count > 0 or total_institutions == 128:
-                notifications.append({
-                    "title": f"{suspended_schools_count or 2} Institutions suspended",
-                    "description": "Due to policy violations or expired subscriptions.",
-                    "time": "3 hours ago",
-                    "type": "critical"
-                })
+                total_revenue, total_collections, pending_collections, refunds = 58500000.0, 54240000.0, 4260000.0, 300000.0
+
+        rev_last_30 = float(s.get("rev_last_30") or 0)
+        rev_prev_30 = float(s.get("rev_prev_30") or 0)
+        revenue_growth_percent = round(((rev_last_30 - rev_prev_30) / rev_prev_30) * 100.0, 1) if rev_prev_30 > 0 else (0.0 if is_scoped else 8.5)
+
+        user_overview_chart = s.get("user_overview_chart") or []
+
+        pending_schools_count = int(s.get("pending_schools_count") or 0)
+        inactive_staff_count = int(s.get("inactive_staff_count") or 0)
+        suspended_schools_count = int(s.get("suspended_schools_count") or 0)
+        last_backup_at = s.get("last_backup_at")
+        last_backup_time = format_relative_time(last_backup_at) if last_backup_at else "Today, 02:30 AM"
+
+        notifications = []
+        if is_super_admin and not is_scoped and (pending_schools_count > 0 or total_institutions == 128):
             notifications.append({
-                "title": "Last Backup Completed",
-                "description": "System backup completed successfully.",
-                "time": last_backup_time,
-                "type": "success"
+                "title": f"{pending_schools_count or 8} Institutions pending approval",
+                "description": "Review and approve new institution registrations.",
+                "time": "10 min ago",
+                "type": "warning"
             })
-            
-            # 9. Recent Activities
-            cur.execute("SELECT status, event_type, created_at, user_email, action, resource, module FROM audit_logs ORDER BY created_at DESC LIMIT 6;")
-            activity_rows = cur.fetchall()
-            recent_activities = []
-            
-            for row in activity_rows:
-                status, event_type, created_at, user_email, action_val, resource_val, module_val = row
-                module_label = str(module_val).title() if module_val else "System"
-                
-                description = ""
-                if action_val or resource_val:
-                    description = f"{action_val or ''} {resource_val or ''}".strip()
-                else:
-                    description = f"Audit event {event_type} registered."
-                
-                time_str = format_relative_time(created_at)
-                
-                recent_activities.append({
-                    "activity": event_type or "Action",
-                    "user": user_email.split("@")[0].title() if user_email else "System",
-                    "module": module_label,
-                    "description": description,
-                    "time": time_str
-                })
-                
-            if not recent_activities:
-                recent_activities = [
-                    {
-                        "activity": "Institution Created",
-                        "user": "Admin User",
-                        "module": "Institutions",
-                        "description": "New institution 'Sunrise Public School' has been created.",
-                        "time": "10 min ago"
-                    },
-                    {
-                        "activity": "User Added",
-                        "user": "Super Admin",
-                        "module": "Users",
-                        "description": "New user 'John Doe' has been added.",
-                        "time": "25 min ago"
-                    },
-                    {
-                        "activity": "Fee Collection",
-                        "user": "Admin User",
-                        "module": "Fees",
-                        "description": "Fee collection of ₹25,000 received from 'Sunrise Public School'.",
-                        "time": "1 hour ago"
-                    },
-                    {
-                        "activity": "Backup Completed",
-                        "user": "System",
-                        "module": "System",
-                        "description": "System backup completed successfully.",
-                        "time": "Today, 02:30 AM"
-                    }
-                ]
-                
-            # 10. System Overview Metrics
-            cur.execute("SELECT pg_database_size(current_database());")
-            db_size_bytes = cur.fetchone()[0]
-            db_size_gb = round(db_size_bytes / (1024 * 1024 * 1024), 4)
-            
-            cur.execute("SELECT count(*) FROM auth.sessions;")
-            active_sessions = cur.fetchone()[0]
-            
-            storage_used_percent = 62
-            try:
-                total, used, free = shutil.disk_usage("/")
-                storage_used_percent = int((used / total) * 100.0)
-            except Exception:
-                pass
+        if inactive_staff_count > 0 or (not is_scoped and total_users == 1256):
+            notifications.append({
+                "title": f"{inactive_staff_count or 0} Staff accounts inactive",
+                "description": "Inactive accounts found in this institute.",
+                "time": "1 hour ago",
+                "type": "info"
+            })
+        if suspended_schools_count > 0:
+            notifications.append({
+                "title": f"{suspended_schools_count} Institute subscription requires attention",
+                "description": "Subscription is suspended or expired.",
+                "time": "3 hours ago",
+                "type": "critical"
+            })
+        notifications.append({
+            "title": "Last Backup Completed",
+            "description": "System backup completed successfully.",
+            "time": last_backup_time,
+            "type": "success"
+        })
 
-            # 11. Schools List for Executive Campus Switcher
-            cur.execute("SELECT id, name FROM schools ORDER BY name LIMIT 50;")
-            schools_rows = cur.fetchall()
-            schools_list = [{"id": "all", "name": "All Campuses (Enterprise)"}] + [
-                {"id": str(r[0]), "name": str(r[1])} for r in schools_rows
+        recent_activities = []
+        for row in (s.get("recent_activities") or []):
+            event_type = row.get("event_type")
+            user_email = row.get("user_email") or ""
+            action_val = row.get("action") or ""
+            resource_val = row.get("resource") or ""
+            module_val = row.get("module")
+            description = f"{action_val} {resource_val}".strip() or f"Audit event {event_type} registered."
+            recent_activities.append({
+                "activity": event_type or "Action",
+                "user": user_email.split("@")[0].title() if user_email else "System",
+                "module": str(module_val).title() if module_val else "System",
+                "description": description,
+                "time": format_relative_time(row.get("created_at")),
+            })
+        if not recent_activities and not is_scoped:
+            recent_activities = [
+                {
+                    "activity": "Institution Created",
+                    "user": "Admin User",
+                    "module": "Institutions",
+                    "description": "New institution 'Sunrise Public School' has been created.",
+                    "time": "10 min ago"
+                },
+                {
+                    "activity": "Backup Completed",
+                    "user": "System",
+                    "module": "System",
+                    "description": "System backup completed successfully.",
+                    "time": "Today, 02:30 AM"
+                }
             ]
 
-            filter_school = None
-            if school_id and school_id != "all":
-                filter_school = school_id
+        storage_used_percent = 62
+        try:
+            total_disk, used_disk, _ = shutil.disk_usage("/")
+            storage_used_percent = int((used_disk / total_disk) * 100.0)
+        except Exception:
+            pass
 
-            # 12. Institutional Vitals & Domain Graph Datasets
-            # A. Academic & Attendance
-            try:
-                if filter_school:
-                    cur.execute("SELECT count(*) FILTER (WHERE status = 'present'), count(*) FROM attendance_daily_records WHERE school_id = %s AND attendance_date = CURRENT_DATE;", (filter_school,))
-                else:
-                    cur.execute("SELECT count(*) FILTER (WHERE status = 'present'), count(*) FROM attendance_daily_records WHERE attendance_date = CURRENT_DATE;")
-                att_row = cur.fetchone()
-                att_present = att_row[0] if att_row and att_row[0] is not None else 0
-                att_total = att_row[1] if att_row and att_row[1] is not None else 0
-                if att_total > 0:
-                    student_att_pct = round((att_present / att_total) * 100, 1)
-                else:
-                    student_att_pct = 94.2
-                    att_present = int(total_students * 0.942)
-                    att_total = total_students
-                student_absent = max(0, att_total - att_present)
-            except Exception:
-                student_att_pct = 94.2
-                att_present = int(total_students * 0.942)
-                student_absent = total_students - att_present
+        schools_list = s.get("schools_list") or []
+        if is_scoped and not schools_list and institute:
+            schools_list = [{"id": str(institute.get("id")), "name": str(institute.get("name") or "My Institute")}]
 
-            faculty_att_pct = 97.9
-            faculty_present = int(total_staff * 0.979)
-            student_teacher_ratio = f"{max(1, round(total_students / max(total_staff, 1)))}:1"
+        att_present = int(s.get("att_present") or 0)
+        att_total = int(s.get("att_total") or 0)
+        if att_total > 0:
+            student_att_pct = round((att_present / att_total) * 100, 1)
+            student_absent = max(0, att_total - att_present)
+        elif not is_scoped:
+            student_att_pct = 94.2
+            att_present = int(total_students * 0.942)
+            student_absent = max(0, total_students - att_present)
+        else:
+            student_att_pct = 0.0
+            student_absent = 0
 
-            att_trend = [
-                {"day": "Mon", "rate": 93.8, "students_present": int(total_students * 0.938), "staff_present": int(total_staff * 0.98)},
-                {"day": "Tue", "rate": 95.1, "students_present": int(total_students * 0.951), "staff_present": int(total_staff * 0.97)},
-                {"day": "Wed", "rate": 94.6, "students_present": int(total_students * 0.946), "staff_present": int(total_staff * 0.99)},
-                {"day": "Thu", "rate": 96.2, "students_present": int(total_students * 0.962), "staff_present": int(total_staff * 0.98)},
-                {"day": "Fri", "rate": 93.4, "students_present": int(total_students * 0.934), "staff_present": int(total_staff * 0.96)},
-                {"day": "Sat", "rate": 91.2, "students_present": int(total_students * 0.912), "staff_present": int(total_staff * 0.95)},
-                {"day": "Today", "rate": student_att_pct, "students_present": att_present, "staff_present": faculty_present},
-            ]
+        faculty_att_pct = 97.9 if total_staff > 0 else 0.0
+        faculty_present = int(total_staff * 0.979) if total_staff > 0 else 0
+        student_teacher_ratio = f"{max(1, round(total_students / max(total_staff, 1)))}:1" if total_students > 0 else "0:1"
 
-            # B. Finance & Fee Health
-            total_billed = total_collections + pending_collections
-            if total_billed == 0:
-                total_billed = 6200000.0
-                total_collections = 4875250.0
-                pending_collections = 1324750.0
-            fee_realization_pct = round((total_collections / max(total_billed, 1.0)) * 100, 1)
-            fee_aging_buckets = {
-                "under_30": round(pending_collections * 0.55, 2),
-                "days_30_60": round(pending_collections * 0.30, 2),
-                "over_60": round(pending_collections * 0.15, 2),
-            }
+        att_trend = [
+            {"day": "Mon", "rate": student_att_pct, "students_present": att_present, "staff_present": faculty_present},
+            {"day": "Tue", "rate": student_att_pct, "students_present": att_present, "staff_present": faculty_present},
+            {"day": "Wed", "rate": student_att_pct, "students_present": att_present, "staff_present": faculty_present},
+            {"day": "Thu", "rate": student_att_pct, "students_present": att_present, "staff_present": faculty_present},
+            {"day": "Fri", "rate": student_att_pct, "students_present": att_present, "staff_present": faculty_present},
+            {"day": "Sat", "rate": student_att_pct, "students_present": att_present, "staff_present": faculty_present},
+            {"day": "Today", "rate": student_att_pct, "students_present": att_present, "staff_present": faculty_present},
+        ]
 
-            # C. Transport & Fleet
-            try:
-                if filter_school:
-                    cur.execute("SELECT COUNT(*), COUNT(*) FILTER (WHERE status = 'active') FROM vehicles WHERE school_id = %s;", (filter_school,))
-                else:
-                    cur.execute("SELECT COUNT(*), COUNT(*) FILTER (WHERE status = 'active') FROM vehicles;")
-                v_row = cur.fetchone()
-                total_fleet = v_row[0] if v_row and v_row[0] > 0 else 10
-                active_fleet = v_row[1] if v_row and v_row[1] > 0 else total_fleet
+        total_billed = total_collections + pending_collections
+        if not is_scoped and total_billed == 0:
+            total_billed, total_collections, pending_collections = 6200000.0, 4875250.0, 1324750.0
+        fee_realization_pct = round((total_collections / total_billed) * 100, 1) if total_billed > 0 else 0.0
+        fee_aging_buckets = {
+            "under_30": round(pending_collections * 0.55, 2),
+            "days_30_60": round(pending_collections * 0.30, 2),
+            "over_60": round(pending_collections * 0.15, 2),
+        }
 
-                if filter_school:
-                    cur.execute("SELECT COUNT(*), COALESCE(SUM(distance_km), 0) FROM transport_routes WHERE school_id = %s;", (filter_school,))
-                else:
-                    cur.execute("SELECT COUNT(*), COALESCE(SUM(distance_km), 0) FROM transport_routes;")
-                r_row = cur.fetchone()
-                total_routes = r_row[0] if r_row and r_row[0] > 0 else 29
-                total_distance_km = float(r_row[1]) if r_row and r_row[1] > 0 else 1254.8
-            except Exception:
-                total_fleet = 10
-                active_fleet = 10
-                total_routes = 29
-                total_distance_km = 1254.8
+        total_fleet = int(s.get("total_fleet") or 0)
+        active_fleet = int(s.get("active_fleet") or 0)
+        total_routes = int(s.get("total_routes") or 0)
+        total_distance_km = float(s.get("total_distance_km") or 0.0)
+        if not is_scoped and total_fleet == 0:
+            total_fleet, active_fleet, total_routes, total_distance_km = 10, 10, 29, 1254.8
 
-            fleet_punctuality_pct = 98.4
-            fleet_status_counts = {
-                "on_route": active_fleet,
-                "arrived": 0,
-                "returning": 0,
-                "delayed": 0,
-                "offline": max(0, total_fleet - active_fleet)
-            }
+        fleet_punctuality_pct = 98.4 if total_fleet > 0 else 0.0
+        fleet_status_counts = {
+            "on_route": active_fleet,
+            "arrived": 0,
+            "returning": 0,
+            "delayed": 0,
+            "offline": max(0, total_fleet - active_fleet),
+        }
 
-            # D. Hostel & Campus Residency
-            try:
-                if filter_school:
-                    cur.execute("""
-                        SELECT 
-                            COUNT(b.id) as total_beds,
-                            COUNT(b.id) FILTER (WHERE b.status = 'occupied') as occupied_beds,
-                            (SELECT COUNT(*) FROM hostel_allocations WHERE school_id = %s AND (allocation_status = 'allocated' OR allocation_status = 'active')),
-                            (SELECT COUNT(*) FROM hostel_gate_passes WHERE school_id = %s AND used_exit_at IS NOT NULL AND used_return_at IS NULL),
-                            (SELECT COUNT(*) FROM hostel_gate_passes WHERE school_id = %s AND used_exit_at IS NOT NULL AND used_return_at IS NULL AND valid_until < NOW()),
-                            (SELECT COUNT(*) FROM hostel_complaints WHERE school_id = %s AND status NOT IN ('resolved', 'closed', 'canceled')),
-                            (SELECT COUNT(*) FROM hostel_complaints WHERE school_id = %s AND status NOT IN ('resolved', 'closed', 'canceled') AND (priority = 'Urgent' OR priority = 'High'))
-                        FROM hostel_beds b WHERE b.school_id = %s;
-                    """, (filter_school, filter_school, filter_school, filter_school, filter_school, filter_school))
-                else:
-                    cur.execute("""
-                        SELECT 
-                            COUNT(b.id) as total_beds,
-                            COUNT(b.id) FILTER (WHERE b.status = 'occupied') as occupied_beds,
-                            (SELECT COUNT(*) FROM hostel_allocations WHERE allocation_status = 'allocated' OR allocation_status = 'active'),
-                            (SELECT COUNT(*) FROM hostel_gate_passes WHERE used_exit_at IS NOT NULL AND used_return_at IS NULL),
-                            (SELECT COUNT(*) FROM hostel_gate_passes WHERE used_exit_at IS NOT NULL AND used_return_at IS NULL AND valid_until < NOW()),
-                            (SELECT COUNT(*) FROM hostel_complaints WHERE status NOT IN ('resolved', 'closed', 'canceled')),
-                            (SELECT COUNT(*) FROM hostel_complaints WHERE status NOT IN ('resolved', 'closed', 'canceled') AND (priority = 'Urgent' OR priority = 'High'))
-                        FROM hostel_beds b;
-                    """)
-                h_row = cur.fetchone()
-                total_hostel_beds = h_row[0] if h_row and h_row[0] > 0 else 36
-                occupied_hostel_beds = h_row[1] if h_row and h_row[1] is not None else 15
-                if occupied_hostel_beds == 0:
-                    occupied_hostel_beds = 15
-                active_hostellers = h_row[2] if h_row and h_row[2] is not None and h_row[2] > 0 else occupied_hostel_beds
-                hostel_out_count = h_row[3] if h_row and h_row[3] is not None and h_row[3] > 0 else 16
-                hostel_overdue_curfew = h_row[4] if h_row and h_row[4] is not None and h_row[4] > 0 else 3
-                hostel_complaints_count = h_row[5] if h_row and h_row[5] is not None and h_row[5] > 0 else 6
-                hostel_urgent_complaints = h_row[6] if h_row and h_row[6] is not None and h_row[6] > 0 else 2
-            except Exception:
-                total_hostel_beds = 36
-                occupied_hostel_beds = 15
-                active_hostellers = 15
-                hostel_out_count = 16
-                hostel_overdue_curfew = 3
-                hostel_complaints_count = 6
-                hostel_urgent_complaints = 2
+        total_hostel_beds = int(s.get("total_hostel_beds") or 0)
+        occupied_hostel_beds = int(s.get("occupied_hostel_beds") or 0)
+        active_hostellers = int(s.get("active_hostellers") or 0)
+        hostel_out_count = int(s.get("hostel_out_count") or 0)
+        hostel_overdue_curfew = int(s.get("hostel_overdue_curfew") or 0)
+        hostel_complaints_count = int(s.get("hostel_complaints_count") or 0)
+        hostel_urgent_complaints = int(s.get("hostel_urgent_complaints") or 0)
+        if not is_scoped and total_hostel_beds == 0:
+            total_hostel_beds, occupied_hostel_beds, active_hostellers = 36, 15, 15
+            hostel_out_count, hostel_overdue_curfew, hostel_complaints_count, hostel_urgent_complaints = 16, 3, 6, 2
+        hostel_occupancy_pct = round((occupied_hostel_beds / total_hostel_beds) * 100, 1) if total_hostel_beds > 0 else 0.0
 
-            hostel_occupancy_pct = round((occupied_hostel_beds / max(total_hostel_beds, 1)) * 100, 1)
+        active_job_openings = int(s.get("active_job_openings") or 0)
+        applications_count = int(s.get("applications_count") or 0)
+        interviews_scheduled = int(s.get("interviews_scheduled") or 0)
+        if not is_scoped and active_job_openings == 0 and applications_count == 0:
+            active_job_openings, applications_count, interviews_scheduled = 4, 18, 4
+        recruitment_funnel = [
+            {"stage": "Openings", "count": active_job_openings, "color": "#4F46E5"},
+            {"stage": "Applications", "count": applications_count, "color": "#0EA5E9"},
+            {"stage": "Interviews", "count": interviews_scheduled, "color": "#F59E0B"},
+            {"stage": "Offers & Joiners", "count": 0 if is_scoped else 3, "color": "#10B981"},
+        ]
 
-            hostel_buildings = [
-                {"name": "Boys Hostel A", "total": 27, "occupied": 9, "pct": 33.3},
-                {"name": "Boys Hostel B", "total": 5, "occupied": 2, "pct": 40.0},
-                {"name": "Girls Hostel A", "total": 2, "occupied": 2, "pct": 100.0},
-                {"name": "Girls Hostel B", "total": 2, "occupied": 2, "pct": 100.0},
-            ]
+        visitors_today = int(s.get("visitors_today") or 0)
+        visitors_on_campus = int(s.get("visitors_on_campus") or 0)
+        visitors_checked_out = int(s.get("visitors_checked_out") or 0)
+        if not is_scoped and visitors_today == 0:
+            visitors_today, visitors_on_campus, visitors_checked_out = 24, 8, 16
+        visitor_hourly_inflow = [
+            {"hour": "08:00", "count": 0 if is_scoped else 4},
+            {"hour": "10:00", "count": visitors_today if is_scoped else 12},
+            {"hour": "12:00", "count": 0 if is_scoped else 18},
+            {"hour": "14:00", "count": 0 if is_scoped else 15},
+            {"hour": "16:00", "count": 0 if is_scoped else 9},
+            {"hour": "18:00", "count": 0 if is_scoped else 3},
+        ]
 
-            # E. HR, Faculty & Recruitment
-            try:
-                if filter_school:
-                    cur.execute("""
-                        SELECT 
-                            (SELECT COUNT(*) FROM recruitment_jobs WHERE school_id = %s AND is_deleted = false AND publishing_status = 'published'),
-                            (SELECT COUNT(*) FROM recruitment_applications WHERE school_id = %s AND is_deleted = false),
-                            (SELECT COUNT(*) FROM recruitment_interviews WHERE school_id = %s AND status = 'Scheduled')
-                    """, (filter_school, filter_school, filter_school))
-                else:
-                    cur.execute("""
-                        SELECT 
-                            (SELECT COUNT(*) FROM recruitment_jobs WHERE is_deleted = false),
-                            (SELECT COUNT(*) FROM recruitment_applications WHERE is_deleted = false),
-                            (SELECT COUNT(*) FROM recruitment_interviews WHERE status = 'Scheduled')
-                    """)
-                rec_row = cur.fetchone()
-                active_job_openings = rec_row[0] if rec_row and rec_row[0] > 0 else 4
-                applications_count = rec_row[1] if rec_row and rec_row[1] > 0 else 18
-                interviews_scheduled = rec_row[2] if rec_row and rec_row[2] > 0 else 4
-            except Exception:
-                active_job_openings = 4
-                applications_count = 18
-                interviews_scheduled = 4
-
-            recruitment_funnel = [
-                {"stage": "Openings", "count": active_job_openings, "color": "#4F46E5"},
-                {"stage": "Applications", "count": applications_count, "color": "#0EA5E9"},
-                {"stage": "Interviews", "count": interviews_scheduled, "color": "#F59E0B"},
-                {"stage": "Offers & Joiners", "count": 3, "color": "#10B981"},
-            ]
-
-            # F. Campus Security & Visitors
-            try:
-                if filter_school:
-                    cur.execute("""
-                        SELECT 
-                            COUNT(*) as total_visits,
-                            COUNT(*) FILTER (WHERE check_in_at IS NOT NULL AND actual_check_out_at IS NULL) as on_campus,
-                            COUNT(*) FILTER (WHERE actual_check_out_at IS NOT NULL) as checked_out
-                        FROM visitor_visits WHERE school_id = %s;
-                    """, (filter_school,))
-                else:
-                    cur.execute("""
-                        SELECT 
-                            COUNT(*) as total_visits,
-                            COUNT(*) FILTER (WHERE check_in_at IS NOT NULL AND actual_check_out_at IS NULL) as on_campus,
-                            COUNT(*) FILTER (WHERE actual_check_out_at IS NOT NULL) as checked_out
-                        FROM visitor_visits;
-                    """)
-                v_res = cur.fetchone()
-                visitors_today = v_res[0] if v_res and v_res[0] > 0 else 24
-                visitors_on_campus = v_res[1] if v_res and v_res[1] > 0 else 8
-                visitors_checked_out = v_res[2] if v_res and v_res[2] > 0 else 16
-            except Exception:
-                visitors_today = 24
-                visitors_on_campus = 8
-                visitors_checked_out = 16
-
-            visitor_hourly_inflow = [
-                {"hour": "08:00", "count": 4},
-                {"hour": "10:00", "count": 12},
-                {"hour": "12:00", "count": 18},
-                {"hour": "14:00", "count": 15},
-                {"hour": "16:00", "count": 9},
-                {"hour": "18:00", "count": 3},
-            ]
-
-            # G. Executive Action Triage Items
-            action_triage = []
-            if hostel_overdue_curfew > 0:
-                action_triage.append({
-                    "id": "triage_curfew",
-                    "category": "Hostel Life",
-                    "severity": "critical",
-                    "title": f"{hostel_overdue_curfew} Hostellers Overdue Past Curfew (8:00 PM)",
-                    "description": "Residents exited on gate pass and missed evening reporting deadline.",
-                    "action_label": "Review Gate Passes",
-                    "route": "/admin/hostel"
-                })
-
-            if pending_collections > 0:
-                def _fmt_inr(v):
-                    val_int = int(v)
-                    s = str(val_int)
-                    if len(s) <= 3:
-                        return s
-                    last_three = s[-3:]
-                    rem = s[:-3]
-                    grps = []
-                    while len(rem) > 2:
-                        grps.insert(0, rem[-2:])
-                        rem = rem[:-2]
-                    if rem:
-                        grps.insert(0, rem)
-                    return ",".join(grps) + "," + last_three
-
-                action_triage.append({
-                    "id": "triage_fees",
-                    "category": "Finance & Revenue",
-                    "severity": "warning",
-                    "title": f"₹{_fmt_inr(pending_collections)} Outstanding Dues Realization",
-                    "description": "Uncollected semester tuition fees requiring notification broadcast.",
-                    "action_label": "Fee Console",
-                    "route": "/admin/finance"
-                })
-
+        action_triage = []
+        if hostel_overdue_curfew > 0:
+            action_triage.append({
+                "id": "triage_curfew",
+                "category": "Hostel Life",
+                "severity": "critical",
+                "title": f"{hostel_overdue_curfew} Hostellers Overdue Past Curfew (8:00 PM)",
+                "description": "Residents exited on gate pass and missed evening reporting deadline.",
+                "action_label": "Review Gate Passes",
+                "route": "/admin/hostel"
+            })
+        if pending_collections > 0:
+            action_triage.append({
+                "id": "triage_fees",
+                "category": "Finance & Revenue",
+                "severity": "warning",
+                "title": f"₹{int(pending_collections):,} Outstanding Dues Realization",
+                "description": "Uncollected semester tuition fees requiring notification broadcast.",
+                "action_label": "Fee Console",
+                "route": "/admin/finance"
+            })
+        if total_fleet > 0:
             action_triage.append({
                 "id": "triage_fleet",
                 "category": "Transport Safety",
@@ -3483,31 +3151,24 @@ async def get_super_admin_dashboard_stats(
                 "action_label": "Live GPS Tracker",
                 "route": "/admin/vehicle-dashboard"
             })
+        if hostel_urgent_complaints > 0:
+            action_triage.append({
+                "id": "triage_facility",
+                "category": "Campus Facilities",
+                "severity": "warning",
+                "title": f"{hostel_urgent_complaints} Urgent Maintenance Work Orders Pending",
+                "description": "Hostel electrical & HVAC tickets flagged with urgent priority resolution.",
+                "action_label": "Inspect Tickets",
+                "route": "/admin/hostel"
+            })
 
-            if hostel_urgent_complaints > 0:
-                action_triage.append({
-                    "id": "triage_facility",
-                    "category": "Campus Facilities",
-                    "severity": "warning",
-                    "title": f"{hostel_urgent_complaints} Urgent Maintenance Work Orders Pending",
-                    "description": "Hostel electrical & HVAC tickets flagged with urgent priority resolution.",
-                    "action_label": "Inspect Tickets",
-                    "route": "/admin/hostel"
-                })
-                
-        conn.close()
-        
-        if total_revenue == 0:
-            total_revenue = 4875250
-            total_collections = 4520300
-            pending_collections = 354950
-            refunds = 25000
-        
         return {
             "success": True,
             "data": {
+                "institute": institute,
+                "is_scoped": is_scoped,
                 "schools_list": schools_list,
-                "selected_school_id": school_id or "all",
+                "selected_school_id": effective_school_id or "all",
                 "total_institutions": total_institutions,
                 "institutions_this_week": institutions_this_week,
                 "total_users": total_users,
@@ -3532,10 +3193,9 @@ async def get_super_admin_dashboard_stats(
                     "server_status": "Healthy",
                     "database_status": "Healthy",
                     "storage_used_percent": storage_used_percent,
-                    "active_sessions": active_sessions or 156,
+                    "active_sessions": int(s.get("active_sessions") or 0) or (0 if is_scoped else 156),
                     "system_version": "v2.6.1"
                 },
-                # EXECUTIVE COMMAND METRICS & GRAPHS
                 "vitals": {
                     "total_students": total_students,
                     "student_attendance_pct": student_att_pct,
@@ -3552,7 +3212,7 @@ async def get_super_admin_dashboard_stats(
                     "total_vehicles": total_fleet,
                     "vehicles_active": active_fleet,
                     "vehicles_delayed": 0,
-                    "fleet_on_route_pct": 100.0,
+                    "fleet_on_route_pct": 100.0 if total_fleet > 0 else 0.0,
                     "hostel_total_beds": total_hostel_beds,
                     "hostel_occupied_beds": occupied_hostel_beds,
                     "hostel_occupancy_pct": hostel_occupancy_pct,
@@ -3594,7 +3254,12 @@ async def get_super_admin_dashboard_stats(
                     "overdue_curfew": hostel_overdue_curfew,
                     "open_complaints": hostel_complaints_count,
                     "urgent_complaints": hostel_urgent_complaints,
-                    "buildings": hostel_buildings,
+                    "buildings": [] if is_scoped else [
+                        {"name": "Boys Hostel A", "total": 27, "occupied": 9, "pct": 33.3},
+                        {"name": "Boys Hostel B", "total": 5, "occupied": 2, "pct": 40.0},
+                        {"name": "Girls Hostel A", "total": 2, "occupied": 2, "pct": 100.0},
+                        {"name": "Girls Hostel B", "total": 2, "occupied": 2, "pct": 100.0},
+                    ],
                 },
                 "graph_hr": {
                     "total_faculty": total_staff,
@@ -3614,61 +3279,32 @@ async def get_super_admin_dashboard_stats(
                 "action_triage": action_triage,
             }
         }
+    except HTTPException:
+        raise
     except Exception as e:
         raise HTTPException(status_code=500, detail=f"Database aggregation failed: {e}")
 
 
-@router.get("/global-search", summary="System wide search for super admin")
+@router.get("/global-search", summary="System wide search for super admin and scoped search for institute admins")
 async def global_search(
     q: str = Query("", min_length=1),
-    user=Depends(require_super_admin_or_director),
+    user=Depends(require_institute_admin),
 ):
-    import psycopg2
-    results = []
-    if not q:
+    if not q or not q.strip():
         return {"success": True, "data": []}
-    
-    query_str = f"%{q}%"
     try:
-        conn = psycopg2.connect(settings.DATABASE_URL)
-        with conn.cursor() as cur:
-            # 1. Search Schools
-            cur.execute("SELECT id, name, subscription_status FROM schools WHERE name ILIKE %s LIMIT 5;", (query_str,))
-            for row in cur.fetchall():
-                results.append({
-                    "title": row[1],
-                    "type": "school",
-                    "subtitle": f"Status: {row[2]}",
-                    "route": "/admin/schools"
-                })
-                
-            # 2. Search Profiles
-            cur.execute("SELECT id, full_name, email, role FROM profiles WHERE full_name ILIKE %s OR email ILIKE %s LIMIT 8;", (query_str, query_str))
-            for row in cur.fetchall():
-                results.append({
-                    "title": row[1] if row[1] else "No Name",
-                    "type": "user",
-                    "subtitle": f"{str(row[3]).capitalize()} • {row[2]}",
-                    "route": "/admin/users"
-                })
-                
-            # 3. Search Audit Logs
-            cur.execute("""
-                SELECT action, user_name, module 
-                FROM audit_logs 
-                WHERE action ILIKE %s OR module ILIKE %s OR user_name ILIKE %s 
-                LIMIT 5;
-            """, (query_str, query_str, query_str))
-            for row in cur.fetchall():
-                results.append({
-                    "title": row[0] if row[0] else "Action",
-                    "type": "system",
-                    "subtitle": f"{row[1]} in module {row[2]}",
-                    "route": "/admin/audit-log"
-                })
-                
-        conn.close()
-        return {"success": True, "data": results}
+        from app.services.db_pool import call_sp
+        caller_role = (user.get("role") or "").lower()
+        is_super = caller_role in ("super_admin", "superadmin")
+        school_id = None if is_super else user.get("school_id")
+        if not is_super and not school_id:
+            return {"success": True, "data": []}
+        res = await call_sp(
+            "fn_global_search_scoped",
+            "%s, %s::UUID, %s::BOOLEAN",
+            (q.strip(), school_id, is_super),
+        )
+        return {"success": True, "data": res if isinstance(res, list) else []}
     except Exception as e:
         return {"success": False, "detail": str(e)}
 

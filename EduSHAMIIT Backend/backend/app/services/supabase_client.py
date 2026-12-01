@@ -740,7 +740,7 @@ async def sync_vault_secrets_to_environ():
         return False
 
 
-async def start_vault_sync_scheduler(interval: int = 15):
+async def start_vault_sync_scheduler(interval: int = 120):
     """Background task that runs in every worker to keep vault secrets synchronized."""
     import asyncio
     print(f"[Vault Sync Scheduler] Started with interval of {interval} seconds.", flush=True)

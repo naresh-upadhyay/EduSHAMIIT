@@ -28,6 +28,7 @@ class ApiService {
   }
 
   final Map<String, dynamic> _cache = {};
+  final Map<String, Future<Map<String, dynamic>>> _inFlightGets = {};
   
   /// Clear in-memory cache
   void clearCache() {
@@ -41,12 +42,24 @@ class ApiService {
     
     // Return cached data immediately if available
     if (useCache && _cache.containsKey(cacheKey)) {
-      // Fetch in background to update cache (stale-while-revalidate)
-      _fetchAndCache(endpoint, query, cacheKey);
+      // Fetch in background to update cache (stale-while-revalidate) without unhandled errors
+      _fetchAndCache(endpoint, query, cacheKey).catchError((_) => <String, dynamic>{});
       return _cache[cacheKey];
     }
 
-    return _fetchAndCache(endpoint, query, cacheKey);
+    // Deduplicate concurrent in-flight GET calls to the same endpoint & query
+    final existing = _inFlightGets[cacheKey];
+    if (existing != null) {
+      return existing;
+    }
+
+    final future = _fetchAndCache(endpoint, query, cacheKey);
+    _inFlightGets[cacheKey] = future;
+    try {
+      return await future;
+    } finally {
+      _inFlightGets.remove(cacheKey);
+    }
   }
 
   Future<Map<String, dynamic>> _fetchAndCache(String endpoint, Map<String, dynamic>? query, String cacheKey) async {
