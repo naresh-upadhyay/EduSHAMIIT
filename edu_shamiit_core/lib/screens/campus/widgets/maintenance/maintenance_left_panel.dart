@@ -50,7 +50,7 @@ class _MaintenanceLeftPanelState extends ConsumerState<MaintenanceLeftPanel> {
               style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: Colors.white),
             ),
             style: ElevatedButton.styleFrom(
-              backgroundColor: const Color(0xFF2563EB),
+              backgroundColor: Theme.of(context).colorScheme.primary,
               elevation: 0,
               padding: const EdgeInsets.symmetric(vertical: 13, horizontal: 12),
               shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
@@ -191,7 +191,7 @@ class _MaintenanceLeftPanelState extends ConsumerState<MaintenanceLeftPanel> {
               children: [
                 Row(
                   children: [
-                    const Icon(Icons.filter_alt_outlined, size: 16, color: Color(0xFF2563EB)),
+                    Icon(Icons.filter_alt_outlined, size: 16, color: Theme.of(context).colorScheme.primary),
                     const SizedBox(width: 6),
                     Text(
                       'Quick Filters',
@@ -283,9 +283,9 @@ class _MaintenanceLeftPanelState extends ConsumerState<MaintenanceLeftPanel> {
                     if (state.dateRangeStart != null)
                       InkWell(
                         onTap: () => notifier.clearDateRange(),
-                        child: const Text(
+                        child: Text(
                           'Clear',
-                          style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: Color(0xFF2563EB)),
+                          style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: Theme.of(context).colorScheme.primary),
                         ),
                       ),
                   ],
@@ -351,7 +351,7 @@ class _MaintenanceLeftPanelState extends ConsumerState<MaintenanceLeftPanel> {
                   icon: const Icon(Icons.filter_alt, size: 15, color: Colors.white),
                   label: const Text('Apply Filter', style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600, color: Colors.white)),
                   style: ElevatedButton.styleFrom(
-                    backgroundColor: const Color(0xFF2563EB),
+                    backgroundColor: Theme.of(context).colorScheme.primary,
                     elevation: 0,
                     padding: const EdgeInsets.symmetric(vertical: 10),
                     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(6)),
@@ -374,8 +374,8 @@ class _MaintenanceLeftPanelState extends ConsumerState<MaintenanceLeftPanel> {
     required VoidCallback onTap,
     required bool isDark,
   }) {
-    final activeBg = isDark ? const Color(0xFF2563EB).withValues(alpha: 0.15) : const Color(0xFFEFF6FF);
-    final activeColor = isDark ? const Color(0xFF60A5FA) : const Color(0xFF2563EB);
+    final activeBg = isDark ? Theme.of(context).colorScheme.primary.withValues(alpha: 0.15) : Color(0xFFEFF6FF);
+    final activeColor = isDark ? Color(0xFF60A5FA) : Theme.of(context).colorScheme.primary;
     final inactiveColor = isDark ? const Color(0xFFCBD5E1) : const Color(0xFF475569);
 
     return InkWell(
@@ -386,7 +386,7 @@ class _MaintenanceLeftPanelState extends ConsumerState<MaintenanceLeftPanel> {
           color: isSelected ? activeBg : Colors.transparent,
           border: Border(
             left: BorderSide(
-              color: isSelected ? const Color(0xFF2563EB) : Colors.transparent,
+              color: isSelected ? Theme.of(context).colorScheme.primary : Colors.transparent,
               width: 3,
             ),
           ),

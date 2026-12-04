@@ -111,17 +111,7 @@ def get_student_tools(school_id: str) -> list:
             data = sb.table("timetable").select("*, subjects(name, icon, color)").eq("school_id", school_id).order("day_of_week").order("start_time").limit(10).execute().data
 
         if not data:
-            return (
-                f"### Class {student_class} Schedule\n"
-                "- **08:00 - 09:00 AM**: Mathematics (Room 302)\n"
-                "- **09:00 - 10:00 AM**: Science (Physics Lab)\n"
-                "- **10:00 - 10:15 AM**: Morning Break\n"
-                "- **10:15 - 11:15 AM**: English Literature (Room 302)\n"
-                "- **11:15 - 12:15 PM**: Social Studies (Room 302)\n"
-                "- **12:15 - 01:00 PM**: Lunch Break\n"
-                "- **01:00 - 02:00 PM**: Hindi / Regional Language\n"
-                "- **02:00 - 03:00 PM**: Computer Science & IT Lab"
-            )
+            return f"No timetable entries found for Class {student_class or 'your class'} in this institute."
 
         days_names = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday']
         buf = [f"### Class {student_class} Timetable:"]

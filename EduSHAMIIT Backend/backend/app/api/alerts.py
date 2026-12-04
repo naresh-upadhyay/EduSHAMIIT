@@ -1,15 +1,88 @@
 from fastapi import APIRouter, Depends, HTTPException, Query
-from typing import Optional, List
+from typing import Optional, List, Dict, Any
 from datetime import datetime
+import asyncio
+import uuid
+import psycopg2
+from psycopg2.extras import RealDictCursor
 from pydantic import BaseModel
 
-from app.middleware.auth import get_current_user, require_any_role
+from app.config import settings
+from app.middleware.auth import get_current_user, require_permission
+from app.services.rbac_service import has_permission
 from app.services.supabase_client import get_supabase
 
 router = APIRouter()
 
-require_super_admin = require_any_role("super_admin")
-require_institute_alerts_reader = require_any_role("super_admin", "superadmin", "director", "admin", "school_admin", "principal")
+require_alerts_view = require_permission("alerts_notifications.screen.main.view")
+require_alerts_create = require_permission("alerts_notifications.screen.main.create")
+require_alerts_update = require_permission("alerts_notifications.screen.main.update", "alerts_notifications.feature.resolve_alert")
+require_alerts_delete = require_permission("alerts_notifications.screen.main.delete")
+
+
+async def _exec_sql(sql: str, params: tuple = (), fetch: bool = True) -> List[Dict[str, Any]]:
+    """Run parameterized psycopg2 SQL asynchronously."""
+    def _run():
+        conn = psycopg2.connect(settings.DATABASE_URL, connect_timeout=5)
+        try:
+            with conn.cursor(cursor_factory=RealDictCursor) as cur:
+                cur.execute(sql, params)
+                if fetch:
+                    rows = cur.fetchall()
+                    conn.commit()
+                    return [dict(r) for r in rows]
+                conn.commit()
+                return []
+        except Exception:
+            conn.rollback()
+            raise
+        finally:
+            conn.close()
+
+    return await asyncio.to_thread(_run)
+
+
+def _is_alerts_admin(user: dict) -> bool:
+    role = str(user.get("role") or "").lower()
+    if role in ("student", "parent"):
+        return False
+    return (
+        bool(user.get("is_system_root"))
+        or has_permission(user, "alerts_notifications.screen.main.view")
+        or role in ("admin", "super_admin", "superadmin", "principal")
+    )
+
+
+def _is_academic_viewer(user: dict) -> bool:
+    role = str(user.get("role") or "").lower()
+    return (
+        _is_alerts_admin(user)
+        or has_permission(
+            user,
+            "academic_student_portal.screen.notifications.view",
+            "academic_teacher_portal.screen.notifications.view",
+        )
+        or role in ("student", "parent", "teacher", "staff")
+    )
+
+
+def _serialize_row(row: Dict[str, Any]) -> Dict[str, Any]:
+    out = {}
+    for k, v in row.items():
+        if isinstance(v, datetime):
+            out[k] = v.isoformat()
+        elif isinstance(v, uuid.UUID):
+            out[k] = str(v)
+        else:
+            out[k] = v
+    if not out.get("status"):
+        out["status"] = "Resolved" if out.get("is_read") else "New"
+    if not out.get("description"):
+        out["description"] = out.get("message") or out.get("body") or out.get("title") or ""
+    if not out.get("category"):
+        out["category"] = "Academic"
+    return out
+
 
 # ===========================================================
 # Schemas
@@ -22,6 +95,7 @@ class AlertCreate(BaseModel):
     status: Optional[str] = "New"
     school_id: Optional[str] = None
 
+
 class AlertUpdate(BaseModel):
     title: Optional[str] = None
     description: Optional[str] = None
@@ -30,9 +104,11 @@ class AlertUpdate(BaseModel):
     status: Optional[str] = None
     is_read: Optional[bool] = None
 
+
 class BulkUpdateAlerts(BaseModel):
     ids: List[str]
-    action: str # 'read', 'unread', 'resolve', 'delete'
+    action: str  # 'read', 'unread', 'resolve', 'delete'
+
 
 class NotificationSettingsUpdate(BaseModel):
     email_notifications: bool
@@ -40,11 +116,10 @@ class NotificationSettingsUpdate(BaseModel):
     push_notifications: bool
     system_alert_sounds: bool
 
-# ===========================================================
-# Endpoints (Using Unified notifications table)
-# ===========================================================
 
-from app.utils.sanitizer import sanitize_search_input
+# ===========================================================
+# Endpoints (Unified Role-Aware Alerts & Notifications)
+# ===========================================================
 
 @router.get("")
 async def get_system_alerts(
@@ -56,97 +131,162 @@ async def get_system_alerts(
     status: Optional[str] = None,
     sort_by: Optional[str] = Query("created_at"),
     sort_order: Optional[str] = Query("desc"),
-    user=Depends(require_institute_alerts_reader)
+    scope: Optional[str] = Query(None, description="Optional 'personal' or 'admin'"),
+    user=Depends(get_current_user),
 ):
-    sb = get_supabase()
-    user_id = user.get("id")
-    caller_role = (user.get("role") or "").lower()
-    is_super_admin = caller_role in ("super_admin", "superadmin")
+    if not _is_academic_viewer(user):
+        raise HTTPException(status_code=403, detail="Not authorized to view alerts & notifications")
+
+    user_id = str(user.get("id") or "")
+    is_admin_view = _is_alerts_admin(user) and (scope or "").lower() != "personal"
+    is_cross_inst = bool(user.get("is_system_root")) or has_permission(user, "platform.feature.switch_institution")
+    eff_school = user.get("effective_school_id") or user.get("school_id")
+
     try:
-        # Query unified notifications table filtered by system_alert category
-        q = sb.table("notifications").select("*").eq("category", "system_alert").count("exact")
-        if not is_super_admin and user.get("school_id"):
-            q = q.eq("school_id", user.get("school_id"))
-        
-        # Apply filters
-        if priority and priority != "All Priorities" and priority != "All Alerts":
-            if priority == "Unread":
-                q = q.eq("is_read", False)
-            elif priority == "Resolved":
-                q = q.ilike("status", "%resolved%")
-            elif priority in ["Critical", "High", "Warning", "Info"]:
-                q = q.ilike("priority", f"%{priority}%")
+        base_clauses: List[str] = []
+        base_params: List[Any] = []
+
+        if is_admin_view:
+            # Admin Alerts view: system alerts (and school-scoped alerts)
+            base_clauses.append("LOWER(COALESCE(n.category, '')) = 'system_alert'")
+            if not is_cross_inst and eff_school:
+                base_clauses.append("n.school_id = %s::uuid")
+                base_params.append(str(eff_school))
+        else:
+            # Academic/Personal Alerts & Notifications view:
+            # Strict privacy: ONLY rows addressed to this user OR institute broadcasts (announcement / system_alert with user_id IS NULL)
+            if eff_school:
+                base_clauses.append(
+                    "("
+                    "n.user_id = %s::uuid "
+                    "OR (n.user_id IS NULL AND (n.school_id IS NULL OR n.school_id = %s::uuid) "
+                    "AND LOWER(COALESCE(n.category, '')) IN ('system_alert', 'announcement'))"
+                    ")"
+                )
+                base_params.extend([user_id, str(eff_school)])
+            else:
+                base_clauses.append(
+                    "(n.user_id = %s::uuid OR (n.user_id IS NULL AND LOWER(COALESCE(n.category, '')) IN ('system_alert', 'announcement')))"
+                )
+                base_params.append(user_id)
+
+        base_where = " AND ".join(base_clauses) if base_clauses else "TRUE"
+
+        # Dynamic filters on top of base scope
+        filter_clauses = list(base_clauses)
+        filter_params = list(base_params)
+
+        if category and category != "All Categories":
+            cat_l = category.strip().lower()
+            if cat_l == "system":
+                filter_clauses.append("LOWER(COALESCE(n.category, '')) IN ('system', 'system_alert')")
+            elif cat_l == "academic":
+                filter_clauses.append("(COALESCE(BTRIM(n.category), '') = '' OR LOWER(n.category) = 'academic')")
+            else:
+                filter_clauses.append("LOWER(COALESCE(n.category, '')) LIKE %s")
+                filter_params.append(f"%{cat_l}%")
+
+        if priority and priority not in ("All Priorities", "All Alerts"):
+            p_l = priority.strip().lower()
+            if p_l == "unread":
+                filter_clauses.append("COALESCE(n.is_read, FALSE) = FALSE")
+            elif p_l == "resolved":
+                filter_clauses.append("LOWER(COALESCE(n.status, '')) LIKE '%resolved%'")
+            elif p_l in ("critical", "high", "warning", "info"):
+                if p_l == "info":
+                    filter_clauses.append("LOWER(COALESCE(n.priority, 'normal')) IN ('info', 'normal', 'low', '')")
+                else:
+                    filter_clauses.append("LOWER(COALESCE(n.priority, '')) LIKE %s")
+                    filter_params.append(f"%{p_l}%")
+
         if status and status != "All Status":
-            q = q.ilike("status", f"%{status}%")
-        if search:
-            clean_search = sanitize_search_input(search)
-            if clean_search:
-                q = q.or_(f"title.ilike.%{clean_search}%,message.ilike.%{clean_search}%")
+            filter_clauses.append("LOWER(COALESCE(n.status, 'new')) LIKE %s")
+            filter_params.append(f"%{status.strip().lower()}%")
 
-        
+        if search and search.strip():
+            kw = f"%{search.strip().lower()}%"
+            filter_clauses.append(
+                "(LOWER(COALESCE(n.title, '')) LIKE %s OR LOWER(COALESCE(n.message, '')) LIKE %s OR LOWER(COALESCE(n.body, '')) LIKE %s)"
+            )
+            filter_params.extend([kw, kw, kw])
+
+        filter_where = " AND ".join(filter_clauses) if filter_clauses else "TRUE"
+
         sort_col_map = {
-            "title": "title",
-            "category": "category",
-            "priority": "priority",
-            "status": "status",
-            "created_at": "created_at",
+            "title": "n.title",
+            "category": "COALESCE(n.category, 'Academic')",
+            "priority": "COALESCE(n.priority, 'normal')",
+            "status": "COALESCE(n.status, 'New')",
+            "created_at": "n.created_at",
         }
-        sort_col = sort_col_map.get(sort_by or "created_at", "created_at")
-        sort_asc = (sort_order or "desc").lower() == "asc"
-
-        q = q.order(sort_col, ascending=sort_asc)
+        sort_col = sort_col_map.get((sort_by or "created_at").lower(), "n.created_at")
+        sort_dir = "ASC" if (sort_order or "desc").lower() == "asc" else "DESC"
         offset = (page - 1) * page_size
-        q = q.limit(page_size).offset(offset)
-        
-        res = await q.aexecute()
-        alerts = res.data or []
-        total = res.count or len(alerts)
 
-        # Ensure each alert has a status field fallback for UI and message mapped to description
-        for alert in alerts:
-            if not alert.get("status"):
-                alert["status"] = "New"
-            if not alert.get("description") and alert.get("message"):
-                alert["description"] = alert.get("message")
+        # Total matching query
+        cnt_rows = await _exec_sql(
+            f"SELECT COUNT(*) AS total FROM public.notifications n WHERE {filter_where};",
+            tuple(filter_params),
+        )
+        total = int(cnt_rows[0]["total"]) if cnt_rows else 0
 
-        # Get summary stats
-        try:
-            stats_res = await sb.table("notifications").select("id, is_read, priority, status, created_at, updated_at").eq("category", "system_alert").aexecute()
-        except Exception:
-            stats_res = await sb.table("notifications").select("id, is_read, created_at").aexecute()
-        all_rows = stats_res.data or []
-        
-        total_alerts = len(all_rows)
-        unread_alerts = sum(1 for r in all_rows if r.get("is_read") is False)
-        crit_count = sum(1 for r in all_rows if (r.get("priority") or "").lower() == "critical")
-        high_count = sum(1 for r in all_rows if (r.get("priority") or "").lower() == "high")
-        warn_count = sum(1 for r in all_rows if (r.get("priority") or "").lower() == "warning")
-        info_count = sum(1 for r in all_rows if (r.get("priority") or "").lower() in ["info", "normal", "low", ""])
-        
-        resolved_alerts = sum(1 for r in all_rows if (r.get("status") or "").lower() == "resolved")
-        in_progress_alerts = sum(1 for r in all_rows if (r.get("status") or "").lower() in ["in progress", "in_progress"])
-        new_alerts = sum(1 for r in all_rows if (r.get("status") or "").lower() == "new")
-        
-        today_str = datetime.utcnow().date().isoformat()
-        resolved_today_alerts = sum(1 for r in all_rows if (r.get("status") or "").lower() == "resolved" and str(r.get("updated_at") or r.get("created_at") or "").startswith(today_str))
-        
-        breakdown = {
-            "critical": crit_count,
-            "high": high_count,
-            "warning": warn_count,
-            "info": info_count
-        }
-        
-        profile_res = await sb.table("profiles").select(
-            "email_notifications, sms_alerts, push_notifications, system_alert_sounds"
-        ).eq("id", user_id).maybe_single().aexecute()
-        
-        settings = profile_res.data or {
+        # Paginated items query
+        rows = await _exec_sql(
+            f"""
+            SELECT n.*
+            FROM public.notifications n
+            WHERE {filter_where}
+            ORDER BY {sort_col} {sort_dir}, n.id {sort_dir}
+            LIMIT %s OFFSET %s;
+            """,
+            tuple(filter_params + [page_size, offset]),
+        )
+        alerts = [_serialize_row(r) for r in rows]
+
+        # Summary stats scoped strictly to this user's / admin's base scope
+        stats_rows = await _exec_sql(
+            f"""
+            SELECT
+                COUNT(*) AS total_alerts,
+                COUNT(*) FILTER (WHERE COALESCE(n.is_read, FALSE) = FALSE) AS unread_alerts,
+                COUNT(*) FILTER (WHERE LOWER(COALESCE(n.priority, '')) = 'critical') AS critical_alerts,
+                COUNT(*) FILTER (WHERE LOWER(COALESCE(n.priority, '')) = 'high') AS high_alerts,
+                COUNT(*) FILTER (WHERE LOWER(COALESCE(n.priority, '')) = 'warning') AS warning_alerts,
+                COUNT(*) FILTER (WHERE LOWER(COALESCE(n.priority, 'normal')) IN ('info', 'normal', 'low', '')) AS info_alerts,
+                COUNT(*) FILTER (WHERE LOWER(COALESCE(n.status, '')) = 'resolved') AS resolved_alerts,
+                COUNT(*) FILTER (WHERE LOWER(COALESCE(n.status, '')) IN ('in progress', 'in_progress')) AS in_progress_alerts,
+                COUNT(*) FILTER (
+                    WHERE LOWER(COALESCE(n.status, '')) = 'resolved'
+                      AND COALESCE(n.updated_at, n.created_at)::date = CURRENT_DATE
+                ) AS resolved_today_alerts
+            FROM public.notifications n
+            WHERE {base_where};
+            """,
+            tuple(base_params),
+        )
+        st_row = stats_rows[0] if stats_rows else {}
+
+        # User's notification preferences from profiles
+        prof_rows = await _exec_sql(
+            """
+            SELECT email_notifications, sms_alerts, push_notifications, system_alert_sounds
+            FROM public.profiles
+            WHERE id = %s::uuid
+            LIMIT 1;
+            """,
+            (user_id,),
+        )
+        user_settings = prof_rows[0] if prof_rows else {
             "email_notifications": True,
             "sms_alerts": False,
             "push_notifications": True,
-            "system_alert_sounds": False
+            "system_alert_sounds": False,
         }
+
+        crit_c = int(st_row.get("critical_alerts") or 0)
+        high_c = int(st_row.get("high_alerts") or 0)
+        warn_c = int(st_row.get("warning_alerts") or 0)
+        info_c = int(st_row.get("info_alerts") or 0)
 
         return {
             "success": True,
@@ -154,135 +294,211 @@ async def get_system_alerts(
                 "alerts": alerts,
                 "total": total,
                 "stats": {
-                    "total_alerts": total_alerts,
-                    "unread_alerts": unread_alerts,
-                    "critical_alerts": crit_count,
-                    "high_alerts": high_count,
-                    "warning_alerts": warn_count,
-                    "info_alerts": info_count,
-                    "resolved_alerts": resolved_alerts,
-                    "in_progress_alerts": in_progress_alerts,
-                    "resolved_today_alerts": resolved_today_alerts
+                    "total_alerts": int(st_row.get("total_alerts") or 0),
+                    "unread_alerts": int(st_row.get("unread_alerts") or 0),
+                    "critical_alerts": crit_c,
+                    "high_alerts": high_c,
+                    "warning_alerts": warn_c,
+                    "info_alerts": info_c,
+                    "resolved_alerts": int(st_row.get("resolved_alerts") or 0),
+                    "in_progress_alerts": int(st_row.get("in_progress_alerts") or 0),
+                    "resolved_today_alerts": int(st_row.get("resolved_today_alerts") or 0),
                 },
-                "breakdown": breakdown,
-                "settings": settings
-            }
+                "breakdown": {
+                    "critical": crit_c,
+                    "high": high_c,
+                    "warning": warn_c,
+                    "info": info_c,
+                },
+                "settings": user_settings,
+            },
         }
+    except HTTPException:
+        raise
     except Exception as e:
         raise HTTPException(status_code=500, detail=str(e))
 
+
 @router.post("")
-async def create_system_alert(request: AlertCreate, user=Depends(require_super_admin)):
+async def create_system_alert(request: AlertCreate, user=Depends(require_alerts_create)):
     sb = get_supabase()
     try:
         priority_val = (request.priority or "normal").lower()
-        if priority_val == "critical":
-            priority_val = "critical"
-        elif priority_val == "high":
-            priority_val = "high"
-        elif priority_val == "warning":
-            priority_val = "warning"
-        else:
+        if priority_val not in ("critical", "high", "warning"):
             priority_val = "normal"
 
         is_read_val = (request.status or "").lower() == "resolved"
+        eff_school = request.school_id or user.get("effective_school_id") or user.get("school_id")
 
         insert_data = {
             "title": request.title,
             "message": request.description or request.title,
+            "body": request.description or request.title,
             "category": "system_alert",
-            "school_id": request.school_id,
+            "school_id": eff_school,
             "priority": priority_val,
             "status": request.status or "New",
             "is_read": is_read_val,
-            "created_at": datetime.utcnow().isoformat()
+            "created_by": user.get("id"),
+            "created_at": datetime.utcnow().isoformat(),
         }
         res = await sb.table("notifications").insert(insert_data).aexecute()
-        
+
         if res.data:
             return {"success": True, "data": res.data[0]}
         raise HTTPException(status_code=400, detail="Failed to create alert")
+    except HTTPException:
+        raise
     except Exception as e:
         raise HTTPException(status_code=500, detail=str(e))
+
 
 @router.put("/{alert_id}")
-async def update_system_alert(alert_id: str, request: AlertUpdate, user=Depends(require_super_admin)):
-    sb = get_supabase()
-    try:
-        update_data = {}
-        if request.title is not None:
-            update_data["title"] = request.title
-        if request.description is not None:
-            update_data["message"] = request.description
-        if request.priority is not None:
-            p_val = request.priority.lower()
-            if p_val in ["critical", "high", "warning"]:
-                update_data["priority"] = p_val
-            else:
-                update_data["priority"] = "normal"
-        if request.status is not None:
-            update_data["status"] = request.status
-            if request.status.lower() == "resolved":
-                update_data["is_read"] = True
-            elif request.status.lower() == "new":
-                update_data["is_read"] = False
-        if request.is_read is not None:
-            update_data["is_read"] = request.is_read
-            
-        update_data["updated_at"] = datetime.utcnow().isoformat()
-        
-        res = await sb.table("notifications").update(update_data).eq("id", alert_id).aexecute()
-        if res.data:
-            return {"success": True, "data": res.data[0]}
+async def update_system_alert(alert_id: str, request: AlertUpdate, user=Depends(get_current_user)):
+    user_id = str(user.get("id") or "")
+    is_admin = _is_alerts_admin(user) and has_permission(
+        user, "alerts_notifications.screen.main.update", "alerts_notifications.feature.resolve_alert"
+    )
+    eff_school = user.get("effective_school_id") or user.get("school_id")
+
+    rows = await _exec_sql("SELECT * FROM public.notifications WHERE id = %s::uuid LIMIT 1;", (alert_id,))
+    if not rows:
         raise HTTPException(status_code=404, detail="Alert not found")
-    except Exception as e:
-        raise HTTPException(status_code=500, detail=str(e))
+    target = rows[0]
+
+    is_own = str(target.get("user_id") or "") == user_id
+    is_school_broadcast = target.get("user_id") is None and (
+        target.get("school_id") is None or (eff_school and str(target.get("school_id")) == str(eff_school))
+    )
+
+    if not is_admin:
+        if not is_own:
+            raise HTTPException(status_code=403, detail="You can only update your own alerts and notifications")
+        # Non-admins may only update read state / personal resolution status on their own notifications
+        if request.title is not None or request.description is not None or request.priority is not None:
+            raise HTTPException(status_code=403, detail="Only administrators can edit alert content or priority")
+    else:
+        if not is_own and not is_school_broadcast and not bool(user.get("is_system_root")):
+            if eff_school and str(target.get("school_id") or "") != str(eff_school):
+                raise HTTPException(status_code=403, detail="Cross-institute alert modification is forbidden")
+
+    sets = ["updated_at = NOW()", "updated_by = %s::uuid"]
+    params: List[Any] = [user_id]
+
+    if is_admin and request.title is not None:
+        sets.append("title = %s")
+        params.append(request.title)
+    if is_admin and request.description is not None:
+        sets.append("message = %s")
+        params.append(request.description)
+    if is_admin and request.priority is not None:
+        p_val = request.priority.lower()
+        sets.append("priority = %s")
+        params.append(p_val if p_val in ("critical", "high", "warning") else "normal")
+    if request.status is not None:
+        sets.append("status = %s")
+        params.append(request.status)
+        if request.status.lower() == "resolved":
+            sets.append("is_read = TRUE")
+        elif request.status.lower() == "new":
+            sets.append("is_read = FALSE")
+    if request.is_read is not None:
+        sets.append("is_read = %s")
+        params.append(request.is_read)
+
+    params.append(alert_id)
+    updated = await _exec_sql(
+        f"UPDATE public.notifications SET {', '.join(sets)} WHERE id = %s::uuid RETURNING *;",
+        tuple(params),
+    )
+    if not updated:
+        raise HTTPException(status_code=404, detail="Alert not found")
+    return {"success": True, "data": _serialize_row(updated[0])}
+
 
 @router.delete("/{alert_id}")
-async def delete_system_alert(alert_id: str, user=Depends(require_super_admin)):
-    sb = get_supabase()
-    try:
-        await sb.table("notifications").delete().eq("id", alert_id).aexecute()
-        return {"success": True}
-    except Exception as e:
-        raise HTTPException(status_code=500, detail=str(e))
+async def delete_system_alert(alert_id: str, user=Depends(get_current_user)):
+    user_id = str(user.get("id") or "")
+    is_admin_del = _is_alerts_admin(user) and has_permission(user, "alerts_notifications.screen.main.delete")
+
+    rows = await _exec_sql("SELECT id, user_id, school_id FROM public.notifications WHERE id = %s::uuid LIMIT 1;", (alert_id,))
+    if not rows:
+        raise HTTPException(status_code=404, detail="Alert not found")
+    target = rows[0]
+
+    is_own = str(target.get("user_id") or "") == user_id
+    if not is_own and not is_admin_del:
+        raise HTTPException(status_code=403, detail="You can only dismiss/delete notifications addressed to you")
+
+    await _exec_sql("DELETE FROM public.notifications WHERE id = %s::uuid;", (alert_id,), fetch=False)
+    return {"success": True}
+
 
 @router.post("/bulk-update")
-async def bulk_update_alerts(request: BulkUpdateAlerts, user=Depends(require_super_admin)):
-    sb = get_supabase()
-    try:
-        if not request.ids:
-            return {"success": True}
-            
-        if request.action == "delete":
-            for aid in request.ids:
-                await sb.table("notifications").delete().eq("id", aid).aexecute()
-        elif request.action == "read":
-            for aid in request.ids:
-                await sb.table("notifications").update({"is_read": True}).eq("id", aid).aexecute()
-        elif request.action == "unread":
-            for aid in request.ids:
-                await sb.table("notifications").update({"is_read": False}).eq("id", aid).aexecute()
-        elif request.action == "resolve":
-            for aid in request.ids:
-                await sb.table("notifications").update({"is_read": True, "status": "Resolved"}).eq("id", aid).aexecute()
-                
+async def bulk_update_alerts(request: BulkUpdateAlerts, user=Depends(get_current_user)):
+    if not request.ids:
         return {"success": True}
-    except Exception as e:
-        raise HTTPException(status_code=500, detail=str(e))
+
+    user_id = str(user.get("id") or "")
+    is_admin = _is_alerts_admin(user) and has_permission(
+        user, "alerts_notifications.screen.main.update", "alerts_notifications.feature.resolve_alert"
+    )
+    is_admin_del = _is_alerts_admin(user) and has_permission(user, "alerts_notifications.screen.main.delete")
+    eff_school = user.get("effective_school_id") or user.get("school_id")
+
+    scope_sql = (
+        "id = ANY(%s::uuid[])"
+        if is_admin
+        else "id = ANY(%s::uuid[]) AND user_id = %s::uuid"
+    )
+    params_base = (request.ids,) if is_admin else (request.ids, user_id)
+
+    if is_admin and eff_school and not bool(user.get("is_system_root")):
+        scope_sql += " AND (school_id IS NULL OR school_id = %s::uuid)"
+        params_base = params_base + (str(eff_school),)
+
+    if request.action == "delete":
+        if is_admin and not is_admin_del:
+            raise HTTPException(status_code=403, detail="Missing delete permission")
+        await _exec_sql(f"DELETE FROM public.notifications WHERE {scope_sql};", params_base, fetch=False)
+    elif request.action == "read":
+        await _exec_sql(f"UPDATE public.notifications SET is_read = TRUE, updated_at = NOW() WHERE {scope_sql};", params_base, fetch=False)
+    elif request.action == "unread":
+        await _exec_sql(f"UPDATE public.notifications SET is_read = FALSE, updated_at = NOW() WHERE {scope_sql};", params_base, fetch=False)
+    elif request.action == "resolve":
+        await _exec_sql(
+            f"UPDATE public.notifications SET is_read = TRUE, status = 'Resolved', updated_at = NOW() WHERE {scope_sql};",
+            params_base,
+            fetch=False,
+        )
+    else:
+        raise HTTPException(status_code=400, detail="Unsupported bulk action")
+
+    return {"success": True}
+
 
 @router.put("/settings/update")
-async def update_notification_settings(request: NotificationSettingsUpdate, user=Depends(require_super_admin)):
-    sb = get_supabase()
-    user_id = user.get("id")
-    try:
-        await sb.table("profiles").update({
-            "email_notifications": request.email_notifications,
-            "sms_alerts": request.sms_alerts,
-            "push_notifications": request.push_notifications,
-            "system_alert_sounds": request.system_alert_sounds
-        }).eq("id", user_id).aexecute()
-        
-        return {"success": True}
-    except Exception as e:
-        raise HTTPException(status_code=500, detail=str(e))
+async def update_notification_settings(request: NotificationSettingsUpdate, user=Depends(get_current_user)):
+    user_id = str(user.get("id") or "")
+    if not user_id:
+        raise HTTPException(status_code=401, detail="Not authenticated")
+    await _exec_sql(
+        """
+        UPDATE public.profiles
+        SET email_notifications = %s,
+            sms_alerts = %s,
+            push_notifications = %s,
+            system_alert_sounds = %s,
+            updated_at = NOW()
+        WHERE id = %s::uuid;
+        """,
+        (
+            request.email_notifications,
+            request.sms_alerts,
+            request.push_notifications,
+            request.system_alert_sounds,
+            user_id,
+        ),
+        fetch=False,
+    )
+    return {"success": True}

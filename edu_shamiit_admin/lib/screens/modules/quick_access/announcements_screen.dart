@@ -456,7 +456,7 @@ class _AnnouncementsScreenState extends State<AnnouncementsScreen> {
             icon: const Icon(Icons.add_rounded, size: 16, color: Colors.white),
             label: const Text('Create Announcement', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 12)),
             style: ElevatedButton.styleFrom(
-              backgroundColor: const Color(0xFF4F46E5),
+              backgroundColor: Theme.of(context).colorScheme.primary,
               shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
               padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
             ),
@@ -489,7 +489,7 @@ class _AnnouncementsScreenState extends State<AnnouncementsScreen> {
             title: "Total Announcements",
             value: "${_stats['total']}",
             subtitle: "All time",
-            color: const Color(0xFF4F46E5),
+            color: Theme.of(context).colorScheme.primary,
             icon: Icons.campaign_rounded,
             isDark: isDark,
           ),
@@ -634,9 +634,9 @@ class _AnnouncementsScreenState extends State<AnnouncementsScreen> {
           _buildFilterBar(theme, isDark),
           const SizedBox(height: 20),
           _isLoading
-              ? const SizedBox(
+              ? SizedBox(
                   height: 300,
-                  child: Center(child: CircularProgressIndicator(color: Color(0xFF4F46E5))),
+                  child: Center(child: CircularProgressIndicator(color: Theme.of(context).colorScheme.primary)),
                 )
               : LayoutBuilder(
                   builder: (context, constraints) {
@@ -729,7 +729,7 @@ class _AnnouncementsScreenState extends State<AnnouncementsScreen> {
                                     child: Row(
                                       children: [
                                         IconButton(
-                                          icon: const Icon(Icons.edit_rounded, size: 14, color: Color(0xFF4F46E5)),
+                                          icon: Icon(Icons.edit_rounded, size: 14, color: Theme.of(context).colorScheme.primary),
                                           onPressed: () => _openEditForm(ann),
                                           tooltip: "Edit",
                                         ),
@@ -925,7 +925,7 @@ class _AnnouncementsScreenState extends State<AnnouncementsScreen> {
                 style: TextStyle(
                   fontWeight: FontWeight.bold,
                   fontSize: 11,
-                  color: isActive ? const Color(0xFF4F46E5) : const Color(0xFF64748B),
+                  color: isActive ? Theme.of(context).colorScheme.primary : Color(0xFF64748B),
                 ),
                 overflow: TextOverflow.ellipsis,
               ),
@@ -936,7 +936,7 @@ class _AnnouncementsScreenState extends State<AnnouncementsScreen> {
                   ? (_sortAsc ? Icons.arrow_upward_rounded : Icons.arrow_downward_rounded)
                   : Icons.unfold_more_rounded,
               size: 13,
-              color: isActive ? const Color(0xFF4F46E5) : const Color(0xFF94A3B8),
+              color: isActive ? Theme.of(context).colorScheme.primary : Color(0xFF94A3B8),
             ),
           ],
         ),
@@ -1081,7 +1081,7 @@ class _AnnouncementsScreenState extends State<AnnouncementsScreen> {
                   margin: const EdgeInsets.symmetric(horizontal: 4),
                   padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
                   decoration: BoxDecoration(
-                    color: isCurrent ? const Color(0xFF4F46E5) : Colors.transparent,
+                    color: isCurrent ? Theme.of(context).colorScheme.primary : Colors.transparent,
                     borderRadius: BorderRadius.circular(6),
                   ),
                   child: Text(
@@ -1287,10 +1287,10 @@ class _AnnouncementsScreenState extends State<AnnouncementsScreen> {
                           Container(
                             padding: const EdgeInsets.all(8),
                             decoration: BoxDecoration(
-                              color: const Color(0xFF4F46E5).withValues(alpha: 0.1),
+                              color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.1),
                               borderRadius: BorderRadius.circular(8),
                             ),
-                            child: const Icon(Icons.campaign_rounded, color: Color(0xFF4F46E5), size: 14),
+                            child: Icon(Icons.campaign_rounded, color: Theme.of(context).colorScheme.primary, size: 14),
                           ),
                           const SizedBox(width: 12),
                           Expanded(
@@ -1450,7 +1450,7 @@ class _AnnouncementsScreenState extends State<AnnouncementsScreen> {
                     ScaffoldMessenger.of(context).showSnackBar(
                       SnackBar(
                         content: Text("Template '${t['title']}' loaded!"),
-                        backgroundColor: const Color(0xFF4F46E5),
+                        backgroundColor: Theme.of(context).colorScheme.primary,
                       ),
                     );
                   },
@@ -1514,17 +1514,17 @@ class _AnnouncementsScreenState extends State<AnnouncementsScreen> {
   Widget _buildGroupTile(String name, int count, IconData icon, Color textColor, Color subtitleColor) {
     return ListTile(
       contentPadding: EdgeInsets.zero,
-      leading: Icon(icon, color: const Color(0xFF4F46E5), size: 16),
+      leading: Icon(icon, color: Theme.of(context).colorScheme.primary, size: 16),
       title: Text(name, style: TextStyle(color: textColor, fontSize: 12, fontWeight: FontWeight.bold)),
       trailing: Container(
         padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
         decoration: BoxDecoration(
-          color: const Color(0xFF4F46E5).withValues(alpha: 0.1),
+          color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.1),
           borderRadius: BorderRadius.circular(12),
         ),
         child: Text(
           "$count Active",
-          style: const TextStyle(color: Color(0xFF4F46E5), fontSize: 9, fontWeight: FontWeight.bold),
+          style: TextStyle(color: Theme.of(context).colorScheme.primary, fontSize: 9, fontWeight: FontWeight.bold),
         ),
       ),
     );
@@ -1633,8 +1633,8 @@ class _AnnouncementsScreenState extends State<AnnouncementsScreen> {
                         return FilterChip(
                           label: Text(roleName.toUpperCase(), style: const TextStyle(fontSize: 10, fontWeight: FontWeight.bold)),
                           selected: isSelected,
-                          selectedColor: const Color(0xFF4F46E5).withValues(alpha: 0.2),
-                          checkmarkColor: const Color(0xFF4F46E5),
+                          selectedColor: Theme.of(context).colorScheme.primary.withValues(alpha: 0.2),
+                          checkmarkColor: Theme.of(context).colorScheme.primary,
                           onSelected: (bool selected) {
                             setState(() {
                               if (selected) {
@@ -1752,7 +1752,7 @@ class _AnnouncementsScreenState extends State<AnnouncementsScreen> {
               ElevatedButton(
                 onPressed: _isActionLoading ? null : _saveAnnouncement,
                 style: ElevatedButton.styleFrom(
-                  backgroundColor: const Color(0xFF4F46E5),
+                  backgroundColor: Theme.of(context).colorScheme.primary,
                   shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
                   padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
                 ),
@@ -1839,7 +1839,7 @@ class _AnnouncementsScreenState extends State<AnnouncementsScreen> {
       ),
       focusedBorder: OutlineInputBorder(
         borderRadius: BorderRadius.circular(8),
-        borderSide: const BorderSide(color: Color(0xFF4F46E5), width: 1.5),
+        borderSide: BorderSide(color: Theme.of(context).colorScheme.primary, width: 1.5),
       ),
     );
   }

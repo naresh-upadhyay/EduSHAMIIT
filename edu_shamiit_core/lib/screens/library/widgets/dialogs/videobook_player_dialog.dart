@@ -241,7 +241,7 @@ class _VideobookPlayerDialogState extends ConsumerState<VideobookPlayerDialog> {
                     isLive
                         ? Icons.live_tv_rounded
                         : Icons.smart_display_rounded,
-                    color: isLive ? Colors.redAccent : const Color(0xFF6366F1),
+                    color: isLive ? Colors.redAccent : Theme.of(context).colorScheme.primary,
                     size: 22,
                   ),
                   const SizedBox(width: 10),
@@ -305,7 +305,7 @@ class _VideobookPlayerDialogState extends ConsumerState<VideobookPlayerDialog> {
                   IconButton(
                     icon: Icon(Icons.playlist_play_rounded,
                         color: _isPlaylistOpen
-                            ? const Color(0xFF6366F1)
+                            ? Theme.of(context).colorScheme.primary
                             : Colors.white70),
                     tooltip: 'Lectures & Streams Playlist',
                     onPressed: () =>
@@ -354,7 +354,7 @@ class _VideobookPlayerDialogState extends ConsumerState<VideobookPlayerDialog> {
                                         size: 72,
                                         color: isLive
                                             ? Colors.redAccent
-                                            : const Color(0xFF6366F1),
+                                            : Theme.of(context).colorScheme.primary,
                                       ),
                                       const SizedBox(height: 14),
                                       Text(
@@ -416,8 +416,8 @@ class _VideobookPlayerDialogState extends ConsumerState<VideobookPlayerDialog> {
                               padding: const EdgeInsets.all(14),
                               child: Row(
                                 children: [
-                                  const Icon(Icons.video_library_rounded,
-                                      color: Color(0xFF6366F1), size: 18),
+                                  Icon(Icons.video_library_rounded,
+                                      color: Theme.of(context).colorScheme.primary, size: 18),
                                   const SizedBox(width: 8),
                                   const Text('Media Playlist',
                                       style: TextStyle(
@@ -448,7 +448,7 @@ class _VideobookPlayerDialogState extends ConsumerState<VideobookPlayerDialog> {
 
                                   return ListTile(
                                     selected: isSelected,
-                                    selectedTileColor: const Color(0xFF6366F1)
+                                    selectedTileColor: Theme.of(context).colorScheme.primary
                                         .withValues(alpha: 0.15),
                                     leading: Icon(
                                       itemIsLive

@@ -50,15 +50,14 @@ def authenticate_ws_jwt(websocket: WebSocket) -> Optional[Dict[str, Any]]:
         if not user_id:
             return None
 
-        school_id = (
-            payload.get("school_id")
-            or websocket.headers.get("x-school-id")
-            or websocket.query_params.get("school_id")
-        )
+        role_str = str(payload.get("role") or "student")
+        school_id = payload.get("school_id")
+        if role_str.lower() == "super_admin":
+            school_id = school_id or websocket.headers.get("x-school-id") or websocket.query_params.get("school_id")
         return {
             "id": str(user_id),
             "school_id": str(school_id) if school_id else None,
-            "role": str(payload.get("role") or "student"),
+            "role": role_str,
             "full_name": payload.get("full_name") or payload.get("name") or payload.get("email") or "User",
             "email": payload.get("email"),
         }

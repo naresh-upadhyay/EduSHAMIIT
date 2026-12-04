@@ -415,9 +415,13 @@ from fastapi.middleware.gzip import GZipMiddleware
 
 app.add_middleware(GZipMiddleware, minimum_size=1000)
 
+_cors_origins_env = os.getenv("CORS_ALLOW_ORIGINS", "")
+_cors_origins = [o.strip() for o in _cors_origins_env.split(",") if o.strip()] if _cors_origins_env else []
+
 app.add_middleware(
     CORSMiddleware,
-    allow_origin_regex="https?://.*",
+    allow_origins=_cors_origins,
+    allow_origin_regex=r"^https?://(localhost|127\.0\.0\.1|10\.0\.2\.2|192\.168\.\d+\.\d+)(:\d+)?$|^https://([a-zA-Z0-9-]+\.)?shamiit\.com$",
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
@@ -450,6 +454,7 @@ app.include_router(announcements.router, prefix="/api/admin/announcements", tags
 app.include_router(message_queue.router, prefix="/api/announcements/message-queue", tags=["Message Queue"])
 app.include_router(message_queue.router, prefix="/api/v1/announcements/message-queue", tags=["Message Queue v1"])
 app.include_router(alerts.router, prefix="/api/admin/system-alerts", tags=["System Alerts"])
+app.include_router(alerts.router, prefix="/api/alerts-notifications", tags=["Alerts & Notifications"])
 app.include_router(system_config.router, prefix="/api/admin/system-config", tags=["System Configuration"])
 app.include_router(insights.router, prefix="/api/admin/insights", tags=["AI Smart Insights"])
 app.include_router(calls.router, prefix="/api", tags=["Calls"])
@@ -593,6 +598,13 @@ async def ws_exam_candidate(websocket: WebSocket, exam_id: str):
     """Authenticated real-time WebSocket stream for candidates taking an exam."""
     from app.services.exam_monitoring_ws import handle_exam_candidate_ws
     await handle_exam_candidate_ws(websocket, exam_id)
+
+
+@app.websocket("/api/ws/transport/{route_id}")
+async def ws_transport_route(websocket: WebSocket, route_id: str):
+    """Authenticated real-time WebSocket for bus live GPS, trip state, and student availability."""
+    from app.services.transport_ws import transport_ws_manager
+    await transport_ws_manager.handle_connection(websocket, route_id)
 
 
 @app.get("/health")

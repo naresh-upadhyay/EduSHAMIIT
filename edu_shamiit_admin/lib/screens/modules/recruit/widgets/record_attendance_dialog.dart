@@ -246,10 +246,10 @@ class _RecordAttendanceDialogState extends State<RecordAttendanceDialog> {
                                 children: [
                                   CircleAvatar(
                                     radius: 16,
-                                    backgroundColor: const Color(0xFF4F46E5).withValues(alpha: 0.1),
+                                    backgroundColor: Theme.of(context).colorScheme.primary.withValues(alpha: 0.1),
                                     child: Text(
                                       name.isNotEmpty ? name[0].toUpperCase() : 'E',
-                                      style: const TextStyle(color: Color(0xFF4F46E5), fontWeight: FontWeight.bold, fontSize: 12),
+                                      style: TextStyle(color: Theme.of(context).colorScheme.primary, fontWeight: FontWeight.bold, fontSize: 12),
                                     ),
                                   ),
                                   const SizedBox(width: 12),
@@ -313,7 +313,7 @@ class _RecordAttendanceDialogState extends State<RecordAttendanceDialog> {
                       : const Icon(Icons.check_circle_rounded, size: 16, color: Colors.white),
                   label: const Text('Save Attendance', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
                   style: ElevatedButton.styleFrom(
-                    backgroundColor: const Color(0xFF4F46E5),
+                    backgroundColor: Theme.of(context).colorScheme.primary,
                     padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
                   ),
                 ),

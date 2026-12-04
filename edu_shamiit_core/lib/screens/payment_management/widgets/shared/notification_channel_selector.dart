@@ -55,7 +55,7 @@ class _NotificationChannelSelectorState extends State<NotificationChannelSelecto
         borderRadius: BorderRadius.circular(10),
         border: Border.all(
           color: widget.enabled
-              ? const Color(0xFF2563EB).withValues(alpha: 0.4)
+              ? Theme.of(context).colorScheme.primary.withValues(alpha: 0.4)
               : (isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0)),
         ),
       ),
@@ -64,7 +64,7 @@ class _NotificationChannelSelectorState extends State<NotificationChannelSelecto
         children: [
           Row(
             children: [
-              const Icon(Icons.mark_email_read_outlined, size: 18, color: Color(0xFF2563EB)),
+              Icon(Icons.mark_email_read_outlined, size: 18, color: Theme.of(context).colorScheme.primary),
               const SizedBox(width: 8),
               Expanded(
                 child: Column(
@@ -90,7 +90,7 @@ class _NotificationChannelSelectorState extends State<NotificationChannelSelecto
               ),
               Switch(
                 value: widget.enabled,
-                activeThumbColor: const Color(0xFF2563EB),
+                activeThumbColor: Theme.of(context).colorScheme.primary,
                 onChanged: widget.onEnabledChanged,
               ),
             ],
@@ -117,8 +117,8 @@ class _NotificationChannelSelectorState extends State<NotificationChannelSelecto
                   return FilterChip(
                     label: Text(ch.label, style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600)),
                     selected: isSelected,
-                    selectedColor: const Color(0xFF2563EB).withValues(alpha: 0.16),
-                    checkmarkColor: const Color(0xFF2563EB),
+                    selectedColor: Theme.of(context).colorScheme.primary.withValues(alpha: 0.16),
+                    checkmarkColor: Theme.of(context).colorScheme.primary,
                     onSelected: (v) {
                       final next = Set<String>.from(widget.selectedChannels);
                       if (v) {

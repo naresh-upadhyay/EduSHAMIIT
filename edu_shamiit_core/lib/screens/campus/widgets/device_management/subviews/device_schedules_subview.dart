@@ -170,7 +170,7 @@ class _DeviceSchedulesSubviewState extends State<DeviceSchedulesSubview> {
           style: TextStyle(
             fontSize: 11,
             fontWeight: FontWeight.w800,
-            color: isActive ? const Color(0xFF2563EB) : null,
+            color: isActive ? Theme.of(context).colorScheme.primary : null,
           ),
         ),
         const SizedBox(width: 3),
@@ -179,7 +179,7 @@ class _DeviceSchedulesSubviewState extends State<DeviceSchedulesSubview> {
               ? (_sortDir == 'asc' ? Icons.arrow_upward_rounded : Icons.arrow_downward_rounded)
               : Icons.unfold_more_rounded,
           size: 13,
-          color: isActive ? const Color(0xFF2563EB) : const Color(0xFF94A3B8),
+          color: isActive ? Theme.of(context).colorScheme.primary : Color(0xFF94A3B8),
         ),
       ],
     );
@@ -238,27 +238,9 @@ class _DeviceSchedulesSubviewState extends State<DeviceSchedulesSubview> {
   }
 
   void _loadFallbackData() {
-    final fallbacks = _getCanonicalFallbackSchedules();
-    final activeCount = fallbacks.where((s) => s.isActive || s.status == 'active').length;
-    final pausedCount = fallbacks.where((s) => !s.isActive || s.status == 'paused').length;
     setState(() {
-      _allSchedules = fallbacks;
-      if (_kpis.totalSchedules == 0) {
-        _kpis = DeviceSchedulesKpis(
-          totalSchedules: fallbacks.length,
-          activeSchedules: activeCount,
-          activePercentage: fallbacks.isNotEmpty ? ((activeCount / fallbacks.length) * 1000).round() / 10 : 0.0,
-          pausedSchedules: pausedCount,
-          pausedPercentage: fallbacks.isNotEmpty ? ((pausedCount / fallbacks.length) * 1000).round() / 10 : 0.0,
-          upcoming24h: 2,
-          executedToday: 5,
-          failedSkipped: 0,
-          completedCount: 0,
-        );
-      }
-      if (_selectedSchedule == null && _allSchedules.isNotEmpty) {
-        _selectSchedule(_allSchedules.first);
-      }
+      _allSchedules = [];
+      _kpis = const DeviceSchedulesKpis();
     });
   }
 
@@ -609,7 +591,7 @@ class _DeviceSchedulesSubviewState extends State<DeviceSchedulesSubview> {
         ),
         boxShadow: [
           BoxShadow(
-            color: const Color(0xFF2563EB).withValues(alpha: 0.12),
+            color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.12),
             blurRadius: 8,
             offset: const Offset(0, 3),
           ),
@@ -627,12 +609,12 @@ class _DeviceSchedulesSubviewState extends State<DeviceSchedulesSubview> {
               Container(
                 padding: const EdgeInsets.all(6),
                 decoration: BoxDecoration(
-                  color: const Color(0xFF2563EB).withValues(alpha: 0.15),
+                  color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.15),
                   shape: BoxShape.circle,
                 ),
-                child: const Icon(
+                child: Icon(
                   Icons.check_circle_rounded,
-                  color: Color(0xFF2563EB),
+                  color: Theme.of(context).colorScheme.primary,
                   size: 18,
                 ),
               ),
@@ -667,7 +649,7 @@ class _DeviceSchedulesSubviewState extends State<DeviceSchedulesSubview> {
               _buildBulkActionButton(
                 label: 'Run Selected',
                 icon: Icons.bolt_rounded,
-                color: const Color(0xFF2563EB),
+                color: Theme.of(context).colorScheme.primary,
                 onTap: () => _executeBulkScheduleAction('run_now'),
               ),
               _buildBulkActionButton(
@@ -736,10 +718,10 @@ class _DeviceSchedulesSubviewState extends State<DeviceSchedulesSubview> {
             children: [
               _buildTopHeader(isDark),
               if (_isLoading)
-                const LinearProgressIndicator(
+                LinearProgressIndicator(
                   minHeight: 2,
                   backgroundColor: Colors.transparent,
-                  valueColor: AlwaysStoppedAnimation<Color>(Color(0xFF2563EB)),
+                  valueColor: AlwaysStoppedAnimation<Color>(Theme.of(context).colorScheme.primary),
                 ),
               Expanded(
                 child: SingleChildScrollView(
@@ -827,10 +809,10 @@ class _DeviceSchedulesSubviewState extends State<DeviceSchedulesSubview> {
                 Container(
                   padding: const EdgeInsets.all(8),
                   decoration: BoxDecoration(
-                    color: const Color(0xFF2563EB).withValues(alpha: 0.12),
+                    color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.12),
                     borderRadius: BorderRadius.circular(8),
                   ),
-                  child: const Icon(Icons.calendar_month_rounded, color: Color(0xFF2563EB), size: 22),
+                  child: Icon(Icons.calendar_month_rounded, color: Theme.of(context).colorScheme.primary, size: 22),
                 ),
                 const SizedBox(width: 12),
                 Flexible(
@@ -882,7 +864,7 @@ class _DeviceSchedulesSubviewState extends State<DeviceSchedulesSubview> {
                 icon: const Icon(Icons.add_rounded, size: 18),
                 label: const Text('Create Schedule'),
                 style: FilledButton.styleFrom(
-                  backgroundColor: const Color(0xFF2563EB),
+                  backgroundColor: Theme.of(context).colorScheme.primary,
                   padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
                   shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
                 ),
@@ -905,7 +887,7 @@ class _DeviceSchedulesSubviewState extends State<DeviceSchedulesSubview> {
         value: '${_kpis.totalSchedules}',
         subtext: null,
         icon: Icons.calendar_month_outlined,
-        color: const Color(0xFF2563EB),
+        color: Theme.of(context).colorScheme.primary,
       ),
       _KpiCardData(
         title: 'Active',
@@ -1085,12 +1067,12 @@ class _DeviceSchedulesSubviewState extends State<DeviceSchedulesSubview> {
                 padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
                 decoration: BoxDecoration(
                   color: isSelected
-                      ? const Color(0xFF2563EB)
+                      ? Theme.of(context).colorScheme.primary
                       : (isDark ? const Color(0xFF1E293B) : Colors.white),
                   borderRadius: BorderRadius.circular(8),
                   border: Border.all(
                     color: isSelected
-                        ? const Color(0xFF2563EB)
+                        ? Theme.of(context).colorScheme.primary
                         : (isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0)),
                   ),
                 ),
@@ -1217,14 +1199,14 @@ class _DeviceSchedulesSubviewState extends State<DeviceSchedulesSubview> {
               mainAxisSize: MainAxisSize.min,
               children: [
                 IconButton(
-                  icon: Icon(Icons.view_list_rounded, size: 18, color: !_isGridView ? const Color(0xFF2563EB) : (isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B))),
+                  icon: Icon(Icons.view_list_rounded, size: 18, color: !_isGridView ? Theme.of(context).colorScheme.primary : (isDark ? Color(0xFF94A3B8) : Color(0xFF64748B))),
                   tooltip: 'Table View',
                   onPressed: () => setState(() => _isGridView = false),
                   constraints: const BoxConstraints(minWidth: 34, minHeight: 34),
                   padding: EdgeInsets.zero,
                 ),
                 IconButton(
-                  icon: Icon(Icons.grid_view_rounded, size: 18, color: _isGridView ? const Color(0xFF2563EB) : (isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B))),
+                  icon: Icon(Icons.grid_view_rounded, size: 18, color: _isGridView ? Theme.of(context).colorScheme.primary : (isDark ? Color(0xFF94A3B8) : Color(0xFF64748B))),
                   tooltip: 'Grid View',
                   onPressed: () => setState(() => _isGridView = true),
                   constraints: const BoxConstraints(minWidth: 34, minHeight: 34),
@@ -1422,7 +1404,7 @@ class _DeviceSchedulesSubviewState extends State<DeviceSchedulesSubview> {
               onSelectChanged: (_) => _selectSchedule(schedule),
               color: WidgetStateProperty.resolveWith<Color?>((states) {
                 if (isRowSelected) {
-                  return const Color(0xFF2563EB).withValues(alpha: isDark ? 0.2 : 0.08);
+                  return Theme.of(context).colorScheme.primary.withValues(alpha: isDark ? 0.2 : 0.08);
                 }
                 return null;
               }),
@@ -1520,7 +1502,7 @@ class _DeviceSchedulesSubviewState extends State<DeviceSchedulesSubview> {
                   Container(
                     padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
                     decoration: BoxDecoration(
-                      color: const Color(0xFF2563EB).withValues(alpha: 0.08),
+                      color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.08),
                       borderRadius: BorderRadius.circular(6),
                     ),
                     child: ConstrainedBox(
@@ -1529,10 +1511,10 @@ class _DeviceSchedulesSubviewState extends State<DeviceSchedulesSubview> {
                         schedule.operationValue.isNotEmpty ? schedule.operationValue : schedule.operationType,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontSize: 11.5,
                           fontWeight: FontWeight.w700,
-                          color: Color(0xFF2563EB),
+                          color: Theme.of(context).colorScheme.primary,
                         ),
                       ),
                     ),
@@ -1586,7 +1568,7 @@ class _DeviceSchedulesSubviewState extends State<DeviceSchedulesSubview> {
                         padding: EdgeInsets.zero,
                       ),
                       IconButton(
-                        icon: const Icon(Icons.edit_outlined, size: 18, color: Color(0xFF2563EB)),
+                        icon: Icon(Icons.edit_outlined, size: 18, color: Theme.of(context).colorScheme.primary),
                         tooltip: 'Edit Schedule',
                         onPressed: () => _showCreateEditDialog(existing: schedule),
                         constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
@@ -1687,7 +1669,7 @@ class _DeviceSchedulesSubviewState extends State<DeviceSchedulesSubview> {
                 borderRadius: BorderRadius.circular(10),
                 border: Border.all(
                   color: isSelected
-                      ? const Color(0xFF2563EB)
+                      ? Theme.of(context).colorScheme.primary
                       : (isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0)),
                   width: isSelected ? 2 : 1,
                 ),
@@ -1833,7 +1815,7 @@ class _DeviceSchedulesSubviewState extends State<DeviceSchedulesSubview> {
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
                 decoration: BoxDecoration(
-                  color: const Color(0xFF2563EB),
+                  color: Theme.of(context).colorScheme.primary,
                   borderRadius: BorderRadius.circular(4),
                 ),
                 child: Text(
@@ -2065,12 +2047,12 @@ class _DeviceSchedulesSubviewState extends State<DeviceSchedulesSubview> {
               ),
               InkWell(
                 onTap: _showFullTimelineDialog,
-                child: const Text(
+                child: Text(
                   'View Full Schedule →',
                   style: TextStyle(
                     fontSize: 11.5,
                     fontWeight: FontWeight.w700,
-                    color: Color(0xFF2563EB),
+                    color: Theme.of(context).colorScheme.primary,
                   ),
                 ),
               ),
@@ -2099,10 +2081,10 @@ class _DeviceSchedulesSubviewState extends State<DeviceSchedulesSubview> {
                     Container(
                       padding: const EdgeInsets.all(5),
                       decoration: BoxDecoration(
-                        color: const Color(0xFF2563EB).withValues(alpha: 0.12),
+                        color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.12),
                         borderRadius: BorderRadius.circular(6),
                       ),
-                      child: const Icon(Icons.access_time_rounded, size: 14, color: Color(0xFF2563EB)),
+                      child: Icon(Icons.access_time_rounded, size: 14, color: Theme.of(context).colorScheme.primary),
                     ),
                     const SizedBox(width: 8),
                     Expanded(
@@ -2183,7 +2165,7 @@ class _DeviceSchedulesSubviewState extends State<DeviceSchedulesSubview> {
               _buildActionButton(
                 label: sched.status == 'paused' ? 'Resume Schedule' : 'Pause Schedule',
                 icon: sched.status == 'paused' ? Icons.play_arrow_rounded : Icons.pause_rounded,
-                color: sched.status == 'paused' ? const Color(0xFF2563EB) : const Color(0xFFD97706),
+                color: sched.status == 'paused' ? Theme.of(context).colorScheme.primary : Color(0xFFD97706),
                 onTap: () => _toggleSchedulePause(sched),
               ),
               _buildActionButton(
@@ -2195,7 +2177,7 @@ class _DeviceSchedulesSubviewState extends State<DeviceSchedulesSubview> {
               _buildActionButton(
                 label: 'Edit',
                 icon: Icons.edit_outlined,
-                color: const Color(0xFF2563EB),
+                color: Theme.of(context).colorScheme.primary,
                 onTap: () => _showCreateEditDialog(existing: sched),
               ),
               _buildActionButton(
@@ -2460,7 +2442,7 @@ class _DeviceSchedulesSubviewState extends State<DeviceSchedulesSubview> {
       case 'play_audio':
         return const Color(0xFF8B5CF6);
       default:
-        return const Color(0xFF2563EB);
+        return Theme.of(context).colorScheme.primary;
     }
   }
 
@@ -3351,7 +3333,7 @@ class _CreateEditScheduleDialogState extends State<_CreateEditScheduleDialog> {
                           ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
                           : Text(widget.existing == null ? 'Create Schedule' : 'Save Changes'),
                       style: FilledButton.styleFrom(
-                        backgroundColor: const Color(0xFF2563EB),
+                        backgroundColor: Theme.of(context).colorScheme.primary,
                         padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 11),
                       ),
                     ),
@@ -3368,7 +3350,7 @@ class _CreateEditScheduleDialogState extends State<_CreateEditScheduleDialog> {
   Widget _buildSectionHeader(String title, IconData icon, bool isDark) {
     return Row(
       children: [
-        Icon(icon, size: 16, color: const Color(0xFF2563EB)),
+        Icon(icon, size: 16, color: Theme.of(context).colorScheme.primary),
         const SizedBox(width: 6),
         Text(
           title,
@@ -3583,12 +3565,12 @@ class _CreateEditScheduleDialogState extends State<_CreateEditScheduleDialog> {
                       Container(
                         padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                         decoration: BoxDecoration(
-                          color: const Color(0xFF2563EB).withValues(alpha: 0.12),
+                          color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.12),
                           borderRadius: BorderRadius.circular(6),
                         ),
                         child: Text(
                           '${_selectedDeviceIds.length} Devices Selected',
-                          style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Color(0xFF2563EB)),
+                          style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Theme.of(context).colorScheme.primary),
                         ),
                       ),
                       if (_selectedDeviceIds.isNotEmpty)
@@ -3805,7 +3787,7 @@ class _CreateEditScheduleDialogState extends State<_CreateEditScheduleDialog> {
                           const SizedBox(width: 8),
                           Text(
                             '${_temperature.toInt()}°C',
-                            style: const TextStyle(fontSize: 15, fontWeight: FontWeight.bold, color: Color(0xFF2563EB)),
+                            style: TextStyle(fontSize: 15, fontWeight: FontWeight.bold, color: Theme.of(context).colorScheme.primary),
                           ),
                           const SizedBox(width: 8),
                           IconButton(
@@ -3873,7 +3855,7 @@ class _CreateEditScheduleDialogState extends State<_CreateEditScheduleDialog> {
                         min: 0,
                         max: 100,
                         divisions: 20,
-                        activeColor: const Color(0xFF2563EB),
+                        activeColor: Theme.of(context).colorScheme.primary,
                         onChanged: (val) => setState(() => _brightness = val),
                       ),
                     ],
@@ -3968,7 +3950,7 @@ class _CreateEditScheduleDialogState extends State<_CreateEditScheduleDialog> {
                         mainAxisAlignment: MainAxisAlignment.spaceBetween,
                         children: [
                           const Text('Volume', style: TextStyle(fontSize: 10, fontWeight: FontWeight.w600)),
-                          Text('${_bellVolume.toInt()}%', style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Color(0xFF2563EB))),
+                          Text('${_bellVolume.toInt()}%', style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Theme.of(context).colorScheme.primary)),
                         ],
                       ),
                       Slider(
@@ -3976,7 +3958,7 @@ class _CreateEditScheduleDialogState extends State<_CreateEditScheduleDialog> {
                         min: 10,
                         max: 100,
                         divisions: 9,
-                        activeColor: const Color(0xFF2563EB),
+                        activeColor: Theme.of(context).colorScheme.primary,
                         onChanged: (val) => setState(() => _bellVolume = val),
                       ),
                     ],
@@ -4025,7 +4007,7 @@ class _CreateEditScheduleDialogState extends State<_CreateEditScheduleDialog> {
                         ),
                         child: Row(
                           children: [
-                            const Icon(Icons.access_time, size: 16, color: Color(0xFF2563EB)),
+                            Icon(Icons.access_time, size: 16, color: Theme.of(context).colorScheme.primary),
                             const SizedBox(width: 8),
                             Text(
                               _formatTimeOfDay(_startTime),
@@ -4066,7 +4048,7 @@ class _CreateEditScheduleDialogState extends State<_CreateEditScheduleDialog> {
                         ),
                         child: Row(
                           children: [
-                            const Icon(Icons.schedule, size: 16, color: Color(0xFF2563EB)),
+                            Icon(Icons.schedule, size: 16, color: Theme.of(context).colorScheme.primary),
                             const SizedBox(width: 8),
                             Text(
                               _formatTimeOfDay(_endTime),
@@ -4173,7 +4155,7 @@ class _CreateEditScheduleDialogState extends State<_CreateEditScheduleDialog> {
                 ),
                 child: Row(
                   children: [
-                    const Icon(Icons.calendar_month_outlined, size: 16, color: Color(0xFF2563EB)),
+                    Icon(Icons.calendar_month_outlined, size: 16, color: Theme.of(context).colorScheme.primary),
                     const SizedBox(width: 8),
                     Text(
                       '${_specificDate.day}/${_specificDate.month}/${_specificDate.year}',
@@ -4243,20 +4225,20 @@ class _CreateEditScheduleDialogState extends State<_CreateEditScheduleDialog> {
     return Container(
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
-        color: const Color(0xFF2563EB).withValues(alpha: isDark ? 0.15 : 0.08),
+        color: Theme.of(context).colorScheme.primary.withValues(alpha: isDark ? 0.15 : 0.08),
         borderRadius: BorderRadius.circular(10),
-        border: Border.all(color: const Color(0xFF2563EB).withValues(alpha: 0.3)),
+        border: Border.all(color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.3)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Row(
+          Row(
             children: [
-              Icon(Icons.auto_awesome_rounded, size: 14, color: Color(0xFF2563EB)),
+              Icon(Icons.auto_awesome_rounded, size: 14, color: Theme.of(context).colorScheme.primary),
               SizedBox(width: 6),
               Text(
                 'Live Schedule Execution Summary',
-                style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Color(0xFF2563EB)),
+                style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Theme.of(context).colorScheme.primary),
               ),
             ],
           ),
@@ -4414,7 +4396,7 @@ class _ScheduleHistoryDialogState extends State<_ScheduleHistoryDialog> {
                 children: [
                   Row(
                     children: [
-                      const Icon(Icons.history_rounded, color: Color(0xFF2563EB)),
+                      Icon(Icons.history_rounded, color: Theme.of(context).colorScheme.primary),
                       const SizedBox(width: 8),
                       Text(
                         'Schedule Execution History',
@@ -4596,7 +4578,7 @@ class _FullScheduleTimelineDialogState extends State<_FullScheduleTimelineDialog
                   Expanded(
                     child: Row(
                       children: [
-                        const Icon(Icons.schedule_rounded, color: Color(0xFF2563EB)),
+                        Icon(Icons.schedule_rounded, color: Theme.of(context).colorScheme.primary),
                         const SizedBox(width: 8),
                         Flexible(
                           child: Text(
@@ -4640,10 +4622,10 @@ class _FullScheduleTimelineDialogState extends State<_FullScheduleTimelineDialog
                                 Container(
                                   padding: const EdgeInsets.all(6),
                                   decoration: BoxDecoration(
-                                    color: const Color(0xFF2563EB).withValues(alpha: 0.12),
+                                    color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.12),
                                     borderRadius: BorderRadius.circular(6),
                                   ),
-                                  child: const Icon(Icons.alarm_rounded, size: 16, color: Color(0xFF2563EB)),
+                                  child: Icon(Icons.alarm_rounded, size: 16, color: Theme.of(context).colorScheme.primary),
                                 ),
                                 const SizedBox(width: 10),
                                 Expanded(

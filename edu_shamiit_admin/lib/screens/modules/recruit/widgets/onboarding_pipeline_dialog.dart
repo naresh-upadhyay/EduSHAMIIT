@@ -165,7 +165,7 @@ class _OnboardingPipelineDialogState extends State<OnboardingPipelineDialog> {
           actions: [
             TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
             ElevatedButton(
-              style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF4F46E5)),
+              style: ElevatedButton.styleFrom(backgroundColor: Theme.of(context).colorScheme.primary),
               onPressed: () => Navigator.pop(ctx, true),
               child: const Text('Confirm Transition', style: TextStyle(color: Colors.white)),
             ),
@@ -233,7 +233,7 @@ class _OnboardingPipelineDialogState extends State<OnboardingPipelineDialog> {
   Color _getStageColor(String? stage) {
     switch (stage) {
       case 'Offer Accepted':
-        return const Color(0xFF6366F1);
+        return Theme.of(context).colorScheme.primary;
       case 'Document Collection':
         return const Color(0xFF0EA5E9);
       case 'Orientation':
@@ -253,19 +253,19 @@ class _OnboardingPipelineDialogState extends State<OnboardingPipelineDialog> {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
       decoration: BoxDecoration(
-        color: const Color(0xFF4F46E5).withValues(alpha: 0.08),
+        color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.08),
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: const Color(0xFF4F46E5).withValues(alpha: 0.25)),
+        border: Border.all(color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.25)),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Text(label, style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: Color(0xFF4F46E5))),
+          Text(label, style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: Theme.of(context).colorScheme.primary)),
           const SizedBox(width: 4),
           InkWell(
             onTap: onDeleted,
             borderRadius: BorderRadius.circular(10),
-            child: const Icon(Icons.close_rounded, size: 13, color: Color(0xFF4F46E5)),
+            child: Icon(Icons.close_rounded, size: 13, color: Theme.of(context).colorScheme.primary),
           ),
         ],
       ),
@@ -307,10 +307,10 @@ class _OnboardingPipelineDialogState extends State<OnboardingPipelineDialog> {
                       Container(
                         padding: const EdgeInsets.all(10),
                         decoration: BoxDecoration(
-                          color: const Color(0xFF4F46E5).withValues(alpha: 0.1),
+                          color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.1),
                           borderRadius: BorderRadius.circular(10),
                         ),
-                        child: const Icon(Icons.how_to_reg_rounded, color: Color(0xFF4F46E5), size: 24),
+                        child: Icon(Icons.how_to_reg_rounded, color: Theme.of(context).colorScheme.primary, size: 24),
                       ),
                       const SizedBox(width: 14),
                       Expanded(
@@ -337,12 +337,12 @@ class _OnboardingPipelineDialogState extends State<OnboardingPipelineDialog> {
                                 Container(
                                   padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                                   decoration: BoxDecoration(
-                                    color: const Color(0xFF4F46E5).withValues(alpha: 0.12),
+                                    color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.12),
                                     borderRadius: BorderRadius.circular(20),
                                   ),
                                   child: Text(
                                     badgeText,
-                                    style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: Color(0xFF4F46E5)),
+                                    style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: Theme.of(context).colorScheme.primary),
                                   ),
                                 ),
                               ],
@@ -640,7 +640,7 @@ class _OnboardingPipelineDialogState extends State<OnboardingPipelineDialog> {
                                     DataCell(
                                       Text(
                                         r['onboarding_code'] ?? 'EMP',
-                                        style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 12, color: Color(0xFF4F46E5)),
+                                        style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12, color: Theme.of(context).colorScheme.primary),
                                       ),
                                     ),
                                     DataCell(
@@ -648,12 +648,12 @@ class _OnboardingPipelineDialogState extends State<OnboardingPipelineDialog> {
                                         children: [
                                           CircleAvatar(
                                             radius: 14,
-                                            backgroundColor: const Color(0xFF4F46E5).withValues(alpha: 0.15),
+                                            backgroundColor: Theme.of(context).colorScheme.primary.withValues(alpha: 0.15),
                                             child: Text(
                                               r['candidate_name'] != null && r['candidate_name'].toString().isNotEmpty
                                                   ? r['candidate_name'][0].toUpperCase()
                                                   : 'E',
-                                              style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Color(0xFF4F46E5)),
+                                              style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Theme.of(context).colorScheme.primary),
                                             ),
                                           ),
                                           const SizedBox(width: 8),
@@ -700,7 +700,7 @@ class _OnboardingPipelineDialogState extends State<OnboardingPipelineDialog> {
                                             onPressed: () => _openDetailDrawer(r['id'].toString()),
                                           ),
                                           IconButton(
-                                            icon: const Icon(Icons.trending_flat_rounded, size: 18, color: Color(0xFF4F46E5)),
+                                            icon: Icon(Icons.trending_flat_rounded, size: 18, color: Theme.of(context).colorScheme.primary),
                                             tooltip: 'Advance Stage',
                                             onPressed: () => _changeStage(r['id'].toString(), stage, r['candidate_name'] ?? 'Candidate'),
                                           ),
@@ -733,7 +733,7 @@ class _OnboardingPipelineDialogState extends State<OnboardingPipelineDialog> {
                     ),
                     Text(
                       '$currentPage of $totalPages',
-                      style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: Color(0xFF4F46E5)),
+                      style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: Theme.of(context).colorScheme.primary),
                     ),
                     IconButton(
                       icon: const Icon(Icons.chevron_right_rounded),

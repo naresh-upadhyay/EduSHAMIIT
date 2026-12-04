@@ -54,7 +54,7 @@ class DeviceEnergyUsageCard extends StatelessWidget {
               physics: const BouncingScrollPhysics(),
               child: Row(
                 children: [
-                  const Icon(Icons.bolt_rounded, color: Color(0xFF2563EB), size: 18),
+                  Icon(Icons.bolt_rounded, color: Theme.of(context).colorScheme.primary, size: 18),
                   const SizedBox(width: 6),
                   Text(
                     'Energy & Usage',
@@ -83,7 +83,7 @@ class DeviceEnergyUsageCard extends StatelessWidget {
                           child: Container(
                             padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2.5),
                             decoration: BoxDecoration(
-                              color: isActive ? const Color(0xFF2563EB) : Colors.transparent,
+                              color: isActive ? Theme.of(context).colorScheme.primary : Colors.transparent,
                               borderRadius: BorderRadius.circular(4),
                             ),
                             child: Text(

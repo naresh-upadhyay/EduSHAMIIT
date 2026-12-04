@@ -377,7 +377,7 @@ class _VisitorRegistrationDialogState extends ConsumerState<VisitorRegistrationD
                       color: const Color(0xFFEFF6FF),
                       borderRadius: BorderRadius.circular(8),
                     ),
-                    child: const Icon(Icons.person_add_rounded, color: Color(0xFF2563EB), size: 20),
+                    child: Icon(Icons.person_add_rounded, color: Theme.of(context).colorScheme.primary, size: 20),
                   ),
                   const SizedBox(width: 12),
                   Expanded(
@@ -458,7 +458,7 @@ class _VisitorRegistrationDialogState extends ConsumerState<VisitorRegistrationD
                           ),
                           child: Row(
                             children: [
-                              const Icon(Icons.verified_user_rounded, color: Color(0xFF2563EB), size: 18),
+                              Icon(Icons.verified_user_rounded, color: Theme.of(context).colorScheme.primary, size: 18),
                               const SizedBox(width: 8),
                               Expanded(
                                 child: Text(
@@ -497,7 +497,7 @@ class _VisitorRegistrationDialogState extends ConsumerState<VisitorRegistrationD
                                   borderRadius: BorderRadius.circular(12),
                                   border: Border.all(
                                     color: _hasPhoto
-                                        ? const Color(0xFF2563EB)
+                                        ? Theme.of(context).colorScheme.primary
                                         : (isDark ? const Color(0xFF475569) : const Color(0xFFCBD5E1)),
                                     width: _hasPhoto ? 2 : 1,
                                   ),
@@ -566,7 +566,7 @@ class _VisitorRegistrationDialogState extends ConsumerState<VisitorRegistrationD
                                       _buildPhotoButton(
                                         icon: Icons.camera_alt_rounded,
                                         label: 'Capture',
-                                        color: const Color(0xFF2563EB),
+                                        color: Theme.of(context).colorScheme.primary,
                                         onTap: _capturePhoto,
                                         isDark: isDark,
                                       ),
@@ -673,8 +673,8 @@ class _VisitorRegistrationDialogState extends ConsumerState<VisitorRegistrationD
                           ),
                           const SizedBox(width: 8),
                           OutlinedButton.icon(
-                            icon: const Icon(Icons.add_circle_outline_rounded, size: 15, color: Color(0xFF2563EB)),
-                            label: const Text('Add Document', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: Color(0xFF2563EB))),
+                            icon: Icon(Icons.add_circle_outline_rounded, size: 15, color: Theme.of(context).colorScheme.primary),
+                            label: Text('Add Document', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: Theme.of(context).colorScheme.primary)),
                             style: OutlinedButton.styleFrom(
                               side: const BorderSide(color: Color(0xFF93C5FD)),
                               padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
@@ -786,7 +786,7 @@ class _VisitorRegistrationDialogState extends ConsumerState<VisitorRegistrationD
                           children: [
                             Switch(
                               value: _autoCheckIn,
-                              activeThumbColor: const Color(0xFF2563EB),
+                              activeThumbColor: Theme.of(context).colorScheme.primary,
                               onChanged: (val) => setState(() => _autoCheckIn = val),
                             ),
                             const SizedBox(width: 10),
@@ -841,7 +841,7 @@ class _VisitorRegistrationDialogState extends ConsumerState<VisitorRegistrationD
                   ElevatedButton(
                     onPressed: _isSubmitting ? null : _submitRegistration,
                     style: ElevatedButton.styleFrom(
-                      backgroundColor: const Color(0xFF2563EB),
+                      backgroundColor: Theme.of(context).colorScheme.primary,
                       padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
                       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
                     ),
@@ -1118,7 +1118,7 @@ class _VisitorRegistrationDialogState extends ConsumerState<VisitorRegistrationD
                   color: const Color(0xFFDBEAFE),
                   borderRadius: BorderRadius.circular(8),
                 ),
-                child: const Icon(Icons.description_rounded, color: Color(0xFF2563EB), size: 18),
+                child: Icon(Icons.description_rounded, color: Theme.of(context).colorScheme.primary, size: 18),
               ),
               const SizedBox(width: 10),
               Expanded(
@@ -1190,7 +1190,7 @@ class _VisitorRegistrationDialogState extends ConsumerState<VisitorRegistrationD
                 child: Container(
                   padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                   decoration: BoxDecoration(
-                    color: isSelected ? const Color(0xFF2563EB) : (isDark ? const Color(0xFF1E293B) : const Color(0xFFE2E8F0)),
+                    color: isSelected ? Theme.of(context).colorScheme.primary : (isDark ? Color(0xFF1E293B) : Color(0xFFE2E8F0)),
                     borderRadius: BorderRadius.circular(6),
                   ),
                   child: Text(
@@ -1272,7 +1272,7 @@ class _VisitorRegistrationDialogState extends ConsumerState<VisitorRegistrationD
               decoration: InputDecoration(
                 hintText: 'e.g. Rahul Sharma, Anita Desai, Principal',
                 hintStyle: TextStyle(fontSize: 12, color: isDark ? const Color(0xFF64748B) : const Color(0xFF94A3B8)),
-                prefixIcon: const Icon(Icons.person_search_rounded, size: 18, color: Color(0xFF2563EB)),
+                prefixIcon: Icon(Icons.person_search_rounded, size: 18, color: Theme.of(context).colorScheme.primary),
                 contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
                 filled: true,
                 fillColor: isDark ? const Color(0xFF0F172A) : Colors.white,
@@ -1311,7 +1311,7 @@ class _VisitorRegistrationDialogState extends ConsumerState<VisitorRegistrationD
                           child: Icon(
                             item.isStudent ? Icons.school_rounded : Icons.business_center_rounded,
                             size: 16,
-                            color: item.isStudent ? const Color(0xFF2563EB) : const Color(0xFF9333EA),
+                            color: item.isStudent ? Theme.of(context).colorScheme.primary : Color(0xFF9333EA),
                           ),
                         ),
                         title: Row(

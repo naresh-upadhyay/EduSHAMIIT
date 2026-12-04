@@ -155,10 +155,10 @@ class _HostelNightAttendanceDialogState extends ConsumerState<HostelNightAttenda
                 Container(
                   padding: const EdgeInsets.all(10),
                   decoration: BoxDecoration(
-                    color: const Color(0xFF6366F1).withValues(alpha: 0.12),
+                    color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.12),
                     borderRadius: BorderRadius.circular(10),
                   ),
-                  child: const Icon(Icons.bedtime_rounded, color: Color(0xFF6366F1), size: 24),
+                  child: Icon(Icons.bedtime_rounded, color: Theme.of(context).colorScheme.primary, size: 24),
                 ),
                 const SizedBox(width: 14),
                 Expanded(
@@ -298,7 +298,7 @@ class _HostelNightAttendanceDialogState extends ConsumerState<HostelNightAttenda
                                         ),
                                         Text(
                                           s['bed_number'] ?? 'Bed',
-                                          style: const TextStyle(fontSize: 10, color: Color(0xFF2563EB)),
+                                          style: TextStyle(fontSize: 10, color: Theme.of(context).colorScheme.primary),
                                         ),
                                       ],
                                     ),
@@ -308,12 +308,12 @@ class _HostelNightAttendanceDialogState extends ConsumerState<HostelNightAttenda
                                   // Avatar + Name + Roll
                                   CircleAvatar(
                                     radius: 16,
-                                    backgroundColor: const Color(0xFF2563EB).withValues(alpha: 0.12),
+                                    backgroundColor: Theme.of(context).colorScheme.primary.withValues(alpha: 0.12),
                                     child: Text(
                                       (s['student_name']?.toString().isNotEmpty == true)
                                           ? s['student_name'][0].toUpperCase()
                                           : 'S',
-                                      style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: Color(0xFF2563EB)),
+                                      style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: Theme.of(context).colorScheme.primary),
                                     ),
                                   ),
                                   const SizedBox(width: 10),

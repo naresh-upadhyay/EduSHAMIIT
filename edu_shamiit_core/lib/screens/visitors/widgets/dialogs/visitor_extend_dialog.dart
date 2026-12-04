@@ -59,7 +59,7 @@ class _VisitorExtendDialogState extends ConsumerState<VisitorExtendDialog> {
                     color: const Color(0xFFEFF6FF),
                     borderRadius: BorderRadius.circular(8),
                   ),
-                  child: const Icon(Icons.access_time_rounded, color: Color(0xFF2563EB), size: 20),
+                  child: Icon(Icons.access_time_rounded, color: Theme.of(context).colorScheme.primary, size: 20),
                 ),
                 const SizedBox(width: 12),
                 Text(
@@ -89,7 +89,7 @@ class _VisitorExtendDialogState extends ConsumerState<VisitorExtendDialog> {
                 return ChoiceChip(
                   label: Text('$mins mins'),
                   selected: isSelected,
-                  selectedColor: const Color(0xFF2563EB),
+                  selectedColor: Theme.of(context).colorScheme.primary,
                   labelStyle: TextStyle(
                     color: isSelected ? Colors.white : (isDark ? Colors.white : const Color(0xFF0F172A)),
                     fontWeight: isSelected ? FontWeight.w600 : FontWeight.normal,
@@ -123,7 +123,7 @@ class _VisitorExtendDialogState extends ConsumerState<VisitorExtendDialog> {
                 const SizedBox(width: 12),
                 ElevatedButton(
                   onPressed: _isSubmitting ? null : _submit,
-                  style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF2563EB)),
+                  style: ElevatedButton.styleFrom(backgroundColor: Theme.of(context).colorScheme.primary),
                   child: _isSubmitting
                       ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2))
                       : const Text('Confirm Extension', style: TextStyle(color: Colors.white)),

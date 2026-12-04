@@ -131,7 +131,7 @@ class _DocumentDetailDrawerState extends State<DocumentDetailDrawer> with Single
                     ),
                     child: Row(
                       children: [
-                        const Icon(Icons.file_upload_outlined, color: Color(0xFF4F46E5)),
+                        Icon(Icons.file_upload_outlined, color: Theme.of(context).colorScheme.primary),
                         const SizedBox(width: 12),
                         Expanded(
                           child: Text(
@@ -176,8 +176,12 @@ class _DocumentDetailDrawerState extends State<DocumentDetailDrawer> with Single
         if (pickedFile != null && pickedFile!.bytes != null) {
           request.files.add(http.MultipartFile.fromBytes('file', pickedFile!.bytes!, filename: pickedFile!.name));
         } else {
-          final mockContent = utf8.encode('Updated revision content for ${_docData?['document_name']}');
-          request.files.add(http.MultipartFile.fromBytes('file', mockContent, filename: 'updated_${_docData?['file_name'] ?? 'doc.pdf'}'));
+          if (mounted) {
+            ScaffoldMessenger.of(context).showSnackBar(
+              const SnackBar(content: Text('Please select a replacement file first'), backgroundColor: Colors.orange),
+            );
+          }
+          return;
         }
 
         final streamed = await request.send();
@@ -282,12 +286,12 @@ class _DocumentDetailDrawerState extends State<DocumentDetailDrawer> with Single
                                   Container(
                                     padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
                                     decoration: BoxDecoration(
-                                      color: const Color(0xFF4F46E5).withValues(alpha: 0.1),
+                                      color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.1),
                                       borderRadius: BorderRadius.circular(6),
                                     ),
                                     child: Text(
                                       _docData?['current_version'] ?? 'v1.0',
-                                      style: const TextStyle(color: Color(0xFF4F46E5), fontWeight: FontWeight.bold, fontSize: 12),
+                                      style: TextStyle(color: Theme.of(context).colorScheme.primary, fontWeight: FontWeight.bold, fontSize: 12),
                                     ),
                                   ),
                                   const SizedBox(width: 8),
@@ -329,7 +333,7 @@ class _DocumentDetailDrawerState extends State<DocumentDetailDrawer> with Single
                                 onPressed: _downloadDocument,
                                 icon: const Icon(Icons.download_rounded, size: 14, color: Colors.white),
                                 label: const Text('Download', style: TextStyle(color: Colors.white, fontSize: 12)),
-                                style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF4F46E5)),
+                                style: ElevatedButton.styleFrom(backgroundColor: Theme.of(context).colorScheme.primary),
                               ),
                               OutlinedButton.icon(
                                 onPressed: _showReplaceFileDialog,
@@ -349,8 +353,8 @@ class _DocumentDetailDrawerState extends State<DocumentDetailDrawer> with Single
                     // Tabs
                     TabBar(
                       controller: _tabController,
-                      indicatorColor: const Color(0xFF4F46E5),
-                      labelColor: const Color(0xFF4F46E5),
+                      indicatorColor: Theme.of(context).colorScheme.primary,
+                      labelColor: Theme.of(context).colorScheme.primary,
                       unselectedLabelColor: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B),
                       tabs: const [
                         Tab(text: 'Overview'),
@@ -454,7 +458,7 @@ class _DocumentDetailDrawerState extends State<DocumentDetailDrawer> with Single
                       ? Icons.image_rounded
                       : Icons.description_rounded,
               size: 64,
-              color: isPdf ? Colors.red.shade400 : const Color(0xFF4F46E5),
+              color: isPdf ? Colors.red.shade400 : Theme.of(context).colorScheme.primary,
             ),
             const SizedBox(height: 16),
             Text(fileName, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
@@ -465,7 +469,7 @@ class _DocumentDetailDrawerState extends State<DocumentDetailDrawer> with Single
               onPressed: _downloadDocument,
               icon: const Icon(Icons.open_in_new_rounded, size: 16, color: Colors.white),
               label: const Text('Open & View File', style: TextStyle(color: Colors.white)),
-              style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF4F46E5)),
+              style: ElevatedButton.styleFrom(backgroundColor: Theme.of(context).colorScheme.primary),
             ),
           ],
         ),
@@ -495,7 +499,7 @@ class _DocumentDetailDrawerState extends State<DocumentDetailDrawer> with Single
             color: isDark ? const Color(0xFF1E293B) : const Color(0xFFF8FAFC),
             borderRadius: BorderRadius.circular(10),
             border: Border.all(
-              color: isCurrent ? const Color(0xFF4F46E5) : (isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0)),
+              color: isCurrent ? Theme.of(context).colorScheme.primary : (isDark ? Color(0xFF334155) : Color(0xFFE2E8F0)),
               width: isCurrent ? 1.5 : 1.0,
             ),
           ),
@@ -512,7 +516,7 @@ class _DocumentDetailDrawerState extends State<DocumentDetailDrawer> with Single
                           const SizedBox(width: 8),
                           Container(
                             padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                            decoration: BoxDecoration(color: const Color(0xFF4F46E5), borderRadius: BorderRadius.circular(4)),
+                            decoration: BoxDecoration(color: Theme.of(context).colorScheme.primary, borderRadius: BorderRadius.circular(4)),
                             child: const Text('CURRENT', style: TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.bold)),
                           ),
                         ],
@@ -537,7 +541,7 @@ class _DocumentDetailDrawerState extends State<DocumentDetailDrawer> with Single
                   ),
                   const SizedBox(height: 6),
                   IconButton(
-                    icon: const Icon(Icons.download_rounded, size: 18, color: Color(0xFF4F46E5)),
+                    icon: Icon(Icons.download_rounded, size: 18, color: Theme.of(context).colorScheme.primary),
                     tooltip: 'Download Version ${v['version_number']}',
                     onPressed: () => _downloadDocument(version: v['version_number']),
                     constraints: const BoxConstraints(),
@@ -568,8 +572,8 @@ class _DocumentDetailDrawerState extends State<DocumentDetailDrawer> with Single
           children: [
             Container(
               padding: const EdgeInsets.all(6),
-              decoration: BoxDecoration(color: const Color(0xFF4F46E5).withValues(alpha: 0.1), shape: BoxShape.circle),
-              child: const Icon(Icons.history_rounded, size: 14, color: Color(0xFF4F46E5)),
+              decoration: BoxDecoration(color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.1), shape: BoxShape.circle),
+              child: Icon(Icons.history_rounded, size: 14, color: Theme.of(context).colorScheme.primary),
             ),
             const SizedBox(width: 12),
             Expanded(

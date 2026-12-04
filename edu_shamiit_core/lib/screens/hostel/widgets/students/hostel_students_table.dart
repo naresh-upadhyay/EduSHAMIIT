@@ -41,10 +41,10 @@ class HostelStudentsTable extends ConsumerWidget {
         children: [
           // Loading Indicator Bar
           if (state.isStudentsLoading)
-            const LinearProgressIndicator(
+            LinearProgressIndicator(
               minHeight: 2,
               backgroundColor: Colors.transparent,
-              valueColor: AlwaysStoppedAnimation<Color>(Color(0xFF2563EB)),
+              valueColor: AlwaysStoppedAnimation<Color>(Theme.of(context).colorScheme.primary),
             ),
 
           if (state.selectedStudentRosterIds.isNotEmpty)
@@ -225,7 +225,7 @@ class HostelStudentsTable extends ConsumerWidget {
                                               fontSize: 13,
                                               fontWeight: FontWeight.w600,
                                               color: isSelected
-                                                  ? const Color(0xFF2563EB)
+                                                  ? Theme.of(context).colorScheme.primary
                                                   : (isDark ? Colors.white : const Color(0xFF0F172A)),
                                             ),
                                           ),
@@ -458,7 +458,7 @@ class HostelStudentsTable extends ConsumerWidget {
         // Eye (View)
         IconButton(
           icon: const Icon(Icons.visibility_outlined, size: 18),
-          color: const Color(0xFF2563EB),
+          color: Theme.of(context).colorScheme.primary,
           tooltip: 'View 360 Student Profile',
           splashRadius: 18,
           onPressed: () {
@@ -784,7 +784,7 @@ class HostelStudentsTable extends ConsumerWidget {
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
             decoration: BoxDecoration(
-              color: const Color(0xFF2563EB),
+              color: Theme.of(context).colorScheme.primary,
               borderRadius: BorderRadius.circular(16),
             ),
             child: Text(
@@ -886,7 +886,7 @@ class HostelStudentsTable extends ConsumerWidget {
               Navigator.of(ctx).pop();
               onConfirm();
             },
-            style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF2563EB), foregroundColor: Colors.white),
+            style: ElevatedButton.styleFrom(backgroundColor: Theme.of(context).colorScheme.primary, foregroundColor: Colors.white),
             child: Text(actionLabel),
           ),
         ],

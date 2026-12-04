@@ -726,41 +726,7 @@ class LiveClassApiService {
       return rawList.map((x) => RecentMeetingCodeItem.fromJson(x)).toList();
     } catch (e) {
       debugPrint('[LiveClassApiService] Error fetching recent codes: $e');
-      // Return seeded fallback matching mockup
-      return [
-        RecentMeetingCodeItem(
-          id: '1',
-          meetingCode: '10A-MATH',
-          classSubject: 'Class 10 - A\nMathematics',
-          teacherName: 'R. Kumar',
-          isStarred: true,
-          lastJoinedStr: 'Today, 08:00 AM',
-        ),
-        RecentMeetingCodeItem(
-          id: '2',
-          meetingCode: '11A-PHY',
-          classSubject: 'Class 11 - A\nPhysics',
-          teacherName: 'S. Verma',
-          isStarred: false,
-          lastJoinedStr: 'Yesterday, 10:00 AM',
-        ),
-        RecentMeetingCodeItem(
-          id: '3',
-          meetingCode: '8A-ENG',
-          classSubject: 'Class 8 - A\nEnglish',
-          teacherName: 'P. Desai',
-          isStarred: false,
-          lastJoinedStr: '20 Jan 2025, 11:15 AM',
-        ),
-        RecentMeetingCodeItem(
-          id: '4',
-          meetingCode: '12B-CHEM',
-          classSubject: 'Class 12 - B\nChemistry',
-          teacherName: 'A. Sharma',
-          isStarred: false,
-          lastJoinedStr: '18 Jan 2025, 09:00 AM',
-        ),
-      ];
+      return [];
     }
   }
 
@@ -830,42 +796,7 @@ class LiveClassApiService {
       return rawList.map((x) => GuestSessionItem.fromJson(x)).toList();
     } catch (e) {
       debugPrint('[LiveClassApiService] Error fetching upcoming guest sessions: $e');
-      // Return seeded fallback matching mockup
-      return [
-        GuestSessionItem(
-          id: 'g1',
-          classSubject: 'Class 10 - A\nMathematics',
-          subjectName: 'Mathematics',
-          topic: 'Quadratic Equations – Guest Lecture',
-          scheduledDateStr: 'Tue, 21 Jan 2025',
-          scheduledTimeStr: '10:00 AM - 10:45 AM',
-          hostName: 'R. Kumar',
-          roomCode: '10A-MATH',
-          status: 'Upcoming',
-        ),
-        GuestSessionItem(
-          id: 'g2',
-          classSubject: 'Class 12 - B\nPhysics',
-          subjectName: 'Physics',
-          topic: 'Career in Physics – Expert Talk',
-          scheduledDateStr: 'Fri, 24 Jan 2025',
-          scheduledTimeStr: '11:15 AM - 12:00 PM',
-          hostName: 'S. Verma',
-          roomCode: '11A-PHY',
-          status: 'Upcoming',
-        ),
-        GuestSessionItem(
-          id: 'g3',
-          classSubject: 'Class 11 - A\nChemistry',
-          subjectName: 'Chemistry',
-          topic: 'Industrial Applications of Chemistry',
-          scheduledDateStr: 'Mon, 27 Jan 2025',
-          scheduledTimeStr: '02:00 PM - 02:45 PM',
-          hostName: 'A. Sharma',
-          roomCode: '12B-CHEM',
-          status: 'Scheduled',
-        ),
-      ];
+      return [];
     }
   }
 

@@ -45,7 +45,7 @@ class _ScheduledCalendarDialogState extends State<ScheduledCalendarDialog> {
                     color: const Color(0xFFEFF6FF),
                     borderRadius: BorderRadius.circular(10),
                   ),
-                  child: const Icon(Icons.calendar_month_rounded, color: Color(0xFF2563EB), size: 24),
+                  child: Icon(Icons.calendar_month_rounded, color: Theme.of(context).colorScheme.primary, size: 24),
                 ),
                 const SizedBox(width: 14),
                 Expanded(
@@ -117,7 +117,7 @@ class _ScheduledCalendarDialogState extends State<ScheduledCalendarDialog> {
                                     children: [
                                       Text(
                                         a.scheduledDate,
-                                        style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: Color(0xFF2563EB)),
+                                        style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: Theme.of(context).colorScheme.primary),
                                         textAlign: TextAlign.center,
                                       ),
                                       const SizedBox(height: 2),

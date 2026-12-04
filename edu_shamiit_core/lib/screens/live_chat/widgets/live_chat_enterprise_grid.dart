@@ -383,10 +383,10 @@ class LcGridToolbar extends StatelessWidget {
                     child: Container(
                       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
                       decoration: BoxDecoration(
-                        color: active ? const Color(0xFF6366F1) : (isDark ? const Color(0xFF0F172A) : const Color(0xFFF1F5F9)),
+                        color: active ? Theme.of(context).colorScheme.primary : (isDark ? Color(0xFF0F172A) : Color(0xFFF1F5F9)),
                         borderRadius: BorderRadius.circular(20),
                         border: Border.all(
-                          color: active ? const Color(0xFF6366F1) : (isDark ? Colors.white12 : const Color(0xFFE2E8F0)),
+                          color: active ? Theme.of(context).colorScheme.primary : (isDark ? Colors.white12 : Color(0xFFE2E8F0)),
                         ),
                       ),
                       child: Text(
@@ -415,7 +415,7 @@ class LcGridToolbar extends StatelessWidget {
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
         decoration: BoxDecoration(
-          color: active ? const Color(0xFF6366F1) : Colors.transparent,
+          color: active ? Theme.of(context).colorScheme.primary : Colors.transparent,
           borderRadius: BorderRadius.circular(7),
         ),
         child: Icon(icon, size: 16, color: active ? Colors.white : Colors.grey),

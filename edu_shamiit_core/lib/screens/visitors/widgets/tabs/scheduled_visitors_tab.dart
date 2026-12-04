@@ -459,8 +459,8 @@ class _ScheduledVisitorsTabState extends ConsumerState<ScheduledVisitorsTab> {
                         ),
                       );
                     },
-                    icon: const Icon(Icons.calendar_month_outlined, size: 15, color: Color(0xFF2563EB)),
-                    label: const Text('Calendar View', style: TextStyle(fontSize: 12, color: Color(0xFF2563EB), fontWeight: FontWeight.w600)),
+                    icon: Icon(Icons.calendar_month_outlined, size: 15, color: Theme.of(context).colorScheme.primary),
+                    label: Text('Calendar View', style: TextStyle(fontSize: 12, color: Theme.of(context).colorScheme.primary, fontWeight: FontWeight.w600)),
                     style: OutlinedButton.styleFrom(
                       side: const BorderSide(color: Color(0xFFBFDBFE)),
                       backgroundColor: const Color(0xFFEFF6FF),
@@ -884,7 +884,7 @@ class _ScheduledVisitorsTabState extends ConsumerState<ScheduledVisitorsTab> {
                                           width: 32,
                                           height: 32,
                                           child: IconButton(
-                                            icon: const Icon(Icons.edit_calendar_outlined, size: 16, color: Color(0xFF2563EB)),
+                                            icon: Icon(Icons.edit_calendar_outlined, size: 16, color: Theme.of(context).colorScheme.primary),
                                             padding: EdgeInsets.zero,
                                             tooltip: 'Reschedule',
                                             onPressed: () {
@@ -1083,7 +1083,7 @@ class _ScheduledVisitorsTabState extends ConsumerState<ScheduledVisitorsTab> {
                   Container(
                     padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                     decoration: BoxDecoration(
-                      color: const Color(0xFF2563EB),
+                      color: Theme.of(context).colorScheme.primary,
                       borderRadius: BorderRadius.circular(6),
                     ),
                     child: Text(
@@ -1262,12 +1262,12 @@ class _ScheduledVisitorsTabState extends ConsumerState<ScheduledVisitorsTab> {
                         builder: (ctx) => AppointmentRescheduleDialog(appointment: appt),
                       );
                     },
-                    child: const Row(
+                    child: Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        Icon(Icons.edit_outlined, size: 14, color: Color(0xFF2563EB)),
+                        Icon(Icons.edit_outlined, size: 14, color: Theme.of(context).colorScheme.primary),
                         SizedBox(width: 4),
-                        Text('Edit', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: Color(0xFF2563EB))),
+                        Text('Edit', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: Theme.of(context).colorScheme.primary)),
                       ],
                     ),
                   ),
@@ -1480,10 +1480,10 @@ class _ScheduledVisitorsTabState extends ConsumerState<ScheduledVisitorsTab> {
                           builder: (ctx) => AppointmentRescheduleDialog(appointment: appt),
                         );
                       },
-                      icon: const Icon(Icons.edit_calendar_outlined, size: 16, color: Color(0xFF2563EB)),
-                      label: const Text('Reschedule', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: Color(0xFF2563EB))),
+                      icon: Icon(Icons.edit_calendar_outlined, size: 16, color: Theme.of(context).colorScheme.primary),
+                      label: Text('Reschedule', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: Theme.of(context).colorScheme.primary)),
                       style: OutlinedButton.styleFrom(
-                        side: BorderSide(color: isDark ? const Color(0xFF2563EB) : const Color(0xFFBFDBFE)),
+                        side: BorderSide(color: isDark ? Theme.of(context).colorScheme.primary : Color(0xFFBFDBFE)),
                         backgroundColor: isDark ? const Color(0xFF1E3A8A).withValues(alpha: 0.3) : const Color(0xFFEFF6FF),
                         padding: const EdgeInsets.symmetric(vertical: 12),
                         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
@@ -1559,7 +1559,7 @@ class _ScheduledVisitorsTabState extends ConsumerState<ScheduledVisitorsTab> {
         decoration: BoxDecoration(
           border: Border(
             bottom: BorderSide(
-              color: isSelected ? const Color(0xFF2563EB) : Colors.transparent,
+              color: isSelected ? Theme.of(context).colorScheme.primary : Colors.transparent,
               width: 2,
             ),
           ),
@@ -1569,7 +1569,7 @@ class _ScheduledVisitorsTabState extends ConsumerState<ScheduledVisitorsTab> {
           style: TextStyle(
             fontSize: 12,
             fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
-            color: isSelected ? const Color(0xFF2563EB) : const Color(0xFF64748B),
+            color: isSelected ? Theme.of(context).colorScheme.primary : Color(0xFF64748B),
           ),
         ),
       ),
@@ -1657,7 +1657,7 @@ class _ScheduledVisitorsTabState extends ConsumerState<ScheduledVisitorsTab> {
               icon: const Icon(Icons.add_rounded, size: 14, color: Colors.white),
               label: const Text('Upload Document', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600, color: Colors.white)),
               style: ElevatedButton.styleFrom(
-                backgroundColor: const Color(0xFF2563EB),
+                backgroundColor: Theme.of(context).colorScheme.primary,
                 elevation: 0,
                 padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
                 shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(6)),
@@ -1708,7 +1708,7 @@ class _ScheduledVisitorsTabState extends ConsumerState<ScheduledVisitorsTab> {
                   icon: const Icon(Icons.upload_file_rounded, size: 14, color: Colors.white),
                   label: const Text('Upload Document', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: Colors.white)),
                   style: ElevatedButton.styleFrom(
-                    backgroundColor: const Color(0xFF2563EB),
+                    backgroundColor: Theme.of(context).colorScheme.primary,
                     padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
                     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
                   ),
@@ -2072,7 +2072,7 @@ class _ScheduledVisitorsTabState extends ConsumerState<ScheduledVisitorsTab> {
                 style: TextStyle(
                   fontSize: 12,
                   fontWeight: FontWeight.w700,
-                  color: isSorted ? const Color(0xFF2563EB) : baseColor,
+                  color: isSorted ? Theme.of(context).colorScheme.primary : baseColor,
                 ),
                 overflow: TextOverflow.ellipsis,
               ),
@@ -2083,7 +2083,7 @@ class _ScheduledVisitorsTabState extends ConsumerState<ScheduledVisitorsTab> {
                   ? (isAsc ? Icons.arrow_upward_rounded : Icons.arrow_downward_rounded)
                   : Icons.unfold_more_rounded,
               size: 13,
-              color: isSorted ? const Color(0xFF2563EB) : const Color(0xFF94A3B8).withValues(alpha: 0.6),
+              color: isSorted ? Theme.of(context).colorScheme.primary : Color(0xFF94A3B8).withValues(alpha: 0.6),
             ),
           ],
         ),
@@ -2138,10 +2138,10 @@ class _RelatedScheduledVisitorsDialogState extends State<RelatedScheduledVisitor
                   Container(
                     padding: const EdgeInsets.all(8),
                     decoration: BoxDecoration(
-                      color: const Color(0xFF2563EB).withValues(alpha: 0.1),
+                      color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.1),
                       borderRadius: BorderRadius.circular(8),
                     ),
-                    child: const Icon(Icons.people_alt_outlined, color: Color(0xFF2563EB), size: 20),
+                    child: Icon(Icons.people_alt_outlined, color: Theme.of(context).colorScheme.primary, size: 20),
                   ),
                   const SizedBox(width: 12),
                   Expanded(
@@ -2240,10 +2240,10 @@ class _RelatedScheduledVisitorsDialogState extends State<RelatedScheduledVisitor
                               children: [
                                 CircleAvatar(
                                   radius: 18,
-                                  backgroundColor: const Color(0xFF2563EB).withValues(alpha: 0.1),
+                                  backgroundColor: Theme.of(context).colorScheme.primary.withValues(alpha: 0.1),
                                   child: Text(
                                     name.isNotEmpty ? name[0].toUpperCase() : 'V',
-                                    style: const TextStyle(fontWeight: FontWeight.w700, color: Color(0xFF2563EB), fontSize: 13),
+                                    style: TextStyle(fontWeight: FontWeight.w700, color: Theme.of(context).colorScheme.primary, fontSize: 13),
                                   ),
                                 ),
                                 const SizedBox(width: 12),

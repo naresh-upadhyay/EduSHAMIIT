@@ -490,7 +490,7 @@ class _LiveClassroomStageState extends ConsumerState<LiveClassroomStage>
         actions: [
           ElevatedButton(
             style: ElevatedButton.styleFrom(
-              backgroundColor: const Color(0xFF2563EB),
+              backgroundColor: Theme.of(context).colorScheme.primary,
               foregroundColor: Colors.white,
               shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
             ),
@@ -804,7 +804,7 @@ class _LiveClassroomStageState extends ConsumerState<LiveClassroomStage>
                     title: const Text('AI Noise Cancellation', style: TextStyle(color: Colors.white, fontSize: 13, fontWeight: FontWeight.w600)),
                     subtitle: const Text('Suppresses keyboard clatter, echo, and ambient background chatter', style: TextStyle(color: Color(0xFF94A3B8), fontSize: 11)),
                     value: _aiNoiseCancellation,
-                    activeThumbColor: const Color(0xFF2563EB),
+                    activeThumbColor: Theme.of(context).colorScheme.primary,
                     onChanged: (v) {
                       setDlgState(() => _aiNoiseCancellation = v);
                       setState(() => _aiNoiseCancellation = v);
@@ -830,7 +830,7 @@ class _LiveClassroomStageState extends ConsumerState<LiveClassroomStage>
             ),
             ElevatedButton(
               style: ElevatedButton.styleFrom(
-                backgroundColor: const Color(0xFF2563EB),
+                backgroundColor: Theme.of(context).colorScheme.primary,
                 foregroundColor: Colors.white,
                 shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
               ),
@@ -1015,7 +1015,7 @@ class _LiveClassroomStageState extends ConsumerState<LiveClassroomStage>
                                   child: Container(
                                     padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
                                     decoration: BoxDecoration(
-                                      color: isSelected ? const Color(0xFF2563EB).withValues(alpha: 0.25) : const Color(0xFF2A2E3D),
+                                      color: isSelected ? Theme.of(context).colorScheme.primary.withValues(alpha: 0.25) : Color(0xFF2A2E3D),
                                       borderRadius: BorderRadius.circular(8),
                                       border: Border.all(
                                         color: isSelected ? const Color(0xFF3B82F6) : Colors.white12,
@@ -1096,7 +1096,7 @@ class _LiveClassroomStageState extends ConsumerState<LiveClassroomStage>
                                     icon: const Icon(Icons.add_rounded, size: 16),
                                     label: const Text('Create Poll Now'),
                                     style: ElevatedButton.styleFrom(
-                                      backgroundColor: const Color(0xFF2563EB),
+                                      backgroundColor: Theme.of(context).colorScheme.primary,
                                       foregroundColor: Colors.white,
                                     ),
                                     onPressed: () {
@@ -1776,7 +1776,7 @@ class _LiveClassroomStageState extends ConsumerState<LiveClassroomStage>
                   child: Container(
                     padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
                     decoration: BoxDecoration(
-                      color: const Color(0xFF2563EB).withValues(alpha: 0.25),
+                      color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.25),
                       borderRadius: BorderRadius.circular(20),
                       border: Border.all(color: const Color(0xFF3B82F6), width: 0.8),
                     ),
@@ -1975,7 +1975,7 @@ class _LiveClassroomStageState extends ConsumerState<LiveClassroomStage>
                             child: Container(
                               padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                               decoration: BoxDecoration(
-                                color: const Color(0xFF2563EB).withValues(alpha: 0.9),
+                                color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.9),
                                 borderRadius: BorderRadius.circular(6),
                               ),
                               child: const Row(
@@ -2244,7 +2244,7 @@ class _LiveClassroomStageState extends ConsumerState<LiveClassroomStage>
                               label: 'Share Screen',
                               isActive: _stageMode == StageMode.screenShare,
                               isIconOnly: isNarrow,
-                              activeColor: const Color(0xFF2563EB),
+                              activeColor: Theme.of(context).colorScheme.primary,
                               onTap: () async {
                                 if (_isStudentParticipant && !roomService.allowStudentShare) {
                                   ScaffoldMessenger.of(context).showSnackBar(
@@ -2266,7 +2266,7 @@ class _LiveClassroomStageState extends ConsumerState<LiveClassroomStage>
                                     ScaffoldMessenger.of(context).showSnackBar(
                                       SnackBar(
                                         content: Text(_isScreenSharing ? 'Screen sharing started.' : 'Screen sharing stopped.'),
-                                        backgroundColor: _isScreenSharing ? const Color(0xFF2563EB) : const Color(0xFF334155),
+                                        backgroundColor: _isScreenSharing ? Theme.of(context).colorScheme.primary : Color(0xFF334155),
                                         duration: const Duration(seconds: 2),
                                       ),
                                     );
@@ -2294,7 +2294,7 @@ class _LiveClassroomStageState extends ConsumerState<LiveClassroomStage>
                               label: 'Whiteboard',
                               isActive: _stageMode == StageMode.interactiveWhiteboard,
                               isIconOnly: isNarrow,
-                              activeColor: const Color(0xFF2563EB),
+                              activeColor: Theme.of(context).colorScheme.primary,
                               onTap: () {
                                 setState(() {
                                   _stageMode = _stageMode == StageMode.interactiveWhiteboard

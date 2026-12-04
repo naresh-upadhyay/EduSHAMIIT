@@ -497,9 +497,9 @@ class _ExamPaperBuilderScreenState extends ConsumerState<ExamPaperBuilderScreen>
 
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
+          SnackBar(
             content: Text('Question paper configuration saved successfully!'),
-            backgroundColor: Color(0xFF2563EB),
+            backgroundColor: Theme.of(context).colorScheme.primary,
           ),
         );
       }
@@ -531,7 +531,7 @@ class _ExamPaperBuilderScreenState extends ConsumerState<ExamPaperBuilderScreen>
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              const CircularProgressIndicator(color: Color(0xFF2563EB)),
+              CircularProgressIndicator(color: Theme.of(context).colorScheme.primary),
               const SizedBox(height: 16),
               Text(
                 'Loading Question Paper Builder...',
@@ -548,7 +548,7 @@ class _ExamPaperBuilderScreenState extends ConsumerState<ExamPaperBuilderScreen>
         backgroundColor: _bgCol,
         appBar: AppBar(
           title: Text('Build Question Paper', style: _headingFont(color: Colors.white, fontSize: 16)),
-          backgroundColor: const Color(0xFF2563EB),
+          backgroundColor: Theme.of(context).colorScheme.primary,
           leading: IconButton(
             icon: const Icon(Icons.arrow_back, color: Colors.white),
             onPressed: () => safeGoBack(context, getExamsBaseRoute(context)),
@@ -579,7 +579,7 @@ class _ExamPaperBuilderScreenState extends ConsumerState<ExamPaperBuilderScreen>
                   icon: const Icon(Icons.refresh, color: Colors.white, size: 16),
                   label: const Text('Try Again', style: TextStyle(color: Colors.white)),
                   style: ElevatedButton.styleFrom(
-                    backgroundColor: const Color(0xFF2563EB),
+                    backgroundColor: Theme.of(context).colorScheme.primary,
                     padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
                     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
                   ),
@@ -664,11 +664,11 @@ class _ExamPaperBuilderScreenState extends ConsumerState<ExamPaperBuilderScreen>
           width: 44,
           height: 44,
           decoration: BoxDecoration(
-            color: const Color(0xFF2563EB),
+            color: Theme.of(context).colorScheme.primary,
             borderRadius: BorderRadius.circular(10),
             boxShadow: [
               BoxShadow(
-                color: const Color(0xFF2563EB).withValues(alpha: 0.25),
+                color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.25),
                 blurRadius: 10,
                 offset: const Offset(0, 3),
               ),
@@ -724,7 +724,7 @@ class _ExamPaperBuilderScreenState extends ConsumerState<ExamPaperBuilderScreen>
             style: _font(fontWeight: FontWeight.w600, color: Colors.white),
           ),
           style: ElevatedButton.styleFrom(
-            backgroundColor: const Color(0xFF2563EB),
+            backgroundColor: Theme.of(context).colorScheme.primary,
             padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
             shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
             elevation: 0,
@@ -759,7 +759,7 @@ class _ExamPaperBuilderScreenState extends ConsumerState<ExamPaperBuilderScreen>
         label: 'Class',
         value: className,
         icon: Icons.people_alt_outlined,
-        iconColor: const Color(0xFF2563EB),
+        iconColor: Theme.of(context).colorScheme.primary,
         iconBgColor: const Color(0xFFEFF6FF),
       ),
       // 3. Subject
@@ -767,7 +767,7 @@ class _ExamPaperBuilderScreenState extends ConsumerState<ExamPaperBuilderScreen>
         label: 'Subject',
         value: subjectName,
         icon: Icons.menu_book_outlined,
-        iconColor: const Color(0xFF2563EB),
+        iconColor: Theme.of(context).colorScheme.primary,
         iconBgColor: const Color(0xFFEFF6FF),
       ),
       // 4. Paper Type
@@ -926,17 +926,17 @@ class _ExamPaperBuilderScreenState extends ConsumerState<ExamPaperBuilderScreen>
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
                 decoration: BoxDecoration(
-                  color: const Color(0xFF2563EB).withValues(alpha: 0.12),
+                  color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.12),
                   borderRadius: BorderRadius.circular(10),
                 ),
                 child: Text(
                   '$_qbTotalCount Available',
-                  style: _font(fontSize: 11, fontWeight: FontWeight.bold, color: const Color(0xFF2563EB)),
+                  style: _font(fontSize: 11, fontWeight: FontWeight.bold, color: Theme.of(context).colorScheme.primary),
                 ),
               ),
               const Spacer(),
               IconButton(
-                icon: const Icon(Icons.add_circle_outline, color: Color(0xFF2563EB), size: 20),
+                icon: Icon(Icons.add_circle_outline, color: Theme.of(context).colorScheme.primary, size: 20),
                 tooltip: 'Add New Question to Bank',
                 onPressed: _showCreateQuestionInlineDialog,
               ),
@@ -985,7 +985,7 @@ class _ExamPaperBuilderScreenState extends ConsumerState<ExamPaperBuilderScreen>
                       ),
                       focusedBorder: OutlineInputBorder(
                         borderRadius: BorderRadius.circular(8),
-                        borderSide: const BorderSide(color: Color(0xFF2563EB)),
+                        borderSide: BorderSide(color: Theme.of(context).colorScheme.primary),
                       ),
                     ),
                   ),
@@ -1000,7 +1000,7 @@ class _ExamPaperBuilderScreenState extends ConsumerState<ExamPaperBuilderScreen>
                 icon: const Icon(Icons.search, size: 15, color: Colors.white),
                 label: Text('Search', style: _font(fontSize: 12, fontWeight: FontWeight.w600, color: Colors.white)),
                 style: ElevatedButton.styleFrom(
-                  backgroundColor: const Color(0xFF2563EB),
+                  backgroundColor: Theme.of(context).colorScheme.primary,
                   padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
                   shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
                   elevation: 0,
@@ -1076,9 +1076,9 @@ class _ExamPaperBuilderScreenState extends ConsumerState<ExamPaperBuilderScreen>
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
               decoration: BoxDecoration(
-                color: const Color(0xFF2563EB).withValues(alpha: _isDark ? 0.2 : 0.08),
+                color: Theme.of(context).colorScheme.primary.withValues(alpha: _isDark ? 0.2 : 0.08),
                 borderRadius: BorderRadius.circular(8),
-                border: Border.all(color: const Color(0xFF2563EB).withValues(alpha: 0.3)),
+                border: Border.all(color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.3)),
               ),
               child: Row(
                 children: [
@@ -1108,7 +1108,7 @@ class _ExamPaperBuilderScreenState extends ConsumerState<ExamPaperBuilderScreen>
                   ElevatedButton(
                     onPressed: _addSelectedQuestionsToPaper,
                     style: ElevatedButton.styleFrom(
-                      backgroundColor: const Color(0xFF2563EB),
+                      backgroundColor: Theme.of(context).colorScheme.primary,
                       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
                       minimumSize: Size.zero,
                       tapTargetSize: MaterialTapTargetSize.shrinkWrap,
@@ -1124,9 +1124,9 @@ class _ExamPaperBuilderScreenState extends ConsumerState<ExamPaperBuilderScreen>
 
           // Question Items List
           if (_qbLoading)
-            const Padding(
+            Padding(
               padding: EdgeInsets.symmetric(vertical: 40),
-              child: Center(child: CircularProgressIndicator(strokeWidth: 2, color: Color(0xFF2563EB))),
+              child: Center(child: CircularProgressIndicator(strokeWidth: 2, color: Theme.of(context).colorScheme.primary)),
             )
           else if (_qbQuestions.isEmpty)
             Padding(
@@ -1256,7 +1256,7 @@ class _ExamPaperBuilderScreenState extends ConsumerState<ExamPaperBuilderScreen>
                       });
                     },
               shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(4)),
-              activeColor: isAlreadyInPaper ? Colors.grey : const Color(0xFF2563EB),
+              activeColor: isAlreadyInPaper ? Colors.grey : Theme.of(context).colorScheme.primary,
             ),
           ),
           const SizedBox(width: 6),
@@ -1321,18 +1321,18 @@ class _ExamPaperBuilderScreenState extends ConsumerState<ExamPaperBuilderScreen>
               child: Container(
                 padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
                 decoration: BoxDecoration(
-                  color: const Color(0xFF2563EB).withValues(alpha: 0.12),
+                  color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.12),
                   borderRadius: BorderRadius.circular(4),
-                  border: Border.all(color: const Color(0xFF2563EB).withValues(alpha: 0.3)),
+                  border: Border.all(color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.3)),
                 ),
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    const Icon(Icons.add, size: 12, color: Color(0xFF2563EB)),
+                    Icon(Icons.add, size: 12, color: Theme.of(context).colorScheme.primary),
                     const SizedBox(width: 2),
                     Text(
                       'Add',
-                      style: _font(fontSize: 10, fontWeight: FontWeight.bold, color: const Color(0xFF2563EB)),
+                      style: _font(fontSize: 10, fontWeight: FontWeight.bold, color: Theme.of(context).colorScheme.primary),
                     ),
                   ],
                 ),
@@ -1360,7 +1360,7 @@ class _ExamPaperBuilderScreenState extends ConsumerState<ExamPaperBuilderScreen>
           decoration: BoxDecoration(
             color: _isDark ? const Color(0xFF1E293B) : Colors.white,
             borderRadius: BorderRadius.circular(8),
-            border: Border.all(color: const Color(0xFF2563EB), width: 1.5),
+            border: Border.all(color: Theme.of(context).colorScheme.primary, width: 1.5),
             boxShadow: [
               BoxShadow(
                 color: Colors.black.withValues(alpha: 0.25),
@@ -1396,12 +1396,12 @@ class _ExamPaperBuilderScreenState extends ConsumerState<ExamPaperBuilderScreen>
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                 decoration: BoxDecoration(
-                  color: const Color(0xFF2563EB).withValues(alpha: 0.1),
+                  color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.1),
                   borderRadius: BorderRadius.circular(4),
                 ),
                 child: Text(
                   marksStr,
-                  style: _font(fontSize: 10, fontWeight: FontWeight.bold, color: const Color(0xFF2563EB)),
+                  style: _font(fontSize: 10, fontWeight: FontWeight.bold, color: Theme.of(context).colorScheme.primary),
                 ),
               ),
             ],
@@ -1531,10 +1531,10 @@ class _ExamPaperBuilderScreenState extends ConsumerState<ExamPaperBuilderScreen>
                         margin: const EdgeInsets.symmetric(horizontal: 2),
                         padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
                         decoration: BoxDecoration(
-                          color: isCurrent ? const Color(0xFF2563EB) : _innerCardBg,
+                          color: isCurrent ? Theme.of(context).colorScheme.primary : _innerCardBg,
                           borderRadius: BorderRadius.circular(4),
                           border: Border.all(
-                            color: isCurrent ? const Color(0xFF2563EB) : _cardBorder,
+                            color: isCurrent ? Theme.of(context).colorScheme.primary : _cardBorder,
                           ),
                         ),
                         child: Text(
@@ -1616,10 +1616,10 @@ class _ExamPaperBuilderScreenState extends ConsumerState<ExamPaperBuilderScreen>
                 width: 28,
                 height: 28,
                 decoration: BoxDecoration(
-                  color: const Color(0xFF2563EB).withValues(alpha: 0.15),
+                  color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.15),
                   borderRadius: BorderRadius.circular(6),
                 ),
-                child: const Icon(Icons.description, color: Color(0xFF2563EB), size: 16),
+                child: Icon(Icons.description, color: Theme.of(context).colorScheme.primary, size: 16),
               ),
               const SizedBox(width: 8),
               Text(
@@ -1631,10 +1631,10 @@ class _ExamPaperBuilderScreenState extends ConsumerState<ExamPaperBuilderScreen>
               // Action: Randomize Questions
               OutlinedButton.icon(
                 onPressed: _showRandomizeDialog,
-                icon: const Icon(Icons.shuffle, size: 14, color: Color(0xFF2563EB)),
-                label: Text('Randomize Questions', style: _font(fontSize: 11, fontWeight: FontWeight.w600, color: const Color(0xFF2563EB))),
+                icon: Icon(Icons.shuffle, size: 14, color: Theme.of(context).colorScheme.primary),
+                label: Text('Randomize Questions', style: _font(fontSize: 11, fontWeight: FontWeight.w600, color: Theme.of(context).colorScheme.primary)),
                 style: OutlinedButton.styleFrom(
-                  side: BorderSide(color: const Color(0xFF2563EB).withValues(alpha: 0.4)),
+                  side: BorderSide(color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.4)),
                   padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
                   shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(6)),
                 ),
@@ -1657,10 +1657,10 @@ class _ExamPaperBuilderScreenState extends ConsumerState<ExamPaperBuilderScreen>
               // Action: Preview
               OutlinedButton.icon(
                 onPressed: _showPaperPreviewDialog,
-                icon: const Icon(Icons.visibility_outlined, size: 14, color: Color(0xFF2563EB)),
-                label: Text('Preview', style: _font(fontSize: 11, fontWeight: FontWeight.w600, color: const Color(0xFF2563EB))),
+                icon: Icon(Icons.visibility_outlined, size: 14, color: Theme.of(context).colorScheme.primary),
+                label: Text('Preview', style: _font(fontSize: 11, fontWeight: FontWeight.w600, color: Theme.of(context).colorScheme.primary)),
                 style: OutlinedButton.styleFrom(
-                  side: BorderSide(color: const Color(0xFF2563EB).withValues(alpha: 0.4)),
+                  side: BorderSide(color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.4)),
                   padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
                   shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(6)),
                 ),
@@ -1669,7 +1669,7 @@ class _ExamPaperBuilderScreenState extends ConsumerState<ExamPaperBuilderScreen>
 
               // Action: Add Section
               IconButton(
-                icon: const Icon(Icons.add_box_outlined, color: Color(0xFF2563EB), size: 22),
+                icon: Icon(Icons.add_box_outlined, color: Theme.of(context).colorScheme.primary, size: 22),
                 tooltip: 'Add Section',
                 onPressed: () => _showEditSectionDialog(),
               ),
@@ -1696,7 +1696,7 @@ class _ExamPaperBuilderScreenState extends ConsumerState<ExamPaperBuilderScreen>
                         : Colors.transparent,
                     borderRadius: BorderRadius.circular(10),
                     border: Border.all(
-                      color: isHovered ? const Color(0xFF2563EB) : _cardBorder.withValues(alpha: 0.6),
+                      color: isHovered ? Theme.of(context).colorScheme.primary : _cardBorder.withValues(alpha: 0.6),
                       width: isHovered ? 2.0 : 1.0,
                     ),
                   ),
@@ -1705,12 +1705,12 @@ class _ExamPaperBuilderScreenState extends ConsumerState<ExamPaperBuilderScreen>
                       Icon(
                         isHovered ? Icons.add_circle : Icons.layers_outlined,
                         size: 48,
-                        color: isHovered ? const Color(0xFF2563EB) : _textSecondary.withValues(alpha: 0.5),
+                        color: isHovered ? Theme.of(context).colorScheme.primary : _textSecondary.withValues(alpha: 0.5),
                       ),
                       const SizedBox(height: 12),
                       Text(
                         isHovered ? 'Drop question here to auto-create Section A' : 'No sections configured in this paper yet.',
-                        style: _font(fontWeight: FontWeight.bold, color: isHovered ? const Color(0xFF2563EB) : _textSecondary),
+                        style: _font(fontWeight: FontWeight.bold, color: isHovered ? Theme.of(context).colorScheme.primary : _textSecondary),
                       ),
                       const SizedBox(height: 8),
                       Text(
@@ -1722,7 +1722,7 @@ class _ExamPaperBuilderScreenState extends ConsumerState<ExamPaperBuilderScreen>
                         onPressed: () => _showEditSectionDialog(),
                         icon: const Icon(Icons.add, size: 16),
                         label: const Text('Create First Section'),
-                        style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF2563EB)),
+                        style: ElevatedButton.styleFrom(backgroundColor: Theme.of(context).colorScheme.primary),
                       ),
                     ],
                   ),
@@ -1766,13 +1766,13 @@ class _ExamPaperBuilderScreenState extends ConsumerState<ExamPaperBuilderScreen>
                 : _innerCardBg,
             borderRadius: BorderRadius.circular(10),
             border: Border.all(
-              color: isHovered ? const Color(0xFF2563EB) : _cardBorder,
+              color: isHovered ? Theme.of(context).colorScheme.primary : _cardBorder,
               width: isHovered ? 2.0 : 1.0,
             ),
             boxShadow: isHovered
                 ? [
                     BoxShadow(
-                      color: const Color(0xFF2563EB).withValues(alpha: 0.25),
+                      color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.25),
                       blurRadius: 12,
                       offset: const Offset(0, 4),
                     ),
@@ -1787,7 +1787,7 @@ class _ExamPaperBuilderScreenState extends ConsumerState<ExamPaperBuilderScreen>
                 padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
                 decoration: BoxDecoration(
                   color: isHovered
-                      ? const Color(0xFF2563EB).withValues(alpha: 0.15)
+                      ? Theme.of(context).colorScheme.primary.withValues(alpha: 0.15)
                       : (_isDark ? const Color(0xFF1E293B) : const Color(0xFFF1F5F9)),
                   borderRadius: const BorderRadius.only(
                     topLeft: Radius.circular(9),
@@ -1817,7 +1817,7 @@ class _ExamPaperBuilderScreenState extends ConsumerState<ExamPaperBuilderScreen>
                             Container(
                               padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
                               decoration: BoxDecoration(
-                                color: const Color(0xFF2563EB),
+                                color: Theme.of(context).colorScheme.primary,
                                 borderRadius: BorderRadius.circular(4),
                               ),
                               child: Text(
@@ -1847,7 +1847,7 @@ class _ExamPaperBuilderScreenState extends ConsumerState<ExamPaperBuilderScreen>
                     ),
                     const SizedBox(width: 8),
                     IconButton(
-                      icon: const Icon(Icons.edit_outlined, size: 16, color: Color(0xFF2563EB)),
+                      icon: Icon(Icons.edit_outlined, size: 16, color: Theme.of(context).colorScheme.primary),
                       padding: EdgeInsets.zero,
                       constraints: const BoxConstraints(),
                       tooltip: 'Edit Section',
@@ -1961,9 +1961,9 @@ class _ExamPaperBuilderScreenState extends ConsumerState<ExamPaperBuilderScreen>
             child: Container(
               padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
               decoration: BoxDecoration(
-                color: const Color(0xFF2563EB).withValues(alpha: _isDark ? 0.2 : 0.08),
+                color: Theme.of(context).colorScheme.primary.withValues(alpha: _isDark ? 0.2 : 0.08),
                 borderRadius: BorderRadius.circular(6),
-                border: Border.all(color: const Color(0xFF2563EB).withValues(alpha: 0.3)),
+                border: Border.all(color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.3)),
               ),
               child: Text(
                 marksLabel,
@@ -2015,13 +2015,13 @@ class _ExamPaperBuilderScreenState extends ConsumerState<ExamPaperBuilderScreen>
                 : _innerCardBg,
             borderRadius: BorderRadius.circular(10),
             border: Border.all(
-              color: isHovered ? const Color(0xFF2563EB) : _cardBorder,
+              color: isHovered ? Theme.of(context).colorScheme.primary : _cardBorder,
               width: isHovered ? 2.0 : 1.0,
             ),
             boxShadow: isHovered
                 ? [
                     BoxShadow(
-                      color: const Color(0xFF2563EB).withValues(alpha: 0.25),
+                      color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.25),
                       blurRadius: 12,
                       offset: const Offset(0, 4),
                     ),
@@ -2035,7 +2035,7 @@ class _ExamPaperBuilderScreenState extends ConsumerState<ExamPaperBuilderScreen>
                 padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
                 decoration: BoxDecoration(
                   color: isHovered
-                      ? const Color(0xFF2563EB).withValues(alpha: 0.15)
+                      ? Theme.of(context).colorScheme.primary.withValues(alpha: 0.15)
                       : (_isDark ? const Color(0xFF1E293B) : const Color(0xFFF1F5F9)),
                   borderRadius: const BorderRadius.only(
                     topLeft: Radius.circular(9),
@@ -2058,7 +2058,7 @@ class _ExamPaperBuilderScreenState extends ConsumerState<ExamPaperBuilderScreen>
                       Container(
                         padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
                         decoration: BoxDecoration(
-                          color: const Color(0xFF2563EB),
+                          color: Theme.of(context).colorScheme.primary,
                           borderRadius: BorderRadius.circular(4),
                         ),
                         child: Text(
@@ -2146,7 +2146,7 @@ class _ExamPaperBuilderScreenState extends ConsumerState<ExamPaperBuilderScreen>
           Row(
             children: [
               // Total Questions
-              const Icon(Icons.bar_chart, size: 18, color: Color(0xFF2563EB)),
+              Icon(Icons.bar_chart, size: 18, color: Theme.of(context).colorScheme.primary),
               const SizedBox(width: 6),
               Text(
                 'Total Questions: ',
@@ -2205,10 +2205,10 @@ class _ExamPaperBuilderScreenState extends ConsumerState<ExamPaperBuilderScreen>
           // Right buttons: Preview Paper & Save & Continue
           OutlinedButton.icon(
             onPressed: _showPaperPreviewDialog,
-            icon: const Icon(Icons.visibility_outlined, size: 16, color: Color(0xFF2563EB)),
-            label: Text('Preview Paper', style: _font(fontWeight: FontWeight.w600, color: const Color(0xFF2563EB))),
+            icon: Icon(Icons.visibility_outlined, size: 16, color: Theme.of(context).colorScheme.primary),
+            label: Text('Preview Paper', style: _font(fontWeight: FontWeight.w600, color: Theme.of(context).colorScheme.primary)),
             style: OutlinedButton.styleFrom(
-              side: BorderSide(color: const Color(0xFF2563EB).withValues(alpha: 0.3)),
+              side: BorderSide(color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.3)),
               backgroundColor: _innerCardBg,
               padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
               shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
@@ -2221,7 +2221,7 @@ class _ExamPaperBuilderScreenState extends ConsumerState<ExamPaperBuilderScreen>
             icon: const Icon(Icons.arrow_forward, size: 16, color: Colors.white),
             label: Text('Save & Continue →', style: _font(fontWeight: FontWeight.bold, color: Colors.white)),
             style: ElevatedButton.styleFrom(
-              backgroundColor: const Color(0xFF2563EB),
+              backgroundColor: Theme.of(context).colorScheme.primary,
               padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 12),
               shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
               elevation: 0,
@@ -2269,7 +2269,7 @@ class _ExamPaperBuilderScreenState extends ConsumerState<ExamPaperBuilderScreen>
           children: [
             Container(
               padding: const EdgeInsets.all(8),
-              decoration: BoxDecoration(color: const Color(0xFF2563EB).withValues(alpha: 0.15), borderRadius: BorderRadius.circular(8)),
+              decoration: BoxDecoration(color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.15), borderRadius: BorderRadius.circular(8)),
               child: const Icon(Icons.view_agenda_outlined, color: Color(0xFF3B82F6), size: 20),
             ),
             const SizedBox(width: 12),
@@ -2398,7 +2398,7 @@ class _ExamPaperBuilderScreenState extends ConsumerState<ExamPaperBuilderScreen>
               }
             },
             style: ElevatedButton.styleFrom(
-              backgroundColor: const Color(0xFF2563EB),
+              backgroundColor: Theme.of(context).colorScheme.primary,
               shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
             ),
             child: Text(isEditing ? 'Update Section' : 'Create Section', style: const TextStyle(color: Colors.white)),
@@ -2462,7 +2462,7 @@ class _ExamPaperBuilderScreenState extends ConsumerState<ExamPaperBuilderScreen>
             children: [
               Container(
                 padding: const EdgeInsets.all(8),
-                decoration: BoxDecoration(color: const Color(0xFF2563EB).withValues(alpha: 0.15), borderRadius: BorderRadius.circular(8)),
+                decoration: BoxDecoration(color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.15), borderRadius: BorderRadius.circular(8)),
                 child: const Icon(Icons.shuffle, color: Color(0xFF3B82F6), size: 20),
               ),
               const SizedBox(width: 12),
@@ -2484,7 +2484,7 @@ class _ExamPaperBuilderScreenState extends ConsumerState<ExamPaperBuilderScreen>
                 title: Text('Also shuffle MCQ options', style: _font(fontSize: 13, fontWeight: FontWeight.w600, color: _textPrimary)),
                 controlAffinity: ListTileControlAffinity.leading,
                 contentPadding: EdgeInsets.zero,
-                activeColor: const Color(0xFF2563EB),
+                activeColor: Theme.of(context).colorScheme.primary,
               ),
             ],
           ),
@@ -2510,7 +2510,7 @@ class _ExamPaperBuilderScreenState extends ConsumerState<ExamPaperBuilderScreen>
                   }
                 }
               },
-              style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF2563EB)),
+              style: ElevatedButton.styleFrom(backgroundColor: Theme.of(context).colorScheme.primary),
               child: const Text('Randomize', style: TextStyle(color: Colors.white)),
             ),
           ],
@@ -2577,9 +2577,9 @@ class _ExamPaperBuilderScreenState extends ConsumerState<ExamPaperBuilderScreen>
               final isSel = _paperType == pt.name;
               return ListTile(
                 shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-                tileColor: isSel ? const Color(0xFF2563EB).withValues(alpha: _isDark ? 0.2 : 0.08) : Colors.transparent,
+                tileColor: isSel ? Theme.of(context).colorScheme.primary.withValues(alpha: _isDark ? 0.2 : 0.08) : Colors.transparent,
                 title: Text(pt.name, style: _font(fontWeight: FontWeight.w600, color: isSel ? const Color(0xFF3B82F6) : _textPrimary)),
-                trailing: isSel ? const Icon(Icons.check, color: Color(0xFF2563EB)) : null,
+                trailing: isSel ? Icon(Icons.check, color: Theme.of(context).colorScheme.primary) : null,
                 onTap: () {
                   setState(() {
                     _paperType = pt.name;
@@ -2648,7 +2648,7 @@ class _ExamPaperBuilderScreenState extends ConsumerState<ExamPaperBuilderScreen>
               });
               Navigator.pop(ctx);
             },
-            style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF2563EB)),
+            style: ElevatedButton.styleFrom(backgroundColor: Theme.of(context).colorScheme.primary),
             child: const Text('Save', style: TextStyle(color: Colors.white)),
           ),
         ],
@@ -2691,7 +2691,7 @@ class _ExamPaperBuilderScreenState extends ConsumerState<ExamPaperBuilderScreen>
                 await _loadSectionsData();
               } catch (_) {}
             },
-            style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF2563EB)),
+            style: ElevatedButton.styleFrom(backgroundColor: Theme.of(context).colorScheme.primary),
             child: const Text('Update', style: TextStyle(color: Colors.white)),
           ),
         ],
@@ -2734,7 +2734,7 @@ class _ExamPaperBuilderScreenState extends ConsumerState<ExamPaperBuilderScreen>
                       Container(
                         padding: const EdgeInsets.all(10),
                         decoration: BoxDecoration(
-                          color: const Color(0xFF2563EB).withValues(alpha: 0.15),
+                          color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.15),
                           borderRadius: BorderRadius.circular(10),
                         ),
                         child: const Icon(Icons.swap_horiz_rounded, color: Color(0xFF3B82F6), size: 22),
@@ -2787,7 +2787,7 @@ class _ExamPaperBuilderScreenState extends ConsumerState<ExamPaperBuilderScreen>
                         ),
                         focusedBorder: OutlineInputBorder(
                           borderRadius: BorderRadius.circular(8),
-                          borderSide: const BorderSide(color: Color(0xFF2563EB)),
+                          borderSide: BorderSide(color: Theme.of(context).colorScheme.primary),
                         ),
                       ),
                     ),
@@ -2820,12 +2820,12 @@ class _ExamPaperBuilderScreenState extends ConsumerState<ExamPaperBuilderScreen>
                                   padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
                                   decoration: BoxDecoration(
                                     color: isCurrent
-                                        ? const Color(0xFF2563EB).withValues(alpha: _isDark ? 0.2 : 0.08)
+                                        ? Theme.of(context).colorScheme.primary.withValues(alpha: _isDark ? 0.2 : 0.08)
                                         : _innerCardBg,
                                     borderRadius: BorderRadius.circular(10),
                                     border: Border.all(
                                       color: isCurrent
-                                          ? const Color(0xFF2563EB).withValues(alpha: 0.6)
+                                          ? Theme.of(context).colorScheme.primary.withValues(alpha: 0.6)
                                           : _cardBorder,
                                       width: isCurrent ? 1.5 : 1,
                                     ),
@@ -2875,7 +2875,7 @@ class _ExamPaperBuilderScreenState extends ConsumerState<ExamPaperBuilderScreen>
                                         Container(
                                           padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                                           decoration: BoxDecoration(
-                                            color: const Color(0xFF2563EB),
+                                            color: Theme.of(context).colorScheme.primary,
                                             borderRadius: BorderRadius.circular(6),
                                           ),
                                           child: const Text(
@@ -3067,7 +3067,7 @@ class _PaperPreviewModalState extends State<_PaperPreviewModal> with SingleTicke
                 Container(
                   padding: const EdgeInsets.all(8),
                   decoration: BoxDecoration(
-                    color: const Color(0xFF2563EB).withValues(alpha: 0.15),
+                    color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.15),
                     borderRadius: BorderRadius.circular(8),
                   ),
                   child: const Icon(Icons.print_outlined, color: Color(0xFF3B82F6), size: 22),
@@ -3082,8 +3082,8 @@ class _PaperPreviewModalState extends State<_PaperPreviewModal> with SingleTicke
                   width: 320,
                   child: TabBar(
                     controller: _tabController,
-                    indicatorColor: const Color(0xFF2563EB),
-                    labelColor: const Color(0xFF2563EB),
+                    indicatorColor: Theme.of(context).colorScheme.primary,
+                    labelColor: Theme.of(context).colorScheme.primary,
                     unselectedLabelColor: textSecondary,
                     labelStyle: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
                     tabs: const [
@@ -3104,7 +3104,7 @@ class _PaperPreviewModalState extends State<_PaperPreviewModal> with SingleTicke
             // Content
             Expanded(
               child: _isLoading
-                  ? const Center(child: CircularProgressIndicator(color: Color(0xFF2563EB)))
+                  ? Center(child: CircularProgressIndicator(color: Theme.of(context).colorScheme.primary))
                   : _previewData == null
                       ? Center(child: Text('Failed to load preview', style: TextStyle(color: textSecondary)))
                       : TabBarView(
@@ -3142,7 +3142,7 @@ class _PaperPreviewModalState extends State<_PaperPreviewModal> with SingleTicke
                       return;
                     }
                     ScaffoldMessenger.of(context).showSnackBar(
-                      const SnackBar(content: Text('Preparing printable exam paper PDF...'), backgroundColor: Color(0xFF2563EB)),
+                      SnackBar(content: Text('Preparing printable exam paper PDF...'), backgroundColor: Theme.of(context).colorScheme.primary),
                     );
                     try {
                       final pdfBytes = await widget.apiService.downloadExamPaperPdf(targetId);
@@ -3164,7 +3164,7 @@ class _PaperPreviewModalState extends State<_PaperPreviewModal> with SingleTicke
                   icon: const Icon(Icons.print, size: 16, color: Colors.white),
                   label: const Text('Print Paper', style: TextStyle(color: Colors.white)),
                   style: ElevatedButton.styleFrom(
-                    backgroundColor: const Color(0xFF2563EB),
+                    backgroundColor: Theme.of(context).colorScheme.primary,
                     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
                   ),
                 ),

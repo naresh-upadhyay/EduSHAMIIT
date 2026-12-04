@@ -330,7 +330,7 @@ class _EditStaffSalaryStructureDialogState extends ConsumerState<EditStaffSalary
                                 if (_selectedEmployeeId != null && _selectedEmployeeId!.isNotEmpty)
                                   _metaBadge(_selectedEmployeeId!, const Color(0xFF64748B), isDark),
                                 if (_selectedDepartment != null && _selectedDepartment!.isNotEmpty)
-                                  _metaBadge(_selectedDepartment!, const Color(0xFF2563EB), isDark),
+                                  _metaBadge(_selectedDepartment!, Theme.of(context).colorScheme.primary, isDark),
                                 if (_selectedDesignation != null && _selectedDesignation!.isNotEmpty)
                                   _metaBadge(_selectedDesignation!, const Color(0xFF059669), isDark),
                               ],
@@ -567,12 +567,12 @@ class _EditStaffSalaryStructureDialogState extends ConsumerState<EditStaffSalary
               const SizedBox(height: 16),
 
               // 7. Banking & Statutory Tax Profile (SSOT)
-              const Row(
+              Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
                   Text(
                     'BANKING & TAX PROFILE (PROFILE SSOT)',
-                    style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: Color(0xFF2563EB), letterSpacing: 0.6),
+                    style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: Theme.of(context).colorScheme.primary, letterSpacing: 0.6),
                   ),
                   Text('Syncs to Employee Profile', style: TextStyle(fontSize: 10, color: Color(0xFF16A34A), fontWeight: FontWeight.w600)),
                 ],

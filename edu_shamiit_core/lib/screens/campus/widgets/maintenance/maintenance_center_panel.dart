@@ -154,7 +154,7 @@ class _MaintenanceCenterPanelState extends ConsumerState<MaintenanceCenterPanel>
                             icon: const Icon(Icons.add, size: 15, color: Colors.white),
                             label: const Text('New Request', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: Colors.white)),
                             style: ElevatedButton.styleFrom(
-                              backgroundColor: const Color(0xFF2563EB),
+                              backgroundColor: Theme.of(context).colorScheme.primary,
                               elevation: 0,
                               padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
                               shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(6)),
@@ -335,7 +335,7 @@ class _MaintenanceCenterPanelState extends ConsumerState<MaintenanceCenterPanel>
                                       style: TextStyle(
                                         fontSize: 12,
                                         fontWeight: FontWeight.w700,
-                                        color: isDark ? const Color(0xFF60A5FA) : const Color(0xFF2563EB),
+                                        color: isDark ? Color(0xFF60A5FA) : Theme.of(context).colorScheme.primary,
                                       ),
                                     ),
                                   ),
@@ -370,7 +370,7 @@ class _MaintenanceCenterPanelState extends ConsumerState<MaintenanceCenterPanel>
                                       children: [
                                         IconButton(
                                           icon: const Icon(Icons.remove_red_eye_outlined, size: 15),
-                                          color: const Color(0xFF2563EB),
+                                          color: Theme.of(context).colorScheme.primary,
                                           padding: EdgeInsets.zero,
                                           constraints: const BoxConstraints(minWidth: 26, minHeight: 26),
                                           tooltip: 'View Request',
@@ -518,7 +518,7 @@ class _MaintenanceCenterPanelState extends ConsumerState<MaintenanceCenterPanel>
             style: TextStyle(
               fontSize: 11.5,
               fontWeight: FontWeight.w700,
-              color: isSorted ? const Color(0xFF2563EB) : const Color(0xFF64748B),
+              color: isSorted ? Theme.of(context).colorScheme.primary : Color(0xFF64748B),
             ),
           ),
           if (sortKey != null) ...[
@@ -528,7 +528,7 @@ class _MaintenanceCenterPanelState extends ConsumerState<MaintenanceCenterPanel>
                   ? (isAsc ? Icons.arrow_upward_rounded : Icons.arrow_downward_rounded)
                   : Icons.unfold_more_rounded,
               size: 13,
-              color: isSorted ? const Color(0xFF2563EB) : const Color(0xFF94A3B8),
+              color: isSorted ? Theme.of(context).colorScheme.primary : Color(0xFF94A3B8),
             ),
           ],
         ],
@@ -703,7 +703,7 @@ class _MaintenanceCenterPanelState extends ConsumerState<MaintenanceCenterPanel>
           Row(
             children: [
               if (icon != null) ...[
-                Icon(icon, size: 16, color: const Color(0xFF2563EB)),
+                Icon(icon, size: 16, color: Theme.of(context).colorScheme.primary),
                 const SizedBox(width: 6),
               ],
               Text(
@@ -901,7 +901,7 @@ class _MaintenanceCenterPanelState extends ConsumerState<MaintenanceCenterPanel>
       children: [
         _slaMeterItem('Resolution within SLA', '${sla.resolutionWithinSlaPct}%', sla.resolutionWithinSlaPct / 100.0, const Color(0xFF16A34A), isDark),
         const SizedBox(height: 8),
-        _slaMeterItem('Average Resolution Time', '${sla.avgResolutionDays} Days', math.min(sla.avgResolutionDays / 5.0, 1.0), const Color(0xFF2563EB), isDark),
+        _slaMeterItem('Average Resolution Time', '${sla.avgResolutionDays} Days', math.min(sla.avgResolutionDays / 5.0, 1.0), Theme.of(context).colorScheme.primary, isDark),
         const SizedBox(height: 8),
         _slaMeterItem('Overdue Rate', '${sla.overdueRatePct}%', sla.overdueRatePct / 20.0, const Color(0xFFF59E0B), isDark),
         const SizedBox(height: 8),

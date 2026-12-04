@@ -99,7 +99,7 @@ class MaintenanceRightPanel extends ConsumerWidget {
                           icon: const Icon(Icons.arrow_drop_down, size: 16, color: Colors.white),
                           label: const Text('Update Status', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: Colors.white)),
                           style: ElevatedButton.styleFrom(
-                            backgroundColor: const Color(0xFF2563EB),
+                            backgroundColor: Theme.of(context).colorScheme.primary,
                             elevation: 0,
                             padding: const EdgeInsets.symmetric(vertical: 10),
                             shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(6)),
@@ -110,10 +110,10 @@ class MaintenanceRightPanel extends ConsumerWidget {
                       Expanded(
                         child: OutlinedButton.icon(
                           onPressed: onAssignTechnician,
-                          icon: const Icon(Icons.person_outline_rounded, size: 15, color: Color(0xFF2563EB)),
-                          label: const Text('Assign', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: Color(0xFF2563EB))),
+                          icon: Icon(Icons.person_outline_rounded, size: 15, color: Theme.of(context).colorScheme.primary),
+                          label: Text('Assign', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: Theme.of(context).colorScheme.primary)),
                           style: OutlinedButton.styleFrom(
-                            side: const BorderSide(color: Color(0xFF2563EB)),
+                            side: BorderSide(color: Theme.of(context).colorScheme.primary),
                             padding: const EdgeInsets.symmetric(vertical: 10),
                             shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(6)),
                           ),
@@ -140,7 +140,7 @@ class MaintenanceRightPanel extends ConsumerWidget {
               children: [
                 Row(
                   children: [
-                    const Icon(Icons.bolt_rounded, size: 16, color: Color(0xFF2563EB)),
+                    Icon(Icons.bolt_rounded, size: 16, color: Theme.of(context).colorScheme.primary),
                     const SizedBox(width: 6),
                     Text(
                       'Quick Actions',

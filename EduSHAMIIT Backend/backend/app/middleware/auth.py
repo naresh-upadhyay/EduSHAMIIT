@@ -93,14 +93,20 @@ def _is_valid_uuid(val: Optional[str]) -> bool:
 
 def _apply_school_header_to_user(request: Request, user: dict) -> dict:
     """Attach home/selected/effective school_id onto user dict while blocking cross-tenant IDOR."""
+    from app.services.rbac_service import has_permission
+
     home_school = user.get("school_id")
     user["home_school_id"] = home_school
     header_school = (request.headers.get("x-school-id") or request.headers.get("X-School-Id") or "").strip()
+    can_switch_tenant = (
+        bool(user.get("is_system_root"))
+        or has_permission(user, "platform.feature.switch_institution")
+        or str(user.get("role") or "").lower() in ("super_admin", "superadmin")
+    )
     if header_school:
         if not _is_valid_uuid(header_school):
             raise HTTPException(status_code=400, detail="Invalid X-School-Id header format")
-        role_lower = str(user.get("role") or "").lower()
-        if role_lower == "super_admin":
+        if can_switch_tenant:
             user["selected_school_id"] = header_school
             user["effective_school_id"] = header_school
         elif home_school and header_school.lower() != str(home_school).lower():
@@ -118,19 +124,26 @@ def _apply_school_header_to_user(request: Request, user: dict) -> dict:
 def resolve_school_id(
     current_user: Any,
     explicit_school_id: Optional[str] = None,
-    fallback_default: Optional[str] = "11111111-1111-1111-1111-111111111111",
+    fallback_default: Optional[str] = None,
 ) -> str:
     """
     Resolve the effective institute UUID for the logged-in user.
-    - Non-super_admin users are strictly locked to their own logged-in institute (403 on cross-institute override).
-    - Super Admins default to their own logged-in institute (or X-School-Id / explicit_school_id when onboarding).
+    - Non-cross-tenant users are strictly locked to their own logged-in institute (403 on cross-institute override).
+    - Users holding platform.feature.switch_institution / is_system_root can target any explicit school_id.
     """
     if not isinstance(current_user, dict):
         if fallback_default:
             return fallback_default
         raise HTTPException(status_code=403, detail="Institute context required")
 
+    from app.services.rbac_service import has_permission
+
     role_lower = str(current_user.get("role") or "").lower()
+    can_switch_tenant = (
+        bool(current_user.get("is_system_root"))
+        or has_permission(current_user, "platform.feature.switch_institution")
+        or role_lower in ("super_admin", "superadmin")
+    )
     home_school = current_user.get("home_school_id") or current_user.get("school_id")
     effective_school = current_user.get("effective_school_id") or current_user.get("selected_school_id") or home_school
 
@@ -138,7 +151,7 @@ def resolve_school_id(
         exp = str(explicit_school_id).strip()
         if not _is_valid_uuid(exp):
             raise HTTPException(status_code=400, detail="Invalid school_id UUID format")
-        if role_lower != "super_admin":
+        if not can_switch_tenant:
             if not home_school:
                 raise HTTPException(status_code=403, detail="No institute associated with your account")
             if exp.lower() != str(home_school).lower():
@@ -148,7 +161,7 @@ def resolve_school_id(
                 )
         return exp
 
-    if role_lower != "super_admin":
+    if not can_switch_tenant:
         if not effective_school:
             raise HTTPException(status_code=403, detail="No institute associated with your account")
         return str(effective_school)
@@ -160,9 +173,45 @@ def resolve_school_id(
     raise HTTPException(status_code=400, detail="Institute (school_id) is required")
 
 
+async def _hydrate_user_rbac(user: dict, request: Request) -> dict:
+    """Load effective permissions & scopes from RBAC service and apply tenant header rules."""
+    from app.services.rbac_service import get_effective_permissions
+
+    header_school = (request.headers.get("x-school-id") or request.headers.get("X-School-Id") or "").strip() or None
+    eff = await get_effective_permissions(
+        user_id=user.get("id"),
+        school_id=user.get("school_id"),
+        role_name=user.get("role"),
+    )
+    user["role_id"] = eff.get("role_id")
+    user["is_system_root"] = bool(eff.get("is_system_root", False))
+    user["portal_access"] = eff.get("portal_access", ["ADMIN"])
+    user["default_scope"] = eff.get("default_scope", "INSTITUTE")
+    user["perm_version"] = eff.get("perm_version", 1)
+    user["permissions"] = eff.get("allowed_keys") or []
+    user["denied_permissions"] = eff.get("denied_keys") or []
+    user["scopes"] = eff.get("scopes_by_key") or {}
+    user = _apply_school_header_to_user(request, user)
+    # If platform admin switched X-School-Id, re-evaluate school module toggles for that school
+    if header_school and user.get("effective_school_id") and str(user.get("effective_school_id")) != str(user.get("home_school_id") or ""):
+        eff_switched = await get_effective_permissions(
+            user_id=user.get("id"),
+            school_id=user.get("effective_school_id"),
+            role_name=user.get("role"),
+            role_id=user.get("role_id"),
+        )
+        user["permissions"] = eff_switched.get("allowed_keys") or user["permissions"]
+        user["denied_permissions"] = eff_switched.get("denied_keys") or user["denied_permissions"]
+        user["scopes"] = eff_switched.get("scopes_by_key") or user["scopes"]
+    return user
+
+
 async def get_current_user(request: Request) -> dict:
-    """Extract user context from JWT token with Redis caching."""
-    global _SUPABASE_SESSION_DISABLED_UNTIL
+    """Extract user context from JWT token with Redis caching and dynamic RBAC permissions."""
+    cached_req_user = getattr(request.state, "_hydrated_auth_user", None)
+    if cached_req_user is not None:
+        return cached_req_user
+
     token = None
     auth_header = request.headers.get("Authorization")
     if auth_header and auth_header.startswith("Bearer "):
@@ -185,23 +234,10 @@ async def get_current_user(request: Request) -> dict:
             "email": cached.get("email"),
             "full_name": cached.get("full_name") or cached.get("name") or cached.get("user_metadata", {}).get("full_name") if isinstance(cached.get("user_metadata"), dict) else (cached.get("full_name") or cached.get("name")),
         }
-        if user["id"] and time.time() >= _SUPABASE_SESSION_DISABLED_UNTIL:
-            try:
-                from app.services.supabase_client import get_supabase
-                sb = get_supabase()
-                active_check = await sb.table("user_active_sessions").select("id").eq("token", token).maybe_single().aexecute()
-                if not active_check.data:
-                    # Auto-heal active session entry for valid active JWT token
-                    await sb.table("user_active_sessions").upsert({
-                        "user_id": user["id"],
-                        "token": token,
-                        "created_at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
-                    }).aexecute()
-            except Exception:
-                _SUPABASE_SESSION_DISABLED_UNTIL = time.time() + 300.0
-            user = _apply_school_header_to_user(request, user)
-            set_current_user_context(user)
-            return user
+        user = await _hydrate_user_rbac(user, request)
+        request.state._hydrated_auth_user = user
+        set_current_user_context(user)
+        return user
 
     # 2. Cache miss — decode JWT
     try:
@@ -225,27 +261,13 @@ async def get_current_user(request: Request) -> dict:
         if not user["id"]:
             raise HTTPException(status_code=401, detail="Invalid token: missing user ID")
 
-        if time.time() >= _SUPABASE_SESSION_DISABLED_UNTIL:
-            try:
-                from app.services.supabase_client import get_supabase
-                sb = get_supabase()
-                active_check = await sb.table("user_active_sessions").select("id").eq("token", token).maybe_single().aexecute()
-                if not active_check.data:
-                    # Auto-heal active session entry for valid active JWT token
-                    await sb.table("user_active_sessions").upsert({
-                        "user_id": user["id"],
-                        "token": token,
-                        "created_at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
-                    }).aexecute()
-            except Exception:
-                _SUPABASE_SESSION_DISABLED_UNTIL = time.time() + 300.0
-
         # 3. Cache the decoded payload for next time
         exp = payload.get("exp", 0)
         if exp:
             await set_cached_payload(token, payload, exp)
 
-        user = _apply_school_header_to_user(request, user)
+        user = await _hydrate_user_rbac(user, request)
+        request.state._hydrated_auth_user = user
 
         # Set context for tools
         set_current_user_context(user)
@@ -313,6 +335,20 @@ async def get_current_user_optional(request: Request) -> Optional[dict]:
         return None
 
 
+def require_permission(*permission_keys: str, require_all: bool = False):
+    """Dynamic RBAC dependency checking catalog permissions (supports allow, deny, hierarchy & overrides)."""
+    async def perm_checker(user: dict = Depends(get_current_user)) -> dict:
+        from app.services.rbac_service import has_permission
+
+        if has_permission(user, *permission_keys, require_all=require_all):
+            return user
+        raise HTTPException(
+            status_code=403,
+            detail=f"Access denied. Missing required permission: {', '.join(permission_keys)}",
+        )
+    return perm_checker
+
+
 def require_role(required_role: str):
     """Dependency factory to require a specific role for endpoint access."""
     async def role_checker(user: dict = Depends(get_current_user)) -> dict:
@@ -344,35 +380,39 @@ def require_any_role(*allowed_roles: str):
             )
         return user
     return role_checker
-# Pre-configured role checkers for common roles
-require_teacher = require_role("teacher")
-require_student = require_role("student")
-require_admin = require_any_role(
-    "admin", "super_admin", "director", "principal", "finance", "hr", 
-    "transport", "library", "security", "sports", "support", "driver", 
-    "hostel", "exam_ctrl"
+# Pre-configured role checkers backed dynamically by RBAC permissions + root
+require_teacher = require_permission("academic_teacher_portal.screen.dashboard.view", "classes.screen.main.view")
+require_student = require_permission("academic_student_portal.screen.dashboard.view")
+require_admin = require_permission(
+    "dashboard.screen.main.view",
+    "users.screen.main.view",
+    "roles_permissions.screen.main.view",
+    "schools_tenants.screen.main.view",
 )
 
-# Strict bulk upload/import permission: ONLY institute admin or super_admin
-require_bulk_admin = require_any_role("admin", "super_admin")
+# Bulk upload/import permission driven dynamically by RBAC catalog
+require_bulk_admin = require_permission("users.feature.bulk_import", "students_directory.screen.main.create")
 
-# Admin sub-roles
-# student_admin: manages student-side data; admin can also access everything.
-require_student_admin = require_any_role(
-    "admin", "student_admin", "super_admin", "director", "principal", "finance", 
-    "hr", "transport", "library", "security", "sports", "support", "driver", 
-    "hostel", "exam_ctrl"
+# Admin sub-scopes driven dynamically by RBAC permissions
+require_student_admin = require_permission(
+    "users.screen.main.view",
+    "admissions.screen.main.view",
+    "classes.screen.main.view",
+    "attendance.screen.main.view",
+    "fee_management.screen.student_fees.view",
 )
-# teacher_admin: manages teacher-side data; admin can also access everything.
-require_teacher_admin = require_any_role(
-    "admin", "teacher_admin", "super_admin", "director", "principal", "finance", 
-    "hr", "transport", "library", "security", "sports", "support", "driver", 
-    "hostel", "exam_ctrl"
+require_teacher_admin = require_permission(
+    "staff_payroll.screen.staff_registry.view",
+    "users.screen.main.view",
+    "hr_suite.screen.overview.view",
+    "classes.screen.main.view",
 )
 
-# exam_access: teachers and administrators who manage examinations and question banks
-require_exam_access = require_any_role(
-    "teacher", "admin", "super_admin", "director", "principal", "finance", 
-    "hr", "transport", "library", "security", "sports", "support", "driver", 
-    "hostel", "exam_ctrl", "teacher_admin", "student_admin", "academic_admin"
+# Exam system access driven dynamically by RBAC permissions across portals
+require_exam_access = require_permission(
+    "exam_system.screen.list.view",
+    "exam_system.screen.question_bank.view",
+    "exam_system.screen.take.view",
+    "academic_teacher_portal.screen.exams.view",
+    "academic_student_portal.screen.exams.view",
 )

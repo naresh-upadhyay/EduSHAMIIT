@@ -34,8 +34,8 @@ class RequestTable extends ConsumerWidget {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            const CircularProgressIndicator(
-                strokeWidth: 3, color: Color(0xFF2563EB)),
+            CircularProgressIndicator(
+                strokeWidth: 3, color: Theme.of(context).colorScheme.primary),
             const SizedBox(height: 16),
             Text(
               'Loading library requests...',
@@ -158,7 +158,7 @@ class RequestTable extends ConsumerWidget {
                 Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    const Icon(Icons.checklist_rounded, size: 18, color: Color(0xFF2563EB)),
+                    Icon(Icons.checklist_rounded, size: 18, color: Theme.of(context).colorScheme.primary),
                     const SizedBox(width: 8),
                     Text(
                       '${state.selectedIds.length} request(s) selected',
@@ -380,7 +380,7 @@ class RequestTable extends ConsumerWidget {
     return Container(
       decoration: BoxDecoration(
         color: isSelected
-            ? const Color(0xFF2563EB).withValues(alpha: isDark ? 0.14 : 0.05)
+            ? Theme.of(context).colorScheme.primary.withValues(alpha: isDark ? 0.14 : 0.05)
             : (isDark ? const Color(0xFF131B2E) : Colors.white),
         border: Border(
           bottom: BorderSide(
@@ -656,7 +656,7 @@ class RequestTable extends ConsumerWidget {
                             size: 20,
                             color: isDark
                                 ? const Color(0xFF60A5FA)
-                                : const Color(0xFF2563EB)),
+                                : Theme.of(context).colorScheme.primary),
                         tooltip: 'Process Request Status',
                         padding: EdgeInsets.zero,
                         constraints:
@@ -712,11 +712,11 @@ class RequestTable extends ConsumerWidget {
                             ),
                           ),
                           if (item.status == 'NEW' || item.status == 'PENDING') ...[
-                            const PopupMenuItem(
+                            PopupMenuItem(
                               value: 'activate',
                               child: Row(
                                 children: [
-                                  Icon(Icons.play_arrow_rounded, size: 16, color: Color(0xFF2563EB)),
+                                  Icon(Icons.play_arrow_rounded, size: 16, color: Theme.of(context).colorScheme.primary),
                                   SizedBox(width: 8),
                                   Text('Mark Active', style: TextStyle(fontSize: 13)),
                                 ],

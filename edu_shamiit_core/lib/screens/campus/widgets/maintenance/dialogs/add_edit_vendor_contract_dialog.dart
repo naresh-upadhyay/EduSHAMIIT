@@ -195,10 +195,10 @@ class _AddEditVendorContractDialogState extends ConsumerState<AddEditVendorContr
                   Container(
                     padding: const EdgeInsets.all(8),
                     decoration: BoxDecoration(
-                      color: const Color(0xFF2563EB).withValues(alpha: 0.15),
+                      color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.15),
                       borderRadius: BorderRadius.circular(8),
                     ),
-                    child: const Icon(Icons.handshake_outlined, size: 20, color: Color(0xFF2563EB)),
+                    child: Icon(Icons.handshake_outlined, size: 20, color: Theme.of(context).colorScheme.primary),
                   ),
                   const SizedBox(width: 12),
                   Expanded(
@@ -439,7 +439,7 @@ class _AddEditVendorContractDialogState extends ConsumerState<AddEditVendorContr
                                   children: [
                                     Expanded(child: Text('SLA Response Time', style: TextStyle(fontSize: 11, color: textMuted), overflow: TextOverflow.ellipsis)),
                                     const SizedBox(width: 4),
-                                    Text('${_slaResponseHours.toStringAsFixed(1)} Hours', style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700, color: Color(0xFF2563EB))),
+                                    Text('${_slaResponseHours.toStringAsFixed(1)} Hours', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700, color: Theme.of(context).colorScheme.primary)),
                                   ],
                                 ),
                                 Slider(
@@ -595,7 +595,7 @@ class _AddEditVendorContractDialogState extends ConsumerState<AddEditVendorContr
                       style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600, color: Colors.white),
                     ),
                     style: ElevatedButton.styleFrom(
-                      backgroundColor: const Color(0xFF2563EB),
+                      backgroundColor: Theme.of(context).colorScheme.primary,
                       elevation: 0,
                       padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 10),
                       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(6)),
@@ -613,7 +613,7 @@ class _AddEditVendorContractDialogState extends ConsumerState<AddEditVendorContr
   Widget _buildSectionHeader(String title, IconData icon, Color textColor) {
     return Row(
       children: [
-        Icon(icon, size: 16, color: const Color(0xFF2563EB)),
+        Icon(icon, size: 16, color: Theme.of(context).colorScheme.primary),
         const SizedBox(width: 8),
         Expanded(
           child: Text(

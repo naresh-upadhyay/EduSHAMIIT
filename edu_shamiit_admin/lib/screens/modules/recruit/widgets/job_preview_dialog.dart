@@ -105,10 +105,10 @@ class JobPreviewDialog extends StatelessWidget {
                   Container(
                     padding: const EdgeInsets.all(10),
                     decoration: BoxDecoration(
-                      color: const Color(0xFF4F46E5).withValues(alpha: 0.12),
+                      color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.12),
                       borderRadius: BorderRadius.circular(12),
                     ),
-                    child: const Icon(Icons.business_center_rounded, color: Color(0xFF4F46E5), size: 24),
+                    child: Icon(Icons.business_center_rounded, color: Theme.of(context).colorScheme.primary, size: 24),
                   ),
                   const SizedBox(width: 14),
                   Expanded(
@@ -146,7 +146,7 @@ class JobPreviewDialog extends StatelessWidget {
                               padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2.5),
                               decoration: BoxDecoration(
                                 color: isPublic
-                                    ? const Color(0xFF2563EB).withValues(alpha: 0.1)
+                                    ? Theme.of(context).colorScheme.primary.withValues(alpha: 0.1)
                                     : const Color(0xFF64748B).withValues(alpha: 0.1),
                                 borderRadius: BorderRadius.circular(6),
                               ),
@@ -156,7 +156,7 @@ class JobPreviewDialog extends StatelessWidget {
                                   Icon(
                                     isPublic ? Icons.public : Icons.lock_outline,
                                     size: 12,
-                                    color: isPublic ? const Color(0xFF2563EB) : const Color(0xFF64748B),
+                                    color: isPublic ? Theme.of(context).colorScheme.primary : Color(0xFF64748B),
                                   ),
                                   const SizedBox(width: 4),
                                   Text(
@@ -164,7 +164,7 @@ class JobPreviewDialog extends StatelessWidget {
                                     style: TextStyle(
                                       fontSize: 11,
                                       fontWeight: FontWeight.w600,
-                                      color: isPublic ? const Color(0xFF2563EB) : const Color(0xFF64748B),
+                                      color: isPublic ? Theme.of(context).colorScheme.primary : Color(0xFF64748B),
                                     ),
                                   ),
                                 ],
@@ -210,7 +210,7 @@ class JobPreviewDialog extends StatelessWidget {
                           icon: Icons.group_outlined,
                           title: 'Vacancies',
                           value: '$vacancies Openings',
-                          color: const Color(0xFF4F46E5),
+                          color: Theme.of(context).colorScheme.primary,
                         ),
                         _buildInfoCard(
                           context,
@@ -335,13 +335,13 @@ class JobPreviewDialog extends StatelessWidget {
                           ...reqSkills.map((s) => Container(
                                 padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                                 decoration: BoxDecoration(
-                                  color: const Color(0xFF4F46E5).withValues(alpha: 0.1),
+                                  color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.1),
                                   borderRadius: BorderRadius.circular(16),
-                                  border: Border.all(color: const Color(0xFF4F46E5).withValues(alpha: 0.3)),
+                                  border: Border.all(color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.3)),
                                 ),
                                 child: Text(
                                   s,
-                                  style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: Color(0xFF4F46E5)),
+                                  style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: Theme.of(context).colorScheme.primary),
                                 ),
                               )),
                           ...prefSkills.map((s) => Container(
@@ -390,12 +390,12 @@ class JobPreviewDialog extends StatelessWidget {
                       padding: const EdgeInsets.all(14),
                       decoration: BoxDecoration(
                         color: isPublic
-                            ? const Color(0xFF2563EB).withValues(alpha: 0.08)
+                            ? Theme.of(context).colorScheme.primary.withValues(alpha: 0.08)
                             : const Color(0xFFF59E0B).withValues(alpha: 0.08),
                         borderRadius: BorderRadius.circular(8),
                         border: Border.all(
                           color: isPublic
-                              ? const Color(0xFF2563EB).withValues(alpha: 0.25)
+                              ? Theme.of(context).colorScheme.primary.withValues(alpha: 0.25)
                               : const Color(0xFFF59E0B).withValues(alpha: 0.25),
                         ),
                       ),
@@ -403,7 +403,7 @@ class JobPreviewDialog extends StatelessWidget {
                         children: [
                           Icon(
                             isPublic ? Icons.link_rounded : Icons.info_outline,
-                            color: isPublic ? const Color(0xFF2563EB) : const Color(0xFFD97706),
+                            color: isPublic ? Theme.of(context).colorScheme.primary : Color(0xFFD97706),
                             size: 20,
                           ),
                           const SizedBox(width: 10),
@@ -487,7 +487,7 @@ class JobPreviewDialog extends StatelessWidget {
                             icon: const Icon(Icons.open_in_new, size: 15, color: Colors.white),
                             label: const Text('View on Public Careers', style: TextStyle(color: Colors.white, fontSize: 13, fontWeight: FontWeight.w600)),
                             style: ElevatedButton.styleFrom(
-                              backgroundColor: const Color(0xFF2563EB),
+                              backgroundColor: Theme.of(context).colorScheme.primary,
                               padding: const EdgeInsets.symmetric(horizontal: 14),
                               shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
                             ),
@@ -541,7 +541,7 @@ class JobPreviewDialog extends StatelessWidget {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     return Row(
       children: [
-        Icon(icon, size: 16, color: const Color(0xFF4F46E5)),
+        Icon(icon, size: 16, color: Theme.of(context).colorScheme.primary),
         const SizedBox(width: 6),
         Text(
           title,

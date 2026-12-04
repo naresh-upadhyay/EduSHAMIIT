@@ -25,7 +25,7 @@ from psycopg2.extras import RealDictCursor, register_uuid
 register_uuid()
 
 from app.config import settings
-from app.middleware.auth import get_current_user_optional as get_current_user
+from app.middleware.auth import get_current_user, get_current_user_optional, require_school_id, resolve_school_id
 
 logger = logging.getLogger(__name__)
 router = APIRouter()
@@ -538,6 +538,60 @@ class DuplicateWorkTeamRequest(BaseModel):
 
 
 # ============================================================================
+# ACCESS CONTROL HELPERS (Student / Parent Strict Work Isolation)
+# ============================================================================
+def _is_restricted_work_user(current_user: Optional[Dict[str, Any]]) -> bool:
+    if not current_user:
+        return True
+    role = str(current_user.get("role") or "").strip().lower()
+    return role in ("", "student", "parent")
+
+
+def _require_unrestricted_work_user(
+    current_user: Optional[Dict[str, Any]],
+    detail: str = "Students and parents cannot perform administrative work-management actions",
+) -> None:
+    if _is_restricted_work_user(current_user):
+        raise HTTPException(status_code=403, detail=detail)
+
+
+async def _resolve_item_uuid(item_id: str, sid: str) -> Optional[str]:
+    clean_id = safe_uuid(item_id)
+    if clean_id:
+        return clean_id
+    if item_id:
+        rows = await exec_sql(
+            "SELECT id FROM public.work_items WHERE school_id = %s::UUID AND UPPER(item_number) = UPPER(%s) LIMIT 1;",
+            (sid, str(item_id).strip()),
+        )
+        if rows:
+            return str(rows[0]["id"])
+    return None
+
+
+async def _require_work_item_access(
+    sid: str, item_id: str, current_user: Optional[Dict[str, Any]]
+) -> str:
+    clean_item_id = await _resolve_item_uuid(item_id, sid)
+    if not clean_item_id:
+        raise HTTPException(status_code=404, detail="Work item not found")
+    if _is_restricted_work_user(current_user):
+        uid = safe_uuid(current_user.get("id")) if current_user else None
+        if not uid:
+            raise HTTPException(status_code=403, detail="Access denied")
+        rows = await exec_sql(
+            "SELECT public.fn_can_user_access_work_item(%s::UUID, %s::UUID, %s::UUID) AS allowed;",
+            (sid, clean_item_id, uid),
+        )
+        if not rows or not rows[0].get("allowed"):
+            raise HTTPException(
+                status_code=403,
+                detail="Access denied: you do not have access to this work item",
+            )
+    return clean_item_id
+
+
+# ============================================================================
 # API ENDPOINTS
 # ============================================================================
 
@@ -560,7 +614,7 @@ async def get_work_overview(
     - Work By Category (Bar chart data)
     - Recent Activity stream
     """
-    sid = safe_uuid(school_id) or (safe_uuid(current_user.get("school_id")) if current_user else None) or "11111111-1111-1111-1111-111111111111"
+    sid = resolve_school_id(current_user, explicit_school_id=safe_uuid(school_id))
     uid = safe_uuid(current_user.get("id")) if current_user else None
     clean_board_id = await resolve_board_id(board_id, sid)
     clean_sprint_id = await resolve_sprint_id(sprint_id, sid)
@@ -587,7 +641,7 @@ async def list_work_boards(
     current_user: Optional[Dict[str, Any]] = Depends(get_current_user)
 ):
     """List all active Work Boards backed by Lookup Key-Value SSOT ('WORK_BOARD')."""
-    sid = safe_uuid(school_id) or (safe_uuid(current_user.get("school_id")) if current_user else None) or "11111111-1111-1111-1111-111111111111"
+    sid = resolve_school_id(current_user, explicit_school_id=safe_uuid(school_id))
     try:
         rows = await exec_sql(
             """
@@ -628,6 +682,25 @@ async def list_work_boards(
                 """,
                 (sid,)
             )
+        if _is_restricted_work_user(current_user):
+            uid = safe_uuid(current_user.get("id")) if current_user else None
+            acc_boards = await exec_sql(
+                """
+                SELECT DISTINCT w.board_id::TEXT AS board_id
+                FROM public.work_items w
+                JOIN public.fn_user_accessible_work_item_ids(%s::UUID, %s::UUID) acc
+                  ON acc.work_item_id = w.id
+                WHERE w.board_id IS NOT NULL;
+                """,
+                (sid, uid),
+            )
+            acc_ids = {str(r["board_id"]) for r in (acc_boards or []) if r.get("board_id")}
+            rows = [
+                r for r in (rows or [])
+                if str(r.get("board_id") or r.get("id") or "") in acc_ids
+                or str(r.get("code") or "").strip().upper() == "ACAD"
+                or "academic" in str(r.get("name") or "").lower()
+            ]
         return {"success": True, "source": "lookup_values:WORK_BOARD", "boards": rows}
     except Exception as e:
         logger.error(f"[List Boards Error]: {e}")
@@ -677,8 +750,8 @@ async def reorder_board_card(
     """
     Drag and drop card reorder or status transition on Kanban board.
     """
-    sid = safe_uuid(school_id) or (safe_uuid(current_user.get("school_id")) if current_user else None) or "11111111-1111-1111-1111-111111111111"
-    clean_item_id = safe_uuid(payload.item_id)
+    sid = resolve_school_id(current_user, explicit_school_id=safe_uuid(school_id))
+    clean_item_id = await _require_work_item_access(sid, payload.item_id, current_user)
     clean_board_id = await resolve_board_id(board_id, sid)
     uid = safe_uuid(current_user.get("id")) if current_user else None
     try:
@@ -726,14 +799,15 @@ async def list_work_items(
     clean_sort_dir = safe_str(sort_dir, "DESC")
     clean_page = safe_int(page, 1)
     clean_page_size = safe_int(page_size, 100)
+    uid = safe_uuid(current_user.get("id")) if (current_user and hasattr(current_user, "get")) else None
     try:
         rows = await exec_sql(
             """
             SELECT public.sp_list_work_items_paged(
-                %s::UUID, %s::UUID, %s::UUID, %s, %s, %s::UUID, %s, %s, %s, %s, %s, %s
+                %s::UUID, %s::UUID, %s::UUID, %s, %s, %s::UUID, %s, %s, %s, %s, %s, %s, %s::UUID
             ) AS result;
             """,
-            (sid, clean_board_id, clean_sprint_id, clean_type, clean_status, clean_assignee_id, clean_priority, clean_search, clean_sort_col, clean_sort_dir, clean_page, clean_page_size)
+            (sid, clean_board_id, clean_sprint_id, clean_type, clean_status, clean_assignee_id, clean_priority, clean_search, clean_sort_col, clean_sort_dir, clean_page, clean_page_size, uid)
         )
         if rows and rows[0].get("result"):
             res = rows[0]["result"]
@@ -760,13 +834,16 @@ async def list_work_items(
 @router.get("/items/{item_id}")
 async def get_work_item_detail(
     item_id: str,
+    school_id: Optional[str] = Query(None),
     current_user: Optional[Dict[str, Any]] = Depends(get_current_user)
 ):
     """
     Get full details, assignees, checklists, attachments, comments, activity logs for slide drawer.
     """
+    sid = resolve_school_id(current_user, explicit_school_id=safe_uuid(school_id))
+    clean_item_id = await _require_work_item_access(sid, item_id, current_user)
     try:
-        rows = await exec_sql("SELECT public.sp_get_work_item_detail(%s::UUID) AS result;", (item_id,))
+        rows = await exec_sql("SELECT public.sp_get_work_item_detail(%s::UUID) AS result;", (clean_item_id,))
         if rows and rows[0].get("result"):
             detail = rows[0]["result"]
             if not detail or not detail.get("id"):
@@ -797,7 +874,8 @@ async def create_work_item(
     """
     Create a new work item (Task, Story, Bug, Epic, Homework, Issue, etc.).
     """
-    sid = school_id or (current_user.get("school_id") if current_user else None) or "11111111-1111-1111-1111-111111111111"
+    _require_unrestricted_work_user(current_user)
+    sid = resolve_school_id(current_user, explicit_school_id=school_id)
     uid = current_user.get("id") if current_user else None
 
     # Fallback board_id if not given
@@ -963,7 +1041,8 @@ async def update_work_item(
     """
     Update fields on a work item with SHAMIIT effort calculations and audit trails.
     """
-    sid = safe_uuid(school_id) or (safe_uuid(current_user.get("school_id")) if current_user else None) or "11111111-1111-1111-1111-111111111111"
+    _require_unrestricted_work_user(current_user)
+    sid = resolve_school_id(current_user, explicit_school_id=safe_uuid(school_id))
     uid = safe_uuid(current_user.get("id")) if current_user else None
     clean_item_id = safe_uuid(item_id)
     if not clean_item_id and item_id:
@@ -1097,7 +1176,8 @@ async def copy_work_item(
     current_user: Optional[Dict[str, Any]] = Depends(get_current_user)
 ):
     """SHAMIIT: Create Copy / Clone of Story, Task, Bug, Epic."""
-    sid = safe_uuid(school_id) or (safe_uuid(current_user.get("school_id")) if current_user else None) or "11111111-1111-1111-1111-111111111111"
+    _require_unrestricted_work_user(current_user)
+    sid = resolve_school_id(current_user, explicit_school_id=safe_uuid(school_id))
     clean_source_id = safe_uuid(item_id)
     uid = safe_uuid(current_user.get("id")) if current_user else None
     try:
@@ -1121,7 +1201,8 @@ async def link_work_items(
     current_user: Optional[Dict[str, Any]] = Depends(get_current_user)
 ):
     """SHAMIIT: Link work items (CHILD, PARENT, RELATED, BLOCKS, BLOCKED_BY) by UUID or item_number."""
-    sid = safe_uuid(school_id) or (safe_uuid(current_user.get("school_id")) if current_user else None) or "11111111-1111-1111-1111-111111111111"
+    _require_unrestricted_work_user(current_user)
+    sid = resolve_school_id(current_user, explicit_school_id=safe_uuid(school_id))
     clean_source_id = safe_uuid(item_id)
     target_ref = (payload.target_id or "").strip()
     uid = safe_uuid(current_user.get("id")) if current_user else None
@@ -1146,7 +1227,8 @@ async def unlink_work_items(
     current_user: Optional[Dict[str, Any]] = Depends(get_current_user)
 ):
     """SHAMIIT: Unlink work item dependency or child/parent link."""
-    sid = safe_uuid(school_id) or (safe_uuid(current_user.get("school_id")) if current_user else None) or "11111111-1111-1111-1111-111111111111"
+    _require_unrestricted_work_user(current_user)
+    sid = resolve_school_id(current_user, explicit_school_id=safe_uuid(school_id))
     clean_source_id = safe_uuid(item_id)
     clean_target_id = safe_uuid(target_id)
     uid = safe_uuid(current_user.get("id")) if current_user else None
@@ -1172,7 +1254,8 @@ async def update_work_item_link_endpoint(
     current_user: Optional[Dict[str, Any]] = Depends(get_current_user)
 ):
     """SHAMIIT: Update relationship type between work items (CHILD, PARENT, BLOCKS, BLOCKED_BY, RELATED)."""
-    sid = safe_uuid(school_id) or (safe_uuid(current_user.get("school_id")) if current_user else None) or "11111111-1111-1111-1111-111111111111"
+    _require_unrestricted_work_user(current_user)
+    sid = resolve_school_id(current_user, explicit_school_id=safe_uuid(school_id))
     clean_source_id = safe_uuid(item_id)
     clean_target_id = safe_uuid(target_id)
     uid = safe_uuid(current_user.get("id")) if current_user else None
@@ -1197,8 +1280,8 @@ async def add_item_attachment(
     current_user: Optional[Dict[str, Any]] = Depends(get_current_user)
 ):
     """Add an attachment document reference and log audit trail via stored procedure."""
-    sid = safe_uuid(school_id) or (safe_uuid(current_user.get("school_id")) if current_user else None) or "11111111-1111-1111-1111-111111111111"
-    clean_item_id = safe_uuid(item_id)
+    sid = resolve_school_id(current_user, explicit_school_id=safe_uuid(school_id))
+    clean_item_id = await _require_work_item_access(sid, item_id, current_user)
     uid = safe_uuid(current_user.get("id")) if current_user else None
     try:
         rows = await exec_sql(
@@ -1219,8 +1302,8 @@ async def upload_item_attachment(
     current_user: Optional[Dict[str, Any]] = Depends(get_current_user)
 ):
     """Upload a local file (PDF, DOCX, XLSX, PNG, JPG, etc.) and attach it to a work item."""
-    sid = safe_uuid(school_id) or (safe_uuid(current_user.get("school_id")) if current_user else None) or "11111111-1111-1111-1111-111111111111"
-    clean_item_id = safe_uuid(item_id)
+    sid = resolve_school_id(current_user, explicit_school_id=safe_uuid(school_id))
+    clean_item_id = await _require_work_item_access(sid, item_id, current_user)
     uid = safe_uuid(current_user.get("id")) if current_user else None
 
     if not clean_item_id:
@@ -1264,6 +1347,8 @@ async def upload_item_attachment(
 @router.get("/attachments/{att_id}/download")
 async def download_item_attachment(
     att_id: str,
+    user=Depends(get_current_user),
+    resolved_school_id: str = Depends(require_school_id),
 ):
     """Download a work item attachment stored locally or redirect if external URL."""
     clean_att_id = safe_uuid(att_id)
@@ -1277,10 +1362,21 @@ async def download_item_attachment(
         res = rows[0]["result"] if rows else None
         if not res or not res.get("success"):
             raise HTTPException(status_code=404, detail="Attachment not found")
+        if res.get("school_id") and str(res["school_id"]) != str(resolved_school_id) and str(user.get("role") or "").lower() != "super_admin":
+            raise HTTPException(status_code=403, detail="Access denied: Attachment belongs to another institute")
+        if _is_restricted_work_user(user):
+            att_rows = await exec_sql(
+                "SELECT work_item_id FROM public.work_item_attachments WHERE id = %s::UUID LIMIT 1;",
+                (clean_att_id,),
+            )
+            att_wid = str(att_rows[0]["work_item_id"]) if att_rows and att_rows[0].get("work_item_id") else None
+            if not att_wid:
+                raise HTTPException(status_code=403, detail="Access denied")
+            await _require_work_item_access(str(res.get("school_id") or resolved_school_id), att_wid, user)
 
         file_name = res.get("file_name") or "attachment"
         file_url = res.get("file_url") or ""
-        school_id = res.get("school_id") or "11111111-1111-1111-1111-111111111111"
+        school_id = res.get("school_id") or resolved_school_id
         ext = file_name.rsplit(".", 1)[-1].lower() if "." in file_name else "bin"
 
         local_path = os.path.join(os.getcwd(), f"assets/work_attachments/{school_id}/{clean_att_id}.{ext}")
@@ -1310,6 +1406,14 @@ async def delete_item_attachment(
 ):
     """Delete a work item attachment record and remove stored file."""
     clean_att_id = safe_uuid(att_id)
+    if _is_restricted_work_user(current_user):
+        uid_chk = safe_uuid(current_user.get("id")) if current_user else None
+        att_rows = await exec_sql(
+            "SELECT uploaded_by FROM public.work_item_attachments WHERE id = %s::UUID LIMIT 1;",
+            (clean_att_id,),
+        )
+        if not att_rows or str(att_rows[0].get("uploaded_by") or "") != str(uid_chk):
+            raise HTTPException(status_code=403, detail="Access denied")
     uid = safe_uuid(current_user.get("id")) if current_user else None
     try:
         rows = await exec_sql(
@@ -1329,7 +1433,8 @@ async def delete_work_item(
     current_user: Optional[Dict[str, Any]] = Depends(get_current_user)
 ):
     """Soft delete / archive a work item via stored procedure."""
-    sid = safe_uuid(school_id) or (safe_uuid(current_user.get("school_id")) if current_user else None) or "11111111-1111-1111-1111-111111111111"
+    _require_unrestricted_work_user(current_user)
+    sid = resolve_school_id(current_user, explicit_school_id=safe_uuid(school_id))
     uid = safe_uuid(current_user.get("id")) if current_user else None
     clean_item_id = safe_uuid(item_id)
     if not clean_item_id and item_id:
@@ -1354,16 +1459,20 @@ async def delete_work_item(
 async def transition_work_item(
     item_id: str,
     payload: TransitionStatusRequest,
+    school_id: Optional[str] = Query(None),
     current_user: Optional[Dict[str, Any]] = Depends(get_current_user)
 ):
     """
     Transition work item status and record audit trail.
     """
+    sid = resolve_school_id(current_user, explicit_school_id=safe_uuid(school_id))
+    clean_item_id = await _require_work_item_access(sid, item_id, current_user)
     uid = current_user.get("id") if current_user else None
+    item_id = clean_item_id
     try:
         rows = await exec_sql(
             "SELECT public.sp_transition_work_item_status(%s::UUID, %s, %s::UUID, %s) AS result;",
-            (item_id, payload.new_status, uid, payload.notes)
+            (clean_item_id, payload.new_status, uid, payload.notes)
         )
         if (payload.new_status or "").upper() in ("DONE", "COMPLETED", "RESOLVED"):
             try:
@@ -1452,9 +1561,10 @@ async def get_backlog_tree(
     clean_page = safe_int(page, 1)
     clean_page_size = safe_int(page_size, 10)
     try:
+        uid = safe_uuid(current_user.get("id")) if (current_user and hasattr(current_user, "get")) else None
         rows = await exec_sql(
-            "SELECT public.sp_get_backlog_tree(%s::UUID, %s::UUID, %s::UUID, %s, %s, %s::UUID, %s, %s) AS result;",
-            (sid, clean_board_id, clean_epic_id, clean_search, clean_type, clean_assignee_id, clean_page, clean_page_size)
+            "SELECT public.sp_get_backlog_tree(%s::UUID, %s::UUID, %s::UUID, %s, %s, %s::UUID, %s, %s, %s::UUID) AS result;",
+            (sid, clean_board_id, clean_epic_id, clean_search, clean_type, clean_assignee_id, clean_page, clean_page_size, uid)
         )
         if rows and rows[0].get("result"):
             res = rows[0]["result"]
@@ -1475,7 +1585,8 @@ async def reorder_backlog_item(
     current_user: Optional[Dict[str, Any]] = Depends(get_current_user)
 ):
     """Reorder backlog priority or nest under an Epic/Story."""
-    sid = safe_uuid(school_id) or (safe_uuid(current_user.get("school_id")) if current_user else None) or "11111111-1111-1111-1111-111111111111"
+    _require_unrestricted_work_user(current_user)
+    sid = resolve_school_id(current_user, explicit_school_id=safe_uuid(school_id))
     clean_item_id = safe_uuid(payload.item_id)
     if not clean_item_id and payload.item_id:
         item_rows = await exec_sql(
@@ -1523,7 +1634,8 @@ async def bulk_update_work_items(
     Bulk update selected work items: status, priority, sprint, or assignee.
     Supports resolving both UUIDs and item numbers (e.g. ST-101, TK-1001).
     """
-    sid = safe_uuid(school_id) or (safe_uuid(current_user.get("school_id")) if current_user else None) or "11111111-1111-1111-1111-111111111111"
+    _require_unrestricted_work_user(current_user)
+    sid = resolve_school_id(current_user, explicit_school_id=safe_uuid(school_id))
     if not payload.item_ids:
         return {"success": True, "updated_count": 0}
 
@@ -1660,7 +1772,8 @@ async def bulk_delete_work_items(
     current_user: Optional[Dict[str, Any]] = Depends(get_current_user)
 ):
     """Bulk soft-delete (archive) selected work items."""
-    sid = safe_uuid(school_id) or (safe_uuid(current_user.get("school_id")) if current_user else None) or "11111111-1111-1111-1111-111111111111"
+    _require_unrestricted_work_user(current_user)
+    sid = resolve_school_id(current_user, explicit_school_id=safe_uuid(school_id))
     raw_ids = payload.get("item_ids", [])
     if not raw_ids:
         return {"success": True, "deleted_count": 0}
@@ -1703,8 +1816,10 @@ async def list_sprints(
     current_user: Optional[Dict[str, Any]] = Depends(get_current_user)
 ):
     """List all sprints for board/school."""
-    sid = safe_uuid(school_id) or (safe_uuid(current_user.get("school_id")) if current_user else None) or "11111111-1111-1111-1111-111111111111"
+    sid = resolve_school_id(current_user, explicit_school_id=safe_uuid(school_id))
     clean_board_id = await resolve_board_id(board_id, sid)
+    uid = safe_uuid(current_user.get("id")) if (current_user and hasattr(current_user, "get")) else None
+    is_restricted = _is_restricted_work_user(current_user)
     try:
         rows = await exec_sql(
             """
@@ -1719,14 +1834,18 @@ async def list_sprints(
                    COALESCE(COUNT(DISTINCT CASE WHEN UPPER(w.status) IN ('COMPLETED', 'RESOLVED', 'CLOSED', 'DONE') THEN w.id END), 0) AS completed_items
             FROM public.work_sprints s
             LEFT JOIN public.work_teams t ON t.id = s.team_id
-            LEFT JOIN public.work_items w ON w.sprint_id = s.id AND COALESCE(w.is_archived, FALSE) = FALSE
-            WHERE s.school_id = %s::UUID 
-              AND COALESCE(s.is_archived, FALSE) = FALSE 
+            LEFT JOIN public.work_items w ON w.sprint_id = s.id
+              AND COALESCE(w.is_archived, FALSE) = FALSE
+              AND w.deleted_at IS NULL
+              AND (NOT %s OR w.id IN (SELECT acc.work_item_id FROM public.fn_user_accessible_work_item_ids(%s::UUID, %s::UUID) acc))
+            WHERE s.school_id = %s::UUID
+              AND COALESCE(s.is_archived, FALSE) = FALSE
               AND ( %s::UUID IS NULL OR s.board_id = %s::UUID )
             GROUP BY s.id, t.name
+            HAVING (NOT %s OR COUNT(DISTINCT w.id) > 0)
             ORDER BY s.sprint_number ASC, s.start_date ASC;
             """,
-            (sid, clean_board_id, clean_board_id)
+            (is_restricted, sid, uid, sid, clean_board_id, clean_board_id, is_restricted)
         )
         return {"success": True, "sprints": rows}
     except Exception as e:
@@ -1763,9 +1882,10 @@ async def get_sprint_dashboard(
     clean_page = safe_int(page, 1)
     clean_page_size = safe_int(page_size, 10)
     try:
+        uid = safe_uuid(current_user.get("id")) if (current_user and hasattr(current_user, "get")) else None
         rows = await exec_sql(
-            "SELECT public.sp_get_sprint_dashboard(%s::UUID, %s::UUID, %s::UUID, %s, %s, %s, %s) AS result;",
-            (sid, clean_board_id, clean_sprint_id, clean_team, clean_search, clean_page, clean_page_size)
+            "SELECT public.sp_get_sprint_dashboard(%s::UUID, %s::UUID, %s::UUID, %s, %s, %s, %s, %s::UUID) AS result;",
+            (sid, clean_board_id, clean_sprint_id, clean_team, clean_search, clean_page, clean_page_size, uid)
         )
         if rows and rows[0].get("result"):
             return rows[0]["result"]
@@ -1782,7 +1902,8 @@ async def create_sprint(
     current_user: Optional[Dict[str, Any]] = Depends(get_current_user)
 ):
     """Create a new sprint/iteration."""
-    sid = school_id or (current_user.get("school_id") if current_user else None) or "11111111-1111-1111-1111-111111111111"
+    _require_unrestricted_work_user(current_user)
+    sid = resolve_school_id(current_user, explicit_school_id=school_id)
     uid = current_user.get("id") if current_user else None
     bid = payload.board_id
     if not bid:
@@ -1837,7 +1958,8 @@ async def update_sprint(
     current_user: Optional[Dict[str, Any]] = Depends(get_current_user)
 ):
     """Update sprint configuration (name, goal, dates, capacity, working days, team, status)."""
-    sid = safe_uuid(school_id) or (safe_uuid(current_user.get("school_id")) if current_user else None) or "11111111-1111-1111-1111-111111111111"
+    _require_unrestricted_work_user(current_user)
+    sid = resolve_school_id(current_user, explicit_school_id=safe_uuid(school_id))
     clean_sprint_id = await resolve_sprint_id(sprint_id, sid)
     uid = safe_uuid(current_user.get("id")) if current_user else None
     clean_owner_id = safe_uuid(payload.owner_id)
@@ -1891,7 +2013,8 @@ async def delete_sprint(
     """
     Safely archive/delete a sprint. Work items assigned to this sprint are returned to the backlog.
     """
-    sid = safe_uuid(school_id) or (safe_uuid(current_user.get("school_id")) if current_user else None) or "11111111-1111-1111-1111-111111111111"
+    _require_unrestricted_work_user(current_user)
+    sid = resolve_school_id(current_user, explicit_school_id=safe_uuid(school_id))
     clean_sprint_id = await resolve_sprint_id(sprint_id, sid)
     try:
         # 1. Unassign all work items back to backlog
@@ -1919,7 +2042,8 @@ async def duplicate_sprint(
     current_user: Optional[Dict[str, Any]] = Depends(get_current_user)
 ):
     """Duplicate sprint configuration (copies team, capacity, working days shifted to next duration)."""
-    sid = safe_uuid(school_id) or (safe_uuid(current_user.get("school_id")) if current_user else None) or "11111111-1111-1111-1111-111111111111"
+    sid = resolve_school_id(current_user, explicit_school_id=safe_uuid(school_id))
+    _require_unrestricted_work_user(current_user)
     clean_sprint_id = await resolve_sprint_id(sprint_id, sid)
     uid = safe_uuid(current_user.get("id")) if current_user else None
     try:
@@ -1977,7 +2101,8 @@ async def start_sprint(
     current_user: Optional[Dict[str, Any]] = Depends(get_current_user)
 ):
     """Start sprint and mark status as ACTIVE via stored procedure."""
-    sid = safe_uuid(school_id) or (safe_uuid(current_user.get("school_id")) if current_user else None) or "11111111-1111-1111-1111-111111111111"
+    sid = resolve_school_id(current_user, explicit_school_id=safe_uuid(school_id))
+    _require_unrestricted_work_user(current_user)
     clean_sprint_id = await resolve_sprint_id(sprint_id, sid)
     uid = safe_uuid(current_user.get("id")) if current_user else None
     try:
@@ -2000,7 +2125,8 @@ async def complete_sprint(
     current_user: Optional[Dict[str, Any]] = Depends(get_current_user)
 ):
     """Complete active sprint and optionally move incomplete items to another sprint or backlog."""
-    sid = safe_uuid(school_id) or (safe_uuid(current_user.get("school_id")) if current_user else None) or "11111111-1111-1111-1111-111111111111"
+    sid = resolve_school_id(current_user, explicit_school_id=safe_uuid(school_id))
+    _require_unrestricted_work_user(current_user)
     clean_sprint_id = await resolve_sprint_id(sprint_id, sid)
     clean_target_id = await resolve_sprint_id(payload.move_incomplete_to_sprint_id, sid) if payload.move_incomplete_to_sprint_id else None
     uid = safe_uuid(current_user.get("id")) if current_user else None
@@ -2038,7 +2164,8 @@ async def cancel_sprint(
     current_user: Optional[Dict[str, Any]] = Depends(get_current_user)
 ):
     """Cancel a sprint with a mandatory reason."""
-    sid = safe_uuid(school_id) or (safe_uuid(current_user.get("school_id")) if current_user else None) or "11111111-1111-1111-1111-111111111111"
+    sid = resolve_school_id(current_user, explicit_school_id=safe_uuid(school_id))
+    _require_unrestricted_work_user(current_user)
     clean_sprint_id = await resolve_sprint_id(sprint_id, sid)
     uid = safe_uuid(current_user.get("id")) if current_user else None
     try:
@@ -2060,7 +2187,8 @@ async def add_work_items_to_sprint(
     current_user: Optional[Dict[str, Any]] = Depends(get_current_user)
 ):
     """Add existing backlog items to a sprint."""
-    sid = safe_uuid(school_id) or (safe_uuid(current_user.get("school_id")) if current_user else None) or "11111111-1111-1111-1111-111111111111"
+    sid = resolve_school_id(current_user, explicit_school_id=safe_uuid(school_id))
+    _require_unrestricted_work_user(current_user)
     clean_sprint_id = await resolve_sprint_id(sprint_id, sid)
     clean_item_ids = [safe_uuid(i) for i in payload.item_ids if safe_uuid(i)]
     uid = safe_uuid(current_user.get("id")) if current_user else None
@@ -2083,7 +2211,8 @@ async def remove_item_from_sprint(
     current_user: Optional[Dict[str, Any]] = Depends(get_current_user)
 ):
     """Remove a work item from the sprint without deleting it (returns to backlog)."""
-    sid = safe_uuid(school_id) or (safe_uuid(current_user.get("school_id")) if current_user else None) or "11111111-1111-1111-1111-111111111111"
+    sid = resolve_school_id(current_user, explicit_school_id=safe_uuid(school_id))
+    _require_unrestricted_work_user(current_user)
     clean_sprint_id = await resolve_sprint_id(sprint_id, sid)
     clean_item_id = safe_uuid(work_item_id)
     uid = safe_uuid(current_user.get("id")) if current_user else None
@@ -2106,7 +2235,8 @@ async def move_items_to_another_sprint(
     current_user: Optional[Dict[str, Any]] = Depends(get_current_user)
 ):
     """Move work items to another sprint (or to backlog if target is null)."""
-    sid = safe_uuid(school_id) or (safe_uuid(current_user.get("school_id")) if current_user else None) or "11111111-1111-1111-1111-111111111111"
+    sid = resolve_school_id(current_user, explicit_school_id=safe_uuid(school_id))
+    _require_unrestricted_work_user(current_user)
     clean_target_id = await resolve_sprint_id(payload.target_sprint_id, sid) if payload.target_sprint_id and payload.target_sprint_id != "BACKLOG" else None
     clean_item_ids = []
     for raw_id in payload.item_ids:
@@ -2142,7 +2272,8 @@ async def list_capacity_teams(
     current_user: Optional[Dict[str, Any]] = Depends(get_current_user)
 ):
     """List all available teams for the searchable team selector."""
-    sid = safe_uuid(school_id) or (safe_uuid(current_user.get("school_id")) if current_user else None) or "11111111-1111-1111-1111-111111111111"
+    sid = resolve_school_id(current_user, explicit_school_id=safe_uuid(school_id))
+    _require_unrestricted_work_user(current_user)
     try:
         rows = await exec_sql(
             """
@@ -2221,7 +2352,8 @@ async def manage_capacity_member(
     current_user: Optional[Dict[str, Any]] = Depends(get_current_user)
 ):
     """Add or adjust member capacity (daily hours, working days, overrides, notes)."""
-    sid = safe_uuid(school_id) or (safe_uuid(current_user.get("school_id")) if current_user else None) or "11111111-1111-1111-1111-111111111111"
+    sid = resolve_school_id(current_user, explicit_school_id=safe_uuid(school_id))
+    _require_unrestricted_work_user(current_user)
     clean_sprint_id = await resolve_sprint_id(sprint_id, sid)
     clean_user_id = safe_uuid(payload.user_id)
     try:
@@ -2250,7 +2382,8 @@ async def remove_capacity_member(
     current_user: Optional[Dict[str, Any]] = Depends(get_current_user)
 ):
     """Remove member from sprint team capacity."""
-    sid = safe_uuid(school_id) or (safe_uuid(current_user.get("school_id")) if current_user else None) or "11111111-1111-1111-1111-111111111111"
+    sid = resolve_school_id(current_user, explicit_school_id=safe_uuid(school_id))
+    _require_unrestricted_work_user(current_user)
     clean_sprint_id = await resolve_sprint_id(sprint_id, sid)
     clean_user_id = safe_uuid(user_id)
     try:
@@ -2293,7 +2426,8 @@ async def manage_member_availability(
     current_user: Optional[Dict[str, Any]] = Depends(get_current_user)
 ):
     """Add or update member leave / availability exception, deducting available hours."""
-    sid = safe_uuid(school_id) or (safe_uuid(current_user.get("school_id")) if current_user else None) or "11111111-1111-1111-1111-111111111111"
+    sid = resolve_school_id(current_user, explicit_school_id=safe_uuid(school_id))
+    _require_unrestricted_work_user(current_user)
     clean_sprint_id = await resolve_sprint_id(sprint_id, sid)
     clean_user_id = safe_uuid(payload.user_id)
     clean_avail_id = safe_uuid(payload.availability_id)
@@ -2322,7 +2456,8 @@ async def delete_member_availability(
     current_user: Optional[Dict[str, Any]] = Depends(get_current_user)
 ):
     """Delete an availability exception and recalculate capacity."""
-    sid = safe_uuid(school_id) or (safe_uuid(current_user.get("school_id")) if current_user else None) or "11111111-1111-1111-1111-111111111111"
+    sid = resolve_school_id(current_user, explicit_school_id=safe_uuid(school_id))
+    _require_unrestricted_work_user(current_user)
     clean_sprint_id = await resolve_sprint_id(sprint_id, sid)
     clean_avail_id = safe_uuid(availability_id)
     clean_user_id = safe_uuid(user_id) or "00000000-0000-0000-0000-000000000000"
@@ -2345,7 +2480,8 @@ async def rebalance_workload(
     current_user: Optional[Dict[str, Any]] = Depends(get_current_user)
 ):
     """Rebalance a work item from an overloaded member to an eligible member."""
-    sid = safe_uuid(school_id) or (safe_uuid(current_user.get("school_id")) if current_user else None) or "11111111-1111-1111-1111-111111111111"
+    sid = resolve_school_id(current_user, explicit_school_id=safe_uuid(school_id))
+    _require_unrestricted_work_user(current_user)
     clean_sprint_id = await resolve_sprint_id(sprint_id, sid)
     clean_item_id = safe_uuid(payload.work_item_id)
     clean_from_id = safe_uuid(payload.from_user_id)
@@ -2374,7 +2510,8 @@ async def export_sprint_capacity_csv(
     current_user: Optional[Dict[str, Any]] = Depends(get_current_user)
 ):
     """Export the team member capacity report to CSV."""
-    sid = safe_uuid(school_id) or (safe_uuid(current_user.get("school_id")) if current_user else None) or "11111111-1111-1111-1111-111111111111"
+    sid = resolve_school_id(current_user, explicit_school_id=safe_uuid(school_id))
+    _require_unrestricted_work_user(current_user)
     clean_sprint_id = await resolve_sprint_id(sprint_id, sid)
     clean_team = safe_str(team, "All Teams")
     try:
@@ -2427,7 +2564,8 @@ async def export_teams_csv(
     current_user: Optional[Dict[str, Any]] = Depends(get_current_user)
 ):
     """Export the Teams Directory as a CSV file matching table columns."""
-    sid = safe_uuid(school_id) or (safe_uuid(current_user.get("school_id")) if current_user else None) or "11111111-1111-1111-1111-111111111111"
+    sid = resolve_school_id(current_user, explicit_school_id=safe_uuid(school_id))
+    _require_unrestricted_work_user(current_user)
     clean_sprint = await resolve_sprint_id(sprint_id, sid)
     try:
         rows = await exec_sql(
@@ -2483,7 +2621,7 @@ async def list_work_teams(
     - 7 KPI summary metrics (Total Teams, Members, Capacity, Allocated, Utilization, Active, Inactive)
     - Filterable and paginated teams directory table with avatar stacks and capacity
     """
-    sid = safe_uuid(school_id) or (safe_uuid(current_user.get("school_id")) if current_user else None) or "11111111-1111-1111-1111-111111111111"
+    sid = resolve_school_id(current_user, explicit_school_id=safe_uuid(school_id))
     clean_sprint = await resolve_sprint_id(sprint_id, sid)
     offset = (page - 1) * limit
     try:
@@ -2499,6 +2637,17 @@ async def list_work_teams(
                 except Exception:
                     pass
             if isinstance(res, dict):
+                if _is_restricted_work_user(current_user):
+                    uid = safe_uuid(current_user.get("id")) if current_user else None
+                    m_rows = await exec_sql(
+                        "SELECT team_id::TEXT AS team_id FROM public.work_team_members WHERE school_id = %s::UUID AND user_id = %s::UUID;",
+                        (sid, uid),
+                    )
+                    allowed_tids = {str(r["team_id"]) for r in (m_rows or []) if r.get("team_id")}
+                    filtered_teams = [t for t in (res.get("teams") or []) if str(t.get("id") or "") in allowed_tids]
+                    res["teams"] = filtered_teams
+                    res["total_count"] = len(filtered_teams)
+                    res["kpis"] = {"total_teams": len(filtered_teams)}
                 res["page"] = page
                 res["limit"] = limit
                 return res
@@ -2524,10 +2673,19 @@ async def get_team_detail(
     - Recent Activity audit logs
     - Sprint Work items assigned to this team
     """
-    sid = safe_uuid(school_id) or (safe_uuid(current_user.get("school_id")) if current_user else None) or "11111111-1111-1111-1111-111111111111"
+    sid = resolve_school_id(current_user, explicit_school_id=safe_uuid(school_id))
+    _require_unrestricted_work_user(current_user)
     clean_team_id = safe_uuid(team_id)
     if not clean_team_id:
         raise HTTPException(status_code=400, detail="Invalid team id")
+    if _is_restricted_work_user(current_user):
+        uid = safe_uuid(current_user.get("id")) if current_user else None
+        mem_rows = await exec_sql(
+            "SELECT 1 FROM public.work_team_members WHERE school_id = %s::UUID AND team_id = %s::UUID AND user_id = %s::UUID LIMIT 1;",
+            (sid, clean_team_id, uid),
+        )
+        if not mem_rows:
+            raise HTTPException(status_code=403, detail="Access denied: not a member of this team")
     clean_sprint = await resolve_sprint_id(sprint_id, sid)
     try:
         rows = await exec_sql(
@@ -2554,7 +2712,9 @@ async def create_work_team(
     current_user: Optional[Dict[str, Any]] = Depends(get_current_user)
 ):
     """Create a new work team with initial lead, members, and default capacity."""
-    sid = safe_uuid(school_id) or (safe_uuid(current_user.get("school_id")) if current_user else None) or "11111111-1111-1111-1111-111111111111"
+    _require_unrestricted_work_user(current_user)
+    sid = resolve_school_id(current_user, explicit_school_id=safe_uuid(school_id))
+    _require_unrestricted_work_user(current_user)
     actor_name = (current_user.get("full_name") or current_user.get("name") or "Administrator") if current_user else "Administrator"
     actor_id = safe_uuid(current_user.get("id")) if current_user else None
 
@@ -2634,7 +2794,9 @@ async def update_work_team(
     current_user: Optional[Dict[str, Any]] = Depends(get_current_user)
 ):
     """Update team metadata, capacity, lead, tags, goal, or status."""
-    sid = safe_uuid(school_id) or (safe_uuid(current_user.get("school_id")) if current_user else None) or "11111111-1111-1111-1111-111111111111"
+    _require_unrestricted_work_user(current_user)
+    sid = resolve_school_id(current_user, explicit_school_id=safe_uuid(school_id))
+    _require_unrestricted_work_user(current_user)
     clean_team_id = safe_uuid(team_id)
     if not clean_team_id:
         raise HTTPException(status_code=400, detail="Invalid team id")
@@ -2770,7 +2932,8 @@ async def duplicate_work_team(
     current_user: Optional[Dict[str, Any]] = Depends(get_current_user)
 ):
     """Duplicate a team with all member assignments."""
-    sid = safe_uuid(school_id) or (safe_uuid(current_user.get("school_id")) if current_user else None) or "11111111-1111-1111-1111-111111111111"
+    sid = resolve_school_id(current_user, explicit_school_id=safe_uuid(school_id))
+    _require_unrestricted_work_user(current_user)
     clean_team_id = safe_uuid(team_id)
     if not clean_team_id:
         raise HTTPException(status_code=400, detail="Invalid team id")
@@ -2838,7 +3001,8 @@ async def delete_work_team(
     current_user: Optional[Dict[str, Any]] = Depends(get_current_user)
 ):
     """Soft-archive or permanently delete a work team."""
-    sid = safe_uuid(school_id) or (safe_uuid(current_user.get("school_id")) if current_user else None) or "11111111-1111-1111-1111-111111111111"
+    sid = resolve_school_id(current_user, explicit_school_id=safe_uuid(school_id))
+    _require_unrestricted_work_user(current_user)
     clean_team_id = safe_uuid(team_id)
     if not clean_team_id:
         raise HTTPException(status_code=400, detail="Invalid team id")
@@ -2999,7 +3163,8 @@ async def manage_sprint_member(
     current_user: Optional[Dict[str, Any]] = Depends(get_current_user)
 ):
     """Add or update member capacity for a sprint."""
-    sid = safe_uuid(school_id) or (safe_uuid(current_user.get("school_id")) if current_user else None) or "11111111-1111-1111-1111-111111111111"
+    sid = resolve_school_id(current_user, explicit_school_id=safe_uuid(school_id))
+    _require_unrestricted_work_user(current_user)
     clean_sprint_id = await resolve_sprint_id(sprint_id, sid)
     clean_user_id = safe_uuid(payload.user_id)
     try:
@@ -3021,7 +3186,8 @@ async def remove_sprint_member(
     current_user: Optional[Dict[str, Any]] = Depends(get_current_user)
 ):
     """Remove member from a sprint."""
-    sid = safe_uuid(school_id) or (safe_uuid(current_user.get("school_id")) if current_user else None) or "11111111-1111-1111-1111-111111111111"
+    sid = resolve_school_id(current_user, explicit_school_id=safe_uuid(school_id))
+    _require_unrestricted_work_user(current_user)
     clean_sprint_id = await resolve_sprint_id(sprint_id, sid)
     clean_user_id = safe_uuid(user_id)
     try:
@@ -3043,7 +3209,8 @@ async def create_sprint_blocker(
     current_user: Optional[Dict[str, Any]] = Depends(get_current_user)
 ):
     """Report an impediment / blocker on a sprint."""
-    sid = safe_uuid(school_id) or (safe_uuid(current_user.get("school_id")) if current_user else None) or "11111111-1111-1111-1111-111111111111"
+    sid = resolve_school_id(current_user, explicit_school_id=safe_uuid(school_id))
+    _require_unrestricted_work_user(current_user)
     clean_sprint_id = await resolve_sprint_id(sprint_id, sid)
     clean_item_id = safe_uuid(payload.work_item_id)
     clean_owner_id = safe_uuid(payload.owner_id)
@@ -3073,7 +3240,8 @@ async def update_sprint_blocker(
     current_user: Optional[Dict[str, Any]] = Depends(get_current_user)
 ):
     """Update or resolve a blocker."""
-    sid = safe_uuid(school_id) or (safe_uuid(current_user.get("school_id")) if current_user else None) or "11111111-1111-1111-1111-111111111111"
+    sid = resolve_school_id(current_user, explicit_school_id=safe_uuid(school_id))
+    _require_unrestricted_work_user(current_user)
     clean_sprint_id = await resolve_sprint_id(sprint_id, sid)
     clean_blocker_id = safe_uuid(blocker_id)
     clean_item_id = safe_uuid(payload.work_item_id)
@@ -3103,7 +3271,8 @@ async def delete_sprint_blocker(
     current_user: Optional[Dict[str, Any]] = Depends(get_current_user)
 ):
     """Delete a blocker."""
-    sid = safe_uuid(school_id) or (safe_uuid(current_user.get("school_id")) if current_user else None) or "11111111-1111-1111-1111-111111111111"
+    sid = resolve_school_id(current_user, explicit_school_id=safe_uuid(school_id))
+    _require_unrestricted_work_user(current_user)
     clean_sprint_id = await resolve_sprint_id(sprint_id, sid)
     clean_blocker_id = safe_uuid(blocker_id)
     try:
@@ -3128,7 +3297,8 @@ async def get_sprint_retrospective_workspace(
     current_user: Optional[Dict[str, Any]] = Depends(get_current_user)
 ):
     """Retrieve full Sprint Retrospective workspace with discussion board, action items, participants, history, and feedback."""
-    sid = safe_uuid(school_id) or (safe_uuid(current_user.get("school_id")) if current_user else None) or "11111111-1111-1111-1111-111111111111"
+    sid = resolve_school_id(current_user, explicit_school_id=safe_uuid(school_id))
+    _require_unrestricted_work_user(current_user)
     clean_sprint_id = await resolve_sprint_id(sprint_id, sid)
     clean_team_id = safe_uuid(team_id)
     t_name = None
@@ -3174,7 +3344,8 @@ async def update_sprint_retrospective_session(
     current_user: Optional[Dict[str, Any]] = Depends(get_current_user)
 ):
     """Update retrospective title, facilitator, duration, sprint goal, summary or notes."""
-    sid = safe_uuid(school_id) or (safe_uuid(current_user.get("school_id")) if current_user else None) or "11111111-1111-1111-1111-111111111111"
+    sid = resolve_school_id(current_user, explicit_school_id=safe_uuid(school_id))
+    _require_unrestricted_work_user(current_user)
     clean_sprint_id = await resolve_sprint_id(sprint_id, sid)
     clean_fac_id = safe_uuid(payload.facilitator_id)
     uid = safe_uuid(current_user.get("id")) if current_user else None
@@ -3202,7 +3373,8 @@ async def start_sprint_retrospective_session(
     current_user: Optional[Dict[str, Any]] = Depends(get_current_user)
 ):
     """Start active retrospective discussion session."""
-    sid = safe_uuid(school_id) or (safe_uuid(current_user.get("school_id")) if current_user else None) or "11111111-1111-1111-1111-111111111111"
+    sid = resolve_school_id(current_user, explicit_school_id=safe_uuid(school_id))
+    _require_unrestricted_work_user(current_user)
     clean_sprint_id = await resolve_sprint_id(sprint_id, sid)
     uid = safe_uuid(current_user.get("id")) if current_user else None
     try:
@@ -3224,7 +3396,8 @@ async def close_sprint_retrospective_session(
     current_user: Optional[Dict[str, Any]] = Depends(get_current_user)
 ):
     """Close retrospective and finalize summary."""
-    sid = safe_uuid(school_id) or (safe_uuid(current_user.get("school_id")) if current_user else None) or "11111111-1111-1111-1111-111111111111"
+    sid = resolve_school_id(current_user, explicit_school_id=safe_uuid(school_id))
+    _require_unrestricted_work_user(current_user)
     clean_sprint_id = await resolve_sprint_id(sprint_id, sid)
     uid = safe_uuid(current_user.get("id")) if current_user else None
     summary = payload.summary if payload else None
@@ -3246,7 +3419,8 @@ async def reopen_sprint_retrospective_session(
     current_user: Optional[Dict[str, Any]] = Depends(get_current_user)
 ):
     """Reopen retrospective session."""
-    sid = safe_uuid(school_id) or (safe_uuid(current_user.get("school_id")) if current_user else None) or "11111111-1111-1111-1111-111111111111"
+    sid = resolve_school_id(current_user, explicit_school_id=safe_uuid(school_id))
+    _require_unrestricted_work_user(current_user)
     clean_sprint_id = await resolve_sprint_id(sprint_id, sid)
     uid = safe_uuid(current_user.get("id")) if current_user else None
     try:
@@ -3268,7 +3442,8 @@ async def start_new_sprint_retrospective_session(
     current_user: Optional[Dict[str, Any]] = Depends(get_current_user)
 ):
     """Start a new retrospective session cycle for this sprint."""
-    sid = safe_uuid(school_id) or (safe_uuid(current_user.get("school_id")) if current_user else None) or "11111111-1111-1111-1111-111111111111"
+    sid = resolve_school_id(current_user, explicit_school_id=safe_uuid(school_id))
+    _require_unrestricted_work_user(current_user)
     clean_sprint_id = await resolve_sprint_id(sprint_id, sid)
     uid = safe_uuid(current_user.get("id")) if current_user else None
     title = payload.title if payload else None
@@ -3299,7 +3474,8 @@ async def reset_sprint_retrospective_board(
     current_user: Optional[Dict[str, Any]] = Depends(get_current_user)
 ):
     """Reset retrospective discussion board entries and reopen session."""
-    sid = safe_uuid(school_id) or (safe_uuid(current_user.get("school_id")) if current_user else None) or "11111111-1111-1111-1111-111111111111"
+    sid = resolve_school_id(current_user, explicit_school_id=safe_uuid(school_id))
+    _require_unrestricted_work_user(current_user)
     clean_sprint_id = await resolve_sprint_id(sprint_id, sid)
     uid = safe_uuid(current_user.get("id")) if current_user else None
     try:
@@ -3322,7 +3498,8 @@ async def add_retro_entry(
     current_user: Optional[Dict[str, Any]] = Depends(get_current_user)
 ):
     """Add a feedback card to Sprint Retrospective (WENT_WELL, DID_NOT_GO_WELL, TO_IMPROVE)."""
-    sid = safe_uuid(school_id) or (safe_uuid(current_user.get("school_id")) if current_user else None) or "11111111-1111-1111-1111-111111111111"
+    sid = resolve_school_id(current_user, explicit_school_id=safe_uuid(school_id))
+    _require_unrestricted_work_user(current_user)
     clean_sprint_id = await resolve_sprint_id(sprint_id, sid)
     uid = safe_uuid(current_user.get("id")) if current_user else None
     clean_team_id = safe_uuid(payload.team_id)
@@ -3349,7 +3526,8 @@ async def update_retro_entry(
     current_user: Optional[Dict[str, Any]] = Depends(get_current_user)
 ):
     """Update content or category of a retrospective feedback card."""
-    sid = safe_uuid(school_id) or (safe_uuid(current_user.get("school_id")) if current_user else None) or "11111111-1111-1111-1111-111111111111"
+    sid = resolve_school_id(current_user, explicit_school_id=safe_uuid(school_id))
+    _require_unrestricted_work_user(current_user)
     clean_sprint_id = await resolve_sprint_id(sprint_id, sid)
     clean_entry_id = safe_uuid(entry_id)
     clean_team_id = safe_uuid(payload.team_id)
@@ -3373,7 +3551,8 @@ async def delete_retro_entry(
     current_user: Optional[Dict[str, Any]] = Depends(get_current_user)
 ):
     """Delete a retrospective feedback card."""
-    sid = safe_uuid(school_id) or (safe_uuid(current_user.get("school_id")) if current_user else None) or "11111111-1111-1111-1111-111111111111"
+    sid = resolve_school_id(current_user, explicit_school_id=safe_uuid(school_id))
+    _require_unrestricted_work_user(current_user)
     clean_sprint_id = await resolve_sprint_id(sprint_id, sid)
     clean_entry_id = safe_uuid(entry_id)
     uid = safe_uuid(current_user.get("id")) if current_user else None
@@ -3396,7 +3575,8 @@ async def vote_retro_entry(
     current_user: Optional[Dict[str, Any]] = Depends(get_current_user)
 ):
     """Toggle vote/unvote for a retrospective feedback card."""
-    sid = safe_uuid(school_id) or (safe_uuid(current_user.get("school_id")) if current_user else None) or "11111111-1111-1111-1111-111111111111"
+    sid = resolve_school_id(current_user, explicit_school_id=safe_uuid(school_id))
+    _require_unrestricted_work_user(current_user)
     clean_sprint_id = await resolve_sprint_id(sprint_id, sid)
     clean_entry_id = safe_uuid(entry_id)
     actor_id = safe_uuid(current_user.get("id")) if (current_user and hasattr(current_user, 'get')) else None
@@ -3422,7 +3602,8 @@ async def get_retro_entry_comments(
     current_user: Optional[Dict[str, Any]] = Depends(get_current_user)
 ):
     """List comments on a sprint retrospective entry."""
-    sid = safe_uuid(school_id) or (safe_uuid(current_user.get("school_id")) if current_user else None) or "11111111-1111-1111-1111-111111111111"
+    sid = resolve_school_id(current_user, explicit_school_id=safe_uuid(school_id))
+    _require_unrestricted_work_user(current_user)
     clean_entry_id = safe_uuid(entry_id)
     uid = safe_uuid(current_user.get("id")) if (current_user and hasattr(current_user, 'get')) else None
     try:
@@ -3445,7 +3626,8 @@ async def add_retro_entry_comment(
     current_user: Optional[Dict[str, Any]] = Depends(get_current_user)
 ):
     """Add a new comment on a sprint retrospective entry."""
-    sid = safe_uuid(school_id) or (safe_uuid(current_user.get("school_id")) if current_user else None) or "11111111-1111-1111-1111-111111111111"
+    sid = resolve_school_id(current_user, explicit_school_id=safe_uuid(school_id))
+    _require_unrestricted_work_user(current_user)
     clean_entry_id = safe_uuid(entry_id)
     uid = safe_uuid(current_user.get("id")) if (current_user and hasattr(current_user, 'get')) else None
     try:
@@ -3468,7 +3650,8 @@ async def delete_retro_entry_comment(
     current_user: Optional[Dict[str, Any]] = Depends(get_current_user)
 ):
     """Delete a comment on a sprint retrospective entry."""
-    sid = safe_uuid(school_id) or (safe_uuid(current_user.get("school_id")) if current_user else None) or "11111111-1111-1111-1111-111111111111"
+    sid = resolve_school_id(current_user, explicit_school_id=safe_uuid(school_id))
+    _require_unrestricted_work_user(current_user)
     clean_entry_id = safe_uuid(entry_id)
     clean_comment_id = safe_uuid(comment_id)
     uid = safe_uuid(current_user.get("id")) if (current_user and hasattr(current_user, 'get')) else None
@@ -3491,7 +3674,8 @@ async def add_action_item(
     current_user: Optional[Dict[str, Any]] = Depends(get_current_user)
 ):
     """Create an action item from a sprint retrospective."""
-    sid = safe_uuid(school_id) or (safe_uuid(current_user.get("school_id")) if current_user else None) or "11111111-1111-1111-1111-111111111111"
+    sid = resolve_school_id(current_user, explicit_school_id=safe_uuid(school_id))
+    _require_unrestricted_work_user(current_user)
     clean_sprint_id = await resolve_sprint_id(sprint_id, sid)
     clean_owner_id = safe_uuid(payload.owner_id)
     clean_link_id = safe_uuid(payload.linked_work_item_id)
@@ -3527,7 +3711,8 @@ async def update_action_item(
     current_user: Optional[Dict[str, Any]] = Depends(get_current_user)
 ):
     """Update status, owner, priority or title of a retrospective action item."""
-    sid = safe_uuid(school_id) or (safe_uuid(current_user.get("school_id")) if current_user else None) or "11111111-1111-1111-1111-111111111111"
+    sid = resolve_school_id(current_user, explicit_school_id=safe_uuid(school_id))
+    _require_unrestricted_work_user(current_user)
     clean_sprint_id = await resolve_sprint_id(sprint_id, sid)
     clean_action_id = safe_uuid(action_item_id)
     clean_owner_id = safe_uuid(payload.owner_id)
@@ -3561,7 +3746,8 @@ async def delete_action_item(
     current_user: Optional[Dict[str, Any]] = Depends(get_current_user)
 ):
     """Delete a retrospective action item."""
-    sid = safe_uuid(school_id) or (safe_uuid(current_user.get("school_id")) if current_user else None) or "11111111-1111-1111-1111-111111111111"
+    sid = resolve_school_id(current_user, explicit_school_id=safe_uuid(school_id))
+    _require_unrestricted_work_user(current_user)
     clean_sprint_id = await resolve_sprint_id(sprint_id, sid)
     clean_action_id = safe_uuid(action_item_id)
     uid = safe_uuid(current_user.get("id")) if current_user else None
@@ -3589,7 +3775,8 @@ async def convert_action_item_to_work_item(
     current_user: Optional[Dict[str, Any]] = Depends(get_current_user)
 ):
     """Convert an action item into an actual trackable Work Item."""
-    sid = safe_uuid(school_id) or (safe_uuid(current_user.get("school_id")) if current_user else None) or "11111111-1111-1111-1111-111111111111"
+    sid = resolve_school_id(current_user, explicit_school_id=safe_uuid(school_id))
+    _require_unrestricted_work_user(current_user)
     clean_sprint_id = await resolve_sprint_id(sprint_id, sid)
     clean_action_id = safe_uuid(action_item_id)
     uid = safe_uuid(current_user.get("id")) if current_user else None
@@ -3621,7 +3808,8 @@ async def link_action_item_to_work_item(
     current_user: Optional[Dict[str, Any]] = Depends(get_current_user)
 ):
     """Link or unlink an action item with an existing work item."""
-    sid = safe_uuid(school_id) or (safe_uuid(current_user.get("school_id")) if current_user else None) or "11111111-1111-1111-1111-111111111111"
+    sid = resolve_school_id(current_user, explicit_school_id=safe_uuid(school_id))
+    _require_unrestricted_work_user(current_user)
     clean_sprint_id = await resolve_sprint_id(sprint_id, sid)
     clean_action_id = safe_uuid(action_item_id)
     uid = safe_uuid(current_user.get("id")) if current_user else None
@@ -3652,7 +3840,8 @@ async def bulk_update_action_items(
     current_user: Optional[Dict[str, Any]] = Depends(get_current_user)
 ):
     """Bulk update multiple action items with new status or priority."""
-    sid = safe_uuid(school_id) or (safe_uuid(current_user.get("school_id")) if current_user else None) or "11111111-1111-1111-1111-111111111111"
+    sid = resolve_school_id(current_user, explicit_school_id=safe_uuid(school_id))
+    _require_unrestricted_work_user(current_user)
     updated_count = 0
     for action_id in payload.action_item_ids:
         clean_id = safe_uuid(action_id)
@@ -3679,7 +3868,8 @@ async def submit_retrospective_feedback(
     current_user: Optional[Dict[str, Any]] = Depends(get_current_user)
 ):
     """Submit anonymous or identified sprint retrospective feedback."""
-    sid = safe_uuid(school_id) or (safe_uuid(current_user.get("school_id")) if current_user else None) or "11111111-1111-1111-1111-111111111111"
+    sid = resolve_school_id(current_user, explicit_school_id=safe_uuid(school_id))
+    _require_unrestricted_work_user(current_user)
     clean_sprint_id = await resolve_sprint_id(sprint_id, sid)
     uid = safe_uuid(current_user.get("id")) if current_user else None
     try:
@@ -3707,7 +3897,8 @@ async def update_retrospective_feedback(
     current_user: Optional[Dict[str, Any]] = Depends(get_current_user)
 ):
     """Update own retrospective feedback."""
-    sid = safe_uuid(school_id) or (safe_uuid(current_user.get("school_id")) if current_user else None) or "11111111-1111-1111-1111-111111111111"
+    sid = resolve_school_id(current_user, explicit_school_id=safe_uuid(school_id))
+    _require_unrestricted_work_user(current_user)
     clean_sprint_id = await resolve_sprint_id(sprint_id, sid)
     clean_fid = safe_uuid(feedback_id)
     uid = safe_uuid(current_user.get("id")) if current_user else None
@@ -3740,7 +3931,8 @@ async def delete_retrospective_feedback(
     current_user: Optional[Dict[str, Any]] = Depends(get_current_user)
 ):
     """Delete own retrospective feedback."""
-    sid = safe_uuid(school_id) or (safe_uuid(current_user.get("school_id")) if current_user else None) or "11111111-1111-1111-1111-111111111111"
+    sid = resolve_school_id(current_user, explicit_school_id=safe_uuid(school_id))
+    _require_unrestricted_work_user(current_user)
     clean_sprint_id = await resolve_sprint_id(sprint_id, sid)
     clean_fid = safe_uuid(feedback_id)
     uid = safe_uuid(current_user.get("id")) if current_user else None
@@ -3771,7 +3963,8 @@ async def export_sprint_retrospective_csv(
     current_user: Optional[Dict[str, Any]] = Depends(get_current_user)
 ):
     """Export complete sprint retrospective report including action items as CSV."""
-    sid = safe_uuid(school_id) or (safe_uuid(current_user.get("school_id")) if current_user else None) or "11111111-1111-1111-1111-111111111111"
+    sid = resolve_school_id(current_user, explicit_school_id=safe_uuid(school_id))
+    _require_unrestricted_work_user(current_user)
     clean_sprint_id = await resolve_sprint_id(sprint_id, sid)
     try:
         rows = await exec_sql(
@@ -3818,14 +4011,17 @@ async def export_sprint_retrospective_csv(
 async def add_item_comment(
     item_id: str,
     payload: AddCommentRequest,
+    school_id: Optional[str] = Query(None),
     current_user: Optional[Dict[str, Any]] = Depends(get_current_user)
 ):
     """Add a comment to a work item."""
-    uid = current_user.get("id") if current_user else "11111111-1111-1111-1111-111111111111"
+    sid = resolve_school_id(current_user, explicit_school_id=safe_uuid(school_id))
+    clean_item_id = await _require_work_item_access(sid, item_id, current_user)
+    uid = current_user.get("id") if current_user else None
     try:
         rows = await exec_sql(
             "SELECT public.sp_add_work_item_comment(%s::UUID, %s::UUID, %s) AS result;",
-            (item_id, uid, payload.comment_text)
+            (clean_item_id, uid, payload.comment_text)
         )
         return rows[0]["result"] if rows else {"success": True}
     except Exception as e:
@@ -3841,7 +4037,8 @@ async def add_checklist_item(
     current_user: Optional[Dict[str, Any]] = Depends(get_current_user)
 ):
     """Add a checklist item to a work item via stored procedure."""
-    sid = safe_uuid(school_id) or (safe_uuid(current_user.get("school_id")) if current_user else None) or "11111111-1111-1111-1111-111111111111"
+    _require_unrestricted_work_user(current_user)
+    sid = resolve_school_id(current_user, explicit_school_id=safe_uuid(school_id))
     clean_item_id = safe_uuid(item_id)
     uid = safe_uuid(current_user.get("id")) if current_user else None
     try:
@@ -3862,6 +4059,7 @@ async def update_checklist_item(
     current_user: Optional[Dict[str, Any]] = Depends(get_current_user)
 ):
     """Update a checklist item's title or completion status via stored procedure."""
+    _require_unrestricted_work_user(current_user)
     clean_entry_id = safe_uuid(entry_id)
     uid = safe_uuid(current_user.get("id")) if current_user else None
     try:
@@ -3881,6 +4079,7 @@ async def delete_checklist_item(
     current_user: Optional[Dict[str, Any]] = Depends(get_current_user)
 ):
     """Delete a checklist item via stored procedure."""
+    _require_unrestricted_work_user(current_user)
     clean_entry_id = safe_uuid(entry_id)
     uid = safe_uuid(current_user.get("id")) if current_user else None
     try:
@@ -3897,9 +4096,19 @@ async def delete_checklist_item(
 @router.post("/checklists/{entry_id}/toggle")
 async def toggle_checklist(
     entry_id: str,
-    payload: ToggleChecklistRequest
+    payload: ToggleChecklistRequest,
+    user=Depends(get_current_user),
+    resolved_school_id: str = Depends(require_school_id),
 ):
     """Toggle a checklist item and automatically recalculate work item progress."""
+    if _is_restricted_work_user(user):
+        chk_rows = await exec_sql(
+            "SELECT work_item_id FROM public.work_item_checklists WHERE id = %s::UUID LIMIT 1;",
+            (safe_uuid(entry_id),),
+        )
+        if not chk_rows or not chk_rows[0].get("work_item_id"):
+            raise HTTPException(status_code=404, detail="Checklist entry not found")
+        await _require_work_item_access(resolved_school_id, str(chk_rows[0]["work_item_id"]), user)
     try:
         rows = await exec_sql(
             "SELECT public.sp_toggle_checklist_entry(%s::UUID, %s) AS result;",
@@ -3960,7 +4169,14 @@ async def list_assignable_users(
     Search and retrieve institutional users from public.profiles
     (Admins, Teachers, Staff, Students, Hostel, Security, etc.).
     """
-    sid = school_id or (current_user.get("school_id") if current_user else None) or "11111111-1111-1111-1111-111111111111"
+    sid = resolve_school_id(current_user, explicit_school_id=school_id)
+    if _is_restricted_work_user(current_user):
+        uid = safe_uuid(current_user.get("id")) if current_user else None
+        self_rows = await exec_sql(
+            "SELECT id, full_name, role, email, avatar_url, department, class AS class_name, roll_number FROM public.profiles WHERE id = %s::UUID;",
+            (uid,),
+        ) if uid else []
+        return {"success": True, "users": self_rows, "count": len(self_rows)}
     try:
         sql = """
             SELECT id, full_name, role, email, avatar_url, department, class_name, roll_number
@@ -3988,7 +4204,7 @@ async def preview_target_assignees(
     """
     Preview matching assignees dynamically based on assignment mode, role, class, and section.
     """
-    sid = school_id or (current_user.get("school_id") if current_user else None) or "11111111-1111-1111-1111-111111111111"
+    sid = resolve_school_id(current_user, explicit_school_id=school_id)
     try:
         cid = safe_uuid(payload.class_id)
         secid = safe_uuid(payload.section_id)
@@ -4028,7 +4244,7 @@ async def get_academic_options(
     current_user: Optional[Dict[str, Any]] = Depends(get_current_user)
 ):
     """Get classes with nested sections, subjects per class, and all active subjects from academic records."""
-    sid = safe_uuid(school_id) or (safe_uuid(current_user.get("school_id")) if current_user else None) or "11111111-1111-1111-1111-111111111111"
+    sid = resolve_school_id(current_user, explicit_school_id=safe_uuid(school_id))
     try:
         sql = """
             SELECT c.id, c.name, c.code,
@@ -4142,7 +4358,7 @@ async def get_work_lookups(
     current_user: Optional[Dict[str, Any]] = Depends(get_current_user)
 ):
     """Retrieve dynamic lookup values for Work Boards, Types, Priorities, Statuses, and Categories."""
-    sid = school_id or (current_user.get("school_id") if current_user else None) or "11111111-1111-1111-1111-111111111111"
+    sid = resolve_school_id(current_user, explicit_school_id=school_id)
     try:
         rows = await exec_sql(
             """

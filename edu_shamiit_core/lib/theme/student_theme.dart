@@ -103,7 +103,7 @@ ThemeData getStudentTheme({Brightness brightness = Brightness.light, Color? prim
         textStyle: baseTheme.textTheme.labelLarge?.copyWith(
           fontSize: 14,
           fontWeight: FontWeight.w600,
-          color: Colors.white,
+          color: textColor,
         ),
       ),
     ),
@@ -114,6 +114,64 @@ ThemeData getStudentTheme({Brightness brightness = Brightness.light, Color? prim
       elevation: 0,
       centerTitle: false,
       iconTheme: IconThemeData(color: textColor),
+    ),
+
+    // Tab Bar Theme
+    tabBarTheme: TabBarThemeData(
+      labelColor: activePrimary,
+      unselectedLabelColor: textColor2,
+      indicatorColor: activePrimary,
+    ),
+
+    // Progress Indicator Theme
+    progressIndicatorTheme: ProgressIndicatorThemeData(
+      color: activePrimary,
+      linearTrackColor: activePrimary.withValues(alpha: 0.16),
+    ),
+
+    // Switch Theme
+    switchTheme: SwitchThemeData(
+      thumbColor: WidgetStateProperty.resolveWith((states) {
+        if (states.contains(WidgetState.selected)) return activePrimary;
+        return null;
+      }),
+      trackColor: WidgetStateProperty.resolveWith((states) {
+        if (states.contains(WidgetState.selected)) {
+          return activePrimary.withValues(alpha: 0.45);
+        }
+        return null;
+      }),
+    ),
+
+    // Checkbox Theme
+    checkboxTheme: CheckboxThemeData(
+      fillColor: WidgetStateProperty.resolveWith((states) {
+        if (states.contains(WidgetState.selected)) return activePrimary;
+        return null;
+      }),
+    ),
+
+    // Floating Action Button Theme
+    floatingActionButtonTheme: FloatingActionButtonThemeData(
+      backgroundColor: activePrimary,
+      foregroundColor: Colors.white,
+    ),
+
+    // Text & Outlined & Filled Button Themes
+    textButtonTheme: TextButtonThemeData(
+      style: TextButton.styleFrom(foregroundColor: activePrimary),
+    ),
+    outlinedButtonTheme: OutlinedButtonThemeData(
+      style: OutlinedButton.styleFrom(
+        foregroundColor: activePrimary,
+        side: BorderSide(color: activePrimary.withValues(alpha: 0.5)),
+      ),
+    ),
+    filledButtonTheme: FilledButtonThemeData(
+      style: FilledButton.styleFrom(
+        backgroundColor: activePrimary,
+        foregroundColor: Colors.white,
+      ),
     ),
 
     // Card Theme

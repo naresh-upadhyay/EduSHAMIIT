@@ -7,12 +7,13 @@ import httpx
 from pydantic import BaseModel
 
 from app.config import settings
-from app.middleware.auth import get_current_user, require_any_role
+from app.middleware.auth import get_current_user, require_permission
+from app.services.rbac_service import has_permission
 from app.services.supabase_client import get_supabase
 
 router = APIRouter()
 
-require_super_admin_or_director = require_any_role("super_admin", "director")
+require_super_admin_or_director = require_permission("it_support.screen.main.view", "it_support.screen.main.read")
 
 # ===========================================================
 # Schemas
@@ -53,10 +54,19 @@ async def list_tickets(
     user=Depends(require_super_admin_or_director)
 ):
     sb = get_supabase()
+    is_cross_inst = bool(user.get("is_system_root")) or has_permission(user, "platform.feature.switch_institution")
+    if not is_cross_inst:
+        caller_school_id = user.get("effective_school_id") or user.get("school_id")
+        if not caller_school_id:
+            raise HTTPException(status_code=403, detail="Institute context required")
+        school_id = str(caller_school_id)
 
     # 1. Fetch counts/stats dynamically
     try:
-        counts_res = await sb.table("it_support_tickets").select("status").aexecute()
+        counts_q = sb.table("it_support_tickets").select("status")
+        if school_id and school_id != "All Institutions":
+            counts_q = counts_q.eq("school_id", school_id)
+        counts_res = await counts_q.aexecute()
         all_status = [x.get("status") for x in counts_res.data or []]
     except Exception as ce:
         print(f"Error fetching ticket status counts: {ce}", flush=True)
@@ -70,12 +80,12 @@ async def list_tickets(
     closed_t = sum(1 for s in all_status if s == "Closed")
 
     stats = {
-        "total": {"value": total_t, "trend": "+15.6%", "is_up": True},
-        "open": {"value": open_t, "trend": "+8.2%", "is_up": True},
-        "in_progress": {"value": in_prog_t, "trend": "+6.1%", "is_up": True},
-        "pending": {"value": pending_t, "trend": "-3.4%", "is_up": False},
-        "resolved": {"value": resolved_t, "trend": "+18.7%", "is_up": True},
-        "closed": {"value": closed_t, "trend": "+12.3%", "is_up": True}
+        "total": {"value": total_t, "trend": "0%", "is_up": True},
+        "open": {"value": open_t, "trend": "0%", "is_up": True},
+        "in_progress": {"value": in_prog_t, "trend": "0%", "is_up": True},
+        "pending": {"value": pending_t, "trend": "0%", "is_up": True},
+        "resolved": {"value": resolved_t, "trend": "0%", "is_up": True},
+        "closed": {"value": closed_t, "trend": "0%", "is_up": True}
     }
 
     # 2. Build Query

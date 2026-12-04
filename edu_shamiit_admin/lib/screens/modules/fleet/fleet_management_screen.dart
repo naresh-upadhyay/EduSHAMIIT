@@ -8681,10 +8681,10 @@ class _PulseAnimationRingState extends State<_PulseAnimationRing>
           height: 20.0 + (_controller.value * 60.0),
           decoration: BoxDecoration(
             shape: BoxShape.circle,
-            color: const Color(0xFF4F46E5)
+            color: Theme.of(context).colorScheme.primary
                 .withValues(alpha: 1.0 - _controller.value),
             border: Border.all(
-              color: const Color(0xFF4F46E5)
+              color: Theme.of(context).colorScheme.primary
                   .withValues(alpha: 1.0 - _controller.value),
               width: 2,
             ),

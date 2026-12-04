@@ -110,10 +110,10 @@ class _ReportsDialogState extends State<ReportsDialog> {
                       Container(
                         padding: const EdgeInsets.all(10),
                         decoration: BoxDecoration(
-                          color: const Color(0xFF4F46E5).withValues(alpha: 0.1),
+                          color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.1),
                           borderRadius: BorderRadius.circular(10),
                         ),
-                        child: const Icon(Icons.assessment_outlined, color: Color(0xFF4F46E5), size: 24),
+                        child: Icon(Icons.assessment_outlined, color: Theme.of(context).colorScheme.primary, size: 24),
                       ),
                       const SizedBox(width: 14),
                       Expanded(
@@ -172,12 +172,12 @@ class _ReportsDialogState extends State<ReportsDialog> {
                             padding: const EdgeInsets.all(14),
                             decoration: BoxDecoration(
                               color: isSelected
-                                  ? const Color(0xFF4F46E5).withValues(alpha: 0.08)
+                                  ? Theme.of(context).colorScheme.primary.withValues(alpha: 0.08)
                                   : (isDark ? const Color(0xFF1E293B) : const Color(0xFFF8FAFC)),
                               borderRadius: BorderRadius.circular(10),
                               border: Border.all(
                                 color: isSelected
-                                    ? const Color(0xFF4F46E5)
+                                    ? Theme.of(context).colorScheme.primary
                                     : (isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0)),
                                 width: isSelected ? 1.5 : 1.0,
                               ),
@@ -190,7 +190,7 @@ class _ReportsDialogState extends State<ReportsDialog> {
                                     Icon(
                                       Icons.table_chart_outlined,
                                       size: 16,
-                                      color: isSelected ? const Color(0xFF4F46E5) : const Color(0xFF64748B),
+                                      color: isSelected ? Theme.of(context).colorScheme.primary : Color(0xFF64748B),
                                     ),
                                     const SizedBox(width: 8),
                                     Expanded(
@@ -199,7 +199,7 @@ class _ReportsDialogState extends State<ReportsDialog> {
                                         style: TextStyle(
                                           fontWeight: FontWeight.bold,
                                           fontSize: 13,
-                                          color: isSelected ? const Color(0xFF4F46E5) : null,
+                                          color: isSelected ? Theme.of(context).colorScheme.primary : null,
                                         ),
                                         overflow: TextOverflow.ellipsis,
                                       ),
@@ -241,7 +241,7 @@ class _ReportsDialogState extends State<ReportsDialog> {
                               onPressed: _downloadReport,
                               icon: const Icon(Icons.download_rounded, size: 14, color: Colors.white),
                               label: const Text('Export CSV', style: TextStyle(color: Colors.white, fontSize: 12)),
-                              style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF4F46E5)),
+                              style: ElevatedButton.styleFrom(backgroundColor: Theme.of(context).colorScheme.primary),
                             ),
                           ],
                         ),

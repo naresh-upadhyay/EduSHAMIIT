@@ -241,314 +241,10 @@ class _DeviceScenesPresetsSubviewState extends State<DeviceScenesPresetsSubview>
   }
 
   void _loadFallbackData() {
-    _kpis = const DeviceScenesPresetsKpis(
-      totalScenes: 42,
-      activeScenes: 36,
-      activePercentage: 85.7,
-      disabledScenes: 6,
-      disabledPercentage: 14.3,
-      totalPresets: 118,
-      usedInAutomations: 24,
-      usedInSchedules: 37,
-      popularScenes: [
-        ScenePopularItem(id: '1', sceneCode: 'SCN-001', name: 'Class Start', targetName: '8 devices', targetCount: 8, icon: 'wb_sunny_rounded', color: '#F59E0B'),
-        ScenePopularItem(id: '2', sceneCode: 'SCN-002', name: 'Class End', targetName: '8 devices', targetCount: 8, icon: 'nightlight_round', color: '#8B5CF6'),
-        ScenePopularItem(id: '3', sceneCode: 'SCN-003', name: 'Presentation', targetName: '12 devices', targetCount: 12, icon: 'desktop_windows_rounded', color: '#3B82F6'),
-        ScenePopularItem(id: '4', sceneCode: 'SCN-004', name: 'Exam Mode', targetName: '10 devices', targetCount: 10, icon: 'assignment_turned_in_rounded', color: '#10B981'),
-        ScenePopularItem(id: '5', sceneCode: 'SCN-005', name: 'Energy Saving', targetName: 'All devices', targetCount: 48, icon: 'eco_rounded', color: '#059669'),
-        ScenePopularItem(id: '6', sceneCode: 'SCN-008', name: 'Night Mode', targetName: 'All devices', targetCount: 96, icon: 'dark_mode_rounded', color: '#1E3A8A'),
-      ],
-      usageStats: SceneUsageStats(
-        totalExecutions30d: 428,
-        breakdown: [
-          SceneUsageBreakdown(name: 'Class Start', count: 128, percentage: 29.9, color: '#10B981'),
-          SceneUsageBreakdown(name: 'Class End', count: 96, percentage: 22.4, color: '#3B82F6'),
-          SceneUsageBreakdown(name: 'Presentation', count: 72, percentage: 16.8, color: '#8B5CF6'),
-          SceneUsageBreakdown(name: 'Others (6)', count: 132, percentage: 30.9, color: '#F59E0B'),
-        ],
-      ),
-    );
-
-    _allScenes = [
-      const DeviceSceneItem(
-        id: '1',
-        sceneCode: 'SCN-001',
-        name: 'Class Start',
-        sceneType: 'scene',
-        targetType: 'devices',
-        targetName: '8 devices',
-        targetCount: 8,
-        locationScope: 'Classroom / Academic Block',
-        tags: ['Scene', 'Academic'],
-        description: 'Prepare classroom for class (lights, AC, projector)',
-        icon: 'wb_sunny_rounded',
-        color: '#F59E0B',
-        status: 'active',
-        createdByName: 'Admin',
-        executionCount: 128,
-        usedInAutomationsCount: 2,
-        usedInSchedulesCount: 3,
-        isPopular: true,
-        createdAt: '08 Jan 2025, 10:15 AM',
-        updatedAt: '10 Jan 2025, 02:15 PM',
-        steps: [
-          DeviceSceneStep(order: 1, targetName: 'Classroom Lights (Group)', targetType: 'group', action: 'Turn ON, Brightness: 100%', icon: 'lightbulb'),
-          DeviceSceneStep(order: 2, targetName: 'AC Unit (A1-101)', targetType: 'device', action: 'Set to 24°C, Mode: Cool, Fan: Auto', icon: 'ac_unit'),
-          DeviceSceneStep(order: 3, targetName: 'Projector (A1-102)', targetType: 'device', action: 'Turn ON, Input: HDMI 1', icon: 'videocam'),
-          DeviceSceneStep(order: 4, targetName: 'Interactive Display', targetType: 'device', action: 'Turn ON', icon: 'tv'),
-          DeviceSceneStep(order: 5, targetName: 'Audio System', targetType: 'device', action: 'Set Volume: 40%', icon: 'volume_up'),
-        ],
-      ),
-      const DeviceSceneItem(
-        id: '2',
-        sceneCode: 'SCN-002',
-        name: 'Class End',
-        sceneType: 'scene',
-        targetType: 'devices',
-        targetName: '8 devices',
-        targetCount: 8,
-        locationScope: 'Classroom / Academic Block',
-        tags: ['Scene', 'Academic', 'Energy'],
-        description: 'Turn off devices and save energy after class',
-        icon: 'nightlight_round',
-        color: '#8B5CF6',
-        status: 'active',
-        createdByName: 'Admin',
-        executionCount: 96,
-        usedInAutomationsCount: 4,
-        usedInSchedulesCount: 5,
-        isPopular: true,
-        createdAt: '08 Jan 2025, 10:30 AM',
-        updatedAt: '10 Jan 2025, 02:15 PM',
-        steps: [
-          DeviceSceneStep(order: 1, targetName: 'Projector (A1-102)', targetType: 'device', action: 'Turn OFF', icon: 'videocam'),
-          DeviceSceneStep(order: 2, targetName: 'Interactive Display', targetType: 'device', action: 'Turn OFF', icon: 'tv'),
-          DeviceSceneStep(order: 3, targetName: 'AC Unit (A1-101)', targetType: 'device', action: 'Turn OFF', icon: 'ac_unit'),
-          DeviceSceneStep(order: 4, targetName: 'Audio System', targetType: 'device', action: 'Mute / Turn OFF', icon: 'volume_off'),
-          DeviceSceneStep(order: 5, targetName: 'Classroom Lights (Group)', targetType: 'group', action: 'Turn OFF', icon: 'lightbulb'),
-        ],
-      ),
-      const DeviceSceneItem(
-        id: '3',
-        sceneCode: 'SCN-003',
-        name: 'Presentation Mode',
-        sceneType: 'scene',
-        targetType: 'devices',
-        targetName: '12 devices',
-        targetCount: 12,
-        locationScope: 'Auditorium / Conference Halls',
-        tags: ['Scene', 'Presentation', 'AV'],
-        description: 'Dim lights, turn on projector, set input to HDMI',
-        icon: 'desktop_windows_rounded',
-        color: '#3B82F6',
-        status: 'active',
-        createdByName: 'Admin',
-        executionCount: 72,
-        usedInAutomationsCount: 1,
-        usedInSchedulesCount: 2,
-        isPopular: true,
-        createdAt: '08 Jan 2025, 11:00 AM',
-        updatedAt: '10 Jan 2025, 02:15 PM',
-        steps: [
-          DeviceSceneStep(order: 1, targetName: 'Auditorium Lights (Group)', targetType: 'group', action: 'Dim to 20%', icon: 'lightbulb'),
-          DeviceSceneStep(order: 2, targetName: 'Main Projector', targetType: 'device', action: 'Turn ON, Input: HDMI 1', icon: 'videocam'),
-          DeviceSceneStep(order: 3, targetName: 'Motorized Projector Screen', targetType: 'device', action: 'Lower Screen', icon: 'smart_screen'),
-          DeviceSceneStep(order: 4, targetName: 'Auditorium Audio System', targetType: 'device', action: 'Preset: Speech / Presentation', icon: 'volume_up'),
-        ],
-      ),
-      const DeviceSceneItem(
-        id: '4',
-        sceneCode: 'SCN-004',
-        name: 'Exam Mode',
-        sceneType: 'scene',
-        targetType: 'devices',
-        targetName: '10 devices',
-        targetCount: 10,
-        locationScope: 'Exam Halls / Classrooms',
-        tags: ['Scene', 'Exam', 'Comfort'],
-        description: 'Optimal lighting and AC for examination',
-        icon: 'assignment_turned_in_rounded',
-        color: '#10B981',
-        status: 'active',
-        createdByName: 'Admin',
-        executionCount: 48,
-        usedInAutomationsCount: 1,
-        usedInSchedulesCount: 3,
-        isPopular: true,
-        createdAt: '08 Jan 2025, 11:30 AM',
-        updatedAt: '10 Jan 2025, 02:15 PM',
-        steps: [
-          DeviceSceneStep(order: 1, targetName: 'Hall Ceiling Lights', targetType: 'group', action: 'Brightness: 100% High CRI', icon: 'lightbulb'),
-          DeviceSceneStep(order: 2, targetName: 'HVAC Air Handling Units', targetType: 'group', action: 'Set to 23°C Silent Fan Mode', icon: 'ac_unit'),
-          DeviceSceneStep(order: 3, targetName: 'Projectors & Displays', targetType: 'group', action: 'Turn OFF', icon: 'tv_off'),
-          DeviceSceneStep(order: 4, targetName: 'School Intercom / PA', targetType: 'device', action: 'Silence Non-Emergency Broadcasts', icon: 'volume_off'),
-        ],
-      ),
-      const DeviceSceneItem(
-        id: '5',
-        sceneCode: 'SCN-005',
-        name: 'Energy Saving',
-        sceneType: 'scene',
-        targetType: 'all_in_location',
-        targetName: 'All in Location',
-        targetCount: 48,
-        locationScope: 'Campus-Wide / Non-Occupied Wings',
-        tags: ['Scene', 'Eco', 'Energy'],
-        description: 'Apply energy-efficient settings (lights, AC, fans)',
-        icon: 'eco_rounded',
-        color: '#059669',
-        status: 'active',
-        createdByName: 'Admin',
-        executionCount: 64,
-        usedInAutomationsCount: 5,
-        usedInSchedulesCount: 8,
-        isPopular: true,
-        createdAt: '08 Jan 2025, 12:00 PM',
-        updatedAt: '10 Jan 2025, 02:15 PM',
-        steps: [
-          DeviceSceneStep(order: 1, targetName: 'Corridor & Common Area Lights', targetType: 'group', action: 'Dim to 30%', icon: 'lightbulb'),
-          DeviceSceneStep(order: 2, targetName: 'HVAC Central Chillers', targetType: 'group', action: 'Set Eco Temp 26°C', icon: 'ac_unit'),
-          DeviceSceneStep(order: 3, targetName: 'Non-Essential Loads & Water Dispensers', targetType: 'group', action: 'Standby Mode', icon: 'power_settings_new'),
-        ],
-      ),
-      const DeviceSceneItem(
-        id: '6',
-        sceneCode: 'SCN-006',
-        name: 'Campus Lockdown',
-        sceneType: 'scene',
-        targetType: 'whole_campus',
-        targetName: 'Whole Campus',
-        targetCount: 256,
-        locationScope: 'Whole Campus',
-        tags: ['Scene', 'Security', 'Emergency'],
-        description: 'Secure campus (lock doors, turn off non-essential)',
-        icon: 'security_rounded',
-        color: '#EF4444',
-        status: 'active',
-        createdByName: 'Admin',
-        executionCount: 14,
-        usedInAutomationsCount: 3,
-        usedInSchedulesCount: 1,
-        isPopular: false,
-        createdAt: '08 Jan 2025, 01:00 PM',
-        updatedAt: '10 Jan 2025, 02:15 PM',
-        steps: [
-          DeviceSceneStep(order: 1, targetName: 'Access Control Perimeter', targetType: 'group', action: 'Lock All Magnetic Doors', icon: 'lock'),
-          DeviceSceneStep(order: 2, targetName: 'Security Floodlights', targetType: 'group', action: 'Turn ON High-Intensity Floodlights', icon: 'highlight'),
-          DeviceSceneStep(order: 3, targetName: 'Notification PA Broadcast', targetType: 'device', action: 'Broadcast Lockdown Protocol', icon: 'campaign'),
-          DeviceSceneStep(order: 4, targetName: 'Elevator System', targetType: 'group', action: 'Ground Floor Recall', icon: 'elevator'),
-        ],
-      ),
-      const DeviceSceneItem(
-        id: '7',
-        sceneCode: 'SCN-007',
-        name: 'Morning Setup',
-        sceneType: 'scene',
-        targetType: 'devices',
-        targetName: '24 devices',
-        targetCount: 24,
-        locationScope: 'Academic Blocks A, B, C',
-        tags: ['Scene', 'Morning', 'Routine'],
-        description: 'Daily morning setup for academic blocks',
-        icon: 'wb_twilight_rounded',
-        color: '#F97316',
-        status: 'active',
-        createdByName: 'Admin',
-        executionCount: 85,
-        usedInAutomationsCount: 3,
-        usedInSchedulesCount: 6,
-        isPopular: false,
-        createdAt: '08 Jan 2025, 01:30 PM',
-        updatedAt: '10 Jan 2025, 02:15 PM',
-        steps: [
-          DeviceSceneStep(order: 1, targetName: 'Entrance & Hallway Lights', targetType: 'group', action: 'Turn ON 100%', icon: 'lightbulb'),
-          DeviceSceneStep(order: 2, targetName: 'Central HVAC Pre-Cooling', targetType: 'group', action: 'Set to 24°C', icon: 'ac_unit'),
-          DeviceSceneStep(order: 3, targetName: 'Digital Signage Displays', targetType: 'group', action: 'Turn ON Daily Noticeboard', icon: 'tv'),
-        ],
-      ),
-      const DeviceSceneItem(
-        id: '8',
-        sceneCode: 'SCN-008',
-        name: 'Night Mode',
-        sceneType: 'scene',
-        targetType: 'all_in_building',
-        targetName: 'All in Building',
-        targetCount: 96,
-        locationScope: 'All Academic & Admin Buildings',
-        tags: ['Scene', 'Night', 'Security'],
-        description: 'Power down and set security lighting',
-        icon: 'dark_mode_rounded',
-        color: '#1E3A8A',
-        status: 'active',
-        createdByName: 'Admin',
-        executionCount: 92,
-        usedInAutomationsCount: 4,
-        usedInSchedulesCount: 7,
-        isPopular: true,
-        createdAt: '08 Jan 2025, 02:00 PM',
-        updatedAt: '10 Jan 2025, 02:15 PM',
-        steps: [
-          DeviceSceneStep(order: 1, targetName: 'Classroom & Office Lights', targetType: 'group', action: 'Turn OFF', icon: 'lightbulb'),
-          DeviceSceneStep(order: 2, targetName: 'HVAC & Air Handlers', targetType: 'group', action: 'Turn OFF', icon: 'ac_unit'),
-          DeviceSceneStep(order: 3, targetName: 'Motion Sensors & Night Security Lights', targetType: 'group', action: 'Armed ON', icon: 'shield'),
-        ],
-      ),
-      const DeviceSceneItem(
-        id: '9',
-        sceneCode: 'PST-001',
-        name: 'AC - Comfort (24°C)',
-        sceneType: 'preset',
-        targetType: 'by_type',
-        targetName: 'AC (All)',
-        targetCount: 48,
-        locationScope: 'All Buildings',
-        tags: ['Preset', 'HVAC', 'Comfort'],
-        description: 'Set AC to 24°C, Cool mode, Auto fan',
-        icon: 'thermostat_rounded',
-        color: '#0284C7',
-        isPreset: true,
-        status: 'active',
-        createdByName: 'Admin',
-        executionCount: 140,
-        usedInAutomationsCount: 6,
-        usedInSchedulesCount: 8,
-        isPopular: false,
-        createdAt: '08 Jan 2025, 02:30 PM',
-        updatedAt: '10 Jan 2025, 02:15 PM',
-        steps: [
-          DeviceSceneStep(order: 1, targetName: 'All AC Units', targetType: 'device_type', action: 'Set to 24°C, Mode: Cool, Fan: Auto', icon: 'ac_unit'),
-        ],
-      ),
-      const DeviceSceneItem(
-        id: '10',
-        sceneCode: 'PST-002',
-        name: 'Lighting - 50%',
-        sceneType: 'preset',
-        targetType: 'by_type',
-        targetName: 'Lighting (All)',
-        targetCount: 92,
-        locationScope: 'All Buildings',
-        tags: ['Preset', 'Lighting', 'Dimming'],
-        description: 'Set lighting brightness to 50%',
-        icon: 'brightness_medium_rounded',
-        color: '#EAB308',
-        isPreset: true,
-        status: 'active',
-        createdByName: 'Admin',
-        executionCount: 110,
-        usedInAutomationsCount: 4,
-        usedInSchedulesCount: 6,
-        isPopular: false,
-        createdAt: '08 Jan 2025, 03:00 PM',
-        updatedAt: '10 Jan 2025, 02:15 PM',
-        steps: [
-          DeviceSceneStep(order: 1, targetName: 'All Dimmable Fixtures', targetType: 'device_type', action: 'Set Brightness: 50%', icon: 'lightbulb'),
-        ],
-      ),
-    ];
-
-    _selectedScene = _allScenes.first;
-    _loadFallbackExecutions();
+    setState(() {
+      _kpis = const DeviceScenesPresetsKpis();
+      _allScenes = [];
+    });
   }
 
   void _selectScene(DeviceSceneItem scene) {
@@ -639,7 +335,7 @@ class _DeviceScenesPresetsSubviewState extends State<DeviceScenesPresetsSubview>
           ScaffoldMessenger.of(context).showSnackBar(
             SnackBar(
               content: Text('Duplicated scene as "${scene.name} (Copy)"'),
-              backgroundColor: const Color(0xFF2563EB),
+              backgroundColor: Theme.of(context).colorScheme.primary,
             ),
           );
         }
@@ -664,7 +360,7 @@ class _DeviceScenesPresetsSubviewState extends State<DeviceScenesPresetsSubview>
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text('Duplicated scene as "${newScene.name}"'),
-          backgroundColor: const Color(0xFF2563EB),
+          backgroundColor: Theme.of(context).colorScheme.primary,
         ),
       );
     }
@@ -855,7 +551,7 @@ class _DeviceScenesPresetsSubviewState extends State<DeviceScenesPresetsSubview>
         ),
         boxShadow: [
           BoxShadow(
-            color: const Color(0xFF2563EB).withValues(alpha: 0.12),
+            color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.12),
             blurRadius: 8,
             offset: const Offset(0, 3),
           ),
@@ -873,12 +569,12 @@ class _DeviceScenesPresetsSubviewState extends State<DeviceScenesPresetsSubview>
               Container(
                 padding: const EdgeInsets.all(6),
                 decoration: BoxDecoration(
-                  color: const Color(0xFF2563EB).withValues(alpha: 0.15),
+                  color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.15),
                   shape: BoxShape.circle,
                 ),
-                child: const Icon(
+                child: Icon(
                   Icons.auto_awesome_rounded,
-                  color: Color(0xFF2563EB),
+                  color: Theme.of(context).colorScheme.primary,
                   size: 18,
                 ),
               ),
@@ -913,7 +609,7 @@ class _DeviceScenesPresetsSubviewState extends State<DeviceScenesPresetsSubview>
               _buildBulkActionButton(
                 label: 'Trigger All',
                 icon: Icons.play_arrow_rounded,
-                color: const Color(0xFF2563EB),
+                color: Theme.of(context).colorScheme.primary,
                 onTap: () => _executeBulkSceneAction('run_now'),
               ),
               _buildBulkActionButton(
@@ -977,12 +673,12 @@ class _DeviceScenesPresetsSubviewState extends State<DeviceScenesPresetsSubview>
         children: [
           _buildTopHeader(isDark, width),
           if (_isLoading)
-            const Padding(
+            Padding(
               padding: EdgeInsets.symmetric(vertical: 4),
               child: LinearProgressIndicator(
                 minHeight: 2,
                 backgroundColor: Colors.transparent,
-                valueColor: AlwaysStoppedAnimation<Color>(Color(0xFF2563EB)),
+                valueColor: AlwaysStoppedAnimation<Color>(Theme.of(context).colorScheme.primary),
               ),
             ),
           const SizedBox(height: 16),
@@ -1051,10 +747,10 @@ class _DeviceScenesPresetsSubviewState extends State<DeviceScenesPresetsSubview>
             Container(
               padding: const EdgeInsets.all(8),
               decoration: BoxDecoration(
-                color: const Color(0xFF2563EB).withValues(alpha: 0.12),
+                color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.12),
                 borderRadius: BorderRadius.circular(10),
               ),
-              child: const Icon(Icons.tune_rounded, color: Color(0xFF2563EB), size: 24),
+              child: Icon(Icons.tune_rounded, color: Theme.of(context).colorScheme.primary, size: 24),
             ),
             const SizedBox(width: 10),
             Flexible(
@@ -1089,8 +785,8 @@ class _DeviceScenesPresetsSubviewState extends State<DeviceScenesPresetsSubview>
           children: [
             OutlinedButton.icon(
               onPressed: _openExecutionHistoryDialog,
-              icon: const Icon(Icons.history_rounded, size: 16, color: Color(0xFF2563EB)),
-              label: const Text('Scene History', style: TextStyle(color: Color(0xFF2563EB), fontWeight: FontWeight.w600, fontSize: 13)),
+              icon: Icon(Icons.history_rounded, size: 16, color: Theme.of(context).colorScheme.primary),
+              label: Text('Scene History', style: TextStyle(color: Theme.of(context).colorScheme.primary, fontWeight: FontWeight.w600, fontSize: 13)),
               style: OutlinedButton.styleFrom(
                 side: const BorderSide(color: Color(0xFF93C5FD)),
                 padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
@@ -1102,7 +798,7 @@ class _DeviceScenesPresetsSubviewState extends State<DeviceScenesPresetsSubview>
               icon: const Icon(Icons.add, size: 16, color: Colors.white),
               label: const Text('Create Scene / Preset', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 13)),
               style: ElevatedButton.styleFrom(
-                backgroundColor: const Color(0xFF2563EB),
+                backgroundColor: Theme.of(context).colorScheme.primary,
                 padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
                 shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
                 elevation: 0,
@@ -1132,7 +828,7 @@ class _DeviceScenesPresetsSubviewState extends State<DeviceScenesPresetsSubview>
         value: '${_kpis.totalScenes}',
         subtitle: null,
         icon: Icons.layers_rounded,
-        iconColor: const Color(0xFF2563EB),
+        iconColor: Theme.of(context).colorScheme.primary,
         bgColor: const Color(0xFFEFF6FF),
         isDark: isDark,
       ),
@@ -1170,7 +866,7 @@ class _DeviceScenesPresetsSubviewState extends State<DeviceScenesPresetsSubview>
         value: '${_kpis.usedInAutomations}',
         subtitle: null,
         icon: Icons.calendar_today_rounded,
-        iconColor: const Color(0xFF2563EB),
+        iconColor: Theme.of(context).colorScheme.primary,
         bgColor: const Color(0xFFEFF6FF),
         isDark: isDark,
       ),
@@ -1179,7 +875,7 @@ class _DeviceScenesPresetsSubviewState extends State<DeviceScenesPresetsSubview>
         value: '${_kpis.usedInSchedules}',
         subtitle: null,
         icon: Icons.access_time_rounded,
-        iconColor: const Color(0xFF6366F1),
+        iconColor: Theme.of(context).colorScheme.primary,
         bgColor: const Color(0xFFEEF2FF),
         isDark: isDark,
       ),
@@ -1304,12 +1000,12 @@ class _DeviceScenesPresetsSubviewState extends State<DeviceScenesPresetsSubview>
                 padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
                 decoration: BoxDecoration(
                   color: isSelected
-                      ? const Color(0xFF2563EB)
+                      ? Theme.of(context).colorScheme.primary
                       : (isDark ? const Color(0xFF1E293B) : const Color(0xFFF1F5F9)),
                   borderRadius: BorderRadius.circular(8),
                   border: Border.all(
                     color: isSelected
-                        ? const Color(0xFF2563EB)
+                        ? Theme.of(context).colorScheme.primary
                         : (isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0)),
                   ),
                 ),
@@ -1424,13 +1120,13 @@ class _DeviceScenesPresetsSubviewState extends State<DeviceScenesPresetsSubview>
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     IconButton(
-                      icon: Icon(Icons.grid_view_rounded, size: 18, color: _isGridView ? const Color(0xFF2563EB) : (isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B))),
+                      icon: Icon(Icons.grid_view_rounded, size: 18, color: _isGridView ? Theme.of(context).colorScheme.primary : (isDark ? Color(0xFF94A3B8) : Color(0xFF64748B))),
                       onPressed: () => setState(() => _isGridView = true),
                       padding: const EdgeInsets.all(6),
                       constraints: const BoxConstraints(),
                     ),
                     IconButton(
-                      icon: Icon(Icons.view_list_rounded, size: 18, color: !_isGridView ? const Color(0xFF2563EB) : (isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B))),
+                      icon: Icon(Icons.view_list_rounded, size: 18, color: !_isGridView ? Theme.of(context).colorScheme.primary : (isDark ? Color(0xFF94A3B8) : Color(0xFF64748B))),
                       onPressed: () => setState(() => _isGridView = false),
                       padding: const EdgeInsets.all(6),
                       constraints: const BoxConstraints(),
@@ -1561,7 +1257,7 @@ class _DeviceScenesPresetsSubviewState extends State<DeviceScenesPresetsSubview>
                     onSelectChanged: (_) => _selectScene(scene),
                     color: WidgetStateProperty.resolveWith<Color?>((states) {
                       if (isRowSelected) {
-                        return const Color(0xFF2563EB).withValues(alpha: 0.08);
+                        return Theme.of(context).colorScheme.primary.withValues(alpha: 0.08);
                       }
                       return null;
                     }),
@@ -1615,7 +1311,7 @@ class _DeviceScenesPresetsSubviewState extends State<DeviceScenesPresetsSubview>
                           decoration: BoxDecoration(
                             color: scene.sceneType == 'preset'
                                 ? const Color(0xFF8B5CF6).withValues(alpha: 0.12)
-                                : const Color(0xFF2563EB).withValues(alpha: 0.12),
+                                : Theme.of(context).colorScheme.primary.withValues(alpha: 0.12),
                             borderRadius: BorderRadius.circular(6),
                           ),
                           child: Text(
@@ -1623,7 +1319,7 @@ class _DeviceScenesPresetsSubviewState extends State<DeviceScenesPresetsSubview>
                             style: TextStyle(
                               fontSize: 11,
                               fontWeight: FontWeight.w700,
-                              color: scene.sceneType == 'preset' ? const Color(0xFF8B5CF6) : const Color(0xFF2563EB),
+                              color: scene.sceneType == 'preset' ? Color(0xFF8B5CF6) : Theme.of(context).colorScheme.primary,
                             ),
                           ),
                         ),
@@ -1698,7 +1394,7 @@ class _DeviceScenesPresetsSubviewState extends State<DeviceScenesPresetsSubview>
                           mainAxisSize: MainAxisSize.min,
                           children: [
                             IconButton(
-                              icon: const Icon(Icons.play_arrow_rounded, color: Color(0xFF2563EB), size: 20),
+                              icon: Icon(Icons.play_arrow_rounded, color: Theme.of(context).colorScheme.primary, size: 20),
                               tooltip: 'Run Now',
                               onPressed: () => _executeScene(scene),
                             ),
@@ -1789,7 +1485,7 @@ class _DeviceScenesPresetsSubviewState extends State<DeviceScenesPresetsSubview>
               color: isDark ? const Color(0xFF1E293B) : Colors.white,
               borderRadius: BorderRadius.circular(10),
               border: Border.all(
-                color: isSelected ? const Color(0xFF2563EB) : (isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0)),
+                color: isSelected ? Theme.of(context).colorScheme.primary : (isDark ? Color(0xFF334155) : Color(0xFFE2E8F0)),
                 width: isSelected ? 2 : 1,
               ),
             ),
@@ -1810,7 +1506,7 @@ class _DeviceScenesPresetsSubviewState extends State<DeviceScenesPresetsSubview>
                     Row(
                       children: [
                         IconButton(
-                          icon: const Icon(Icons.play_circle_fill_rounded, color: Color(0xFF2563EB), size: 28),
+                          icon: Icon(Icons.play_circle_fill_rounded, color: Theme.of(context).colorScheme.primary, size: 28),
                           onPressed: () => _executeScene(scene),
                         ),
                       ],
@@ -1844,7 +1540,7 @@ class _DeviceScenesPresetsSubviewState extends State<DeviceScenesPresetsSubview>
                   children: [
                     Text(
                       scene.targetName,
-                      style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: Color(0xFF2563EB)),
+                      style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: Theme.of(context).colorScheme.primary),
                     ),
                     Text(
                       scene.status.toUpperCase(),
@@ -1934,7 +1630,7 @@ class _DeviceScenesPresetsSubviewState extends State<DeviceScenesPresetsSubview>
                         child: Container(
                           padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
                           decoration: BoxDecoration(
-                            color: _currentPage == p ? const Color(0xFF2563EB) : Colors.transparent,
+                            color: _currentPage == p ? Theme.of(context).colorScheme.primary : Colors.transparent,
                             borderRadius: BorderRadius.circular(4),
                           ),
                           child: Text(
@@ -2101,7 +1797,7 @@ class _DeviceScenesPresetsSubviewState extends State<DeviceScenesPresetsSubview>
         children: [
           Row(
             children: [
-              const Icon(Icons.access_time_rounded, size: 18, color: Color(0xFF2563EB)),
+              Icon(Icons.access_time_rounded, size: 18, color: Theme.of(context).colorScheme.primary),
               const SizedBox(width: 6),
               Flexible(
                 child: Text(
@@ -2236,7 +1932,7 @@ class _DeviceScenesPresetsSubviewState extends State<DeviceScenesPresetsSubview>
               children: [
                 Row(
                   children: [
-                    const Icon(Icons.layers_outlined, size: 18, color: Color(0xFF2563EB)),
+                    Icon(Icons.layers_outlined, size: 18, color: Theme.of(context).colorScheme.primary),
                     const SizedBox(width: 6),
                     Text(
                       'Scene Details',
@@ -2322,10 +2018,10 @@ class _DeviceScenesPresetsSubviewState extends State<DeviceScenesPresetsSubview>
                   children: [
                     Container(
                       padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                      decoration: BoxDecoration(color: const Color(0xFF2563EB).withValues(alpha: 0.12), borderRadius: BorderRadius.circular(4)),
+                      decoration: BoxDecoration(color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.12), borderRadius: BorderRadius.circular(4)),
                       child: Text(
                         scene.sceneType == 'preset' ? 'Preset' : 'Scene',
-                        style: const TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: Color(0xFF2563EB)),
+                        style: TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: Theme.of(context).colorScheme.primary),
                       ),
                     ),
                     for (var tag in scene.tags)
@@ -2405,7 +2101,7 @@ class _DeviceScenesPresetsSubviewState extends State<DeviceScenesPresetsSubview>
                               ),
                             ),
                             const SizedBox(width: 8),
-                            Icon(_parseIcon(step.icon), size: 16, color: const Color(0xFF2563EB)),
+                            Icon(_parseIcon(step.icon), size: 16, color: Theme.of(context).colorScheme.primary),
                             const SizedBox(width: 6),
                             Expanded(
                               child: Column(
@@ -2473,7 +2169,7 @@ class _DeviceScenesPresetsSubviewState extends State<DeviceScenesPresetsSubview>
                     _buildActionButton(
                       icon: Icons.copy_rounded,
                       label: 'Duplicate',
-                      color: const Color(0xFF2563EB),
+                      color: Theme.of(context).colorScheme.primary,
                       onPressed: () => _duplicateScene(scene),
                     ),
                     _buildActionButton(
@@ -2632,7 +2328,7 @@ class _DeviceScenesPresetsSubviewState extends State<DeviceScenesPresetsSubview>
             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
             child: Row(
               children: [
-                Icon(icon, size: 16, color: const Color(0xFF2563EB)),
+                Icon(icon, size: 16, color: Theme.of(context).colorScheme.primary),
                 const SizedBox(width: 8),
                 Expanded(
                   child: Text(
@@ -2734,7 +2430,7 @@ class _DeviceScenesPresetsSubviewState extends State<DeviceScenesPresetsSubview>
       children: [
         Text(
           label,
-          style: TextStyle(color: isActive ? const Color(0xFF2563EB) : null),
+          style: TextStyle(color: isActive ? Theme.of(context).colorScheme.primary : null),
         ),
         const SizedBox(width: 3),
         Icon(
@@ -2742,19 +2438,19 @@ class _DeviceScenesPresetsSubviewState extends State<DeviceScenesPresetsSubview>
               ? (_sortAsc ? Icons.arrow_upward_rounded : Icons.arrow_downward_rounded)
               : Icons.unfold_more_rounded,
           size: 13,
-          color: isActive ? const Color(0xFF2563EB) : const Color(0xFF94A3B8),
+          color: isActive ? Theme.of(context).colorScheme.primary : Color(0xFF94A3B8),
         ),
       ],
     );
   }
 
   Color _parseColor(String? colorStr) {
-    if (colorStr == null || colorStr.isEmpty) return const Color(0xFF2563EB);
+    if (colorStr == null || colorStr.isEmpty) return Theme.of(context).colorScheme.primary;
     try {
       final hex = colorStr.replaceAll('#', '');
       return Color(int.parse('0xFF$hex'));
     } catch (_) {
-      return const Color(0xFF2563EB);
+      return Theme.of(context).colorScheme.primary;
     }
   }
 
@@ -3313,10 +3009,10 @@ class _CreateEditScenePresetDialogState extends State<_CreateEditScenePresetDial
                           Container(
                             padding: const EdgeInsets.all(8),
                             decoration: BoxDecoration(
-                              color: const Color(0xFF2563EB).withValues(alpha: 0.12),
+                              color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.12),
                               borderRadius: BorderRadius.circular(8),
                             ),
-                            child: const Icon(Icons.auto_awesome_rounded, color: Color(0xFF2563EB), size: 20),
+                            child: Icon(Icons.auto_awesome_rounded, color: Theme.of(context).colorScheme.primary, size: 20),
                           ),
                           const SizedBox(width: 10),
                           Expanded(
@@ -3488,7 +3184,7 @@ class _CreateEditScenePresetDialogState extends State<_CreateEditScenePresetDial
                             children: [
                               Row(
                                 children: [
-                                  const Icon(Icons.palette_outlined, size: 16, color: Color(0xFF2563EB)),
+                                  Icon(Icons.palette_outlined, size: 16, color: Theme.of(context).colorScheme.primary),
                                   const SizedBox(width: 6),
                                   Text(
                                     'Visual Branding & Iconography',
@@ -3521,7 +3217,7 @@ class _CreateEditScenePresetDialogState extends State<_CreateEditScenePresetDial
                                 crossAxisAlignment: WrapCrossAlignment.center,
                                 children: [
                                   const Text('Accent Color:', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600)),
-                                  _buildColorSwatch('#2563EB', const Color(0xFF2563EB)),
+                                  _buildColorSwatch('#2563EB', Theme.of(context).colorScheme.primary),
                                   _buildColorSwatch('#10B981', const Color(0xFF10B981)),
                                   _buildColorSwatch('#F59E0B', const Color(0xFFF59E0B)),
                                   _buildColorSwatch('#8B5CF6', const Color(0xFF8B5CF6)),
@@ -3550,7 +3246,7 @@ class _CreateEditScenePresetDialogState extends State<_CreateEditScenePresetDial
                                 children: [
                                   Row(
                                     children: [
-                                      const Icon(Icons.hub_outlined, size: 16, color: Color(0xFF2563EB)),
+                                      Icon(Icons.hub_outlined, size: 16, color: Theme.of(context).colorScheme.primary),
                                       const SizedBox(width: 6),
                                       Text(
                                         'Target Scope & Fleet Selection',
@@ -3669,7 +3365,7 @@ class _CreateEditScenePresetDialogState extends State<_CreateEditScenePresetDial
                                 children: [
                                   Row(
                                     children: [
-                                      const Icon(Icons.alt_route_rounded, size: 16, color: Color(0xFF2563EB)),
+                                      Icon(Icons.alt_route_rounded, size: 16, color: Theme.of(context).colorScheme.primary),
                                       const SizedBox(width: 6),
                                       Text(
                                         'Device Actions / Steps (${_steps.length})',
@@ -3686,7 +3382,7 @@ class _CreateEditScenePresetDialogState extends State<_CreateEditScenePresetDial
                                     icon: const Icon(Icons.add_rounded, size: 16, color: Colors.white),
                                     label: const Text('Add Action Step', style: TextStyle(fontSize: 12, color: Colors.white)),
                                     style: ElevatedButton.styleFrom(
-                                      backgroundColor: const Color(0xFF2563EB),
+                                      backgroundColor: Theme.of(context).colorScheme.primary,
                                       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
                                     ),
                                   ),
@@ -3726,19 +3422,19 @@ class _CreateEditScenePresetDialogState extends State<_CreateEditScenePresetDial
                         Container(
                           padding: const EdgeInsets.all(14),
                           decoration: BoxDecoration(
-                            color: const Color(0xFF2563EB).withValues(alpha: 0.06),
+                            color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.06),
                             borderRadius: BorderRadius.circular(10),
-                            border: Border.all(color: const Color(0xFF2563EB).withValues(alpha: 0.2)),
+                            border: Border.all(color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.2)),
                           ),
                           child: Row(
                             children: [
-                              const Icon(Icons.insights_rounded, color: Color(0xFF2563EB), size: 28),
+                              Icon(Icons.insights_rounded, color: Theme.of(context).colorScheme.primary, size: 28),
                               const SizedBox(width: 14),
                               Expanded(
                                 child: Column(
                                   crossAxisAlignment: CrossAxisAlignment.start,
                                   children: [
-                                    const Text('Scene Execution Preview', style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: Color(0xFF2563EB))),
+                                    Text('Scene Execution Preview', style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: Theme.of(context).colorScheme.primary)),
                                     const SizedBox(height: 2),
                                     Text(
                                       'Will trigger ${_steps.length} sequential operations across $targetCount devices in "$locationScope" with staggered power surge prevention.',
@@ -3771,7 +3467,7 @@ class _CreateEditScenePresetDialogState extends State<_CreateEditScenePresetDial
                     ElevatedButton(
                       onPressed: _isSaving ? null : _handleSave,
                       style: ElevatedButton.styleFrom(
-                        backgroundColor: const Color(0xFF2563EB),
+                        backgroundColor: Theme.of(context).colorScheme.primary,
                         padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
                         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
                       ),
@@ -3799,9 +3495,9 @@ class _CreateEditScenePresetDialogState extends State<_CreateEditScenePresetDial
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
         decoration: BoxDecoration(
-          color: isSelected ? const Color(0xFF2563EB) : Colors.transparent,
+          color: isSelected ? Theme.of(context).colorScheme.primary : Colors.transparent,
           borderRadius: BorderRadius.circular(8),
-          border: Border.all(color: isSelected ? const Color(0xFF2563EB) : const Color(0xFFCBD5E1)),
+          border: Border.all(color: isSelected ? Theme.of(context).colorScheme.primary : Color(0xFFCBD5E1)),
         ),
         child: Row(
           mainAxisSize: MainAxisSize.min,
@@ -3841,9 +3537,9 @@ class _CreateEditScenePresetDialogState extends State<_CreateEditScenePresetDial
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
         decoration: BoxDecoration(
-          color: isSelected ? const Color(0xFF2563EB) : Colors.transparent,
+          color: isSelected ? Theme.of(context).colorScheme.primary : Colors.transparent,
           borderRadius: BorderRadius.circular(8),
-          border: Border.all(color: isSelected ? const Color(0xFF2563EB) : const Color(0xFF94A3B8).withValues(alpha: 0.4)),
+          border: Border.all(color: isSelected ? Theme.of(context).colorScheme.primary : Color(0xFF94A3B8).withValues(alpha: 0.4)),
         ),
         child: Row(
           mainAxisSize: MainAxisSize.min,
@@ -3919,7 +3615,7 @@ class _CreateEditScenePresetDialogState extends State<_CreateEditScenePresetDial
                 child: ChoiceChip(
                   label: Text(t, style: TextStyle(fontSize: 10, color: isSel ? Colors.white : null)),
                   selected: isSel,
-                  selectedColor: const Color(0xFF2563EB),
+                  selectedColor: Theme.of(context).colorScheme.primary,
                   onSelected: (val) {
                     if (val) setState(() => _deviceFilterType = t);
                   },
@@ -3956,10 +3652,10 @@ class _CreateEditScenePresetDialogState extends State<_CreateEditScenePresetDial
                       Container(
                         padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                         decoration: BoxDecoration(
-                          color: const Color(0xFF2563EB).withValues(alpha: 0.1),
+                          color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.1),
                           borderRadius: BorderRadius.circular(4),
                         ),
-                        child: Text(d.code, style: const TextStyle(fontSize: 10, color: Color(0xFF2563EB), fontWeight: FontWeight.bold)),
+                        child: Text(d.code, style: TextStyle(fontSize: 10, color: Theme.of(context).colorScheme.primary, fontWeight: FontWeight.bold)),
                       ),
                     ],
                   ),
@@ -4008,16 +3704,16 @@ class _CreateEditScenePresetDialogState extends State<_CreateEditScenePresetDial
           // Step number circle
           CircleAvatar(
             radius: 12,
-            backgroundColor: const Color(0xFF2563EB).withValues(alpha: 0.15),
+            backgroundColor: Theme.of(context).colorScheme.primary.withValues(alpha: 0.15),
             child: Text(
               '${step.order}',
-              style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Color(0xFF2563EB)),
+              style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Theme.of(context).colorScheme.primary),
             ),
           ),
           const SizedBox(width: 10),
 
           // Appliance icon
-          Icon(getIconData(step.icon), size: 18, color: const Color(0xFF2563EB)),
+          Icon(getIconData(step.icon), size: 18, color: Theme.of(context).colorScheme.primary),
           const SizedBox(width: 10),
 
           // Details
@@ -4070,7 +3766,7 @@ class _CreateEditScenePresetDialogState extends State<_CreateEditScenePresetDial
           ),
           const SizedBox(width: 6),
           IconButton(
-            icon: const Icon(Icons.edit_outlined, size: 16, color: Color(0xFF2563EB)),
+            icon: Icon(Icons.edit_outlined, size: 16, color: Theme.of(context).colorScheme.primary),
             onPressed: () => _openStepEditor(index: index),
             padding: EdgeInsets.zero,
             constraints: const BoxConstraints(),
@@ -4095,7 +3791,7 @@ class _CreateEditScenePresetDialogState extends State<_CreateEditScenePresetDial
       decoration: BoxDecoration(
         color: isDark ? const Color(0xFF0F172A) : const Color(0xFFF1F5F9),
         borderRadius: BorderRadius.circular(10),
-        border: Border.all(color: const Color(0xFF2563EB).withValues(alpha: 0.4), width: 1.5),
+        border: Border.all(color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.4), width: 1.5),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -4105,7 +3801,7 @@ class _CreateEditScenePresetDialogState extends State<_CreateEditScenePresetDial
             children: [
               Text(
                 _editingStepIndex != null ? 'Edit Step ${_editingStepIndex! + 1}' : 'Configure New Action Step',
-                style: const TextStyle(fontSize: 13, fontWeight: FontWeight.bold, color: Color(0xFF2563EB)),
+                style: TextStyle(fontSize: 13, fontWeight: FontWeight.bold, color: Theme.of(context).colorScheme.primary),
               ),
               IconButton(
                 icon: const Icon(Icons.close, size: 16),
@@ -4196,7 +3892,7 @@ class _CreateEditScenePresetDialogState extends State<_CreateEditScenePresetDial
                     onChanged: (v) => setState(() => _stepBrightness = v),
                   ),
                 ),
-                Text('${_stepBrightness.toInt()}%', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: Color(0xFF2563EB))),
+                Text('${_stepBrightness.toInt()}%', style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: Theme.of(context).colorScheme.primary)),
               ],
             ),
           ] else if (_stepTarget.contains('HVAC') || _stepTarget.contains('Air')) ...[
@@ -4252,7 +3948,7 @@ class _CreateEditScenePresetDialogState extends State<_CreateEditScenePresetDial
                   icon: const Icon(Icons.remove_circle_outline, size: 20),
                   onPressed: _stepHvacTemp > 16 ? () => setState(() => _stepHvacTemp -= 1.0) : null,
                 ),
-                Text('${_stepHvacTemp.toInt()}°C', style: const TextStyle(fontSize: 14, fontWeight: FontWeight.bold, color: Color(0xFF2563EB))),
+                Text('${_stepHvacTemp.toInt()}°C', style: TextStyle(fontSize: 14, fontWeight: FontWeight.bold, color: Theme.of(context).colorScheme.primary)),
                 IconButton(
                   icon: const Icon(Icons.add_circle_outline, size: 20),
                   onPressed: _stepHvacTemp < 30 ? () => setState(() => _stepHvacTemp += 1.0) : null,
@@ -4426,7 +4122,7 @@ class _SceneExecutionHistoryDialog extends StatelessWidget {
                 children: [
                   Row(
                     children: [
-                      const Icon(Icons.history_rounded, color: Color(0xFF2563EB)),
+                      Icon(Icons.history_rounded, color: Theme.of(context).colorScheme.primary),
                       const SizedBox(width: 8),
                       Text(
                         'Scene Execution History',

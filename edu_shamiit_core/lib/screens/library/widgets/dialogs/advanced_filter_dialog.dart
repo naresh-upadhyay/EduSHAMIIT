@@ -64,7 +64,7 @@ class _AdvancedFilterDialogState extends ConsumerState<AdvancedFilterDialog> {
               ),
               child: Row(
                 children: [
-                  const Icon(Icons.tune_rounded, color: Color(0xFF6366F1), size: 22),
+                  Icon(Icons.tune_rounded, color: Theme.of(context).colorScheme.primary, size: 22),
                   const SizedBox(width: 10),
                   const Text('Advanced Catalogue Filters', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
                   const Spacer(),
@@ -178,7 +178,7 @@ class _AdvancedFilterDialogState extends ConsumerState<AdvancedFilterDialog> {
                   const SizedBox(width: 8),
                   ElevatedButton(
                     style: ElevatedButton.styleFrom(
-                      backgroundColor: const Color(0xFF6366F1),
+                      backgroundColor: Theme.of(context).colorScheme.primary,
                       foregroundColor: Colors.white,
                     ),
                     onPressed: () {

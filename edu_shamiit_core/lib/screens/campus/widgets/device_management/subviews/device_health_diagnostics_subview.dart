@@ -111,7 +111,7 @@ class _DeviceHealthDiagnosticsSubviewState
 
   Future<void> _fetchDashboardData() async {
     setState(() => _isLoading = true);
-    final sid = widget.schoolId ?? '11111111-1111-1111-1111-111111111111';
+    final sid = widget.schoolId ?? '';
     try {
       // 1. Fetch Dashboard
       final dashUri = Uri.parse('$_apiBase/dashboard?school_id=$sid');
@@ -1005,7 +1005,7 @@ class _DeviceHealthDiagnosticsSubviewState
   Future<void> _runSelectedDevicesDiagnostics() async {
     if (_selectedDeviceIds.isEmpty) return;
     final count = _selectedDeviceIds.length;
-    final sid = widget.schoolId ?? '11111111-1111-1111-1111-111111111111';
+    final sid = widget.schoolId ?? '';
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         content: Text('Executing diagnostics on $count selected devices...'),
@@ -1040,7 +1040,7 @@ class _DeviceHealthDiagnosticsSubviewState
   Future<void> _rebootSelectedDevices() async {
     if (_selectedDeviceIds.isEmpty) return;
     final count = _selectedDeviceIds.length;
-    final sid = widget.schoolId ?? '11111111-1111-1111-1111-111111111111';
+    final sid = widget.schoolId ?? '';
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
@@ -1090,7 +1090,7 @@ class _DeviceHealthDiagnosticsSubviewState
   Future<void> _updateFirmwareSelectedDevices() async {
     if (_selectedDeviceIds.isEmpty) return;
     final count = _selectedDeviceIds.length;
-    final sid = widget.schoolId ?? '11111111-1111-1111-1111-111111111111';
+    final sid = widget.schoolId ?? '';
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
@@ -1154,7 +1154,7 @@ class _DeviceHealthDiagnosticsSubviewState
       _selectedDeviceDiagResults = [];
     });
 
-    final sid = widget.schoolId ?? '11111111-1111-1111-1111-111111111111';
+    final sid = widget.schoolId ?? '';
     try {
       final uri = Uri.parse('$_apiBase/devices/${dev.id}?school_id=$sid');
       final res = await http.get(uri).timeout(const Duration(seconds: 3));
@@ -1323,7 +1323,7 @@ class _DeviceHealthDiagnosticsSubviewState
 
     if (confirmed == true) {
       try {
-        final sid = widget.schoolId ?? '11111111-1111-1111-1111-111111111111';
+        final sid = widget.schoolId ?? '';
         await http.post(
           Uri.parse('$_apiBase/devices/${dev.id}/restart?school_id=$sid'),
           headers: {'Content-Type': 'application/json'},
@@ -1378,7 +1378,7 @@ class _DeviceHealthDiagnosticsSubviewState
 
     if (confirmed == true) {
       try {
-        final sid = widget.schoolId ?? '11111111-1111-1111-1111-111111111111';
+        final sid = widget.schoolId ?? '';
         await http.post(
           Uri.parse(
               '$_apiBase/devices/${dev.id}/update-firmware?school_id=$sid'),
@@ -1513,7 +1513,7 @@ class _DeviceHealthDiagnosticsSubviewState
                 Navigator.of(ctx).pop();
                 try {
                   final sid =
-                      widget.schoolId ?? '11111111-1111-1111-1111-111111111111';
+                      widget.schoolId ?? '';
                   await http.post(
                     Uri.parse('$_apiBase/maintenance/create?school_id=$sid'),
                     headers: {'Content-Type': 'application/json'},

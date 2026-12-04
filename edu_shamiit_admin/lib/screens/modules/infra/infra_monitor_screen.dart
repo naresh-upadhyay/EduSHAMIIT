@@ -228,12 +228,12 @@ class _AdminInfraMonitorScreenState extends State<AdminInfraMonitorScreen> {
                 ),
                 const SizedBox(width: 12),
                 _isRefreshing
-                    ? const SizedBox(
+                    ? SizedBox(
                         width: 24,
                         height: 24,
                         child: Padding(
                           padding: EdgeInsets.all(4.0),
-                          child: CircularProgressIndicator(strokeWidth: 2, color: Color(0xFF4F46E5)),
+                          child: CircularProgressIndicator(strokeWidth: 2, color: Theme.of(context).colorScheme.primary),
                         ),
                       )
                     : IconButton(
@@ -253,9 +253,9 @@ class _AdminInfraMonitorScreenState extends State<AdminInfraMonitorScreen> {
                 physics: const AlwaysScrollableScrollPhysics(),
                 padding: const EdgeInsets.all(20),
                 child: _isLoading
-                    ? const SizedBox(
+                    ? SizedBox(
                         height: 400,
-                        child: Center(child: CircularProgressIndicator(color: Color(0xFF4F46E5))),
+                        child: Center(child: CircularProgressIndicator(color: Theme.of(context).colorScheme.primary)),
                       )
                     : Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -295,12 +295,12 @@ class _AdminInfraMonitorScreenState extends State<AdminInfraMonitorScreen> {
                           ),
                           const SizedBox(width: 4),
                           _isRefreshing
-                              ? const SizedBox(
+                              ? SizedBox(
                                   width: 24,
                                   height: 24,
                                   child: Padding(
                                     padding: EdgeInsets.all(4.0),
-                                    child: CircularProgressIndicator(strokeWidth: 2, color: Color(0xFF4F46E5)),
+                                    child: CircularProgressIndicator(strokeWidth: 2, color: Theme.of(context).colorScheme.primary),
                                   ),
                                 )
                               : IconButton(
@@ -447,7 +447,7 @@ class _AdminInfraMonitorScreenState extends State<AdminInfraMonitorScreen> {
             "${_metrics['total_institutions'] ?? 0}",
             "Active: ${_metrics['active_institutions'] ?? 0}",
             Icons.school_outlined,
-            const Color(0xFF6366F1),
+            Theme.of(context).colorScheme.primary,
             isDark,
             theme,
           ),
@@ -483,7 +483,7 @@ class _AdminInfraMonitorScreenState extends State<AdminInfraMonitorScreen> {
             "${_metrics['total_requests'] ?? '0.00M'}",
             "↑ 18.6% this week",
             Icons.stacked_line_chart,
-            const Color(0xFF2563EB),
+            Theme.of(context).colorScheme.primary,
             isDark,
             theme,
           ),
@@ -944,7 +944,7 @@ class _AdminInfraMonitorScreenState extends State<AdminInfraMonitorScreen> {
                       decoration: BoxDecoration(
                         border: Border(
                           bottom: BorderSide(
-                            color: isSelected ? const Color(0xFF4F46E5) : Colors.transparent,
+                            color: isSelected ? Theme.of(context).colorScheme.primary : Colors.transparent,
                             width: 2,
                           ),
                         ),
@@ -954,7 +954,7 @@ class _AdminInfraMonitorScreenState extends State<AdminInfraMonitorScreen> {
                         style: TextStyle(
                           fontSize: 12,
                           fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
-                          color: isSelected ? const Color(0xFF4F46E5) : (isDark ? Colors.white60 : Colors.black54),
+                          color: isSelected ? Theme.of(context).colorScheme.primary : (isDark ? Colors.white60 : Colors.black54),
                         ),
                       ),
                     ),
@@ -1171,10 +1171,10 @@ class _AdminInfraMonitorScreenState extends State<AdminInfraMonitorScreen> {
               child: Row(
                 children: [
                   if (isRestarting || status == 'restarting')
-                    const SizedBox(
+                    SizedBox(
                       width: 12,
                       height: 12,
-                      child: CircularProgressIndicator(strokeWidth: 2, color: Color(0xFF4F46E5)),
+                      child: CircularProgressIndicator(strokeWidth: 2, color: Theme.of(context).colorScheme.primary),
                     )
                   else
                     Container(
@@ -1202,7 +1202,7 @@ class _AdminInfraMonitorScreenState extends State<AdminInfraMonitorScreen> {
                   style: TextStyle(
                     fontSize: 9,
                     fontWeight: FontWeight.bold,
-                    color: (isRestarting || status == 'restarting') ? const Color(0xFF4F46E5) : indicatorColor,
+                    color: (isRestarting || status == 'restarting') ? Theme.of(context).colorScheme.primary : indicatorColor,
                   ),
                 ),
                 const SizedBox(width: 8),
@@ -1597,7 +1597,7 @@ class _AdminInfraMonitorScreenState extends State<AdminInfraMonitorScreen> {
     final schools = _schoolColors.keys.toList();
     
     for (var sName in schools) {
-      Color color = _schoolColors[sName] ?? const Color(0xFF6366F1);
+      Color color = _schoolColors[sName] ?? Theme.of(context).colorScheme.primary;
       List<FlSpot> spots = [];
       for (int i = 0; i < _chartData.length; i++) {
         var entry = _chartData[i];
@@ -1745,7 +1745,7 @@ class _AdminInfraMonitorScreenState extends State<AdminInfraMonitorScreen> {
                   ),
                 ],
               ),
-              const Text("View All", style: TextStyle(color: Color(0xFF4F46E5), fontSize: 11, fontWeight: FontWeight.bold)),
+              Text("View All", style: TextStyle(color: Theme.of(context).colorScheme.primary, fontSize: 11, fontWeight: FontWeight.bold)),
             ],
           ),
           const SizedBox(height: 16),
@@ -1912,8 +1912,8 @@ class _AdminInfraMonitorScreenState extends State<AdminInfraMonitorScreen> {
         children: [
           Container(
             padding: const EdgeInsets.all(8),
-            decoration: BoxDecoration(color: const Color(0xFF4F46E5).withValues(alpha: 0.1), shape: BoxShape.circle),
-            child: Icon(icon, color: const Color(0xFF4F46E5), size: 18),
+            decoration: BoxDecoration(color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.1), shape: BoxShape.circle),
+            child: Icon(icon, color: Theme.of(context).colorScheme.primary, size: 18),
           ),
           const SizedBox(width: 12),
           Column(
@@ -2049,9 +2049,9 @@ class _GoogleMapsStyleInfraMapState extends State<GoogleMapsStyleInfraMap> {
                     },
                     loadingBuilder: (context, child, loadingProgress) {
                       if (loadingProgress == null) return child;
-                      return const Center(
+                      return Center(
                         child: CircularProgressIndicator(
-                          color: Color(0xFF4F46E5),
+                          color: Theme.of(context).colorScheme.primary,
                           strokeWidth: 2,
                         ),
                       );

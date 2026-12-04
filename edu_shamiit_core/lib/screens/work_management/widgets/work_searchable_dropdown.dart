@@ -178,7 +178,7 @@ class _WorkSearchableDropdownState extends State<WorkSearchableDropdown> {
     final isNonDefault = displayValue.toLowerCase() != 'all' && !displayValue.toLowerCase().startsWith('all ');
 
     final borderColor = isNonDefault
-        ? (isDark ? const Color(0xFF3B82F6) : const Color(0xFF2563EB))
+        ? (isDark ? Color(0xFF3B82F6) : Theme.of(context).colorScheme.primary)
         : (isDark ? const Color(0xFF1E293B) : const Color(0xFFE2E8F0));
 
     final bgColor = isNonDefault
@@ -421,7 +421,7 @@ class _SearchableDropdownMenuContentState extends State<_SearchableDropdownMenuC
                         style: TextStyle(
                           fontSize: 10,
                           fontWeight: FontWeight.w600,
-                          color: isDark ? const Color(0xFF60A5FA) : const Color(0xFF2563EB),
+                          color: isDark ? Color(0xFF60A5FA) : Theme.of(context).colorScheme.primary,
                         ),
                       ),
                     ),
@@ -493,7 +493,7 @@ class _SearchableDropdownMenuContentState extends State<_SearchableDropdownMenuC
                                     textColor: isSelected
                                         ? (isDark ? const Color(0xFF93C5FD) : const Color(0xFF1D4ED8))
                                         : textColor,
-                                    highlightColor: isDark ? const Color(0xFF60A5FA) : const Color(0xFF2563EB),
+                                    highlightColor: isDark ? Color(0xFF60A5FA) : Theme.of(context).colorScheme.primary,
                                     isSelected: isSelected,
                                   ),
                                 ),
@@ -502,7 +502,7 @@ class _SearchableDropdownMenuContentState extends State<_SearchableDropdownMenuC
                                   Icon(
                                     Icons.check_rounded,
                                     size: 15,
-                                    color: isDark ? const Color(0xFF60A5FA) : const Color(0xFF2563EB),
+                                    color: isDark ? Color(0xFF60A5FA) : Theme.of(context).colorScheme.primary,
                                   ),
                                 ],
                               ],

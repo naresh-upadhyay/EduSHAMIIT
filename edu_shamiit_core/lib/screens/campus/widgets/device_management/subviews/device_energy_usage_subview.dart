@@ -217,7 +217,7 @@ class _DeviceEnergyUsageSubviewState extends State<DeviceEnergyUsageSubview> {
   Future<void> _fetchOverviewAndDevices() async {
     setState(() => _isLoading = true);
     try {
-      final sid = widget.schoolId ?? '11111111-1111-1111-1111-111111111111';
+      final sid = widget.schoolId ?? '';
       
       // 1. Fetch Overview
       final overviewRes = await http.get(Uri.parse('$_apiBase/energy-usage/overview?school_id=$sid&period=30d'));
@@ -270,7 +270,7 @@ class _DeviceEnergyUsageSubviewState extends State<DeviceEnergyUsageSubview> {
 
   Future<void> _fetchDevicesTable() async {
     try {
-      final sid = widget.schoolId ?? '11111111-1111-1111-1111-111111111111';
+      final sid = widget.schoolId ?? '';
       final offset = (_currentPage - 1) * _rowsPerPage;
       final qParams = <String, String>{
         'school_id': sid,
@@ -357,7 +357,7 @@ class _DeviceEnergyUsageSubviewState extends State<DeviceEnergyUsageSubview> {
   Future<void> _executeBulkEnergyAction(String action, [double? powerLimit]) async {
     if (_selectedDeviceIds.isEmpty) return;
     try {
-      final sid = widget.schoolId ?? '11111111-1111-1111-1111-111111111111';
+      final sid = widget.schoolId ?? '';
       final headers = await _getHeaders();
       final res = await http.post(
         Uri.parse('$_apiBase/energy-usage/devices/bulk-action?school_id=$sid'),
@@ -444,7 +444,7 @@ class _DeviceEnergyUsageSubviewState extends State<DeviceEnergyUsageSubview> {
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         content: Text('Exported ${selectedDevices.length} selected devices to CSV telemetry log.'),
-        backgroundColor: const Color(0xFF2563EB),
+        backgroundColor: Theme.of(context).colorScheme.primary,
       ),
     );
   }
@@ -795,7 +795,7 @@ class _DeviceEnergyUsageSubviewState extends State<DeviceEnergyUsageSubview> {
                   spacing: 4,
                   runSpacing: 2,
                   children: [
-                    const Icon(Icons.calendar_today_rounded, size: 14, color: Color(0xFF2563EB)),
+                    Icon(Icons.calendar_today_rounded, size: 14, color: Theme.of(context).colorScheme.primary),
                     DropdownButtonHideUnderline(
                       child: AppSearchableDropdown<String>.fromMenuItems(
                         value: _selectedDateRange,
@@ -832,7 +832,7 @@ class _DeviceEnergyUsageSubviewState extends State<DeviceEnergyUsageSubview> {
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    const Icon(Icons.apartment_rounded, size: 14, color: Color(0xFF2563EB)),
+                    Icon(Icons.apartment_rounded, size: 14, color: Theme.of(context).colorScheme.primary),
                     const SizedBox(width: 6),
                     DropdownButtonHideUnderline(
                       child: AppSearchableDropdown<String>.fromMenuItems(
@@ -858,8 +858,8 @@ class _DeviceEnergyUsageSubviewState extends State<DeviceEnergyUsageSubview> {
               // Smart Meters Trigger
               OutlinedButton.icon(
                 onPressed: _showSmartMetersDialog,
-                icon: const Icon(Icons.speed_rounded, size: 15, color: Color(0xFF2563EB)),
-                label: const Text('Smart Meters', style: TextStyle(color: Color(0xFF2563EB), fontSize: 12, fontWeight: FontWeight.w700)),
+                icon: Icon(Icons.speed_rounded, size: 15, color: Theme.of(context).colorScheme.primary),
+                label: Text('Smart Meters', style: TextStyle(color: Theme.of(context).colorScheme.primary, fontSize: 12, fontWeight: FontWeight.w700)),
                 style: OutlinedButton.styleFrom(
                   side: BorderSide(color: isDark ? const Color(0xFF334155) : const Color(0xFFCBD5E1)),
                   padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
@@ -873,7 +873,7 @@ class _DeviceEnergyUsageSubviewState extends State<DeviceEnergyUsageSubview> {
                 icon: const Icon(Icons.file_download_outlined, size: 16, color: Colors.white),
                 label: const Text('Export', style: TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.w700)),
                 style: ElevatedButton.styleFrom(
-                  backgroundColor: const Color(0xFF2563EB),
+                  backgroundColor: Theme.of(context).colorScheme.primary,
                   padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
                   shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
                 ),
@@ -909,12 +909,12 @@ class _DeviceEnergyUsageSubviewState extends State<DeviceEnergyUsageSubview> {
                 padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
                 decoration: BoxDecoration(
                   color: isSelected
-                      ? const Color(0xFF2563EB)
+                      ? Theme.of(context).colorScheme.primary
                       : (isDark ? const Color(0xFF1E293B) : Colors.white),
                   borderRadius: BorderRadius.circular(8),
                   border: Border.all(
                     color: isSelected
-                        ? const Color(0xFF2563EB)
+                        ? Theme.of(context).colorScheme.primary
                         : (isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0)),
                   ),
                 ),
@@ -966,7 +966,7 @@ class _DeviceEnergyUsageSubviewState extends State<DeviceEnergyUsageSubview> {
         'trend': '${_kpis.totalCostTodayTrend.toStringAsFixed(1)}%',
         'isNegative': _kpis.totalCostTodayTrend <= 0,
         'icon': Icons.currency_rupee_rounded,
-        'iconColor': const Color(0xFF2563EB),
+        'iconColor': Theme.of(context).colorScheme.primary,
         'iconBg': const Color(0xFFDBEAFE),
       },
       {
@@ -1194,7 +1194,7 @@ class _DeviceEnergyUsageSubviewState extends State<DeviceEnergyUsageSubview> {
                 crossAxisAlignment: WrapCrossAlignment.center,
                 spacing: 6,
                 children: [
-                  const Icon(Icons.bolt_rounded, color: Color(0xFF2563EB), size: 18),
+                  Icon(Icons.bolt_rounded, color: Theme.of(context).colorScheme.primary, size: 18),
                   Text(
                     'Energy Consumption Trend',
                     style: TextStyle(
@@ -1277,13 +1277,13 @@ class _DeviceEnergyUsageSubviewState extends State<DeviceEnergyUsageSubview> {
                   Container(
                     width: 14,
                     height: 3,
-                    decoration: const BoxDecoration(color: Color(0xFF2563EB)),
+                    decoration: BoxDecoration(color: Theme.of(context).colorScheme.primary),
                   ),
                   const SizedBox(width: 4),
                   Container(
                     width: 6,
                     height: 6,
-                    decoration: const BoxDecoration(color: Color(0xFF2563EB), shape: BoxShape.circle),
+                    decoration: BoxDecoration(color: Theme.of(context).colorScheme.primary, shape: BoxShape.circle),
                   ),
                   const SizedBox(width: 6),
                   Text('7-Day Moving Average', style: TextStyle(fontSize: 10, color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B))),
@@ -1310,7 +1310,7 @@ class _DeviceEnergyUsageSubviewState extends State<DeviceEnergyUsageSubview> {
         children: [
           Row(
             children: [
-              const Icon(Icons.bolt_rounded, color: Color(0xFF2563EB), size: 18),
+              Icon(Icons.bolt_rounded, color: Theme.of(context).colorScheme.primary, size: 18),
               const SizedBox(width: 6),
               Text(
                 'Energy by Device Type',
@@ -1416,7 +1416,7 @@ class _DeviceEnergyUsageSubviewState extends State<DeviceEnergyUsageSubview> {
             crossAxisAlignment: WrapCrossAlignment.center,
             spacing: 6,
             children: [
-              const Icon(Icons.apartment_rounded, color: Color(0xFF2563EB), size: 18),
+              Icon(Icons.apartment_rounded, color: Theme.of(context).colorScheme.primary, size: 18),
               Text(
                 'Energy by Location (Top 5)',
                 style: TextStyle(
@@ -1444,7 +1444,7 @@ class _DeviceEnergyUsageSubviewState extends State<DeviceEnergyUsageSubview> {
                         Row(
                           mainAxisSize: MainAxisSize.min,
                           children: [
-                            const Icon(Icons.business_outlined, size: 13, color: Color(0xFF2563EB)),
+                            Icon(Icons.business_outlined, size: 13, color: Theme.of(context).colorScheme.primary),
                             const SizedBox(width: 4),
                             Text(
                               loc.name,
@@ -1514,7 +1514,7 @@ class _DeviceEnergyUsageSubviewState extends State<DeviceEnergyUsageSubview> {
         children: [
           Row(
             children: [
-              const Icon(Icons.settings_input_composite_rounded, color: Color(0xFF2563EB), size: 18),
+              Icon(Icons.settings_input_composite_rounded, color: Theme.of(context).colorScheme.primary, size: 18),
               const SizedBox(width: 6),
               Text(
                 'Device Usage',
@@ -1644,7 +1644,7 @@ class _DeviceEnergyUsageSubviewState extends State<DeviceEnergyUsageSubview> {
         children: [
           Row(
             children: [
-              const Icon(Icons.lightbulb_rounded, color: Color(0xFF2563EB), size: 18),
+              Icon(Icons.lightbulb_rounded, color: Theme.of(context).colorScheme.primary, size: 18),
               const SizedBox(width: 6),
               Text(
                 'Energy Insights',
@@ -1665,7 +1665,7 @@ class _DeviceEnergyUsageSubviewState extends State<DeviceEnergyUsageSubview> {
                 iconColor = const Color(0xFFF59E0B);
                 iconData = Icons.warning_amber_rounded;
               } else if (ins.type == 'recommendation') {
-                iconColor = const Color(0xFF2563EB);
+                iconColor = Theme.of(context).colorScheme.primary;
                 iconData = Icons.info_outline_rounded;
               } else {
                 iconColor = const Color(0xFF10B981);
@@ -1727,7 +1727,7 @@ class _DeviceEnergyUsageSubviewState extends State<DeviceEnergyUsageSubview> {
         children: [
           Row(
             children: [
-              const Icon(Icons.settings_outlined, color: Color(0xFF2563EB), size: 18),
+              Icon(Icons.settings_outlined, color: Theme.of(context).colorScheme.primary, size: 18),
               const SizedBox(width: 6),
               Text(
                 'Quick Actions',
@@ -1764,7 +1764,7 @@ class _DeviceEnergyUsageSubviewState extends State<DeviceEnergyUsageSubview> {
                   ),
                   child: Row(
                     children: [
-                      Icon(a['icon'] as IconData, size: 16, color: const Color(0xFF2563EB)),
+                      Icon(a['icon'] as IconData, size: 16, color: Theme.of(context).colorScheme.primary),
                       const SizedBox(width: 6),
                       Expanded(
                         child: Text(
@@ -1807,7 +1807,7 @@ class _DeviceEnergyUsageSubviewState extends State<DeviceEnergyUsageSubview> {
               Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  const Icon(Icons.flag_rounded, color: Color(0xFF2563EB), size: 18),
+                  Icon(Icons.flag_rounded, color: Theme.of(context).colorScheme.primary, size: 18),
                   const SizedBox(width: 6),
                   Text(
                     'Energy Goals & Policy',
@@ -2030,7 +2030,7 @@ class _DeviceEnergyUsageSubviewState extends State<DeviceEnergyUsageSubview> {
                           child: Container(
                             padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                             decoration: BoxDecoration(
-                              color: isSel ? const Color(0xFF2563EB) : Colors.transparent,
+                              color: isSel ? Theme.of(context).colorScheme.primary : Colors.transparent,
                               borderRadius: BorderRadius.circular(4),
                             ),
                             child: Text(
@@ -2255,7 +2255,7 @@ class _DeviceEnergyUsageSubviewState extends State<DeviceEnergyUsageSubview> {
                         Row(
                           children: [
                             IconButton(
-                              icon: const Icon(Icons.play_circle_outline_rounded, size: 16, color: Color(0xFF2563EB)),
+                              icon: Icon(Icons.play_circle_outline_rounded, size: 16, color: Theme.of(context).colorScheme.primary),
                               tooltip: 'Run / Quick Control',
                               onPressed: () => _showQuickControlModal(dev),
                             ),
@@ -2318,7 +2318,7 @@ class _DeviceEnergyUsageSubviewState extends State<DeviceEnergyUsageSubview> {
     Color color;
     if (type.contains('HVAC') || type.contains('AC')) {
       icon = Icons.ac_unit_rounded;
-      color = const Color(0xFF2563EB);
+      color = Theme.of(context).colorScheme.primary;
     } else if (type.contains('Lighting') || type.contains('Light')) {
       icon = Icons.lightbulb_outline_rounded;
       color = const Color(0xFF10B981);
@@ -2399,7 +2399,7 @@ class _DeviceEnergyUsageSubviewState extends State<DeviceEnergyUsageSubview> {
           Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              const Icon(Icons.check_circle_rounded, size: 18, color: Color(0xFF2563EB)),
+              Icon(Icons.check_circle_rounded, size: 18, color: Theme.of(context).colorScheme.primary),
               const SizedBox(width: 8),
               Text(
                 '${_selectedDeviceIds.length} device(s) selected',
@@ -2441,7 +2441,7 @@ class _DeviceEnergyUsageSubviewState extends State<DeviceEnergyUsageSubview> {
                 icon: const Icon(Icons.speed_rounded, size: 14, color: Colors.white),
                 label: const Text('Power Limit', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: Colors.white)),
                 style: ElevatedButton.styleFrom(
-                  backgroundColor: const Color(0xFF2563EB),
+                  backgroundColor: Theme.of(context).colorScheme.primary,
                   padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
                   shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(6)),
                 ),
@@ -2526,7 +2526,7 @@ class _DeviceEnergyUsageSubviewState extends State<DeviceEnergyUsageSubview> {
             ),
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-              decoration: BoxDecoration(color: const Color(0xFF2563EB), borderRadius: BorderRadius.circular(4)),
+              decoration: BoxDecoration(color: Theme.of(context).colorScheme.primary, borderRadius: BorderRadius.circular(4)),
               child: Text('$_currentPage', style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Colors.white)),
             ),
             if (totalPages > 1) ...[
@@ -2624,7 +2624,7 @@ class _DeviceEnergyUsageSubviewState extends State<DeviceEnergyUsageSubview> {
           mainAxisSize: MainAxisSize.min,
           children: [
             ListTile(
-              leading: const Icon(Icons.bar_chart_rounded, color: Color(0xFF2563EB)),
+              leading: Icon(Icons.bar_chart_rounded, color: Theme.of(context).colorScheme.primary),
               title: const Text('Detailed Energy Curve'),
               onTap: () {
                 Navigator.pop(ctx);
@@ -2678,7 +2678,7 @@ class _DeviceEnergyUsageSubviewState extends State<DeviceEnergyUsageSubview> {
               Navigator.pop(ctx);
               ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Energy schedule activated successfully across target devices!')));
             },
-            style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF2563EB)),
+            style: ElevatedButton.styleFrom(backgroundColor: Theme.of(context).colorScheme.primary),
             child: const Text('Activate Schedule', style: TextStyle(color: Colors.white)),
           ),
         ],
@@ -2747,7 +2747,7 @@ class _DeviceEnergyUsageSubviewState extends State<DeviceEnergyUsageSubview> {
               final newCo2 = double.tryParse(co2Ctrl.text) ?? 12.5;
 
               try {
-                final sid = widget.schoolId ?? '11111111-1111-1111-1111-111111111111';
+                final sid = widget.schoolId ?? '';
                 await http.put(
                   Uri.parse('$_apiBase/energy-usage/policy?school_id=$sid'),
                   headers: {'Content-Type': 'application/json'},
@@ -2779,7 +2779,7 @@ class _DeviceEnergyUsageSubviewState extends State<DeviceEnergyUsageSubview> {
                 ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Energy Policy targets saved successfully.')));
               }
             },
-            style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF2563EB)),
+            style: ElevatedButton.styleFrom(backgroundColor: Theme.of(context).colorScheme.primary),
             child: const Text('Save Policy', style: TextStyle(color: Colors.white)),
           ),
         ],
@@ -2840,7 +2840,7 @@ class _DeviceEnergyUsageSubviewState extends State<DeviceEnergyUsageSubview> {
               },
             ),
             ListTile(
-              leading: const Icon(Icons.code_rounded, color: Color(0xFF2563EB)),
+              leading: Icon(Icons.code_rounded, color: Theme.of(context).colorScheme.primary),
               title: const Text('Export as JSON'),
               subtitle: const Text('Complete telemetry data structures'),
               onTap: () {
@@ -2885,10 +2885,10 @@ class _DeviceEnergyUsageSubviewState extends State<DeviceEnergyUsageSubview> {
                   Container(
                     padding: const EdgeInsets.all(10),
                     decoration: BoxDecoration(
-                      color: const Color(0xFF2563EB).withValues(alpha: 0.1),
+                      color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.1),
                       borderRadius: BorderRadius.circular(8),
                     ),
-                    child: const Icon(Icons.apartment_rounded, color: Color(0xFF2563EB), size: 24),
+                    child: Icon(Icons.apartment_rounded, color: Theme.of(context).colorScheme.primary, size: 24),
                   ),
                   const SizedBox(width: 12),
                   Flexible(
@@ -2930,7 +2930,7 @@ class _DeviceEnergyUsageSubviewState extends State<DeviceEnergyUsageSubview> {
                     onPressed: _showExportDialog,
                     icon: const Icon(Icons.download_rounded, size: 14, color: Colors.white),
                     label: const Text('Export Location Data', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: Colors.white)),
-                    style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF2563EB)),
+                    style: ElevatedButton.styleFrom(backgroundColor: Theme.of(context).colorScheme.primary),
                   ),
                 ],
               ),
@@ -2968,7 +2968,7 @@ class _DeviceEnergyUsageSubviewState extends State<DeviceEnergyUsageSubview> {
                               child: Row(
                                 mainAxisSize: MainAxisSize.min,
                                 children: [
-                                  const Icon(Icons.business_rounded, color: Color(0xFF2563EB), size: 18),
+                                  Icon(Icons.business_rounded, color: Theme.of(context).colorScheme.primary, size: 18),
                                   const SizedBox(width: 6),
                                   Flexible(
                                     child: Text(
@@ -2983,12 +2983,12 @@ class _DeviceEnergyUsageSubviewState extends State<DeviceEnergyUsageSubview> {
                             Container(
                               padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                               decoration: BoxDecoration(
-                                color: const Color(0xFF2563EB).withValues(alpha: 0.1),
+                                color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.1),
                                 borderRadius: BorderRadius.circular(4),
                               ),
                               child: Text(
                                 '${loc.sharePercentage.toStringAsFixed(1)}%',
-                                style: const TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: Color(0xFF2563EB)),
+                                style: TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: Theme.of(context).colorScheme.primary),
                               ),
                             ),
                           ],
@@ -3021,7 +3021,7 @@ class _DeviceEnergyUsageSubviewState extends State<DeviceEnergyUsageSubview> {
                           child: LinearProgressIndicator(
                             value: (loc.totalKwh / 5000.0).clamp(0.0, 1.0),
                             backgroundColor: isDark ? const Color(0xFF334155) : const Color(0xFFF1F5F9),
-                            valueColor: const AlwaysStoppedAnimation<Color>(Color(0xFF2563EB)),
+                            valueColor: AlwaysStoppedAnimation<Color>(Theme.of(context).colorScheme.primary),
                             minHeight: 6,
                           ),
                         ),
@@ -3070,7 +3070,7 @@ class _DeviceEnergyUsageSubviewState extends State<DeviceEnergyUsageSubview> {
                             ),
                             InkWell(
                               onTap: () => _showLocationBreakdownDialog(loc),
-                              child: const Text('Inspect Rooms →', style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Color(0xFF2563EB))),
+                              child: Text('Inspect Rooms →', style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Theme.of(context).colorScheme.primary)),
                             ),
                           ],
                         ),
@@ -3188,10 +3188,10 @@ class _DeviceEnergyUsageSubviewState extends State<DeviceEnergyUsageSubview> {
                                   Container(
                                     padding: const EdgeInsets.all(8),
                                     decoration: BoxDecoration(
-                                      color: const Color(0xFF2563EB).withValues(alpha: 0.1),
+                                      color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.1),
                                       borderRadius: BorderRadius.circular(8),
                                     ),
-                                    child: Icon(_getIconForDeviceType(cat.deviceType), color: const Color(0xFF2563EB), size: 18),
+                                    child: Icon(_getIconForDeviceType(cat.deviceType), color: Theme.of(context).colorScheme.primary, size: 18),
                                   ),
                                   const SizedBox(width: 8),
                                   Flexible(
@@ -3243,7 +3243,7 @@ class _DeviceEnergyUsageSubviewState extends State<DeviceEnergyUsageSubview> {
                               children: [
                                 Text('Share', style: TextStyle(fontSize: 10.5, color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B))),
                                 const SizedBox(height: 2),
-                                Text('${cat.sharePercentage.toStringAsFixed(1)}%', style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: Color(0xFF2563EB))),
+                                Text('${cat.sharePercentage.toStringAsFixed(1)}%', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: Theme.of(context).colorScheme.primary)),
                               ],
                             ),
                           ],
@@ -3254,7 +3254,7 @@ class _DeviceEnergyUsageSubviewState extends State<DeviceEnergyUsageSubview> {
                           child: LinearProgressIndicator(
                             value: (cat.sharePercentage / 100.0).clamp(0.0, 1.0),
                             backgroundColor: isDark ? const Color(0xFF334155) : const Color(0xFFF1F5F9),
-                            valueColor: const AlwaysStoppedAnimation<Color>(Color(0xFF2563EB)),
+                            valueColor: AlwaysStoppedAnimation<Color>(Theme.of(context).colorScheme.primary),
                             minHeight: 6,
                           ),
                         ),
@@ -3326,7 +3326,7 @@ class _DeviceEnergyUsageSubviewState extends State<DeviceEnergyUsageSubview> {
                     return ChoiceChip(
                       label: Text(interval, style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: isSel ? Colors.white : null)),
                       selected: isSel,
-                      selectedColor: const Color(0xFF2563EB),
+                      selectedColor: Theme.of(context).colorScheme.primary,
                       onSelected: (val) {
                         if (val) setState(() => _trendInterval = interval);
                       },
@@ -3367,7 +3367,7 @@ class _DeviceEnergyUsageSubviewState extends State<DeviceEnergyUsageSubview> {
               spacing: 16,
               runSpacing: 16,
               children: [
-                _buildMetricComparisonCard('Current Period', '14,860 kWh', '-8.9% vs baseline', const Color(0xFF2563EB), cardWidth, isDark),
+                _buildMetricComparisonCard('Current Period', '14,860 kWh', '-8.9% vs baseline', Theme.of(context).colorScheme.primary, cardWidth, isDark),
                 _buildMetricComparisonCard('Baseline Period', '16,308 kWh', 'Previous year / budget', const Color(0xFF64748B), cardWidth, isDark),
                 _buildMetricComparisonCard('Net Energy Saved', '1,448 kWh', 'Total verified savings', const Color(0xFF10B981), cardWidth, isDark),
                 _buildMetricComparisonCard('Financial Savings', '₹ 17,376', 'Calculated bill reduction', const Color(0xFF059669), cardWidth, isDark),
@@ -3397,7 +3397,7 @@ class _DeviceEnergyUsageSubviewState extends State<DeviceEnergyUsageSubview> {
                   Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      const Icon(Icons.insights_rounded, color: Color(0xFF2563EB), size: 18),
+                      Icon(Icons.insights_rounded, color: Theme.of(context).colorScheme.primary, size: 18),
                       const SizedBox(width: 6),
                       Text(
                         'Period-over-Period Consumption & Baseline Overlay',
@@ -3434,9 +3434,9 @@ class _DeviceEnergyUsageSubviewState extends State<DeviceEnergyUsageSubview> {
                   Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      Container(width: 14, height: 3, decoration: const BoxDecoration(color: Color(0xFF2563EB))),
+                      Container(width: 14, height: 3, decoration: BoxDecoration(color: Theme.of(context).colorScheme.primary)),
                       const SizedBox(width: 4),
-                      Container(width: 6, height: 6, decoration: const BoxDecoration(color: Color(0xFF2563EB), shape: BoxShape.circle)),
+                      Container(width: 6, height: 6, decoration: BoxDecoration(color: Theme.of(context).colorScheme.primary, shape: BoxShape.circle)),
                       const SizedBox(width: 6),
                       Text('7-Day Moving Average', style: TextStyle(fontSize: 10.5, color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B))),
                     ],
@@ -3500,7 +3500,7 @@ class _DeviceEnergyUsageSubviewState extends State<DeviceEnergyUsageSubview> {
               spacing: 16,
               runSpacing: 16,
               children: [
-                _buildMetricComparisonCard('Total Electricity Cost', '₹ 178,320', 'This month to date', const Color(0xFF2563EB), cardWidth, isDark),
+                _buildMetricComparisonCard('Total Electricity Cost', '₹ 178,320', 'This month to date', Theme.of(context).colorScheme.primary, cardWidth, isDark),
                 _buildMetricComparisonCard('Effective Tariff Rate', '₹ 12.00 / kWh', 'Average blended rate', const Color(0xFF64748B), cardWidth, isDark),
                 _buildMetricComparisonCard('Projected Bill', '₹ 175,800', 'Forecasted month close', const Color(0xFF10B981), cardWidth, isDark),
                 _buildMetricComparisonCard('Utility Reconciliation', '-1.4% Variance', 'Within acceptable ±2%', const Color(0xFF059669), cardWidth, isDark),
@@ -3530,7 +3530,7 @@ class _DeviceEnergyUsageSubviewState extends State<DeviceEnergyUsageSubview> {
                   Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      const Icon(Icons.receipt_long_rounded, color: Color(0xFF2563EB), size: 20),
+                      Icon(Icons.receipt_long_rounded, color: Theme.of(context).colorScheme.primary, size: 20),
                       const SizedBox(width: 8),
                       Text(
                         'Active Electricity Tariff (Time-of-Use)',
@@ -3555,7 +3555,7 @@ class _DeviceEnergyUsageSubviewState extends State<DeviceEnergyUsageSubview> {
                     decoration: BoxDecoration(
                       color: isDark ? const Color(0xFF0F172A) : const Color(0xFFF8FAFC),
                       borderRadius: BorderRadius.circular(8),
-                      border: Border.all(color: t.isActive ? const Color(0xFF2563EB) : (isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0))),
+                      border: Border.all(color: t.isActive ? Theme.of(context).colorScheme.primary : (isDark ? Color(0xFF334155) : Color(0xFFE2E8F0))),
                     ),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
@@ -3716,7 +3716,7 @@ class _DeviceEnergyUsageSubviewState extends State<DeviceEnergyUsageSubview> {
                           mainAxisSize: MainAxisSize.min,
                           children: [
                             IconButton(
-                              icon: const Icon(Icons.edit_outlined, size: 16, color: Color(0xFF2563EB)),
+                              icon: Icon(Icons.edit_outlined, size: 16, color: Theme.of(context).colorScheme.primary),
                               tooltip: 'Edit Bill',
                               onPressed: () => _showRecordUtilityBillDialog(b),
                             ),
@@ -3764,7 +3764,7 @@ class _DeviceEnergyUsageSubviewState extends State<DeviceEnergyUsageSubview> {
             children: [
               Row(
                 children: [
-                  const Icon(Icons.bolt_rounded, color: Color(0xFF2563EB), size: 20),
+                  Icon(Icons.bolt_rounded, color: Theme.of(context).colorScheme.primary, size: 20),
                   const SizedBox(width: 8),
                   Text(
                     'Actionable Energy Optimization Recommendations',
@@ -3853,8 +3853,8 @@ class _DeviceEnergyUsageSubviewState extends State<DeviceEnergyUsageSubview> {
               children: [
                 Container(
                   padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                  decoration: BoxDecoration(color: const Color(0xFF2563EB).withValues(alpha: 0.1), borderRadius: BorderRadius.circular(4)),
-                  child: Text(category, style: const TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: Color(0xFF2563EB))),
+                  decoration: BoxDecoration(color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.1), borderRadius: BorderRadius.circular(4)),
+                  child: Text(category, style: TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: Theme.of(context).colorScheme.primary)),
                 ),
                 Container(
                   padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
@@ -3893,7 +3893,7 @@ class _DeviceEnergyUsageSubviewState extends State<DeviceEnergyUsageSubview> {
                       const SnackBar(content: Text('Savings verification baseline scheduled.')),
                     );
                   },
-                  child: const Text('Verify Savings', style: TextStyle(fontSize: 11, color: Color(0xFF2563EB))),
+                  child: Text('Verify Savings', style: TextStyle(fontSize: 11, color: Theme.of(context).colorScheme.primary)),
                 ),
               ],
             ),
@@ -3934,7 +3934,7 @@ class _DeviceEnergyUsageSubviewState extends State<DeviceEnergyUsageSubview> {
             children: [
               Row(
                 children: [
-                  const Icon(Icons.picture_as_pdf_rounded, color: Color(0xFF2563EB), size: 20),
+                  Icon(Icons.picture_as_pdf_rounded, color: Theme.of(context).colorScheme.primary, size: 20),
                   const SizedBox(width: 8),
                   Text(
                     'Campus Energy Reporting Center (20 Templates)',
@@ -4017,7 +4017,7 @@ class _DeviceEnergyUsageSubviewState extends State<DeviceEnergyUsageSubview> {
                     icon: const Icon(Icons.bolt_rounded, size: 16, color: Colors.white),
                     label: const Text('Generate Report', style: TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.w700)),
                     style: ElevatedButton.styleFrom(
-                      backgroundColor: const Color(0xFF2563EB),
+                      backgroundColor: Theme.of(context).colorScheme.primary,
                       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
                       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
                     ),
@@ -4067,8 +4067,8 @@ class _DeviceEnergyUsageSubviewState extends State<DeviceEnergyUsageSubview> {
                       DataCell(
                         Container(
                           padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                          decoration: BoxDecoration(color: const Color(0xFF2563EB).withValues(alpha: 0.1), borderRadius: BorderRadius.circular(4)),
-                          child: Text(r.fileFormat.toUpperCase(), style: const TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: Color(0xFF2563EB))),
+                          decoration: BoxDecoration(color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.1), borderRadius: BorderRadius.circular(4)),
+                          child: Text(r.fileFormat.toUpperCase(), style: TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: Theme.of(context).colorScheme.primary)),
                         ),
                       ),
                       DataCell(Text('${r.fileSizeKb} KB', style: const TextStyle(fontSize: 11))),
@@ -4078,7 +4078,7 @@ class _DeviceEnergyUsageSubviewState extends State<DeviceEnergyUsageSubview> {
                           mainAxisSize: MainAxisSize.min,
                           children: [
                             IconButton(
-                              icon: const Icon(Icons.download_rounded, size: 16, color: Color(0xFF2563EB)),
+                              icon: Icon(Icons.download_rounded, size: 16, color: Theme.of(context).colorScheme.primary),
                               tooltip: 'Download Report',
                               onPressed: () {
                                 ScaffoldMessenger.of(context).showSnackBar(
@@ -4129,7 +4129,7 @@ class _DeviceEnergyUsageSubviewState extends State<DeviceEnergyUsageSubview> {
                   children: [
                     Row(
                       children: [
-                        const Icon(Icons.business_rounded, color: Color(0xFF2563EB), size: 22),
+                        Icon(Icons.business_rounded, color: Theme.of(context).colorScheme.primary, size: 22),
                         const SizedBox(width: 8),
                         Text(loc.buildingName, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
                       ],
@@ -4183,10 +4183,10 @@ class _DeviceEnergyUsageSubviewState extends State<DeviceEnergyUsageSubview> {
                   spacing: 12,
                   runSpacing: 8,
                   children: [
-                    const Row(
+                    Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        Icon(Icons.speed_rounded, color: Color(0xFF2563EB), size: 22),
+                        Icon(Icons.speed_rounded, color: Theme.of(context).colorScheme.primary, size: 22),
                         SizedBox(width: 8),
                         Text('Smart Energy Meters & Submeters (8)', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
                       ],
@@ -4241,7 +4241,7 @@ class _DeviceEnergyUsageSubviewState extends State<DeviceEnergyUsageSubview> {
                             mainAxisSize: MainAxisSize.min,
                             children: [
                               IconButton(
-                                icon: const Icon(Icons.edit_outlined, size: 16, color: Color(0xFF2563EB)),
+                                icon: Icon(Icons.edit_outlined, size: 16, color: Theme.of(context).colorScheme.primary),
                                 tooltip: 'Edit Meter',
                                 onPressed: () {
                                   Navigator.pop(ctx);
@@ -4336,7 +4336,7 @@ class _DeviceEnergyUsageSubviewState extends State<DeviceEnergyUsageSubview> {
                 TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
                 ElevatedButton(
                   onPressed: () async {
-                    final sid = widget.schoolId ?? '11111111-1111-1111-1111-111111111111';
+                    final sid = widget.schoolId ?? '';
                     final meterData = {
                       'meter_name': nameCtrl.text.trim(),
                       'location_path': locCtrl.text.trim(),
@@ -4415,7 +4415,7 @@ class _DeviceEnergyUsageSubviewState extends State<DeviceEnergyUsageSubview> {
           TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
           ElevatedButton(
             onPressed: () async {
-              final sid = widget.schoolId ?? '11111111-1111-1111-1111-111111111111';
+              final sid = widget.schoolId ?? '';
               try {
                 final headers = await _getHeaders();
                 await http.delete(
@@ -4450,7 +4450,7 @@ class _DeviceEnergyUsageSubviewState extends State<DeviceEnergyUsageSubview> {
           TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
           ElevatedButton(
             onPressed: () async {
-              final sid = widget.schoolId ?? '11111111-1111-1111-1111-111111111111';
+              final sid = widget.schoolId ?? '';
               try {
                 final headers = await _getHeaders();
                 await http.delete(
@@ -4485,7 +4485,7 @@ class _DeviceEnergyUsageSubviewState extends State<DeviceEnergyUsageSubview> {
           TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
           ElevatedButton(
             onPressed: () async {
-              final sid = widget.schoolId ?? '11111111-1111-1111-1111-111111111111';
+              final sid = widget.schoolId ?? '';
               try {
                 final headers = await _getHeaders();
                 await http.delete(
@@ -4520,7 +4520,7 @@ class _DeviceEnergyUsageSubviewState extends State<DeviceEnergyUsageSubview> {
           TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
           ElevatedButton(
             onPressed: () async {
-              final sid = widget.schoolId ?? '11111111-1111-1111-1111-111111111111';
+              final sid = widget.schoolId ?? '';
               try {
                 final headers = await _getHeaders();
                 await http.delete(
@@ -4654,7 +4654,7 @@ class _DeviceEnergyUsageSubviewState extends State<DeviceEnergyUsageSubview> {
                 TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
                 ElevatedButton(
                   onPressed: () async {
-                    final sid = widget.schoolId ?? '11111111-1111-1111-1111-111111111111';
+                    final sid = widget.schoolId ?? '';
                     final tariffData = {
                       'tariff_name': nameCtrl.text.trim(),
                       'provider_name': providerCtrl.text.trim(),
@@ -4828,7 +4828,7 @@ class _DeviceEnergyUsageSubviewState extends State<DeviceEnergyUsageSubview> {
                 TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
                 ElevatedButton(
                   onPressed: () async {
-                    final sid = widget.schoolId ?? '11111111-1111-1111-1111-111111111111';
+                    final sid = widget.schoolId ?? '';
                     final billedUnits = double.tryParse(unitsCtrl.text) ?? 14650.0;
                     final meterUnits = double.tryParse(meterCtrl.text) ?? 14860.0;
                     final variance = meterUnits > 0 ? ((billedUnits - meterUnits) / meterUnits) * 100 : 0.0;
@@ -5125,7 +5125,7 @@ class _DeviceAnalyticsDialog extends StatelessWidget {
                         Container(
                           padding: const EdgeInsets.all(8),
                           decoration: BoxDecoration(color: const Color(0xFFDBEAFE), borderRadius: BorderRadius.circular(8)),
-                          child: const Icon(Icons.analytics_outlined, color: Color(0xFF2563EB), size: 20),
+                          child: Icon(Icons.analytics_outlined, color: Theme.of(context).colorScheme.primary, size: 20),
                         ),
                         const SizedBox(width: 10),
                         Expanded(
@@ -5190,7 +5190,7 @@ class _DeviceAnalyticsDialog extends StatelessWidget {
                         margin: const EdgeInsets.symmetric(horizontal: 1.5),
                         height: h,
                         decoration: BoxDecoration(
-                          color: (idx >= 8 && idx <= 18) ? const Color(0xFF2563EB) : const Color(0xFF94A3B8).withValues(alpha: 0.4),
+                          color: (idx >= 8 && idx <= 18) ? Theme.of(context).colorScheme.primary : Color(0xFF94A3B8).withValues(alpha: 0.4),
                           borderRadius: BorderRadius.circular(2),
                         ),
                       ),
@@ -5214,7 +5214,7 @@ class _DeviceAnalyticsDialog extends StatelessWidget {
                 alignment: Alignment.centerRight,
                 child: ElevatedButton(
                   onPressed: () => Navigator.pop(context),
-                  style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF2563EB)),
+                  style: ElevatedButton.styleFrom(backgroundColor: Theme.of(context).colorScheme.primary),
                   child: const Text('Close', style: TextStyle(color: Colors.white)),
                 ),
               ),

@@ -766,6 +766,64 @@ class DocumentsNotifier extends StateNotifier<DocumentsState> {
     }
   }
 
+  /// List active shares for a folder.
+  Future<List<DocumentShareModel>> listFolderShares(String folderId) async {
+    try {
+      final res = await _api.get('/documents/folders/$folderId/shares', useCache: false);
+      final rawShares = res['data']?['shares'] as List<dynamic>? ?? [];
+      return rawShares
+          .map((s) => DocumentShareModel.fromJson(s as Map<String, dynamic>))
+          .toList();
+    } catch (_) {
+      return [];
+    }
+  }
+
+  /// Share a folder (all existing & newly uploaded docs inside become visible to recipients).
+  Future<bool> shareFolder({
+    required String folderId,
+    required String shareType,
+    String? targetId,
+    String? targetName,
+    String permissionLevel = 'Editor',
+    bool allowDownload = true,
+    bool allowPrint = true,
+    String? expiryDate,
+    String? message,
+  }) async {
+    try {
+      await _api.post('/documents/folders/$folderId/share', {
+        'share_type': shareType,
+        'target_id': targetId,
+        'target_name': targetName,
+        'permission_level': permissionLevel,
+        'allow_download': allowDownload,
+        'allow_print': allowPrint,
+        'expiry_date': expiryDate,
+        'message': message,
+      });
+      state = state.copyWith(successMessage: 'Folder shared with ${targetName ?? targetId ?? "recipient"}');
+      await Future.wait([loadFolders(), loadStats(), loadDocuments()]);
+      return true;
+    } catch (e) {
+      state = state.copyWith(error: e.toString());
+      return false;
+    }
+  }
+
+  /// Revoke folder share access.
+  Future<bool> revokeFolderShare(String shareId, String folderId) async {
+    try {
+      await _api.delete('/documents/folders/shares/$shareId');
+      state = state.copyWith(successMessage: 'Folder share access revoked');
+      await Future.wait([loadFolders(), loadStats(), loadDocuments()]);
+      return true;
+    } catch (e) {
+      state = state.copyWith(error: e.toString());
+      return false;
+    }
+  }
+
   /// Upload replacement version.
   Future<bool> uploadNewVersion({
     required String docId,

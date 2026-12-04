@@ -91,7 +91,7 @@ class _EditHostelStaffDialogState extends ConsumerState<EditHostelStaffDialog> {
                       color: const Color(0xFFEFF6FF),
                       borderRadius: BorderRadius.circular(8),
                     ),
-                    child: const Icon(Icons.edit_outlined, color: Color(0xFF2563EB), size: 20),
+                    child: Icon(Icons.edit_outlined, color: Theme.of(context).colorScheme.primary, size: 20),
                   ),
                   const SizedBox(width: 12),
                   Expanded(
@@ -231,7 +231,7 @@ class _EditHostelStaffDialogState extends ConsumerState<EditHostelStaffDialog> {
                   ElevatedButton(
                     onPressed: _isSubmitting ? null : _submitUpdate,
                     style: ElevatedButton.styleFrom(
-                      backgroundColor: const Color(0xFF2563EB),
+                      backgroundColor: Theme.of(context).colorScheme.primary,
                       foregroundColor: Colors.white,
                       elevation: 0,
                     ),

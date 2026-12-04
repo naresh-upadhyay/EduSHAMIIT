@@ -1,17 +1,17 @@
-import 'package:edu_shamiit_core/widgets/dropdowns/dropdowns.dart';
-import 'package:edu_shamiit_core/utils/responsive.dart';
+import 'dart:async';
+import 'dart:convert';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:edu_shamiit_academic/shared/widgets/nav_helper.dart';
-import 'package:edu_shamiit_core/constants/student_colors.dart';
-import 'package:edu_shamiit_core/constants/app_fonts.dart';
-import 'package:edu_shamiit_academic/core/services/student_api_service.dart';
-import 'package:edu_shamiit_core/models/student_models.dart';
+import 'package:intl/intl.dart';
 import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
-import 'package:printing/printing.dart';
-import 'package:flutter/foundation.dart' show kIsWeb;
-import 'package:edu_shamiit_academic/shared/widgets/azure_grid.dart';
+import 'package:edu_shamiit_core/constants/app_fonts.dart';
+import 'package:edu_shamiit_core/utils/responsive.dart';
+import 'package:edu_shamiit_core/widgets/dropdowns/dropdowns.dart';
+import 'package:edu_shamiit_core/widgets/upi_qr_code_view.dart';
+import 'package:edu_shamiit_academic/core/providers/student_fees_provider.dart';
+import 'package:edu_shamiit_academic/shared/widgets/nav_helper.dart';
 import 'package:edu_shamiit_academic/core/utils/download_helper_stub.dart'
     if (dart.library.js) 'package:edu_shamiit_academic/core/utils/download_helper_web.dart'
     if (dart.library.io) 'package:edu_shamiit_academic/core/utils/download_helper_mobile.dart';
@@ -23,397 +23,2741 @@ class StudentFees extends ConsumerStatefulWidget {
   ConsumerState<StudentFees> createState() => _StudentFeesState();
 }
 
-class _StudentFeesState extends ConsumerState<StudentFees>
-    with SingleTickerProviderStateMixin {
-  final StudentApiService _apiService = StudentApiService();
-  late TabController _tabController;
-  String _selectedFilter = 'Pending';
-  final List<String> _filters = ['Pending', 'Paid', 'All', 'Receipts'];
-  List<FeeRecord> _feeRecords = [];
-  StudentProfile? _profile;
-  double _totalOutstanding = 0;
-  bool _isLoading = true;
-  String? _error;
-  bool _isOutstandingCollapsed = true;
-  DateTime _selectedAcademicYearDate = DateTime(2025, 6, 1);
+class _StudentFeesState extends ConsumerState<StudentFees> {
+  final TextEditingController _searchController = TextEditingController();
+  bool _showCategoryBreakdown = true;
+  int _page = 1;
+  int _pageSize = 10;
 
   @override
   void initState() {
     super.initState();
-    _tabController = TabController(length: 4, vsync: this);
-    _tabController.addListener(() {
-      if (!_tabController.indexIsChanging) {
-        setState(() {
-          _selectedFilter = _filters[_tabController.index];
-        });
-      }
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      ref.read(studentFeesProvider.notifier).fetchPortal(forceRefresh: true);
     });
-    _loadFees();
   }
 
   @override
   void dispose() {
-    _tabController.dispose();
+    _searchController.dispose();
     super.dispose();
   }
 
-  Future<void> _loadFees() async {
-    setState(() {
-      _isLoading = true;
-      _error = null;
-    });
-
-    try {
-      final records = await _apiService.getFeeRecords(status: null);
-      final profile = await _apiService.getProfile();
-      final totalOutstanding = await _apiService.getOutstandingBalance();
-
-      setState(() {
-        _feeRecords = records;
-        _profile = profile;
-        _totalOutstanding = totalOutstanding;
-        _isLoading = false;
-      });
-    } catch (e) {
-      setState(() {
-        _error = e.toString();
-        _isLoading = false;
-      });
+  String _fmtCurrency(num value) {
+    final d = value.toDouble();
+    final hasPaise = (d * 100).round() % 100 != 0;
+    if (hasPaise) {
+      return '₹ ${NumberFormat('#,##,##0.00').format(d)}';
     }
+    return '₹ ${NumberFormat('#,##,##0').format(d.round())}';
   }
 
-  String _getFeeIcon(String feeType) {
+  String _fmtDate(String? raw) {
+    if (raw == null || raw.isEmpty) return '-';
+    final dt = DateTime.tryParse(raw);
+    if (dt == null) return raw.length >= 10 ? raw.substring(0, 10) : raw;
+    return DateFormat('dd MMM yyyy').format(dt);
+  }
+
+  IconData _feeTypeIcon(String feeType) {
     final lower = feeType.toLowerCase();
-    if (lower.contains('transport') || lower.contains('bus')) return '🚌';
-    if (lower.contains('lab')) return '🔬';
-    if (lower.contains('library')) return '📚';
-    if (lower.contains('exam')) return '📝';
-    if (lower.contains('sport')) return '⚽';
-    if (lower.contains('uniform')) return '👕';
-    if (lower.contains('tuition')) return '🎓';
-    return '💳';
+    if (lower.contains('transport') || lower.contains('bus')) return Icons.directions_bus_rounded;
+    if (lower.contains('hostel') || lower.contains('mess')) return Icons.apartment_rounded;
+    if (lower.contains('lab') || lower.contains('science')) return Icons.science_rounded;
+    if (lower.contains('library')) return Icons.local_library_rounded;
+    if (lower.contains('exam')) return Icons.assignment_rounded;
+    if (lower.contains('sport')) return Icons.sports_soccer_rounded;
+    if (lower.contains('tuition')) return Icons.school_rounded;
+    return Icons.receipt_long_rounded;
   }
 
-  String _formatDate(DateTime date) {
-    final months = [
-      'Jan',
-      'Feb',
-      'Mar',
-      'Apr',
-      'May',
-      'Jun',
-      'Jul',
-      'Aug',
-      'Sep',
-      'Oct',
-      'Nov',
-      'Dec'
-    ];
-    return '${months[date.month - 1]} ${date.day}, ${date.year}';
-  }
-
-  String _formatCurrentDate() {
-    return _formatDate(DateTime.now());
-  }
-
-  String get _academicYearString {
-    final year = _selectedAcademicYearDate.year;
-    if (_selectedAcademicYearDate.month >= 6) {
-      return '$year-${(year + 1) % 100}';
-    } else {
-      return '${year - 1}-${year % 100}';
-    }
-  }
-
-  String _formatAmount(double value) {
-    return value.toStringAsFixed(0).replaceAllMapped(
-          RegExp(r'(\d{1,3})(?=(\d{3})+(?!\d))'),
-          (Match m) => '${m[1]},',
-        );
-  }
-
-  Color _getStatusColor(String status) {
-    switch (status) {
+  Color _statusFg(String status) {
+    switch (status.toLowerCase().trim()) {
       case 'paid':
-        return const Color(0xFF059669);
+      case 'success':
+      case 'completed':
+      case 'verified_success':
+        return const Color(0xFF047857);
+      case 'overpaid':
+        return const Color(0xFF4338CA);
       case 'partial':
-        return const Color(0xFFD97706);
+      case 'waiting_confirmation':
+      case 'pending_manual_verification':
+        return const Color(0xFFB45309);
       case 'overdue':
+      case 'failed':
+      case 'rejected':
         return const Color(0xFFDC2626);
+      case 'refunded':
+        return const Color(0xFF7C3AED);
       default:
-        return const Color(0xFFEF4444);
+        return const Color(0xFF0369A1);
     }
   }
 
-  Color _getStatusBgColor(String status) {
-    switch (status) {
+  Color _statusBg(String status) {
+    switch (status.toLowerCase().trim()) {
       case 'paid':
-        return const Color(0xFFECFDF5);
+      case 'success':
+      case 'completed':
+      case 'verified_success':
+        return const Color(0xFFD1FAE5);
+      case 'overpaid':
+        return const Color(0xFFE0E7FF);
       case 'partial':
-        return const Color(0xFFFFF7ED);
+      case 'waiting_confirmation':
+      case 'pending_manual_verification':
+        return const Color(0xFFFEF3C7);
       case 'overdue':
-        return const Color(0xFFFEF2F2);
+      case 'failed':
+      case 'rejected':
+        return const Color(0xFFFEE2E2);
+      case 'refunded':
+        return const Color(0xFFEDE9FE);
       default:
-        return const Color(0xFFFFF1F1);
+        return const Color(0xFFE0F2FE);
     }
   }
 
-  String _getStatusLabel(String status) {
-    switch (status) {
-      case 'paid':
-        return 'PAID ✓';
-      case 'partial':
-        return 'PARTIAL';
-      case 'overdue':
-        return 'OVERDUE';
+  String _humanStatus(String raw) {
+    switch (raw.toUpperCase().trim()) {
+      case 'PENDING_MANUAL_VERIFICATION':
+        return 'Pending UTR Review';
+      case 'WAITING_CONFIRMATION':
+        return 'Waiting UPI Confirm';
+      case 'VERIFIED_SUCCESS':
+        return 'Verified';
       default:
-        return 'PENDING';
+        return raw;
     }
   }
-
-
 
   @override
   Widget build(BuildContext context) {
-    if (_isLoading) {
-      return const Scaffold(
-        body: Center(child: CircularProgressIndicator(color: Color(0xFF059669))),
-      );
-    }
-
-    if (_error != null) {
-      return Scaffold(
-        body: Center(
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              const Text('⚠️', style: TextStyle(fontSize: 40)),
-              const SizedBox(height: 8),
-              Text(
-                _error!,
-                style: const TextStyle(color: StudentColors.text3),
-                textAlign: TextAlign.center,
-              ),
-              const SizedBox(height: 16),
-              ElevatedButton.icon(
-                onPressed: _loadFees,
-                icon: const Icon(Icons.refresh),
-                label: const Text('Retry'),
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: const Color(0xFF059669),
-                  foregroundColor: Colors.white,
-                ),
-              ),
-            ],
-          ),
-        ),
-      );
-    }
-
-    // Grid Columns
-    final columns = [
-      AzureGridColumn<FeeRecord>(
-        label: 'Fee Description',
-        width: 180.0,
-        compare: (a, b) => a.month.compareTo(b.month),
-        cellBuilder: (fee) => Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Text(_getFeeIcon(fee.month), style: const TextStyle(fontSize: 16)),
-            const SizedBox(width: 8),
-            Expanded(
-              child: Text(
-                fee.month,
-                style: const TextStyle(fontWeight: FontWeight.bold),
-                overflow: TextOverflow.ellipsis,
-              ),
-            ),
-          ],
-        ),
-      ),
-      AzureGridColumn<FeeRecord>(
-        label: 'Due Date',
-        width: 120.0,
-        compare: (a, b) => a.dueDate.compareTo(b.dueDate),
-        cellBuilder: (fee) => Text(_formatDate(fee.dueDate)),
-      ),
-      AzureGridColumn<FeeRecord>(
-        label: 'Amount',
-        width: 100.0,
-        compare: (a, b) => a.amount.compareTo(b.amount),
-        cellBuilder: (fee) => Text('₹ ${_formatAmount(fee.amount)}'),
-      ),
-      AzureGridColumn<FeeRecord>(
-        label: 'Paid Amount',
-        width: 100.0,
-        compare: (a, b) => a.paidAmount.compareTo(b.paidAmount),
-        cellBuilder: (fee) => Text('₹ ${_formatAmount(fee.paidAmount)}'),
-      ),
-      AzureGridColumn<FeeRecord>(
-        label: 'Outstanding',
-        width: 100.0,
-        cellBuilder: (fee) {
-          final outstanding = fee.amount - fee.paidAmount;
-          final isZero = outstanding <= 0;
-          return Text(
-            '₹ ${_formatAmount(outstanding)}',
-            style: TextStyle(
-              fontWeight: isZero ? FontWeight.normal : FontWeight.bold,
-              color: isZero ? Colors.black87 : const Color(0xFFDC2626),
-            ),
-          );
-        },
-      ),
-      AzureGridColumn<FeeRecord>(
-        label: 'Status',
-        width: 90.0,
-        compare: (a, b) => a.status.compareTo(b.status),
-        cellBuilder: (fee) {
-          return Container(
-            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-            decoration: BoxDecoration(
-              color: _getStatusBgColor(fee.status),
-              borderRadius: BorderRadius.circular(4),
-            ),
-            child: Text(
-              _getStatusLabel(fee.status),
-              style: TextStyle(
-                fontSize: 10,
-                fontWeight: FontWeight.bold,
-                color: _getStatusColor(fee.status),
-              ),
-            ),
-          );
-        },
-      ),
-      AzureGridColumn<FeeRecord>(
-        label: 'Action',
-        width: 120.0,
-        cellBuilder: (fee) {
-          final isPaid = fee.status == 'paid';
-          if (isPaid) {
-            return SizedBox(
-              height: 26,
-              child: OutlinedButton.icon(
-                onPressed: () => _downloadReceiptPdf([fee]),
-                icon: const Icon(Icons.receipt_long, size: 12),
-                label: const Text('Receipt', style: TextStyle(fontSize: 10)),
-                style: OutlinedButton.styleFrom(
-                  padding: const EdgeInsets.symmetric(horizontal: 6),
-                  side: const BorderSide(color: Color(0xFF059669)),
-                  foregroundColor: const Color(0xFF059669),
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(4)),
-                ),
-              ),
-            );
-          } else {
-            return SizedBox(
-              height: 26,
-              child: ElevatedButton.icon(
-                onPressed: () => _showPaymentModal(context),
-                icon: const Icon(Icons.payment, size: 12, color: Colors.white),
-                label: const Text('Pay', style: TextStyle(fontSize: 10, color: Colors.white)),
-                style: ElevatedButton.styleFrom(
-                  padding: const EdgeInsets.symmetric(horizontal: 8),
-                  backgroundColor: const Color(0xFFEF4444),
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(4)),
-                ),
-              ),
-            );
-          }
-        },
-      ),
-    ];
-
-    // Grid Filters
-    final filters = [
-      AzureGridFilter<FeeRecord>(
-        label: 'Status',
-        options: ['Paid', 'Partial', 'Overdue', 'Pending'],
-        filterFn: (fee, selected) => fee.status.toLowerCase() == selected.toLowerCase(),
-      ),
-    ];
+    final state = ref.watch(studentFeesProvider);
+    final notifier = ref.read(studentFeesProvider.notifier);
+    final isWide = MediaQuery.of(context).size.width >= 960;
 
     return Scaffold(
-      backgroundColor: const Color(0xFFF0FDF9),
-      body: SingleChildScrollView(
-        child: Column(
-          children: [
-            // Header with gradient
-            Container(
-              padding: EdgeInsets.fromLTRB(0, Responsive.headerTopPadding(context), 0, Responsive.isWide(context) ? 8 : 24),
-              decoration: const BoxDecoration(
-                gradient: LinearGradient(
-                  begin: Alignment.topLeft,
-                  end: Alignment.bottomRight,
-                  colors: [Color(0xFF064E3B), Color(0xFF059669)],
-                ),
-              ),
-              child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-                child: Row(
-                  children: [
-                    IconButton(
-                      icon: const Icon(Icons.arrow_back, color: Colors.white),
-                      onPressed: () => safeGoBack(context, '/student/dashboard'),
-                    ),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                        children: [
-                          const Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                'Fees & Payments',
-                                style: TextStyle(
-                                  fontFamily: AppFonts.heading,
-                                  fontSize: 20,
-                                  fontWeight: FontWeight.w800,
-                                  color: Colors.white,
-                                ),
-                              ),
-                            ],
-                          ),
-                          // Academic Year Picker
-                          InkWell(
-                            onTap: () async {
-                              final DateTime? picked = await showDatePicker(
-                                context: context,
-                                initialDate: _selectedAcademicYearDate,
-                                firstDate: DateTime(2020),
-                                lastDate: DateTime(2030),
-                              );
-                              if (picked != null) {
-                                setState(() {
-                                  _selectedAcademicYearDate = picked;
-                                });
-                              }
-                            },
-                            child: Container(
-                              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-                              decoration: BoxDecoration(
-                                color: Colors.white.withAlpha(30),
-                                borderRadius: BorderRadius.circular(8),
-                              ),
-                              child: Row(
-                                mainAxisSize: MainAxisSize.min,
+      backgroundColor: const Color(0xFFF1F5F9),
+      body: Column(
+        children: [
+          _buildHeader(context, state, notifier, isWide),
+          if (state.isLoading && state.invoices.isNotEmpty)
+            const LinearProgressIndicator(
+              minHeight: 2.5,
+              backgroundColor: Colors.transparent,
+              valueColor: AlwaysStoppedAnimation(Color(0xFF059669)),
+            ),
+          Expanded(
+            child: state.isLoading && state.invoices.isEmpty && state.feeStructureHeads.isEmpty
+                ? const Center(
+                    child: CircularProgressIndicator(color: Color(0xFF059669)),
+                  )
+                : state.error != null && state.invoices.isEmpty
+                    ? _buildErrorState(state.error!, () => notifier.fetchPortal(forceRefresh: true))
+                    : RefreshIndicator(
+                        color: const Color(0xFF059669),
+                        onRefresh: () => notifier.fetchPortal(forceRefresh: true),
+                        child: SingleChildScrollView(
+                          physics: const AlwaysScrollableScrollPhysics(),
+                          padding: EdgeInsets.fromLTRB(isWide ? 24 : 14, 18, isWide ? 24 : 14, 32),
+                          child: Center(
+                            child: ConstrainedBox(
+                              constraints: const BoxConstraints(maxWidth: 1440),
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.stretch,
                                 children: [
-                                  const Icon(Icons.calendar_month, color: Colors.white, size: 14),
-                                  const SizedBox(width: 6),
-                                  Text(
-                                    'AY $_academicYearString',
-                                    style: const TextStyle(
-                                      fontSize: 12,
-                                      fontWeight: FontWeight.bold,
-                                      color: Colors.white,
-                                    ),
-                                  ),
+                                  _buildKpiStrip(context, state, notifier),
+                                  const SizedBox(height: 16),
+                                  if (state.summary.advanceAmount > 0) ...[
+                                    _buildWalletHighlightBanner(context, state, notifier),
+                                    const SizedBox(height: 14),
+                                  ],
+                                  if (state.summary.waitingVerificationCount > 0) ...[
+                                    _buildVerificationBanner(state, notifier),
+                                    const SizedBox(height: 14),
+                                  ],
+                                  if (state.categoryBreakdown.isNotEmpty) ...[
+                                    _buildCategoryStrip(state, notifier),
+                                    const SizedBox(height: 16),
+                                  ],
+                                  _buildScopeTabs(state, notifier),
+                                  const SizedBox(height: 14),
+                                  if (state.scopeTab != 'STRUCTURE' && state.scopeTab != 'LEDGER') ...[
+                                    _buildFilterBar(context, state, notifier, isWide),
+                                    const SizedBox(height: 12),
+                                  ],
+                                  if (state.selectedInvoiceIds.isNotEmpty &&
+                                      state.scopeTab != 'RECEIPTS' &&
+                                      state.scopeTab != 'STRUCTURE' &&
+                                      state.scopeTab != 'LEDGER') ...[
+                                    _buildSelectionActionBar(context, state, notifier),
+                                    const SizedBox(height: 12),
+                                  ],
+                                  _buildMainWorkspace(context, state, notifier, isWide),
                                 ],
                               ),
                             ),
                           ),
+                        ),
+                      ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildHeader(
+    BuildContext context,
+    StudentFeesState state,
+    StudentFeesNotifier notifier,
+    bool isWide,
+  ) {
+    final s = state.summary;
+    final yearOptions = <String>{'All Years', ...state.academicYears}.toList();
+
+    final showBack = shouldShowScreenBackButton(context);
+    final shellBar = hasShellTopBar(context);
+
+    return Container(
+      width: double.infinity,
+      padding: EdgeInsets.fromLTRB(
+        isWide ? 24 : 14,
+        shellBar ? 12 : Responsive.headerTopPadding(context) + 12,
+        isWide ? 24 : 14,
+        shellBar ? 12 : 16,
+      ),
+      decoration: const BoxDecoration(
+        gradient: LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [Color(0xFF064E3B), Color(0xFF047857), Color(0xFF059669)],
+        ),
+        boxShadow: [
+          BoxShadow(color: Color(0x1F064E3B), blurRadius: 14, offset: Offset(0, 4)),
+        ],
+      ),
+      child: SizedBox(
+        width: double.infinity,
+        child: Wrap(
+          spacing: 12,
+          runSpacing: 10,
+          alignment: WrapAlignment.spaceBetween,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          children: [
+            if (!shellBar || showBack || s.advanceAmount > 0)
+              Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  if (showBack) ...[
+                    IconButton(
+                      icon: const Icon(Icons.arrow_back_rounded, color: Colors.white),
+                      tooltip: 'Back to Dashboard',
+                      onPressed: () => safeGoBack(context, '/student/dashboard'),
+                    ),
+                    const SizedBox(width: 6),
+                  ],
+                  if (!shellBar) ...[
+                    Container(
+                      padding: const EdgeInsets.all(10),
+                      decoration: BoxDecoration(
+                        color: Colors.white.withValues(alpha: 0.16),
+                        borderRadius: BorderRadius.circular(12),
+                        border: Border.all(color: Colors.white.withValues(alpha: 0.2)),
+                      ),
+                      child: const Icon(Icons.account_balance_wallet_rounded, color: Colors.white, size: 22),
+                    ),
+                    const SizedBox(width: 12),
+                    const Text(
+                      'Fees & Payments',
+                      style: TextStyle(
+                        fontFamily: AppFonts.heading,
+                        fontSize: 20,
+                        fontWeight: FontWeight.w800,
+                        color: Colors.white,
+                        letterSpacing: -0.2,
+                      ),
+                    ),
+                  ],
+                  if (s.advanceAmount > 0) ...[
+                    if (!shellBar) const SizedBox(width: 10),
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                      decoration: BoxDecoration(
+                        color: const Color(0xFF7C3AED),
+                        borderRadius: BorderRadius.circular(20),
+                        border: Border.all(color: Colors.white.withValues(alpha: 0.35)),
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          const Icon(Icons.savings_rounded, size: 13, color: Colors.white),
+                          const SizedBox(width: 5),
+                          Text(
+                            'Wallet ${_fmtCurrency(s.advanceAmount)}',
+                            style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w800, color: Colors.white),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ],
+              ),
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                children: [
+                  // Academic Year Dropdown
+                  Container(
+                    height: 36,
+                    padding: const EdgeInsets.symmetric(horizontal: 10),
+                    decoration: BoxDecoration(
+                      color: Colors.white.withValues(alpha: 0.15),
+                      borderRadius: BorderRadius.circular(8),
+                      border: Border.all(color: Colors.white.withValues(alpha: 0.25)),
+                    ),
+                    child: DropdownButtonHideUnderline(
+                      child: AppSearchableDropdown<String>.fromMenuItems(
+                        value: yearOptions.contains(state.academicYearFilter)
+                            ? state.academicYearFilter
+                            : 'All Years',
+                        dropdownColor: const Color(0xFF064E3B),
+                        iconEnabledColor: Colors.white,
+                        style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: Colors.white),
+                        items: yearOptions
+                            .map((y) => DropdownMenuItem(value: y, child: Text('AY $y')))
+                            .toList(),
+                        onChanged: (val) {
+                          if (val != null) {
+                            setState(() => _page = 1);
+                            notifier.setAcademicYearFilter(val);
+                          }
+                        },
+                      ),
+                    ),
+                  ),
+                  OutlinedButton.icon(
+                    onPressed: () => _exportCsvStatement(state),
+                    icon: const Icon(Icons.download_rounded, size: 16),
+                    label: const Text('Export CSV', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700)),
+                    style: OutlinedButton.styleFrom(
+                      foregroundColor: Colors.white,
+                      side: BorderSide(color: Colors.white.withValues(alpha: 0.45)),
+                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                    ),
+                  ),
+                  IconButton(
+                    onPressed: () => notifier.fetchPortal(forceRefresh: true),
+                    icon: const Icon(Icons.refresh_rounded, color: Colors.white, size: 20),
+                    tooltip: 'Sync with Admin Fee Ledger',
+                    style: IconButton.styleFrom(
+                      backgroundColor: Colors.white.withValues(alpha: 0.15),
+                    ),
+                  ),
+                  if (s.advanceAmount > 0 && s.balanceAmount > 0)
+                    ElevatedButton.icon(
+                      onPressed: state.isSubmittingPayment
+                          ? null
+                          : () => _confirmAdvanceSettle(context, notifier, s.advanceAmount),
+                      icon: const Icon(Icons.auto_fix_high_rounded, size: 16),
+                      label: Text(
+                        'Apply Advance (${_fmtCurrency(s.advanceAmount)})',
+                        style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700),
+                      ),
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: const Color(0xFF4F46E5),
+                        foregroundColor: Colors.white,
+                        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                      ),
+                    ),
+                  if (state.settings.allowStudentSelfPay)
+                    ElevatedButton.icon(
+                      onPressed: () => _openPayDialog(
+                        context,
+                        invoices: state.pendingInvoices,
+                        defaultAmount: s.balanceAmount > 0 ? s.balanceAmount : 1000.0,
+                        title: s.balanceAmount > 0 ? 'Pay Total Outstanding Dues' : 'Add Advance Credit to Wallet',
+                      ),
+                      icon: Icon(s.balanceAmount > 0 ? Icons.payment_rounded : Icons.savings_rounded, size: 16),
+                      label: Text(
+                        s.balanceAmount > 0 ? 'Pay All Dues (${_fmtCurrency(s.balanceAmount)})' : 'Add to Wallet',
+                        style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w800),
+                      ),
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: Colors.white,
+                        foregroundColor: const Color(0xFF065F46),
+                        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                        elevation: 0,
+                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                      ),
+                    ),
+                ],
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildKpiStrip(
+    BuildContext context,
+    StudentFeesState state,
+    StudentFeesNotifier notifier,
+  ) {
+    final s = state.summary;
+    final cards = [
+      _KpiCardData(
+        title: 'Total Billed',
+        value: _fmtCurrency(s.totalBilled),
+        subtitle: s.totalConcessions > 0
+            ? '${s.invoicesCount} invoices • ${_fmtCurrency(s.totalConcessions)} concession'
+            : '${s.invoicesCount} invoices issued',
+        icon: Icons.receipt_long_rounded,
+        color: const Color(0xFF2563EB),
+        onTap: () => notifier.setScopeTab('ALL'),
+      ),
+      _KpiCardData(
+        title: 'Total Paid',
+        value: _fmtCurrency(s.totalPaid),
+        subtitle: '${s.collectionRate.toStringAsFixed(1)}% cleared • ${s.paymentsCount} receipts',
+        icon: Icons.verified_rounded,
+        color: const Color(0xFF059669),
+        progress: (s.collectionRate / 100.0).clamp(0.0, 1.0),
+        onTap: () => notifier.setScopeTab('RECEIPTS'),
+      ),
+      _KpiCardData(
+        title: 'Pending Balance',
+        value: _fmtCurrency(s.balanceAmount),
+        subtitle: '${s.pendingCount + s.partialCount + s.overdueCount} open invoices due',
+        icon: Icons.account_balance_wallet_outlined,
+        color: s.balanceAmount > 0 ? const Color(0xFFD97706) : const Color(0xFF059669),
+        onTap: () => notifier.setScopeTab('DUE'),
+      ),
+      _KpiCardData(
+        title: 'Overdue Amount',
+        value: _fmtCurrency(s.overdueAmount),
+        subtitle: s.overdueCount > 0 ? '${s.overdueCount} past due date!' : 'Zero overdue dues',
+        icon: Icons.warning_amber_rounded,
+        color: s.overdueCount > 0 ? const Color(0xFFDC2626) : const Color(0xFF64748B),
+        onTap: () {
+          notifier.setScopeTab('DUE');
+          notifier.setStatusFilter(s.overdueCount > 0 ? 'Overdue' : 'ALL');
+        },
+      ),
+      _KpiCardData(
+        title: 'Advance / Wallet',
+        value: _fmtCurrency(s.advanceAmount),
+        subtitle: s.totalRefunded > 0
+            ? 'Refunded: ${_fmtCurrency(s.totalRefunded)}'
+            : (s.advanceAmount > 0 ? 'Available for auto-settle' : 'No unallocated surplus'),
+        icon: Icons.savings_rounded,
+        color: const Color(0xFF7C3AED),
+        onTap: () => notifier.setScopeTab('LEDGER'),
+      ),
+    ];
+
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final w = constraints.maxWidth;
+        final cols = w >= 1120 ? 5 : (w >= 720 ? 3 : 2);
+        const spacing = 12.0;
+        final itemW = (w - spacing * (cols - 1)) / cols;
+        return Wrap(
+          spacing: spacing,
+          runSpacing: spacing,
+          children: cards
+              .map((c) => SizedBox(width: itemW, child: _buildKpiCard(c)))
+              .toList(),
+        );
+      },
+    );
+  }
+
+  Widget _buildKpiCard(_KpiCardData c) {
+    return InkWell(
+      onTap: c.onTap,
+      borderRadius: BorderRadius.circular(14),
+      child: Container(
+        padding: const EdgeInsets.all(14),
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(14),
+          border: Border.all(color: const Color(0xFFE2E8F0)),
+          boxShadow: const [
+            BoxShadow(color: Color(0x0A0F172A), blurRadius: 8, offset: Offset(0, 2)),
+          ],
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Expanded(
+                  child: Text(
+                    c.title,
+                    style: const TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w600,
+                      color: Color(0xFF64748B),
+                    ),
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ),
+                Container(
+                  padding: const EdgeInsets.all(7),
+                  decoration: BoxDecoration(
+                    color: c.color.withValues(alpha: 0.1),
+                    borderRadius: BorderRadius.circular(9),
+                  ),
+                  child: Icon(c.icon, size: 17, color: c.color),
+                ),
+              ],
+            ),
+            const SizedBox(height: 8),
+            Text(
+              c.value,
+              style: const TextStyle(
+                fontFamily: AppFonts.heading,
+                fontSize: 20,
+                fontWeight: FontWeight.w800,
+                color: Color(0xFF0F172A),
+              ),
+              overflow: TextOverflow.ellipsis,
+            ),
+            const SizedBox(height: 6),
+            if (c.progress != null) ...[
+              ClipRRect(
+                borderRadius: BorderRadius.circular(4),
+                child: LinearProgressIndicator(
+                  value: c.progress,
+                  minHeight: 5,
+                  backgroundColor: const Color(0xFFE2E8F0),
+                  valueColor: AlwaysStoppedAnimation(c.color),
+                ),
+              ),
+              const SizedBox(height: 5),
+            ],
+            Text(
+              c.subtitle,
+              style: TextStyle(
+                fontSize: 11,
+                fontWeight: FontWeight.w600,
+                color: c.color,
+              ),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildWalletHighlightBanner(
+    BuildContext context,
+    StudentFeesState state,
+    StudentFeesNotifier notifier,
+  ) {
+    final adv = state.summary.advanceAmount;
+    final hasDue = state.summary.balanceAmount > 0;
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+      decoration: BoxDecoration(
+        gradient: const LinearGradient(
+          colors: [Color(0xFFEEF2FF), Color(0xFFF5F3FF)],
+        ),
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: const Color(0xFFC4B5FD)),
+      ),
+      child: Wrap(
+        spacing: 12,
+        runSpacing: 10,
+        alignment: WrapAlignment.spaceBetween,
+        crossAxisAlignment: WrapCrossAlignment.center,
+        children: [
+          Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Container(
+                padding: const EdgeInsets.all(8),
+                decoration: BoxDecoration(
+                  color: const Color(0xFF7C3AED).withValues(alpha: 0.14),
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                child: const Icon(Icons.account_balance_wallet_rounded, color: Color(0xFF6D28D9), size: 20),
+              ),
+              const SizedBox(width: 12),
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'Student Wallet Balance: ${_fmtCurrency(adv)}',
+                    style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w800, color: Color(0xFF4C1D95)),
+                  ),
+                  const Text(
+                    'Overpayment surplus is safely stored in your Wallet and automatically adjusted against your next fee invoice.',
+                    style: TextStyle(fontSize: 11.5, color: Color(0xFF5B21B6)),
+                  ),
+                ],
+              ),
+            ],
+          ),
+          if (hasDue)
+            ElevatedButton.icon(
+              onPressed: state.isSubmittingPayment
+                  ? null
+                  : () => _confirmAdvanceSettle(context, notifier, adv),
+              icon: const Icon(Icons.auto_fix_high_rounded, size: 16),
+              label: const Text('Apply Wallet to Open Dues', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700)),
+              style: ElevatedButton.styleFrom(
+                backgroundColor: const Color(0xFF6D28D9),
+                foregroundColor: Colors.white,
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildVerificationBanner(StudentFeesState state, StudentFeesNotifier notifier) {
+    final cnt = state.summary.waitingVerificationCount;
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 11),
+      decoration: BoxDecoration(
+        color: const Color(0xFFFFFBEB),
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: const Color(0xFFFCD34D)),
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Padding(
+            padding: EdgeInsets.only(top: 2),
+            child: Icon(Icons.hourglass_top_rounded, color: Color(0xFFB45309), size: 20),
+          ),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Wrap(
+              spacing: 10,
+              runSpacing: 4,
+              alignment: WrapAlignment.spaceBetween,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                Text(
+                  '$cnt payment${cnt == 1 ? ' is' : 's are'} awaiting finance / UPI UTR verification. Balances update automatically once verified by Admin.',
+                  style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600, color: Color(0xFF92400E)),
+                ),
+                TextButton(
+                  onPressed: () {
+                    notifier.setScopeTab('RECEIPTS');
+                    notifier.setPaymentStatusFilter('WAITING');
+                  },
+                  style: TextButton.styleFrom(visualDensity: VisualDensity.compact),
+                  child: const Text('View Pending Receipts', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700)),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildCategoryStrip(StudentFeesState state, StudentFeesNotifier notifier) {
+    return Container(
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: const Color(0xFFE2E8F0)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              const Icon(Icons.donut_large_rounded, size: 17, color: Color(0xFF059669)),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Text(
+                      'Fee Head Breakdown',
+                      style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w800, color: Color(0xFF0F172A)),
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                    Text(
+                      'Tap any category to filter invoices',
+                      style: TextStyle(fontSize: 11, color: Colors.grey.shade600),
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ],
+                ),
+              ),
+              TextButton.icon(
+                onPressed: () => setState(() => _showCategoryBreakdown = !_showCategoryBreakdown),
+                icon: Icon(_showCategoryBreakdown ? Icons.expand_less : Icons.expand_more, size: 18),
+                label: Text(_showCategoryBreakdown ? 'Collapse' : 'Expand', style: const TextStyle(fontSize: 12)),
+              ),
+            ],
+          ),
+          if (_showCategoryBreakdown) ...[
+            const SizedBox(height: 10),
+            SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              child: Row(
+                children: state.categoryBreakdown.map((cat) {
+                  final selected = state.feeTypeFilter.toLowerCase() == cat.feeType.toLowerCase();
+                  final pct = cat.totalBilled > 0 ? (cat.paidAmount / cat.totalBilled).clamp(0.0, 1.0) : 0.0;
+                  return Padding(
+                    padding: const EdgeInsets.only(right: 10),
+                    child: InkWell(
+                      onTap: () {
+                        notifier.setScopeTab('ALL');
+                        notifier.setFeeTypeFilter(selected ? 'ALL' : cat.feeType);
+                        setState(() => _page = 1);
+                      },
+                      borderRadius: BorderRadius.circular(10),
+                      child: Container(
+                        width: 215,
+                        padding: const EdgeInsets.all(11),
+                        decoration: BoxDecoration(
+                          color: selected ? const Color(0xFFECFDF5) : const Color(0xFFF8FAFC),
+                          borderRadius: BorderRadius.circular(10),
+                          border: Border.all(
+                            color: selected ? const Color(0xFF059669) : const Color(0xFFE2E8F0),
+                            width: selected ? 1.5 : 1.0,
+                          ),
+                        ),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Row(
+                              children: [
+                                Icon(_feeTypeIcon(cat.feeType), size: 15, color: const Color(0xFF059669)),
+                                const SizedBox(width: 6),
+                                Expanded(
+                                  child: Text(
+                                    cat.feeType,
+                                    style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: Color(0xFF0F172A)),
+                                    overflow: TextOverflow.ellipsis,
+                                  ),
+                                ),
+                                Text(
+                                  '${cat.count}',
+                                  style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: Color(0xFF64748B)),
+                                ),
+                              ],
+                            ),
+                            const SizedBox(height: 6),
+                            Row(
+                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                              children: [
+                                Text(
+                                  'Paid ${_fmtCurrency(cat.paidAmount)}',
+                                  style: const TextStyle(fontSize: 11, color: Color(0xFF047857), fontWeight: FontWeight.w600),
+                                ),
+                                Text(
+                                  cat.balanceAmount > 0 ? 'Due ${_fmtCurrency(cat.balanceAmount)}' : 'Cleared',
+                                  style: TextStyle(
+                                    fontSize: 11,
+                                    fontWeight: FontWeight.w700,
+                                    color: cat.balanceAmount > 0 ? const Color(0xFFDC2626) : const Color(0xFF047857),
+                                  ),
+                                ),
+                              ],
+                            ),
+                            const SizedBox(height: 6),
+                            ClipRRect(
+                              borderRadius: BorderRadius.circular(4),
+                              child: LinearProgressIndicator(
+                                value: pct,
+                                minHeight: 4,
+                                backgroundColor: const Color(0xFFE2E8F0),
+                                valueColor: const AlwaysStoppedAnimation(Color(0xFF059669)),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  );
+                }).toList(),
+              ),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+
+  Widget _buildScopeTabs(StudentFeesState state, StudentFeesNotifier notifier) {
+    final s = state.summary;
+    final dueCount = s.overdueCount + s.pendingCount + s.partialCount;
+    final adjCount = state.concessions.length + state.penalties.length + state.refunds.length;
+
+    final tabs = [
+      ('ALL', 'All Invoices', state.invoices.length, const Color(0xFF2563EB)),
+      ('DUE', 'Pending & Overdue', dueCount, const Color(0xFFDC2626)),
+      ('PARTIAL', 'Partial', s.partialCount, const Color(0xFFD97706)),
+      ('PAID', 'Paid', s.paidCount, const Color(0xFF059669)),
+      ('RECEIPTS', 'Payment Receipts', state.payments.length, const Color(0xFF0F766E)),
+      ('STRUCTURE', 'Assigned Fee Structure', state.feeStructureHeads.length, const Color(0xFF7C3AED)),
+      ('LEDGER', 'Concessions & Audit', adjCount + state.auditLogs.length, const Color(0xFF475569)),
+    ];
+
+    return SingleChildScrollView(
+      scrollDirection: Axis.horizontal,
+      child: Row(
+        children: tabs.map((t) {
+          final isSelected = state.scopeTab == t.$1;
+          return Padding(
+            padding: const EdgeInsets.only(right: 8),
+            child: InkWell(
+              onTap: () {
+                notifier.setScopeTab(t.$1);
+                setState(() => _page = 1);
+              },
+              borderRadius: BorderRadius.circular(10),
+              child: AnimatedContainer(
+                duration: const Duration(milliseconds: 160),
+                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
+                decoration: BoxDecoration(
+                  color: isSelected ? const Color(0xFF064E3B) : Colors.white,
+                  borderRadius: BorderRadius.circular(10),
+                  border: Border.all(
+                    color: isSelected ? const Color(0xFF064E3B) : const Color(0xFFE2E8F0),
+                  ),
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(
+                      t.$2,
+                      style: TextStyle(
+                        fontSize: 12.5,
+                        fontWeight: FontWeight.w700,
+                        color: isSelected ? Colors.white : const Color(0xFF334155),
+                      ),
+                    ),
+                    const SizedBox(width: 7),
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+                      decoration: BoxDecoration(
+                        color: isSelected ? Colors.white.withValues(alpha: 0.2) : t.$4.withValues(alpha: 0.12),
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                      child: Text(
+                        '${t.$3}',
+                        style: TextStyle(
+                          fontSize: 11,
+                          fontWeight: FontWeight.w800,
+                          color: isSelected ? Colors.white : t.$4,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          );
+        }).toList(),
+      ),
+    );
+  }
+
+  Widget _buildFilterBar(
+    BuildContext context,
+    StudentFeesState state,
+    StudentFeesNotifier notifier,
+    bool isWide,
+  ) {
+    final isReceipts = state.scopeTab == 'RECEIPTS';
+    final statusOptions = isReceipts
+        ? const ['ALL', 'SUCCESS', 'WAITING', 'FAILED']
+        : const ['ALL', 'Overdue', 'Pending', 'Partial', 'Paid', 'Overpaid'];
+    final feeTypeOptions = <String>{'ALL', ...state.feeTypes}.toList();
+
+    return Container(
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: const Color(0xFFE2E8F0)),
+      ),
+      child: Wrap(
+        spacing: 10,
+        runSpacing: 10,
+        crossAxisAlignment: WrapCrossAlignment.center,
+        children: [
+          SizedBox(
+            width: isWide ? 280 : double.infinity,
+            height: 40,
+            child: TextField(
+              controller: _searchController,
+              onChanged: (v) {
+                notifier.setSearchQuery(v);
+                setState(() => _page = 1);
+              },
+              decoration: InputDecoration(
+                hintText: isReceipts
+                    ? 'Search receipt #, invoice #, UTR reference...'
+                    : 'Search invoice #, title, fee head, receipt...',
+                hintStyle: const TextStyle(fontSize: 12.5, color: Color(0xFF94A3B8)),
+                prefixIcon: const Icon(Icons.search_rounded, size: 18, color: Color(0xFF64748B)),
+                suffixIcon: _searchController.text.isNotEmpty
+                    ? IconButton(
+                        icon: const Icon(Icons.close_rounded, size: 16),
+                        onPressed: () {
+                          _searchController.clear();
+                          notifier.setSearchQuery('');
+                          setState(() => _page = 1);
+                        },
+                      )
+                    : null,
+                contentPadding: const EdgeInsets.symmetric(horizontal: 12),
+                filled: true,
+                fillColor: const Color(0xFFF8FAFC),
+                border: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(9),
+                  borderSide: const BorderSide(color: Color(0xFFCBD5E1)),
+                ),
+                enabledBorder: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(9),
+                  borderSide: const BorderSide(color: Color(0xFFCBD5E1)),
+                ),
+              ),
+              style: const TextStyle(fontSize: 13),
+            ),
+          ),
+
+          // Status filter
+          Container(
+            height: 40,
+            padding: const EdgeInsets.symmetric(horizontal: 10),
+            decoration: BoxDecoration(
+              color: const Color(0xFFF8FAFC),
+              borderRadius: BorderRadius.circular(9),
+              border: Border.all(color: const Color(0xFFCBD5E1)),
+            ),
+            child: DropdownButtonHideUnderline(
+              child: AppSearchableDropdown<String>.fromMenuItems(
+                value: isReceipts
+                    ? (statusOptions.contains(state.paymentStatusFilter) ? state.paymentStatusFilter : 'ALL')
+                    : (statusOptions.contains(state.statusFilter) ? state.statusFilter : 'ALL'),
+                style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600, color: Color(0xFF0F172A)),
+                items: statusOptions.map((s) {
+                  final label = s == 'ALL'
+                      ? 'Status: All'
+                      : (s == 'WAITING' ? 'Waiting Verification' : s);
+                  return DropdownMenuItem(value: s, child: Text(label));
+                }).toList(),
+                onChanged: (v) {
+                  if (v == null) return;
+                  if (isReceipts) {
+                    notifier.setPaymentStatusFilter(v);
+                  } else {
+                    notifier.setStatusFilter(v);
+                  }
+                  setState(() => _page = 1);
+                },
+              ),
+            ),
+          ),
+
+          // Fee Type filter
+          Container(
+            height: 40,
+            padding: const EdgeInsets.symmetric(horizontal: 10),
+            decoration: BoxDecoration(
+              color: const Color(0xFFF8FAFC),
+              borderRadius: BorderRadius.circular(9),
+              border: Border.all(color: const Color(0xFFCBD5E1)),
+            ),
+            child: DropdownButtonHideUnderline(
+              child: AppSearchableDropdown<String>.fromMenuItems(
+                value: feeTypeOptions.contains(state.feeTypeFilter) ? state.feeTypeFilter : 'ALL',
+                style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600, color: Color(0xFF0F172A)),
+                items: feeTypeOptions
+                    .map((t) => DropdownMenuItem(value: t, child: Text(t == 'ALL' ? 'Category: All' : t)))
+                    .toList(),
+                onChanged: (v) {
+                  if (v != null) {
+                    notifier.setFeeTypeFilter(v);
+                    setState(() => _page = 1);
+                  }
+                },
+              ),
+            ),
+          ),
+
+          if (!isReceipts)
+            OutlinedButton.icon(
+              onPressed: () async {
+                final picked = await showDateRangePicker(
+                  context: context,
+                  firstDate: DateTime(2024),
+                  lastDate: DateTime(2030),
+                  initialDateRange: (state.fromDate != null && state.toDate != null)
+                      ? DateTimeRange(start: state.fromDate!, end: state.toDate!)
+                      : null,
+                );
+                if (picked != null) {
+                  notifier.setDateRange(picked.start, picked.end);
+                  setState(() => _page = 1);
+                }
+              },
+              icon: const Icon(Icons.date_range_rounded, size: 16),
+              label: Text(
+                (state.fromDate != null && state.toDate != null)
+                    ? '${DateFormat('dd MMM').format(state.fromDate!)} - ${DateFormat('dd MMM').format(state.toDate!)}'
+                    : 'Due Date Range',
+                style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600),
+              ),
+              style: OutlinedButton.styleFrom(
+                foregroundColor: const Color(0xFF334155),
+                side: const BorderSide(color: Color(0xFFCBD5E1)),
+                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(9)),
+              ),
+            ),
+
+          if (state.hasActiveFilters)
+            TextButton.icon(
+              onPressed: () {
+                _searchController.clear();
+                notifier.resetFilters();
+                setState(() => _page = 1);
+              },
+              icon: const Icon(Icons.filter_alt_off_rounded, size: 16),
+              label: const Text('Reset Filters', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700)),
+              style: TextButton.styleFrom(foregroundColor: const Color(0xFFDC2626)),
+            ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildSelectionActionBar(
+    BuildContext context,
+    StudentFeesState state,
+    StudentFeesNotifier notifier,
+  ) {
+    final selectedInvoices = state.invoices
+        .where((i) => state.selectedInvoiceIds.contains(i.id) && i.balanceAmount > 0)
+        .toList();
+    final totalSelected = state.selectedDueTotal;
+
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+      decoration: BoxDecoration(
+        color: const Color(0xFFECFDF5),
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: const Color(0xFF059669).withValues(alpha: 0.45)),
+      ),
+      child: Wrap(
+        spacing: 12,
+        runSpacing: 8,
+        alignment: WrapAlignment.spaceBetween,
+        crossAxisAlignment: WrapCrossAlignment.center,
+        children: [
+          Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const Icon(Icons.check_circle_rounded, color: Color(0xFF059669), size: 20),
+              const SizedBox(width: 8),
+              Text(
+                '${selectedInvoices.length} Invoice${selectedInvoices.length == 1 ? '' : 's'} Selected • Due Total: ${_fmtCurrency(totalSelected)}',
+                style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w800, color: Color(0xFF065F46)),
+              ),
+            ],
+          ),
+          Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              TextButton(
+                onPressed: () => notifier.selectAllVisibleOpen(false),
+                child: const Text('Clear Selection', style: TextStyle(fontSize: 12)),
+              ),
+              const SizedBox(width: 8),
+              if (state.settings.allowStudentSelfPay && totalSelected > 0)
+                ElevatedButton.icon(
+                  onPressed: () => _openPayDialog(
+                    context,
+                    invoices: selectedInvoices,
+                    defaultAmount: totalSelected,
+                    title: 'Pay ${selectedInvoices.length} Selected Invoice${selectedInvoices.length == 1 ? '' : 's'}',
+                  ),
+                  icon: const Icon(Icons.payment_rounded, size: 16),
+                  label: Text('Pay ${_fmtCurrency(totalSelected)}', style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w800)),
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: const Color(0xFF059669),
+                    foregroundColor: Colors.white,
+                    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                  ),
+                ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildMainWorkspace(
+    BuildContext context,
+    StudentFeesState state,
+    StudentFeesNotifier notifier,
+    bool isWide,
+  ) {
+    switch (state.scopeTab) {
+      case 'RECEIPTS':
+        return _buildReceiptsRegistry(context, state, isWide);
+      case 'STRUCTURE':
+        return _buildFeeStructureTab(state);
+      case 'LEDGER':
+        return _buildAdjustmentsAndAuditTab(state);
+      default:
+        return _buildInvoicesGrid(context, state, notifier, isWide);
+    }
+  }
+
+  Widget _buildInvoicesGrid(
+    BuildContext context,
+    StudentFeesState state,
+    StudentFeesNotifier notifier,
+    bool isWide,
+  ) {
+    final all = state.filteredInvoices;
+    final total = all.length;
+    final totalPages = (total / _pageSize).ceil().clamp(1, 9999);
+    final curPage = _page.clamp(1, totalPages);
+    final startIdx = (curPage - 1) * _pageSize;
+    final items = all.skip(startIdx).take(_pageSize).toList();
+    final openVisible = items.where((i) => i.balanceAmount > 0).toList();
+    final allOpenChecked = openVisible.isNotEmpty &&
+        openVisible.every((i) => state.selectedInvoiceIds.contains(i.id));
+
+    return Container(
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: const Color(0xFFE2E8F0)),
+        boxShadow: const [
+          BoxShadow(color: Color(0x0A0F172A), blurRadius: 8, offset: Offset(0, 2)),
+        ],
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+            child: Wrap(
+              spacing: 10,
+              runSpacing: 6,
+              alignment: WrapAlignment.spaceBetween,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    const Text(
+                      'Student Fee Invoices',
+                      style: TextStyle(fontSize: 15, fontWeight: FontWeight.w800, color: Color(0xFF0F172A)),
+                    ),
+                    const SizedBox(width: 10),
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                      decoration: BoxDecoration(
+                        color: const Color(0xFFF1F5F9),
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                      child: Text(
+                        '$total record${total == 1 ? '' : 's'}',
+                        style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700, color: Color(0xFF475569)),
+                      ),
+                    ),
+                  ],
+                ),
+                if (openVisible.isNotEmpty)
+                  TextButton.icon(
+                    onPressed: () => notifier.selectAllVisibleOpen(!allOpenChecked),
+                    icon: Icon(allOpenChecked ? Icons.deselect : Icons.select_all_rounded, size: 16),
+                    label: Text(allOpenChecked ? 'Unselect Open' : 'Select Open Dues', style: const TextStyle(fontSize: 12)),
+                    style: TextButton.styleFrom(visualDensity: VisualDensity.compact),
+                  ),
+              ],
+            ),
+          ),
+          const Divider(height: 1),
+          if (items.isEmpty)
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 48, horizontal: 16),
+              child: Column(
+                children: [
+                  const Icon(Icons.receipt_long_outlined, size: 46, color: Color(0xFF94A3B8)),
+                  const SizedBox(height: 10),
+                  const Text(
+                    'No invoices match your active filters',
+                    style: TextStyle(fontSize: 14.5, fontWeight: FontWeight.w700, color: Color(0xFF334155)),
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    'Try changing the academic year or resetting status/category filters.',
+                    style: TextStyle(fontSize: 12, color: Colors.grey.shade600),
+                  ),
+                ],
+              ),
+            )
+          else if (!isWide)
+            ListView.separated(
+              shrinkWrap: true,
+              physics: const NeverScrollableScrollPhysics(),
+              itemCount: items.length,
+              separatorBuilder: (_, __) => const Divider(height: 1),
+              itemBuilder: (ctx, idx) => _buildMobileInvoiceCard(context, items[idx], state, notifier),
+            )
+          else
+            SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(minWidth: 1080),
+                child: DataTable(
+                  showCheckboxColumn: false,
+                  headingRowHeight: 44,
+                  dataRowMinHeight: 58,
+                  dataRowMaxHeight: 68,
+                  horizontalMargin: 16,
+                  columnSpacing: 18,
+                  headingRowColor: WidgetStateProperty.all(const Color(0xFFF8FAFC)),
+                  columns: [
+                    DataColumn(
+                      label: Checkbox(
+                        value: allOpenChecked,
+                        onChanged: openVisible.isEmpty
+                            ? null
+                            : (v) => notifier.selectAllVisibleOpen(v ?? false),
+                      ),
+                    ),
+                    DataColumn(label: _sortHeader('INVOICE & FEE HEAD', 'invoiceNumber', state, notifier)),
+                    DataColumn(label: _sortHeader('CATEGORY / PLAN', 'feeType', state, notifier)),
+                    DataColumn(label: _sortHeader('DUE DATE', 'dueDate', state, notifier)),
+                    DataColumn(label: _sortHeader('BILLED', 'totalBilled', state, notifier)),
+                    DataColumn(label: _sortHeader('PAID', 'paidAmount', state, notifier)),
+                    DataColumn(label: _sortHeader('BALANCE DUE', 'balanceAmount', state, notifier)),
+                    DataColumn(label: _sortHeader('STATUS', 'status', state, notifier)),
+                    const DataColumn(
+                      label: Text('ACTIONS', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: Color(0xFF64748B))),
+                    ),
+                  ],
+                  rows: items.map((inv) {
+                    final checked = state.selectedInvoiceIds.contains(inv.id);
+                    return DataRow(
+                      selected: checked,
+                      onSelectChanged: inv.balanceAmount > 0 ? (_) => notifier.toggleInvoiceSelection(inv.id) : null,
+                      cells: [
+                        DataCell(
+                          Checkbox(
+                            value: checked,
+                            onChanged: inv.balanceAmount > 0 ? (_) => notifier.toggleInvoiceSelection(inv.id) : null,
+                          ),
+                        ),
+                        DataCell(
+                          InkWell(
+                            onTap: () => _showInvoiceDetailDialog(context, inv, state, notifier),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Container(
+                                  padding: const EdgeInsets.all(7),
+                                  decoration: BoxDecoration(
+                                    color: const Color(0xFFECFDF5),
+                                    borderRadius: BorderRadius.circular(8),
+                                  ),
+                                  child: Icon(_feeTypeIcon(inv.feeType), size: 17, color: const Color(0xFF059669)),
+                                ),
+                                const SizedBox(width: 10),
+                                SizedBox(
+                                  width: 230,
+                                  child: Column(
+                                    mainAxisAlignment: MainAxisAlignment.center,
+                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                    children: [
+                                      Text(
+                                        inv.title,
+                                        style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, color: Color(0xFF0F172A)),
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                      ),
+                                      Text(
+                                        '${inv.invoiceNumber} • AY ${inv.academicYear}',
+                                        style: const TextStyle(fontSize: 11, fontFamily: 'monospace', color: Color(0xFF64748B)),
+                                        overflow: TextOverflow.ellipsis,
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                        DataCell(
+                          Column(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(inv.feeType, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700)),
+                              Text(inv.feePlan, style: const TextStyle(fontSize: 11, color: Color(0xFF64748B))),
+                            ],
+                          ),
+                        ),
+                        DataCell(
+                          Column(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                _fmtDate(inv.dueDate),
+                                style: TextStyle(
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w700,
+                                  color: inv.isOverdue ? const Color(0xFFDC2626) : const Color(0xFF0F172A),
+                                ),
+                              ),
+                              if (inv.isOverdue)
+                                const Text('Past Due', style: TextStyle(fontSize: 10, fontWeight: FontWeight.w700, color: Color(0xFFDC2626))),
+                            ],
+                          ),
+                        ),
+                        DataCell(
+                          Column(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(_fmtCurrency(inv.totalBilled), style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700)),
+                              if (inv.concessionAmount > 0 || inv.penaltyAmount > 0)
+                                Text(
+                                  '${inv.concessionAmount > 0 ? '-${_fmtCurrency(inv.concessionAmount)} ' : ''}${inv.penaltyAmount > 0 ? '+${_fmtCurrency(inv.penaltyAmount)}' : ''}',
+                                  style: TextStyle(
+                                    fontSize: 10,
+                                    color: inv.penaltyAmount > 0 ? const Color(0xFFDC2626) : const Color(0xFF7C3AED),
+                                    fontWeight: FontWeight.w600,
+                                  ),
+                                ),
+                            ],
+                          ),
+                        ),
+                        DataCell(
+                          Text(
+                            _fmtCurrency(inv.paidAmount),
+                            style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, color: Color(0xFF047857)),
+                          ),
+                        ),
+                        DataCell(
+                          Text(
+                            _fmtCurrency(inv.balanceAmount),
+                            style: TextStyle(
+                              fontSize: 13,
+                              fontWeight: FontWeight.w800,
+                              color: inv.balanceAmount > 0 ? const Color(0xFFDC2626) : const Color(0xFF64748B),
+                            ),
+                          ),
+                        ),
+                        DataCell(_statusPill(inv.effectiveStatus)),
+                        DataCell(
+                          Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              IconButton(
+                                icon: const Icon(Icons.visibility_outlined, size: 18, color: Color(0xFF475569)),
+                                tooltip: 'Inspect Invoice Breakdown',
+                                onPressed: () => _showInvoiceDetailDialog(context, inv, state, notifier),
+                              ),
+                              if (inv.balanceAmount > 0 && state.settings.allowStudentSelfPay)
+                                ElevatedButton.icon(
+                                  onPressed: () => _openPayDialog(
+                                    context,
+                                    invoices: [inv],
+                                    defaultAmount: inv.balanceAmount,
+                                    title: '${inv.invoiceNumber} • ${inv.title}',
+                                  ),
+                                  icon: const Icon(Icons.payment_rounded, size: 13),
+                                  label: const Text('Pay', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700)),
+                                  style: ElevatedButton.styleFrom(
+                                    backgroundColor: const Color(0xFF059669),
+                                    foregroundColor: Colors.white,
+                                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                                    minimumSize: const Size(0, 30),
+                                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(7)),
+                                  ),
+                                )
+                              else
+                                OutlinedButton.icon(
+                                  onPressed: () => _downloadInvoicePdf(state, inv),
+                                  icon: const Icon(Icons.picture_as_pdf_rounded, size: 13),
+                                  label: const Text('Receipt', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700)),
+                                  style: OutlinedButton.styleFrom(
+                                    foregroundColor: const Color(0xFF047857),
+                                    side: const BorderSide(color: Color(0xFFA7F3D0)),
+                                    padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 6),
+                                    minimumSize: const Size(0, 30),
+                                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(7)),
+                                  ),
+                                ),
+                            ],
+                          ),
+                        ),
+                      ],
+                    );
+                  }).toList(),
+                ),
+              ),
+            ),
+          const Divider(height: 1),
+          _buildPaginationFooter(total, curPage, totalPages),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildMobileInvoiceCard(
+    BuildContext context,
+    StudentFeeInvoiceModel inv,
+    StudentFeesState state,
+    StudentFeesNotifier notifier,
+  ) {
+    final checked = state.selectedInvoiceIds.contains(inv.id);
+    return Padding(
+      padding: const EdgeInsets.all(14),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              if (inv.balanceAmount > 0)
+                Checkbox(
+                  value: checked,
+                  onChanged: (_) => notifier.toggleInvoiceSelection(inv.id),
+                ),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(inv.title, style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w800)),
+                    Text(
+                      '${inv.invoiceNumber} • ${inv.feeType} • Due ${_fmtDate(inv.dueDate)}',
+                      style: const TextStyle(fontSize: 11, color: Color(0xFF64748B)),
+                    ),
+                  ],
+                ),
+              ),
+              _statusPill(inv.effectiveStatus),
+            ],
+          ),
+          const SizedBox(height: 10),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              _miniKV('Billed', _fmtCurrency(inv.totalBilled), const Color(0xFF0F172A)),
+              _miniKV('Paid', _fmtCurrency(inv.paidAmount), const Color(0xFF047857)),
+              _miniKV('Due', _fmtCurrency(inv.balanceAmount),
+                  inv.balanceAmount > 0 ? const Color(0xFFDC2626) : const Color(0xFF64748B)),
+            ],
+          ),
+          const SizedBox(height: 10),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.end,
+            children: [
+              TextButton(
+                onPressed: () => _showInvoiceDetailDialog(context, inv, state, notifier),
+                child: const Text('Details', style: TextStyle(fontSize: 12)),
+              ),
+              const SizedBox(width: 6),
+              if (inv.balanceAmount > 0 && state.settings.allowStudentSelfPay)
+                ElevatedButton(
+                  onPressed: () => _openPayDialog(
+                    context,
+                    invoices: [inv],
+                    defaultAmount: inv.balanceAmount,
+                    title: inv.title,
+                  ),
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: const Color(0xFF059669),
+                    foregroundColor: Colors.white,
+                  ),
+                  child: Text('Pay ${_fmtCurrency(inv.balanceAmount)}', style: const TextStyle(fontSize: 12)),
+                )
+              else
+                OutlinedButton(
+                  onPressed: () => _downloadInvoicePdf(state, inv),
+                  child: const Text('PDF Receipt', style: TextStyle(fontSize: 12)),
+                ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildReceiptsRegistry(BuildContext context, StudentFeesState state, bool isWide) {
+    final receipts = state.filteredReceipts;
+    return Container(
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: const Color(0xFFE2E8F0)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+            child: Row(
+              children: [
+                const Icon(Icons.receipt_rounded, color: Color(0xFF059669), size: 19),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    'Payment History & Official Receipts (${receipts.length})',
+                    style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w800, color: Color(0xFF0F172A)),
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const Divider(height: 1),
+          if (receipts.isEmpty)
+            const Padding(
+              padding: EdgeInsets.all(42),
+              child: Center(
+                child: Text('No payment receipts found.', style: TextStyle(color: Color(0xFF64748B), fontSize: 13)),
+              ),
+            )
+          else if (!isWide)
+            ListView.separated(
+              shrinkWrap: true,
+              physics: const NeverScrollableScrollPhysics(),
+              itemCount: receipts.length,
+              separatorBuilder: (_, __) => const Divider(height: 1),
+              itemBuilder: (ctx, idx) {
+                final r = receipts[idx];
+                return ListTile(
+                  title: Text('${r.receiptNumber} • ${_fmtCurrency(r.amountPaid)}',
+                      style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 13)),
+                  subtitle: Text(
+                    '${r.paymentMethod} • Ref: ${r.transactionReference ?? '-'} • ${_fmtDate(r.paymentDate)}',
+                    style: const TextStyle(fontSize: 11.5),
+                  ),
+                  trailing: _statusPill(r.status),
+                  onTap: () => _downloadReceiptModelPdf(state, r),
+                );
+              },
+            )
+          else
+            SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(minWidth: 1020),
+                child: DataTable(
+                  headingRowHeight: 42,
+                  dataRowMinHeight: 54,
+                  dataRowMaxHeight: 62,
+                  headingRowColor: WidgetStateProperty.all(const Color(0xFFF8FAFC)),
+                  columns: const [
+                    DataColumn(label: Text('RECEIPT #', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: Color(0xFF64748B)))),
+                    DataColumn(label: Text('INVOICE / FEE HEAD', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: Color(0xFF64748B)))),
+                    DataColumn(label: Text('DATE', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: Color(0xFF64748B)))),
+                    DataColumn(label: Text('MODE', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: Color(0xFF64748B)))),
+                    DataColumn(label: Text('TXN / UTR REF', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: Color(0xFF64748B)))),
+                    DataColumn(label: Text('AMOUNT', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: Color(0xFF64748B)))),
+                    DataColumn(label: Text('STATUS', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: Color(0xFF64748B)))),
+                    DataColumn(label: Text('RECEIPT', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: Color(0xFF64748B)))),
+                  ],
+                  rows: receipts.map((r) {
+                    return DataRow(
+                      cells: [
+                        DataCell(Text(r.receiptNumber, style: const TextStyle(fontFamily: 'monospace', fontWeight: FontWeight.w800, fontSize: 12))),
+                        DataCell(
+                          Column(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(r.invoiceTitle ?? r.feeType, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700)),
+                              Text(r.invoiceNumber ?? 'General Account', style: const TextStyle(fontSize: 11, color: Color(0xFF64748B))),
+                            ],
+                          ),
+                        ),
+                        DataCell(Text(_fmtDate(r.paymentDate), style: const TextStyle(fontSize: 12))),
+                        DataCell(Text(r.paymentMethod, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600))),
+                        DataCell(Text(r.transactionReference ?? '-', style: const TextStyle(fontSize: 11.5, fontFamily: 'monospace'))),
+                        DataCell(Text(_fmtCurrency(r.amountPaid), style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w800, color: Color(0xFF047857)))),
+                        DataCell(_statusPill(r.status)),
+                        DataCell(
+                          IconButton(
+                            icon: const Icon(Icons.picture_as_pdf_rounded, color: Color(0xFF059669), size: 19),
+                            tooltip: 'Download Official PDF Receipt',
+                            onPressed: () => _downloadReceiptModelPdf(state, r),
+                          ),
+                        ),
+                      ],
+                    );
+                  }).toList(),
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildFeeStructureTab(StudentFeesState state) {
+    final heads = state.feeStructureHeads;
+    return Container(
+      padding: const EdgeInsets.all(18),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: const Color(0xFFE2E8F0)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              const Icon(Icons.layers_rounded, color: Color(0xFF7C3AED), size: 20),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Assigned Class Fee Structure (${state.student.className}${state.student.sectionName.isNotEmpty ? ' • ${state.student.sectionName}' : ''})',
+                      style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w800, color: Color(0xFF0F172A)),
+                    ),
+                    Text(
+                      'Configured by Administration • Estimated Annual Liability: ${_fmtCurrency(state.feeStructureAnnualLiability)}',
+                      style: const TextStyle(fontSize: 12, color: Color(0xFF64748B)),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 16),
+          if (heads.isEmpty)
+            const Padding(
+              padding: EdgeInsets.symmetric(vertical: 28),
+              child: Center(
+                child: Text('No class-level fee heads configured for your cohort yet.', style: TextStyle(color: Color(0xFF64748B))),
+              ),
+            )
+          else
+            Wrap(
+              spacing: 12,
+              runSpacing: 12,
+              children: heads.map((h) {
+                return Container(
+                  width: 310,
+                  padding: const EdgeInsets.all(14),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFF8FAFC),
+                    borderRadius: BorderRadius.circular(12),
+                    border: Border.all(color: const Color(0xFFE2E8F0)),
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        children: [
+                          Icon(_feeTypeIcon(h.feeType), size: 18, color: const Color(0xFF7C3AED)),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: Text(h.feeName, style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w800)),
+                          ),
+                          Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+                            decoration: BoxDecoration(
+                              color: h.isMandatory ? const Color(0xFFEDE9FE) : const Color(0xFFE2E8F0),
+                              borderRadius: BorderRadius.circular(6),
+                            ),
+                            child: Text(
+                              h.isMandatory ? 'Mandatory' : 'Optional',
+                              style: TextStyle(
+                                fontSize: 10,
+                                fontWeight: FontWeight.w700,
+                                color: h.isMandatory ? const Color(0xFF6D28D9) : const Color(0xFF475569),
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 10),
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: [
+                          Text('${h.billingCycle} Installment', style: const TextStyle(fontSize: 11.5, color: Color(0xFF64748B))),
+                          Text(_fmtCurrency(h.amount), style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w800, color: Color(0xFF0F172A))),
+                        ],
+                      ),
+                      const SizedBox(height: 4),
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: [
+                          const Text('Annual Total', style: TextStyle(fontSize: 11, color: Color(0xFF64748B))),
+                          Text(_fmtCurrency(h.annualLiability), style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: Color(0xFF7C3AED))),
+                        ],
+                      ),
+                      const SizedBox(height: 6),
+                      Text(
+                        'Due Day: ${h.dueDayOfCycle} • Grace: ${h.gracePeriodDays}d${h.lateFineAmount > 0 ? ' • Late Fine: ${_fmtCurrency(h.lateFineAmount)}' : ''}',
+                        style: const TextStyle(fontSize: 10.5, color: Color(0xFF64748B)),
+                      ),
+                    ],
+                  ),
+                );
+              }).toList(),
+            ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildAdjustmentsAndAuditTab(StudentFeesState state) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Wrap(
+          spacing: 14,
+          runSpacing: 14,
+          children: [
+            _buildAdjustmentCard('Concessions & Scholarships', state.concessions, const Color(0xFF7C3AED), '-'),
+            _buildAdjustmentCard('Late Penalties & Fines', state.penalties, const Color(0xFFDC2626), '+'),
+            _buildAdjustmentCard('Refunds Processed', state.refunds, const Color(0xFF059669), ''),
+          ],
+        ),
+        const SizedBox(height: 16),
+        Container(
+          padding: const EdgeInsets.all(16),
+          decoration: BoxDecoration(
+            color: Colors.white,
+            borderRadius: BorderRadius.circular(14),
+            border: Border.all(color: const Color(0xFFE2E8F0)),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Row(
+                children: [
+                  Icon(Icons.history_rounded, color: Color(0xFF0F172A), size: 19),
+                  SizedBox(width: 8),
+                  Text('Fee Account Audit Timeline', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w800)),
+                ],
+              ),
+              const SizedBox(height: 12),
+              if (state.auditLogs.isEmpty)
+                const Padding(
+                  padding: EdgeInsets.symmetric(vertical: 16),
+                  child: Text('No financial audit events recorded yet.', style: TextStyle(color: Color(0xFF64748B))),
+                )
+              else
+                ListView.separated(
+                  shrinkWrap: true,
+                  physics: const NeverScrollableScrollPhysics(),
+                  itemCount: state.auditLogs.length,
+                  separatorBuilder: (_, __) => const Divider(height: 12),
+                  itemBuilder: (ctx, idx) {
+                    final log = state.auditLogs[idx];
+                    final amt = (log['amount'] as num?)?.toDouble() ?? 0.0;
+                    return Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Container(
+                          margin: const EdgeInsets.only(top: 3),
+                          width: 9,
+                          height: 9,
+                          decoration: const BoxDecoration(color: Color(0xFF059669), shape: BoxShape.circle),
+                        ),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                log['description']?.toString() ?? log['action']?.toString() ?? '',
+                                style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600, color: Color(0xFF0F172A)),
+                              ),
+                              const SizedBox(height: 2),
+                              Text(
+                                'By ${log['performed_by_name'] ?? 'System'} (${log['performed_by_role'] ?? ''}) • ${_fmtDate(log['created_at']?.toString())}',
+                                style: const TextStyle(fontSize: 11, color: Color(0xFF64748B)),
+                              ),
+                            ],
+                          ),
+                        ),
+                        if (amt > 0)
+                          Text(
+                            _fmtCurrency(amt),
+                            style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w800, color: Color(0xFF047857)),
+                          ),
+                      ],
+                    );
+                  },
+                ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildAdjustmentCard(
+    String title,
+    List<Map<String, dynamic>> items,
+    Color color,
+    String sign,
+  ) {
+    return Container(
+      width: 450,
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: const Color(0xFFE2E8F0)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text('$title (${items.length})', style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w800, color: color)),
+          const SizedBox(height: 10),
+          if (items.isEmpty)
+            const Text('None recorded', style: TextStyle(fontSize: 12, color: Color(0xFF94A3B8), fontStyle: FontStyle.italic))
+          else
+            ...items.take(8).map((item) {
+              final amt = (item['amount'] as num?)?.toDouble() ?? 0.0;
+              final label = item['concession_type'] ?? item['penalty_type'] ?? item['refund_number'] ?? 'Adjustment';
+              final reason = item['reason']?.toString() ?? '';
+              return Padding(
+                padding: const EdgeInsets.only(bottom: 8),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(label.toString(), style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700)),
+                          if (reason.isNotEmpty)
+                            Text(reason, style: const TextStyle(fontSize: 11, color: Color(0xFF64748B)), maxLines: 1, overflow: TextOverflow.ellipsis),
+                        ],
+                      ),
+                    ),
+                    Text('$sign${_fmtCurrency(amt)}', style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w800, color: color)),
+                  ],
+                ),
+              );
+            }),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildPaginationFooter(int total, int curPage, int totalPages) {
+    final from = total == 0 ? 0 : ((curPage - 1) * _pageSize + 1);
+    final to = (curPage * _pageSize).clamp(0, total);
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+      child: Wrap(
+        spacing: 12,
+        runSpacing: 8,
+        alignment: WrapAlignment.spaceBetween,
+        crossAxisAlignment: WrapCrossAlignment.center,
+        children: [
+          Text('Showing $from–$to of $total invoices', style: const TextStyle(fontSize: 12, color: Color(0xFF64748B))),
+          Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const Text('Rows:', style: TextStyle(fontSize: 12, color: Color(0xFF64748B))),
+              const SizedBox(width: 6),
+              DropdownButton<int>(
+                value: _pageSize,
+                underline: const SizedBox.shrink(),
+                items: const [10, 20, 50]
+                    .map((v) => DropdownMenuItem(value: v, child: Text('$v', style: const TextStyle(fontSize: 12))))
+                    .toList(),
+                onChanged: (v) {
+                  if (v != null) setState(() { _pageSize = v; _page = 1; });
+                },
+              ),
+              IconButton(
+                onPressed: curPage > 1 ? () => setState(() => _page = curPage - 1) : null,
+                icon: const Icon(Icons.chevron_left_rounded),
+              ),
+              Text('Page $curPage of $totalPages', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700)),
+              IconButton(
+                onPressed: curPage < totalPages ? () => setState(() => _page = curPage + 1) : null,
+                icon: const Icon(Icons.chevron_right_rounded),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _sortHeader(String label, String col, StudentFeesState state, StudentFeesNotifier notifier) {
+    final active = state.sortColumn == col;
+    return InkWell(
+      onTap: () => notifier.toggleSort(col),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Text(
+            label,
+            style: TextStyle(
+              fontSize: 11,
+              fontWeight: FontWeight.w800,
+              color: active ? const Color(0xFF065F46) : const Color(0xFF64748B),
+            ),
+          ),
+          const SizedBox(width: 3),
+          Icon(
+            active ? (state.sortAscending ? Icons.arrow_upward : Icons.arrow_downward) : Icons.unfold_more_rounded,
+            size: 13,
+            color: active ? const Color(0xFF065F46) : const Color(0xFF94A3B8),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _statusPill(String status) {
+    final fg = _statusFg(status);
+    final bg = _statusBg(status);
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 3.5),
+      decoration: BoxDecoration(color: bg, borderRadius: BorderRadius.circular(12)),
+      child: Text(
+        _humanStatus(status),
+        style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w800, color: fg),
+      ),
+    );
+  }
+
+  Widget _miniKV(String label, String value, Color valColor) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(label, style: const TextStyle(fontSize: 10.5, color: Color(0xFF64748B))),
+        Text(value, style: TextStyle(fontSize: 13, fontWeight: FontWeight.w800, color: valColor)),
+      ],
+    );
+  }
+
+  Widget _buildErrorState(String msg, VoidCallback onRetry) {
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.all(24),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Icon(Icons.error_outline_rounded, size: 46, color: Color(0xFFDC2626)),
+            const SizedBox(height: 10),
+            Text(msg, textAlign: TextAlign.center, style: const TextStyle(color: Color(0xFF475569))),
+            const SizedBox(height: 14),
+            ElevatedButton.icon(
+              onPressed: onRetry,
+              icon: const Icon(Icons.refresh_rounded),
+              label: const Text('Retry'),
+              style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF059669), foregroundColor: Colors.white),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  // ───────────────────────────────────────────────────────────────────────────
+  // DETAIL DIALOG
+  // ───────────────────────────────────────────────────────────────────────────
+
+  void _showInvoiceDetailDialog(
+    BuildContext context,
+    StudentFeeInvoiceModel inv,
+    StudentFeesState state,
+    StudentFeesNotifier notifier,
+  ) {
+    showDialog(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+        title: Row(
+          children: [
+            Icon(_feeTypeIcon(inv.feeType), color: const Color(0xFF059669)),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(inv.title, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800)),
+                  Text('${inv.invoiceNumber} • AY ${inv.academicYear}',
+                      style: const TextStyle(fontSize: 11.5, color: Color(0xFF64748B))),
+                ],
+              ),
+            ),
+            _statusPill(inv.effectiveStatus),
+          ],
+        ),
+        content: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 460),
+          child: SingleChildScrollView(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                _detailRow('Fee Category', inv.feeType),
+                _detailRow('Billing Plan', inv.feePlan),
+                _detailRow('Due Date', _fmtDate(inv.dueDate)),
+                const Divider(height: 18),
+                _detailRow('Subtotal', _fmtCurrency(inv.subtotal)),
+                if (inv.concessionAmount > 0)
+                  _detailRow('Concession / Waiver', '- ${_fmtCurrency(inv.concessionAmount)}', valueColor: const Color(0xFF7C3AED)),
+                if (inv.penaltyAmount > 0)
+                  _detailRow('Late Penalty', '+ ${_fmtCurrency(inv.penaltyAmount)}', valueColor: const Color(0xFFDC2626)),
+                _detailRow('Net Total Billed', _fmtCurrency(inv.totalBilled), bold: true),
+                _detailRow('Paid So Far', _fmtCurrency(inv.paidAmount), valueColor: const Color(0xFF047857), bold: true),
+                _detailRow(
+                  'Remaining Balance',
+                  _fmtCurrency(inv.balanceAmount),
+                  valueColor: inv.balanceAmount > 0 ? const Color(0xFFDC2626) : const Color(0xFF047857),
+                  bold: true,
+                ),
+                if (inv.latestReceiptNumber != null) ...[
+                  const Divider(height: 18),
+                  _detailRow('Latest Receipt', inv.latestReceiptNumber!),
+                  if (inv.latestPaymentMethod != null) _detailRow('Payment Mode', inv.latestPaymentMethod!),
+                  if (inv.latestTransactionRef != null) _detailRow('Transaction Ref', inv.latestTransactionRef!),
+                ],
+                if (inv.notes != null && inv.notes!.trim().isNotEmpty) ...[
+                  const SizedBox(height: 10),
+                  Container(
+                    padding: const EdgeInsets.all(10),
+                    decoration: BoxDecoration(color: const Color(0xFFF8FAFC), borderRadius: BorderRadius.circular(8)),
+                    child: Text('Remarks: ${inv.notes}', style: const TextStyle(fontSize: 12, color: Color(0xFF475569))),
+                  ),
+                ],
+              ],
+            ),
+          ),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Close')),
+          OutlinedButton.icon(
+            onPressed: () => _downloadInvoicePdf(state, inv),
+            icon: const Icon(Icons.picture_as_pdf_rounded, size: 16),
+            label: const Text('PDF Statement'),
+          ),
+          if (inv.balanceAmount > 0 && state.summary.advanceAmount > 0)
+            ElevatedButton.icon(
+              onPressed: () async {
+                Navigator.pop(ctx);
+                final res = await notifier.settleFromAdvance(invoiceId: inv.id);
+                if (context.mounted) _showResultSnack(context, res);
+              },
+              icon: const Icon(Icons.account_balance_wallet_rounded, size: 15),
+              label: const Text('Settle Credit'),
+              style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF4F46E5), foregroundColor: Colors.white),
+            ),
+          if (inv.balanceAmount > 0 && state.settings.allowStudentSelfPay)
+            ElevatedButton.icon(
+              onPressed: () {
+                Navigator.pop(ctx);
+                _openPayDialog(
+                  context,
+                  invoices: [inv],
+                  defaultAmount: inv.balanceAmount,
+                  title: '${inv.invoiceNumber} • ${inv.title}',
+                );
+              },
+              icon: const Icon(Icons.payment_rounded, size: 16),
+              label: Text('Pay ${_fmtCurrency(inv.balanceAmount)}'),
+              style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF059669), foregroundColor: Colors.white),
+            ),
+        ],
+      ),
+    );
+  }
+
+  Widget _detailRow(String label, String value, {Color? valueColor, bool bold = false}) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 4),
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        children: [
+          Text(label, style: const TextStyle(fontSize: 12.5, color: Color(0xFF64748B))),
+          Text(
+            value,
+            style: TextStyle(
+              fontSize: 12.5,
+              fontWeight: bold ? FontWeight.w800 : FontWeight.w600,
+              color: valueColor ?? const Color(0xFF0F172A),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  // ───────────────────────────────────────────────────────────────────────────
+  // INTEGRATED MULTI-MODE PAYMENT MODAL (Synced 1:1 with Admin Student Fees)
+  // ───────────────────────────────────────────────────────────────────────────
+
+  void _openPayDialog(
+    BuildContext context, {
+    required List<StudentFeeInvoiceModel> invoices,
+    required double defaultAmount,
+    required String title,
+  }) {
+    final notifier = ref.read(studentFeesProvider.notifier);
+    final state = ref.read(studentFeesProvider);
+    final hasOpenDues = invoices.isNotEmpty && defaultAmount > 0 && state.summary.balanceAmount > 0;
+    final initialAmt = defaultAmount > 0 ? defaultAmount : 1000.0;
+    final amountController = TextEditingController(
+      text: ((initialAmt * 100).round() % 100 != 0)
+          ? initialAmt.toStringAsFixed(2)
+          : initialAmt.round().toString(),
+    );
+    final utrController = TextEditingController();
+    final refController = TextEditingController(
+      text: 'ONLINE-${DateTime.now().millisecondsSinceEpoch.toString().substring(6)}',
+    );
+    final upiIdController = TextEditingController();
+
+    String mode = 'UPI_QR'; // UPI_QR, INSTANT_UPI, BANK_UTR
+    String selectedBank = 'State Bank of India';
+    Map<String, dynamic>? intentData;
+    Timer? countdownTimer;
+    Timer? pollTimer;
+    int qrSeconds = 300;
+    String liveStatusText = 'Waiting for UPI confirmation via EduSHAMIIT Payment Bridge...';
+    String livePhase = 'QR_ACTIVE'; // QR_ACTIVE, VERIFYING, GRACE_WINDOW, EXPIRED, UNDER_REVIEW
+    String? errMsg;
+    bool busy = false;
+
+    showDialog(
+      context: context,
+      barrierDismissible: false,
+      builder: (dialogCtx) => StatefulBuilder(
+        builder: (ctx, setM) {
+          void cleanupTimers() {
+            countdownTimer?.cancel();
+            pollTimer?.cancel();
+          }
+
+          Future<void> startQrIntent() async {
+            final amt = double.tryParse(amountController.text.trim()) ?? 0.0;
+            if (amt < 1) {
+              setM(() => errMsg = 'Enter a valid amount of at least ₹1');
+              return;
+            }
+            if (hasOpenDues && !state.settings.allowPartialPayments && amt < defaultAmount - 0.01) {
+              setM(() => errMsg = 'Partial payments are disabled. Minimum amount is ${_fmtCurrency(defaultAmount)}');
+              return;
+            }
+            setM(() {
+              busy = true;
+              errMsg = null;
+              liveStatusText = 'Generating live UPI QR & registering intent with Payment Bridge...';
+            });
+            final res = await notifier.createPaymentIntent(
+              invoiceId: invoices.length == 1 ? invoices.first.id : null,
+              invoiceIds: invoices.map((i) => i.id).toList(),
+              amount: amt,
+              notes: 'Student Portal QR Payment ($title)',
+            );
+            if (!ctx.mounted) return;
+            if (res['success'] == true) {
+              qrSeconds = (res['qr_timer_seconds'] as num?)?.toInt() ?? 300;
+              livePhase = 'QR_ACTIVE';
+              liveStatusText = 'Scan QR with any UPI app. Auto-confirmation active via Payment Bridge...';
+              setM(() {
+                busy = false;
+                intentData = res;
+              });
+              countdownTimer?.cancel();
+              countdownTimer = Timer.periodic(const Duration(seconds: 1), (t) {
+                if (!ctx.mounted) {
+                  t.cancel();
+                  return;
+                }
+                if (qrSeconds <= 1) {
+                  t.cancel();
+                } else {
+                  setM(() => qrSeconds--);
+                }
+              });
+              final iid = res['intent_id']?.toString() ?? '';
+              pollTimer?.cancel();
+              if (iid.isNotEmpty) {
+                pollTimer = Timer.periodic(const Duration(seconds: 3), (_) async {
+                  if (!ctx.mounted) return;
+                  final st = await notifier.pollPaymentIntentStatus(iid);
+                  if (!ctx.mounted || st.isEmpty) return;
+                  final statusUpper = (st['status']?.toString() ?? '').toUpperCase();
+                  final phaseUpper = (st['phase']?.toString() ?? '').toUpperCase();
+
+                  if (statusUpper == 'VERIFIED_SUCCESS' || statusUpper == 'COMPLETED' || statusUpper == 'PAID') {
+                    cleanupTimers();
+                    await notifier.fetchPortal(forceRefresh: true);
+                    if (ctx.mounted) {
+                      Navigator.pop(ctx);
+                      final wBal = (st['wallet_balance'] as num?)?.toDouble() ?? 0.0;
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        SnackBar(
+                          content: Text(
+                            'UPI Payment verified via Payment Bridge! Receipt #${st['receipt_number'] ?? ''}'
+                            '${wBal > 0 ? ' • Wallet Balance: ${_fmtCurrency(wBal)}' : ''}',
+                          ),
+                          backgroundColor: const Color(0xFF059669),
+                        ),
+                      );
+                    }
+                  } else if (statusUpper == 'PAYMENT_DETECTED' || phaseUpper == 'VERIFYING') {
+                    setM(() {
+                      livePhase = 'VERIFYING';
+                      liveStatusText = st['message']?.toString() ?? 'Payment detected by Payment Bridge! Finalizing receipt...';
+                    });
+                  } else if (statusUpper == 'GRACE_PERIOD' || phaseUpper == 'GRACE_WINDOW') {
+                    setM(() {
+                      livePhase = 'GRACE_WINDOW';
+                      liveStatusText = st['message']?.toString() ?? 'Checking Payment Bridge confirmation queue...';
+                    });
+                  } else if (statusUpper == 'PENDING_MANUAL_VERIFICATION') {
+                    cleanupTimers();
+                    await notifier.fetchPortal(forceRefresh: true);
+                    if (ctx.mounted) {
+                      Navigator.pop(ctx);
+                      _showResultSnack(context, {
+                        'success': true,
+                        'message': st['message'] ?? 'UTR queued for Admin Finance Verification',
+                      });
+                    }
+                  } else if (statusUpper == 'EXPIRED') {
+                    cleanupTimers();
+                    setM(() {
+                      livePhase = 'EXPIRED';
+                      liveStatusText = st['reassurance_message']?.toString() ?? 'QR timed out. If paid, submit your UTR below.';
+                    });
+                  }
+                });
+              }
+            } else {
+              setM(() {
+                busy = false;
+                errMsg = res['message']?.toString() ?? 'Could not create UPI QR intent';
+              });
+            }
+          }
+
+          final enteredAmt = double.tryParse(amountController.text.trim()) ?? 0.0;
+          final excessForWallet = hasOpenDues
+              ? (enteredAmt - defaultAmount)
+              : enteredAmt;
+
+          return Dialog(
+            backgroundColor: Colors.white,
+            surfaceTintColor: Colors.transparent,
+            insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 20),
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
+            child: SizedBox(
+              width: 520,
+              child: ConstrainedBox(
+                constraints: BoxConstraints(
+                  maxHeight: MediaQuery.sizeOf(context).height * 0.88,
+                ),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    // Modal Header
+                    Container(
+                      padding: const EdgeInsets.fromLTRB(20, 16, 12, 14),
+                      decoration: const BoxDecoration(
+                        color: Color(0xFFF8FAFC),
+                        borderRadius: BorderRadius.vertical(top: Radius.circular(18)),
+                        border: Border(bottom: BorderSide(color: Color(0xFFE2E8F0))),
+                      ),
+                      child: Row(
+                        children: [
+                          Container(
+                            padding: const EdgeInsets.all(8),
+                            decoration: BoxDecoration(
+                              color: const Color(0xFFECFDF5),
+                              borderRadius: BorderRadius.circular(10),
+                            ),
+                            child: const Icon(Icons.payments_rounded, color: Color(0xFF059669), size: 20),
+                          ),
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                const Text(
+                                  'Checkout & Fee Payment',
+                                  style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: Color(0xFF0F172A)),
+                                ),
+                                Text(
+                                  title,
+                                  style: const TextStyle(fontSize: 11.5, color: Color(0xFF64748B)),
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                              ],
+                            ),
+                          ),
+                          IconButton(
+                            icon: const Icon(Icons.close_rounded, color: Color(0xFF475569)),
+                            onPressed: () {
+                              cleanupTimers();
+                              Navigator.pop(ctx);
+                            },
+                          ),
+                        ],
+                      ),
+                    ),
+
+                    // Modal Scrollable Body (no IntrinsicWidth conflict!)
+                    Flexible(
+                      child: SingleChildScrollView(
+                        padding: const EdgeInsets.all(20),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            // Amount Input
+                            TextField(
+                              controller: amountController,
+                              readOnly: intentData != null,
+                              onChanged: (_) => setM(() => errMsg = null),
+                              keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                              decoration: InputDecoration(
+                                labelText: hasOpenDues
+                                    ? 'Payment Amount (Open Due: ${_fmtCurrency(defaultAmount)})'
+                                    : 'Wallet Advance / Overpayment Amount (₹)',
+                                prefixText: '₹ ',
+                                border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
+                                helperText: hasOpenDues
+                                    ? 'Pay partial, exact due, or pay extra to credit excess to your Wallet'
+                                    : 'Credits directly to your Student Wallet and auto-adjusts on next invoice',
+                              ),
+                            ),
+
+                            if (intentData == null && hasOpenDues) ...[
+                              const SizedBox(height: 8),
+                              Wrap(
+                                spacing: 8,
+                                runSpacing: 6,
+                                children: [
+                                  ActionChip(
+                                    avatar: const Icon(Icons.check_rounded, size: 15, color: Color(0xFF059669)),
+                                    label: Text('Exact Due (${_fmtCurrency(defaultAmount)})', style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700)),
+                                    onPressed: () => setM(() {
+                                      amountController.text = ((defaultAmount * 100).round() % 100 != 0)
+                                          ? defaultAmount.toStringAsFixed(2)
+                                          : defaultAmount.round().toString();
+                                      errMsg = null;
+                                    }),
+                                  ),
+                                  ActionChip(
+                                    avatar: const Icon(Icons.savings_rounded, size: 15, color: Color(0xFF6D28D9)),
+                                    label: const Text('+₹500 Extra (Save to Wallet)', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700, color: Color(0xFF5B21B6))),
+                                    backgroundColor: const Color(0xFFF5F3FF),
+                                    onPressed: () => setM(() {
+                                      final next = defaultAmount + 500;
+                                      amountController.text = ((next * 100).round() % 100 != 0)
+                                          ? next.toStringAsFixed(2)
+                                          : next.round().toString();
+                                      errMsg = null;
+                                    }),
+                                  ),
+                                ],
+                              ),
+                            ],
+
+                            if (excessForWallet > 0.01) ...[
+                              const SizedBox(height: 10),
+                              Container(
+                                padding: const EdgeInsets.all(10),
+                                decoration: BoxDecoration(
+                                  color: const Color(0xFFF5F3FF),
+                                  borderRadius: BorderRadius.circular(10),
+                                  border: Border.all(color: const Color(0xFFDDD6FE)),
+                                ),
+                                child: Row(
+                                  children: [
+                                    const Icon(Icons.savings_rounded, size: 18, color: Color(0xFF6D28D9)),
+                                    const SizedBox(width: 8),
+                                    Expanded(
+                                      child: Text(
+                                        hasOpenDues
+                                            ? 'Overpayment Credit: ${_fmtCurrency(excessForWallet)} excess will go to your Student Wallet and auto-adjust on your next invoice.'
+                                            : '${_fmtCurrency(excessForWallet)} will be added to your Student Wallet for future invoices.',
+                                        style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700, color: Color(0xFF5B21B6)),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ],
+                            const SizedBox(height: 14),
+
+                            // Mode Selector Chips
+                            Wrap(
+                              spacing: 8,
+                              runSpacing: 8,
+                              children: [
+                                _modeChip('UPI_QR', 'Dynamic UPI QR', Icons.qr_code_2_rounded, mode, (m) {
+                                  if (intentData != null) return;
+                                  setM(() {
+                                    mode = m;
+                                    errMsg = null;
+                                  });
+                                }),
+                                _modeChip('INSTANT_UPI', 'Instant UPI / Card', Icons.flash_on_rounded, mode, (m) {
+                                  if (intentData != null) return;
+                                  setM(() {
+                                    mode = m;
+                                    errMsg = null;
+                                  });
+                                }),
+                                _modeChip('BANK_UTR', 'Bank Transfer + UTR', Icons.account_balance_rounded, mode, (m) {
+                                  if (intentData != null) return;
+                                  setM(() {
+                                    mode = m;
+                                    errMsg = null;
+                                  });
+                                }),
+                              ],
+                            ),
+                            const SizedBox(height: 14),
+
+                            if (errMsg != null)
+                              Container(
+                                margin: const EdgeInsets.only(bottom: 10),
+                                padding: const EdgeInsets.all(10),
+                                decoration: BoxDecoration(color: const Color(0xFFFEE2E2), borderRadius: BorderRadius.circular(8)),
+                                child: Text(errMsg!, style: const TextStyle(color: Color(0xFFDC2626), fontSize: 12, fontWeight: FontWeight.w600)),
+                              ),
+
+                            if (mode == 'UPI_QR') ...[
+                              if (intentData == null)
+                                Container(
+                                  padding: const EdgeInsets.all(16),
+                                  decoration: BoxDecoration(
+                                    color: const Color(0xFFF8FAFC),
+                                    borderRadius: BorderRadius.circular(12),
+                                    border: Border.all(color: const Color(0xFFE2E8F0)),
+                                  ),
+                                  child: Column(
+                                    children: [
+                                      Text(
+                                        'Pay directly to ${state.settings.beneficiaryName}',
+                                        style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w800, color: Color(0xFF0F172A)),
+                                        textAlign: TextAlign.center,
+                                      ),
+                                      const SizedBox(height: 3),
+                                      Text(
+                                        'UPI ID: ${state.settings.upiVpa}',
+                                        style: const TextStyle(fontSize: 12, fontFamily: 'monospace', color: Color(0xFF047857), fontWeight: FontWeight.w700),
+                                        textAlign: TextAlign.center,
+                                      ),
+                                      const SizedBox(height: 6),
+                                      const Text(
+                                        'Generates a unique-paise UPI QR code tracked in real time by EduSHAMIIT Payment Bridge & Admin Finance Office.',
+                                        style: TextStyle(fontSize: 11.5, color: Color(0xFF64748B)),
+                                        textAlign: TextAlign.center,
+                                      ),
+                                      const SizedBox(height: 14),
+                                      ElevatedButton.icon(
+                                        onPressed: busy ? null : startQrIntent,
+                                        icon: busy
+                                            ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
+                                            : const Icon(Icons.qr_code_rounded, size: 18),
+                                        label: Text(busy ? 'Generating QR...' : 'Generate Live UPI QR Code'),
+                                        style: ElevatedButton.styleFrom(
+                                          backgroundColor: const Color(0xFF059669),
+                                          foregroundColor: Colors.white,
+                                          padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
+                                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                )
+                              else
+                                Container(
+                                  padding: const EdgeInsets.all(16),
+                                  decoration: BoxDecoration(
+                                    color: livePhase == 'EXPIRED' ? const Color(0xFFFFFBEB) : const Color(0xFFF0FDF4),
+                                    borderRadius: BorderRadius.circular(12),
+                                    border: Border.all(
+                                      color: livePhase == 'EXPIRED' ? const Color(0xFFFCD34D) : const Color(0xFFBBF7D0),
+                                    ),
+                                  ),
+                                  child: Column(
+                                    children: [
+                                      if (livePhase != 'EXPIRED') ...[
+                                        Center(
+                                          child: UpiQrCodeView(
+                                            data: intentData!['upi_uri']?.toString() ?? '',
+                                            size: 180,
+                                          ),
+                                        ),
+                                        const SizedBox(height: 12),
+                                      ],
+                                      Text(
+                                        'Exact Pay Amount: ₹${intentData!['total_amount']}',
+                                        style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: Color(0xFF065F46)),
+                                      ),
+                                      const SizedBox(height: 4),
+                                      Wrap(
+                                        spacing: 8,
+                                        runSpacing: 6,
+                                        alignment: WrapAlignment.center,
+                                        children: [
+                                          Chip(
+                                            label: Text(
+                                              'Ref: ${intentData!['intent_reference']}',
+                                              style: const TextStyle(fontSize: 11, fontFamily: 'monospace', fontWeight: FontWeight.w700),
+                                            ),
+                                            backgroundColor: Colors.white,
+                                            side: const BorderSide(color: Color(0xFFD1FAE5)),
+                                          ),
+                                          ActionChip(
+                                            avatar: const Icon(Icons.copy_rounded, size: 14, color: Color(0xFF047857)),
+                                            label: Text(
+                                              '${intentData!['upi_vpa'] ?? state.settings.upiVpa}',
+                                              style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w700),
+                                            ),
+                                            backgroundColor: Colors.white,
+                                            onPressed: () {
+                                              Clipboard.setData(ClipboardData(text: (intentData!['upi_vpa'] ?? state.settings.upiVpa).toString()));
+                                              ScaffoldMessenger.of(context).showSnackBar(
+                                                const SnackBar(content: Text('UPI VPA copied to clipboard'), duration: Duration(seconds: 2)),
+                                              );
+                                            },
+                                          ),
+                                        ],
+                                      ),
+                                      const SizedBox(height: 8),
+                                      Container(
+                                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                                        decoration: BoxDecoration(
+                                          color: Colors.white.withValues(alpha: 0.85),
+                                          borderRadius: BorderRadius.circular(8),
+                                        ),
+                                        child: Row(
+                                          mainAxisAlignment: MainAxisAlignment.center,
+                                          children: [
+                                            Icon(
+                                              livePhase == 'EXPIRED' ? Icons.timer_off_rounded : Icons.sync_rounded,
+                                              size: 15,
+                                              color: livePhase == 'EXPIRED' ? const Color(0xFFB45309) : const Color(0xFF059669),
+                                            ),
+                                            const SizedBox(width: 6),
+                                            Flexible(
+                                              child: Text(
+                                                livePhase == 'QR_ACTIVE'
+                                                    ? 'QR valid ${(qrSeconds ~/ 60).toString().padLeft(2, '0')}:${(qrSeconds % 60).toString().padLeft(2, '0')} • $liveStatusText'
+                                                    : liveStatusText,
+                                                style: TextStyle(
+                                                  fontSize: 11.5,
+                                                  fontWeight: FontWeight.w700,
+                                                  color: livePhase == 'EXPIRED' ? const Color(0xFF92400E) : const Color(0xFF047857),
+                                                ),
+                                                textAlign: TextAlign.center,
+                                              ),
+                                            ),
+                                          ],
+                                        ),
+                                      ),
+                                      const Divider(height: 20),
+                                      TextField(
+                                        controller: utrController,
+                                        decoration: InputDecoration(
+                                          labelText: 'Completed UPI payment? Enter 12-digit UTR / Ref #',
+                                          hintText: 'e.g. 633512349876',
+                                          border: OutlineInputBorder(borderRadius: BorderRadius.circular(8)),
+                                          filled: true,
+                                          fillColor: Colors.white,
+                                        ),
+                                      ),
+                                      const SizedBox(height: 10),
+                                      ElevatedButton.icon(
+                                        onPressed: busy
+                                            ? null
+                                            : () async {
+                                                final utr = utrController.text.trim();
+                                                if (utr.length < 6) {
+                                                  setM(() => errMsg = 'Enter a valid UTR reference (minimum 6 characters)');
+                                                  return;
+                                                }
+                                                setM(() {
+                                                  busy = true;
+                                                  errMsg = null;
+                                                });
+                                                final res = await notifier.submitUtr(intentData!['intent_id'].toString(), utr);
+                                                if (!ctx.mounted) return;
+                                                if (res['success'] == true) {
+                                                  cleanupTimers();
+                                                  Navigator.pop(ctx);
+                                                  _showResultSnack(context, res);
+                                                } else {
+                                                  setM(() {
+                                                    busy = false;
+                                                    errMsg = res['message']?.toString() ?? 'Failed to submit UTR';
+                                                  });
+                                                }
+                                              },
+                                        icon: const Icon(Icons.verified_user_rounded, size: 16),
+                                        label: const Text('Submit UTR for Verification'),
+                                        style: ElevatedButton.styleFrom(
+                                          backgroundColor: const Color(0xFF047857),
+                                          foregroundColor: Colors.white,
+                                          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 11),
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                            ] else if (mode == 'INSTANT_UPI') ...[
+                              TextField(
+                                controller: upiIdController,
+                                decoration: InputDecoration(
+                                  labelText: 'Your UPI ID (e.g. name@okaxis) — optional for card/netbanking',
+                                  border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
+                                ),
+                              ),
+                              const SizedBox(height: 10),
+                              TextField(
+                                controller: refController,
+                                decoration: InputDecoration(
+                                  labelText: 'Gateway / Transaction Reference',
+                                  border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
+                                ),
+                              ),
+                            ] else ...[
+                              DropdownButtonFormField<String>(
+                                isExpanded: true,
+                                initialValue: selectedBank,
+                                decoration: InputDecoration(
+                                  labelText: 'Remitting Bank',
+                                  border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
+                                ),
+                                items: const [
+                                  'State Bank of India',
+                                  'HDFC Bank',
+                                  'ICICI Bank',
+                                  'Axis Bank',
+                                  'Kotak Mahindra Bank',
+                                ].map((b) => DropdownMenuItem(value: b, child: Text(b, overflow: TextOverflow.ellipsis))).toList(),
+                                onChanged: (v) {
+                                  if (v != null) setM(() => selectedBank = v);
+                                },
+                              ),
+                              const SizedBox(height: 10),
+                              TextField(
+                                controller: utrController,
+                                decoration: InputDecoration(
+                                  labelText: 'NEFT / RTGS / IMPS UTR Number (Required)',
+                                  hintText: 'Enter bank reference number',
+                                  border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
+                                ),
+                              ),
+                            ],
+                          ],
+                        ),
+                      ),
+                    ),
+
+                    // Modal Footer Actions
+                    Container(
+                      padding: const EdgeInsets.fromLTRB(16, 10, 16, 14),
+                      decoration: const BoxDecoration(
+                        border: Border(top: BorderSide(color: Color(0xFFE2E8F0))),
+                      ),
+                      child: Row(
+                        mainAxisAlignment: MainAxisAlignment.end,
+                        children: [
+                          TextButton(
+                            onPressed: () {
+                              cleanupTimers();
+                              Navigator.pop(ctx);
+                            },
+                            child: const Text('Close'),
+                          ),
+                          if (mode == 'INSTANT_UPI' || mode == 'BANK_UTR') ...[
+                            const SizedBox(width: 8),
+                            ElevatedButton.icon(
+                              onPressed: busy
+                                  ? null
+                                  : () async {
+                                      final amt = double.tryParse(amountController.text.trim()) ?? 0.0;
+                                      if (amt < 1) {
+                                        setM(() => errMsg = 'Enter a valid payment amount of at least ₹1');
+                                        return;
+                                      }
+                                      if (hasOpenDues && !state.settings.allowPartialPayments && amt < defaultAmount - 0.01) {
+                                        setM(() => errMsg = 'Partial payments disabled. Minimum required: ${_fmtCurrency(defaultAmount)}');
+                                        return;
+                                      }
+                                      final isBankProof = mode == 'BANK_UTR';
+                                      final txRef = isBankProof
+                                          ? utrController.text.trim()
+                                          : (upiIdController.text.trim().isNotEmpty
+                                              ? '${refController.text.trim()} (${upiIdController.text.trim()})'
+                                              : refController.text.trim());
+                                      if (isBankProof && txRef.length < 6) {
+                                        setM(() => errMsg = 'Please enter a valid UTR / transaction reference (min 6 characters)');
+                                        return;
+                                      }
+                                      setM(() {
+                                        busy = true;
+                                        errMsg = null;
+                                      });
+                                      final res = await notifier.payInvoices(
+                                        invoiceIds: invoices.map((i) => i.id).toList(),
+                                        amount: amt,
+                                        paymentMethod: isBankProof ? 'Direct Bank Transfer (NEFT/RTGS)' : 'UPI',
+                                        transactionReference: txRef,
+                                        remarks: isBankProof ? 'Bank transfer via $selectedBank' : 'Instant Student Portal payment',
+                                        submitForVerification: isBankProof,
+                                      );
+                                      if (!ctx.mounted) return;
+                                      if (res['success'] == true) {
+                                        cleanupTimers();
+                                        Navigator.pop(ctx);
+                                        _showResultSnack(context, res);
+                                      } else {
+                                        setM(() {
+                                          busy = false;
+                                          errMsg = res['message']?.toString() ?? 'Payment failed';
+                                        });
+                                      }
+                                    },
+                              icon: busy
+                                  ? const SizedBox(width: 15, height: 15, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
+                                  : Icon(mode == 'BANK_UTR' ? Icons.upload_file_rounded : Icons.check_circle_rounded, size: 17),
+                              label: Text(mode == 'BANK_UTR' ? 'Submit Bank Proof for Verification' : 'Complete Payment'),
+                              style: ElevatedButton.styleFrom(
+                                backgroundColor: const Color(0xFF059669),
+                                foregroundColor: Colors.white,
+                              ),
+                            ),
+                          ],
                         ],
                       ),
                     ),
@@ -421,1867 +2765,225 @@ class _StudentFeesState extends ConsumerState<StudentFees>
                 ),
               ),
             ),
-
-            // Collapsible Toggle Button for Outstanding Card
-            Padding(
-              padding: const EdgeInsets.only(left: 16, right: 16, top: 12),
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.end,
-                children: [
-                  TextButton.icon(
-                    onPressed: () => setState(() => _isOutstandingCollapsed = !_isOutstandingCollapsed),
-                    icon: Icon(_isOutstandingCollapsed ? Icons.keyboard_arrow_down : Icons.keyboard_arrow_up, size: 16),
-                    label: Text(_isOutstandingCollapsed ? 'Show Balance Details' : 'Hide Balance Details', style: const TextStyle(fontSize: 11)),
-                    style: TextButton.styleFrom(
-                      foregroundColor: const Color(0xFF059669),
-                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-
-            // Outstanding Balance Card (overlapping slightly)
-            if (!_isOutstandingCollapsed)
-              Transform.translate(
-                offset: const Offset(0, -14),
-                child: _buildOutstandingCard(),
-              ),
-
-            // Content Grid Table
-            Padding(
-              padding: Responsive.contentPadding(context).copyWith(bottom: 80),
-              child: AzureGrid<FeeRecord>(
-                title: 'All Invoices',
-                items: _feeRecords,
-                columns: columns,
-                filters: filters,
-                enableSelection: true,
-                disableVerticalScroll: true,
-                bulkActions: (context, selected) {
-                  final onlyPaid = selected.where((f) => f.status == 'paid').toList();
-                  if (onlyPaid.isEmpty) return [];
-                  return [
-                    ElevatedButton.icon(
-                      onPressed: () => _downloadReceiptPdf(onlyPaid),
-                      icon: const Icon(Icons.receipt_long, size: 14, color: Colors.white),
-                      label: const Text('Download Receipts', style: TextStyle(fontSize: 11, color: Colors.white)),
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: const Color(0xFF059669),
-                        padding: const EdgeInsets.symmetric(horizontal: 10),
-                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(4)),
-                      ),
-                    )
-                  ];
-                },
-                searchMatcher: (fee) => '${fee.month} ${fee.status} ${fee.transactionId ?? ''}',
-                onRefresh: _loadFees,
-                mobileCardBuilder: (context, fee) {
-                  // Reuses list card builders if defined, otherwise falls back to a card widget.
-                  return _buildFeeCard(fee);
-                },
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _buildOutstandingCard() {
-    final double amount = _totalOutstanding;
-    final hasOutstanding = amount > 0;
-
-    // Find next due date
-    DateTime? nextDueDate;
-    final pendingFees = _feeRecords
-        .where((f) =>
-            f.status == 'pending' ||
-            f.status == 'partial' ||
-            f.status == 'overdue')
-        .toList();
-    if (pendingFees.isNotEmpty) {
-      pendingFees.sort((a, b) => a.dueDate.compareTo(b.dueDate));
-      nextDueDate = pendingFees.first.dueDate;
-    }
-
-    return Container(
-      margin: const EdgeInsets.symmetric(horizontal: 14),
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(20),
-        boxShadow: [
-          BoxShadow(
-            color: const Color(0xFF065F46).withValues(alpha: 0.15),
-            blurRadius: 20,
-            offset: const Offset(0, 8),
-          ),
-        ],
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          const Text(
-            'Outstanding Balance',
-            style: TextStyle(
-              fontSize: 11,
-              color: StudentColors.text3,
-              fontWeight: FontWeight.w500,
-            ),
-          ),
-          const SizedBox(height: 4),
-          Text(
-            '₹ ${_formatAmount(amount)}',
-            style: TextStyle(
-              fontFamily: AppFonts.heading,
-              fontSize: 32,
-              fontWeight: FontWeight.w900,
-              color: hasOutstanding
-                  ? const Color(0xFFEF4444)
-                  : const Color(0xFF059669),
-              letterSpacing: -1,
-            ),
-          ),
-          const SizedBox(height: 4),
-          if (hasOutstanding && nextDueDate != null) ...[
-            Text(
-              '⚠️ Due by ${_formatDate(nextDueDate)}',
-              style: const TextStyle(
-                fontSize: 10,
-                color: Color(0xFFEF4444),
-                fontWeight: FontWeight.w600,
-              ),
-            ),
-          ] else ...[
-            const Text(
-              '🎉 All fees have been cleared',
-              style: TextStyle(
-                fontSize: 10,
-                color: Color(0xFF059669),
-                fontWeight: FontWeight.w600,
-              ),
-            ),
-          ],
-          if (hasOutstanding) ...[
-            const SizedBox(height: 12),
-            SizedBox(
-              width: double.infinity,
-              child: ElevatedButton(
-                onPressed: () => _showPaymentModal(context),
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: const Color(0xFF059669),
-                  foregroundColor: Colors.white,
-                  padding: const EdgeInsets.symmetric(vertical: 14),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                  elevation: 0,
-                ),
-                child: const Row(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    Text('💳', style: TextStyle(fontSize: 16)),
-                    SizedBox(width: 8),
-                    Text(
-                      'Pay Now via UPI / Card / Net Banking',
-                      style: TextStyle(
-                        fontWeight: FontWeight.w800,
-                        fontSize: 13,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-          ],
-        ],
-      ),
-    );
-  }
-
-
-  Widget _buildFeeCard(FeeRecord fee, {bool showReceipt = false}) {
-    final statusColor = _getStatusColor(fee.status);
-    final statusBgColor = _getStatusBgColor(fee.status);
-    final icon = _getFeeIcon(fee.month);
-
-    final subtitleText = fee.status == 'paid' && fee.paidDate != null
-        ? 'Paid: ${_formatDate(fee.paidDate!)}'
-        : 'Due: ${_formatDate(fee.dueDate)}';
-
-    return Container(
-      margin: const EdgeInsets.only(bottom: 10),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(16),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.04),
-            blurRadius: 8,
-            offset: const Offset(0, 2),
-          ),
-        ],
-      ),
-      child: Column(
-        children: [
-          Padding(
-            padding: const EdgeInsets.all(14),
-            child: Row(
-              children: [
-                // Icon
-                Container(
-                  width: 44,
-                  height: 44,
-                  decoration: BoxDecoration(
-                    color: statusBgColor,
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                  child: Center(
-                    child: Text(icon, style: const TextStyle(fontSize: 20)),
-                  ),
-                ),
-                const SizedBox(width: 12),
-
-                // Title and date
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        fee.month,
-                        style: const TextStyle(
-                          fontWeight: FontWeight.w700,
-                          fontSize: 13,
-                          color: StudentColors.text,
-                        ),
-                      ),
-                      if (fee.feePeriod != null &&
-                          fee.feePeriod!.isNotEmpty) ...[
-                        const SizedBox(height: 1),
-                        Text(
-                          fee.feePeriod!,
-                          style: const TextStyle(
-                            color: Color(0xFF059669),
-                            fontSize: 10,
-                            fontWeight: FontWeight.w500,
-                          ),
-                        ),
-                      ],
-                      const SizedBox(height: 2),
-                      Text(
-                        subtitleText,
-                        style: const TextStyle(
-                          color: StudentColors.text3,
-                          fontSize: 10,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-
-                // Amount and status
-                Column(
-                  crossAxisAlignment: CrossAxisAlignment.end,
-                  children: [
-                    Text(
-                      '₹${fee.amount.toStringAsFixed(0)}',
-                      style: TextStyle(
-                        fontFamily: AppFonts.heading,
-                        fontSize: 15,
-                        fontWeight: FontWeight.w800,
-                        color: statusColor,
-                      ),
-                    ),
-                    const SizedBox(height: 4),
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                          horizontal: 8, vertical: 3),
-                      decoration: BoxDecoration(
-                        color: statusBgColor,
-                        borderRadius: BorderRadius.circular(6),
-                      ),
-                      child: Text(
-                        _getStatusLabel(fee.status),
-                        style: TextStyle(
-                          fontSize: 8,
-                          fontWeight: FontWeight.w700,
-                          color: statusColor,
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-              ],
-            ),
-          ),
-
-          // Fee breakdown if there are late fines or discounts
-          if (fee.lateFine > 0 ||
-              fee.discount > 0 ||
-              fee.status == 'partial') ...[
-            Container(
-              margin: const EdgeInsets.fromLTRB(14, 0, 14, 0),
-              padding: const EdgeInsets.all(10),
-              decoration: BoxDecoration(
-                color: const Color(0xFFF8FAFC),
-                borderRadius: BorderRadius.circular(8),
-              ),
-              child: Column(
-                children: [
-                  _buildBreakdownRow(
-                      'Base Amount', fee.amount - fee.lateFine + fee.discount),
-                  if (fee.lateFine > 0)
-                    _buildBreakdownRow('Late Fine', fee.lateFine,
-                        isNegative: false, isRed: true),
-                  if (fee.discount > 0)
-                    _buildBreakdownRow('Discount', fee.discount,
-                        isNegative: true),
-                  if (fee.status == 'partial' && fee.paidAmount > 0)
-                    _buildBreakdownRow('Amount Paid', fee.paidAmount,
-                        isNegative: true),
-                  const Divider(height: 12, thickness: 0.5),
-                  _buildBreakdownRow(
-                    fee.status == 'partial' ? 'Balance Due' : 'Net Amount',
-                    fee.dueAmount > 0
-                        ? fee.dueAmount
-                        : fee.amount + fee.lateFine - fee.discount,
-                    isBold: true,
-                  ),
-                ],
-              ),
-            ),
-            const SizedBox(height: 10),
-          ],
-
-          // Action row
-          Padding(
-            padding: const EdgeInsets.fromLTRB(14, 0, 14, 14),
-            child: Row(
-              children: [
-                if (fee.paymentMethod != null && fee.status == 'paid') ...[
-                  Container(
-                    padding:
-                        const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                    decoration: BoxDecoration(
-                      color: const Color(0xFFF0FFF4),
-                      borderRadius: BorderRadius.circular(6),
-                      border: Border.all(color: const Color(0xFFA7F3D0)),
-                    ),
-                    child: Text(
-                      '${_getPayMethodIcon(fee.paymentMethod!)} ${fee.paymentMethod!.toUpperCase()}',
-                      style: const TextStyle(
-                        fontSize: 9,
-                        fontWeight: FontWeight.w600,
-                        color: Color(0xFF059669),
-                      ),
-                    ),
-                  ),
-                ],
-                const Spacer(),
-                if (fee.status == 'pending' ||
-                    fee.status == 'partial' ||
-                    fee.status == 'overdue') ...[
-                  SizedBox(
-                    height: 30,
-                    child: ElevatedButton(
-                      onPressed: () =>
-                          _showPaymentModal(context, targetFee: fee),
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: const Color(0xFF059669),
-                        foregroundColor: Colors.white,
-                        elevation: 0,
-                        padding: const EdgeInsets.symmetric(horizontal: 16),
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(8),
-                        ),
-                      ),
-                      child: Text(
-                        fee.status == 'partial'
-                            ? 'Pay Balance ₹${fee.dueAmount.toStringAsFixed(0)}'
-                            : 'Pay Now',
-                        style: const TextStyle(
-                            fontSize: 11, fontWeight: FontWeight.w700),
-                      ),
-                    ),
-                  ),
-                ] else if (showReceipt || _selectedFilter == 'Receipts') ...[
-                  SizedBox(
-                    height: 30,
-                    child: ElevatedButton.icon(
-                      onPressed: () => _downloadReceiptPdf([fee]),
-                      icon: const Icon(Icons.download, size: 12),
-                      label: const Text(
-                        'Receipt',
-                        style: TextStyle(
-                            fontSize: 11, fontWeight: FontWeight.w700),
-                      ),
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: const Color(0xFFECFDF5),
-                        foregroundColor: const Color(0xFF059669),
-                        elevation: 0,
-                        padding: const EdgeInsets.symmetric(horizontal: 12),
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(8),
-                        ),
-                      ),
-                    ),
-                  ),
-                ],
-              ],
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildBreakdownRow(
-    String label,
-    double amount, {
-    bool isNegative = false,
-    bool isRed = false,
-    bool isBold = false,
-  }) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 2),
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-        children: [
-          Text(
-            label,
-            style: TextStyle(
-              fontSize: 10,
-              color: const Color(0xFF64748B),
-              fontWeight: isBold ? FontWeight.w700 : FontWeight.normal,
-            ),
-          ),
-          Text(
-            '${isNegative ? '-' : ''}₹${amount.toStringAsFixed(0)}',
-            style: TextStyle(
-              fontSize: 10,
-              fontWeight: isBold ? FontWeight.w800 : FontWeight.w600,
-              color: isRed
-                  ? const Color(0xFFEF4444)
-                  : isNegative
-                      ? const Color(0xFF059669)
-                      : const Color(0xFF1E293B),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-
-
-
-
-  String _getPayMethodIcon(String method) {
-    switch (method.toLowerCase()) {
-      case 'upi':
-        return '📱';
-      case 'card':
-        return '💳';
-      case 'netbanking':
-        return '🏦';
-      default:
-        return '💰';
-    }
-  }
-
-  String _getPayMethodLabel(String? method) {
-    if (method == null) return 'Online Payment';
-    switch (method.toLowerCase()) {
-      case 'upi':
-        return 'UPI Transfer';
-      case 'card':
-        return 'Credit/Debit Card';
-      case 'netbanking':
-        return 'Net Banking';
-      default:
-        return method.toUpperCase();
-    }
-  }
-
-  Future<void> _downloadReceiptPdf(List<FeeRecord> items) async {
-    final firstFee = items.first;
-    final studentName = _profile?.fullName ?? 'Student';
-    final studentId = _profile?.rollNumber ?? 'N/A';
-    final studentClass =
-        '${_profile?.className ?? ''} ${_profile?.section ?? ''}'.trim();
-    final txId = firstFee.transactionId ??
-        'TXN-${firstFee.id.substring(0, 8).toUpperCase()}';
-    final receiptNo =
-        'REC/${firstFee.paidDate?.year ?? 2026}/${firstFee.id.substring(0, 6).toUpperCase()}';
-    final payDate = firstFee.paidDate != null
-        ? _formatDate(firstFee.paidDate!)
-        : _formatCurrentDate();
-    final payMethod = _getPayMethodLabel(firstFee.paymentMethod);
-    final double totalPaidAmount =
-        items.fold(0.0, (sum, f) => sum + f.paidAmount);
-
-    // Generate PDF
-    final pdf = pw.Document();
-
-    pdf.addPage(
-      pw.Page(
-        pageFormat: PdfPageFormat.a4,
-        margin: const pw.EdgeInsets.all(40),
-        build: (pw.Context context) {
-          return pw.Column(
-            crossAxisAlignment: pw.CrossAxisAlignment.start,
-            children: [
-              // Header
-              pw.Container(
-                padding: const pw.EdgeInsets.all(20),
-                decoration: pw.BoxDecoration(
-                  color: PdfColor.fromHex('#059669'),
-                  borderRadius:
-                      const pw.BorderRadius.all(pw.Radius.circular(12)),
-                ),
-                child: pw.Row(
-                  mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
-                  children: [
-                    pw.Column(
-                      crossAxisAlignment: pw.CrossAxisAlignment.start,
-                      children: [
-                        pw.Text(
-                          'EduSHAMIIT',
-                          style: pw.TextStyle(
-                            fontSize: 22,
-                            fontWeight: pw.FontWeight.bold,
-                            color: PdfColors.white,
-                          ),
-                        ),
-                        pw.SizedBox(height: 2),
-                        pw.Text(
-                          'Fee Payment Receipt',
-                          style: const pw.TextStyle(
-                            fontSize: 12,
-                            color: PdfColors.white,
-                          ),
-                        ),
-                      ],
-                    ),
-                    pw.Column(
-                      crossAxisAlignment: pw.CrossAxisAlignment.end,
-                      children: [
-                        pw.Text(
-                          receiptNo,
-                          style: pw.TextStyle(
-                            fontSize: 11,
-                            fontWeight: pw.FontWeight.bold,
-                            color: PdfColors.white,
-                          ),
-                        ),
-                        pw.Text(
-                          'Academic Year 2025-26',
-                          style: const pw.TextStyle(
-                              fontSize: 10, color: PdfColors.white),
-                        ),
-                      ],
-                    ),
-                  ],
-                ),
-              ),
-
-              pw.SizedBox(height: 20),
-
-              // Status badge
-              pw.Container(
-                padding:
-                    const pw.EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-                decoration: pw.BoxDecoration(
-                  color: PdfColor.fromHex('#ECFDF5'),
-                  borderRadius:
-                      const pw.BorderRadius.all(pw.Radius.circular(6)),
-                  border: pw.Border.all(color: PdfColor.fromHex('#A7F3D0')),
-                ),
-                child: pw.Text(
-                  'PAYMENT CONFIRMED',
-                  style: pw.TextStyle(
-                    fontSize: 12,
-                    fontWeight: pw.FontWeight.bold,
-                    color: PdfColor.fromHex('#059669'),
-                  ),
-                ),
-              ),
-
-              pw.SizedBox(height: 20),
-
-              // Student details section
-              pw.Text(
-                'Student Details',
-                style: pw.TextStyle(
-                  fontSize: 13,
-                  fontWeight: pw.FontWeight.bold,
-                  color: PdfColor.fromHex('#1E293B'),
-                ),
-              ),
-              pw.SizedBox(height: 8),
-              pw.Container(
-                padding: const pw.EdgeInsets.all(14),
-                decoration: pw.BoxDecoration(
-                  color: PdfColor.fromHex('#F8FAFC'),
-                  borderRadius:
-                      const pw.BorderRadius.all(pw.Radius.circular(8)),
-                  border: pw.Border.all(color: PdfColor.fromHex('#E2E8F0')),
-                ),
-                child: pw.Column(
-                  children: [
-                    _pdfRow('Student Name', studentName),
-                    _pdfRow('Roll Number', studentId),
-                    if (studentClass.isNotEmpty) _pdfRow('Class', studentClass),
-                  ],
-                ),
-              ),
-
-              pw.SizedBox(height: 16),
-
-              // Fee details section
-              pw.Text(
-                'Fee Details',
-                style: pw.TextStyle(
-                  fontSize: 13,
-                  fontWeight: pw.FontWeight.bold,
-                  color: PdfColor.fromHex('#1E293B'),
-                ),
-              ),
-              pw.SizedBox(height: 8),
-              pw.Container(
-                padding: const pw.EdgeInsets.all(14),
-                decoration: pw.BoxDecoration(
-                  color: PdfColor.fromHex('#F8FAFC'),
-                  borderRadius:
-                      const pw.BorderRadius.all(pw.Radius.circular(8)),
-                  border: pw.Border.all(color: PdfColor.fromHex('#E2E8F0')),
-                ),
-                child: pw.Column(
-                  children: [
-                    if (items.length == 1) ...[
-                      _pdfRow('Fee Type', firstFee.month),
-                      if (firstFee.feePeriod != null)
-                        _pdfRow('Period', firstFee.feePeriod!),
-                      if (firstFee.description != null)
-                        _pdfRow('Description', firstFee.description!),
-                      _pdfRow('Base Amount',
-                          'Rs. ${firstFee.amount.toStringAsFixed(2)}'),
-                      if (firstFee.lateFine > 0)
-                        _pdfRow('Late Fine',
-                            'Rs. ${firstFee.lateFine.toStringAsFixed(2)}',
-                            isRed: true),
-                      if (firstFee.discount > 0)
-                        _pdfRow('Discount',
-                            '-Rs. ${firstFee.discount.toStringAsFixed(2)}',
-                            isGreen: true),
-                    ] else ...[
-                      for (var item in items) ...[
-                        _pdfRow('${item.month} (${item.feePeriod ?? ''})',
-                            'Rs. ${item.paidAmount.toStringAsFixed(2)}'),
-                        if (item.lateFine > 0)
-                          _pdfRow('  - Late Fine',
-                              'Rs. ${item.lateFine.toStringAsFixed(2)}',
-                              isRed: true),
-                        if (item.discount > 0)
-                          _pdfRow('  - Discount',
-                              '-Rs. ${item.discount.toStringAsFixed(2)}',
-                              isGreen: true),
-                      ],
-                    ],
-                    pw.Divider(color: PdfColor.fromHex('#E2E8F0')),
-                    _pdfRow('Total Amount Paid',
-                        'Rs. ${totalPaidAmount.toStringAsFixed(2)}',
-                        isBold: true, isGreen: true),
-                  ],
-                ),
-              ),
-
-              pw.SizedBox(height: 16),
-
-              // Payment details
-              pw.Text(
-                'Payment Details',
-                style: pw.TextStyle(
-                  fontSize: 13,
-                  fontWeight: pw.FontWeight.bold,
-                  color: PdfColor.fromHex('#1E293B'),
-                ),
-              ),
-              pw.SizedBox(height: 8),
-              pw.Container(
-                padding: const pw.EdgeInsets.all(14),
-                decoration: pw.BoxDecoration(
-                  color: PdfColor.fromHex('#F8FAFC'),
-                  borderRadius:
-                      const pw.BorderRadius.all(pw.Radius.circular(8)),
-                  border: pw.Border.all(color: PdfColor.fromHex('#E2E8F0')),
-                ),
-                child: pw.Column(
-                  children: [
-                    _pdfRow('Payment Date', payDate),
-                    _pdfRow('Payment Mode', payMethod),
-                    _pdfRow('Transaction ID', txId),
-                    _pdfRow('Status', 'Verified & Confirmed', isGreen: true),
-                  ],
-                ),
-              ),
-
-              pw.Spacer(),
-
-              // Footer
-              pw.Divider(color: PdfColor.fromHex('#E2E8F0')),
-              pw.SizedBox(height: 8),
-              pw.Row(
-                mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
-                children: [
-                  pw.Text(
-                    'This is a computer-generated receipt. No signature required.',
-                    style: const pw.TextStyle(
-                        fontSize: 8, color: PdfColors.grey600),
-                  ),
-                  pw.Text(
-                    'Generated: ${_formatDate(DateTime.now())}',
-                    style: const pw.TextStyle(
-                        fontSize: 8, color: PdfColors.grey600),
-                  ),
-                ],
-              ),
-            ],
           );
         },
       ),
     );
+  }
 
-    final pdfBytes = await pdf.save();
-    final filename =
-        'Receipt_${firstFee.month.replaceAll(' ', '_')}_$receiptNo.pdf';
+  Widget _modeChip(
+    String value,
+    String label,
+    IconData icon,
+    String current,
+    ValueChanged<String> onTap,
+  ) {
+    final active = value == current;
+    return ChoiceChip(
+      selected: active,
+      onSelected: (_) => onTap(value),
+      avatar: Icon(icon, size: 16, color: active ? Colors.white : const Color(0xFF059669)),
+      label: Text(label, style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: active ? Colors.white : const Color(0xFF0F172A))),
+      selectedColor: const Color(0xFF059669),
+      backgroundColor: const Color(0xFFF1F5F9),
+    );
+  }
 
-    if (kIsWeb) {
-      try {
-        await getDownloadHelper().downloadBytes(pdfBytes, filename);
-        if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(
-              content: Text('📄 Receipt downloaded successfully: $filename'),
-              backgroundColor: const Color(0xFF059669),
-              behavior: SnackBarBehavior.floating,
-              shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(10)),
-            ),
-          );
-        }
-      } catch (e) {
-        await Printing.layoutPdf(
-          onLayout: (PdfPageFormat format) async => pdfBytes,
-          name: filename,
-        );
-      }
-    } else {
-      await Printing.layoutPdf(
-        onLayout: (PdfPageFormat format) async => pdfBytes,
-        name: filename,
+  Future<void> _confirmAdvanceSettle(
+    BuildContext context,
+    StudentFeesNotifier notifier,
+    double advance,
+  ) async {
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Apply Advance Credit Wallet'),
+        content: Text('Settle open dues automatically using your available advance balance of ${_fmtCurrency(advance)}?'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
+          ElevatedButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF4F46E5), foregroundColor: Colors.white),
+            child: const Text('Auto-Settle Now'),
+          ),
+        ],
+      ),
+    );
+    if (ok == true) {
+      final res = await notifier.settleFromAdvance();
+      if (context.mounted) _showResultSnack(context, res);
+    }
+  }
+
+  void _showResultSnack(BuildContext context, Map<String, dynamic> res) {
+    final ok = res['success'] == true;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(res['message']?.toString() ?? (ok ? 'Operation completed successfully!' : 'Action failed')),
+        backgroundColor: ok ? const Color(0xFF059669) : const Color(0xFFDC2626),
+      ),
+    );
+  }
+
+  // ───────────────────────────────────────────────────────────────────────────
+  // CSV & PDF RECEIPT EXPORTS
+  // ───────────────────────────────────────────────────────────────────────────
+
+  Future<void> _exportCsvStatement(StudentFeesState state) async {
+    final buf = StringBuffer();
+    buf.writeln('Invoice Number,Title,Fee Type,Academic Year,Due Date,Subtotal,Concession,Penalty,Total Billed,Paid Amount,Balance Due,Status,Latest Receipt');
+    for (final inv in state.filteredInvoices) {
+      buf.writeln(
+        '"${inv.invoiceNumber}","${inv.title.replaceAll('"', '""')}","${inv.feeType}","${inv.academicYear}","${inv.dueDate}",${inv.subtotal},${inv.concessionAmount},${inv.penaltyAmount},${inv.totalBilled},${inv.paidAmount},${inv.balanceAmount},"${inv.effectiveStatus}","${inv.latestReceiptNumber ?? ''}"',
+      );
+    }
+    final bytes = Uint8List.fromList(utf8.encode(buf.toString()));
+    await getDownloadHelper().downloadBytes(
+      bytes,
+      'Student_Fee_Statement_${DateTime.now().millisecondsSinceEpoch}.csv',
+    );
+    if (mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Fee statement CSV exported!'), backgroundColor: Color(0xFF059669)),
       );
     }
   }
 
-  pw.Widget _pdfRow(
-    String label,
-    String value, {
-    bool isBold = false,
-    bool isRed = false,
-    bool isGreen = false,
-  }) {
+  Future<void> _downloadInvoicePdf(StudentFeesState state, StudentFeeInvoiceModel inv) async {
+    await _generateReceiptPdf(
+      student: state.student,
+      receiptNumber: inv.latestReceiptNumber ?? inv.invoiceNumber,
+      academicYear: inv.academicYear,
+      title: inv.title,
+      feeType: inv.feeType,
+      totalBilled: inv.totalBilled,
+      paidAmount: inv.paidAmount,
+      balanceAmount: inv.balanceAmount,
+      paymentMode: inv.latestPaymentMethod ?? 'Pending / Ledger',
+      txRef: inv.latestTransactionRef ?? inv.invoiceNumber,
+      dateStr: _fmtDate(inv.latestPaymentDate ?? inv.dueDate),
+      status: inv.effectiveStatus,
+    );
+  }
+
+  Future<void> _downloadReceiptModelPdf(StudentFeesState state, StudentFeeReceiptModel rec) async {
+    await _generateReceiptPdf(
+      student: state.student,
+      receiptNumber: rec.receiptNumber,
+      academicYear: rec.academicYear ?? state.summary.academicYear,
+      title: rec.invoiceTitle ?? rec.feeType,
+      feeType: rec.feeType,
+      totalBilled: rec.amountPaid,
+      paidAmount: rec.amountPaid,
+      balanceAmount: 0,
+      paymentMode: rec.paymentMethod,
+      txRef: rec.transactionReference ?? '-',
+      dateStr: _fmtDate(rec.paymentDate),
+      status: _humanStatus(rec.status),
+    );
+  }
+
+  Future<void> _generateReceiptPdf({
+    required StudentFeeProfileSummary student,
+    required String receiptNumber,
+    required String academicYear,
+    required String title,
+    required String feeType,
+    required double totalBilled,
+    required double paidAmount,
+    required double balanceAmount,
+    required String paymentMode,
+    required String txRef,
+    required String dateStr,
+    required String status,
+  }) async {
+    final pdf = pw.Document();
+    pdf.addPage(
+      pw.Page(
+        pageFormat: PdfPageFormat.a4,
+        margin: const pw.EdgeInsets.all(36),
+        build: (_) => pw.Column(
+          crossAxisAlignment: pw.CrossAxisAlignment.start,
+          children: [
+            pw.Container(
+              padding: const pw.EdgeInsets.all(18),
+              decoration: pw.BoxDecoration(
+                color: PdfColor.fromHex('#059669'),
+                borderRadius: const pw.BorderRadius.all(pw.Radius.circular(10)),
+              ),
+              child: pw.Row(
+                mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
+                children: [
+                  pw.Column(
+                    crossAxisAlignment: pw.CrossAxisAlignment.start,
+                    children: [
+                      pw.Text(student.schoolName, style: pw.TextStyle(fontSize: 18, fontWeight: pw.FontWeight.bold, color: PdfColors.white)),
+                      pw.Text('Official Student Fee Receipt / Statement', style: const pw.TextStyle(fontSize: 11, color: PdfColors.white)),
+                    ],
+                  ),
+                  pw.Column(
+                    crossAxisAlignment: pw.CrossAxisAlignment.end,
+                    children: [
+                      pw.Text(receiptNumber, style: pw.TextStyle(fontSize: 12, fontWeight: pw.FontWeight.bold, color: PdfColors.white)),
+                      pw.Text('AY $academicYear', style: const pw.TextStyle(fontSize: 10, color: PdfColors.white)),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+            pw.SizedBox(height: 18),
+            pw.Text('Student: ${student.fullName} | Class: ${student.className} | Roll: ${student.rollNumber}',
+                style: pw.TextStyle(fontSize: 12, fontWeight: pw.FontWeight.bold)),
+            pw.SizedBox(height: 12),
+            pw.Divider(),
+            _pdfKV('Fee Description', title),
+            _pdfKV('Category', feeType),
+            _pdfKV('Payment / Statement Date', dateStr),
+            _pdfKV('Payment Mode', paymentMode),
+            _pdfKV('Transaction / UTR Reference', txRef),
+            _pdfKV('Status', status.toUpperCase()),
+            pw.Divider(),
+            _pdfKV('Total Billed', 'INR ${totalBilled.toStringAsFixed(2)}'),
+            _pdfKV('Amount Paid', 'INR ${paidAmount.toStringAsFixed(2)}'),
+            _pdfKV('Remaining Balance', 'INR ${balanceAmount.toStringAsFixed(2)}'),
+          ],
+        ),
+      ),
+    );
+    final bytes = await pdf.save();
+    await getDownloadHelper().downloadBytes(bytes, 'Receipt_$receiptNumber.pdf');
+  }
+
+  pw.Widget _pdfKV(String k, String v) {
     return pw.Padding(
       padding: const pw.EdgeInsets.symmetric(vertical: 4),
       child: pw.Row(
         mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
         children: [
-          pw.Text(
-            label,
-            style: const pw.TextStyle(fontSize: 11, color: PdfColors.grey600),
-          ),
-          pw.Text(
-            value,
-            style: pw.TextStyle(
-              fontSize: 11,
-              fontWeight: isBold ? pw.FontWeight.bold : null,
-              color: isRed
-                  ? PdfColors.red700
-                  : isGreen
-                      ? PdfColor.fromHex('#059669')
-                      : PdfColor.fromHex('#1E293B'),
-            ),
-          ),
+          pw.Text(k, style: const pw.TextStyle(fontSize: 11, color: PdfColors.grey700)),
+          pw.Text(v, style: pw.TextStyle(fontSize: 11, fontWeight: pw.FontWeight.bold)),
         ],
       ),
     );
   }
+}
 
-  Widget _buildUpiAppItem(
-      String name, String emoji, bool isSelected, VoidCallback onTap) {
-    return GestureDetector(
-      onTap: onTap,
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-        decoration: BoxDecoration(
-          color: isSelected ? const Color(0xFFEEF2FF) : Colors.white,
-          borderRadius: BorderRadius.circular(10),
-          border: Border.all(
-            color:
-                isSelected ? const Color(0xFF4F46E5) : const Color(0xFFE2E8F0),
-            width: 1.5,
-          ),
-        ),
-        child: Column(
-          children: [
-            Text(emoji, style: const TextStyle(fontSize: 20)),
-            const SizedBox(height: 4),
-            Text(
-              name,
-              style: TextStyle(
-                fontSize: 8,
-                fontWeight: FontWeight.w600,
-                color:
-                    isSelected ? const Color(0xFF4F46E5) : StudentColors.text2,
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
+class _KpiCardData {
+  final String title;
+  final String value;
+  final String subtitle;
+  final IconData icon;
+  final Color color;
+  final double? progress;
+  final VoidCallback? onTap;
 
-  void _showPaymentModal(BuildContext context, {FeeRecord? targetFee}) {
-    // If targetFee is null, we create a temporary "Outstanding Fee" representing the total outstanding balance
-    final fee = targetFee ??
-        FeeRecord(
-          id: '',
-          month: 'Outstanding Fee',
-          amount: _totalOutstanding,
-          paidAmount: 0,
-          dueAmount: _totalOutstanding,
-          status: 'pending',
-          dueDate: DateTime.now(),
-        );
-
-    if (fee.id.isEmpty && _totalOutstanding <= 0) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('No pending fees to pay.')),
-      );
-      return;
-    }
-
-    final double amountToPay = fee.dueAmount > 0 ? fee.dueAmount : fee.amount;
-
-    showModalBottomSheet(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: Colors.transparent,
-      builder: (modalContext) {
-        String currentStep = 'select';
-        String? errorMessage;
-
-        final upiController = TextEditingController();
-        final cardNumberController = TextEditingController();
-        final cardExpiryController = TextEditingController();
-        final cardCvvController = TextEditingController();
-        final cardNameController = TextEditingController();
-        final amountController =
-            TextEditingController(text: amountToPay.toStringAsFixed(0));
-
-        String selectedBank = 'State Bank of India';
-        String? selectedUpiApp;
-
-        return StatefulBuilder(
-          builder: (ctx, setModalState) {
-            Future<void> processPayment(String method) async {
-              final double paymentAmount =
-                  double.tryParse(amountController.text) ?? 0.0;
-              if (paymentAmount <= 0) {
-                setModalState(() {
-                  errorMessage = 'Please enter a valid amount to pay.';
-                });
-                return;
-              }
-              if (paymentAmount > amountToPay) {
-                setModalState(() {
-                  errorMessage =
-                      'Payment amount cannot exceed the balance due of ₹${amountToPay.toStringAsFixed(0)}.';
-                });
-                return;
-              }
-
-              setModalState(() {
-                currentStep = 'loading';
-                errorMessage = null;
-              });
-
-              try {
-                if (fee.id.isEmpty) {
-                  // Pay all outstanding fees!
-                  final pendingFeesList = _feeRecords
-                      .where((f) =>
-                          f.status == 'pending' ||
-                          f.status == 'partial' ||
-                          f.status == 'overdue')
-                      .toList();
-
-                  if (pendingFeesList.isEmpty) {
-                    throw Exception('No pending fees found to pay');
-                  }
-
-                  final feeIds = pendingFeesList.map((f) => f.id).toList();
-                  final result = await _apiService.payBulk(
-                    feeIds: feeIds,
-                    amount: paymentAmount,
-                    paymentMethod: method,
-                    upiId: method == 'upi' ? upiController.text : null,
-                    cardNumber:
-                        method == 'card' ? cardNumberController.text : null,
-                    cardExpiry:
-                        method == 'card' ? cardExpiryController.text : null,
-                    cardCvv: method == 'card' ? cardCvvController.text : null,
-                    bankName: method == 'netbanking' ? selectedBank : null,
-                  );
-
-                  if (ctx.mounted && Navigator.canPop(ctx)) {
-                    Navigator.pop(ctx);
-                  }
-                  if (context.mounted) {
-                    _showPaymentSuccess(context, result);
-                  }
-                  _loadFees();
-                } else {
-                  // Pay single fee
-                  final result = await _apiService.payDirect(
-                    feeId: fee.id,
-                    amount: paymentAmount,
-                    paymentMethod: method,
-                    upiId: method == 'upi' ? upiController.text : null,
-                    cardNumber:
-                        method == 'card' ? cardNumberController.text : null,
-                    cardExpiry:
-                        method == 'card' ? cardExpiryController.text : null,
-                    cardCvv: method == 'card' ? cardCvvController.text : null,
-                    bankName: method == 'netbanking' ? selectedBank : null,
-                  );
-
-                  if (ctx.mounted && Navigator.canPop(ctx)) {
-                    Navigator.pop(ctx);
-                  }
-                  if (context.mounted) {
-                    _showPaymentSuccess(context, result);
-                  }
-                  _loadFees();
-                }
-              } catch (e) {
-                setModalState(() {
-                  currentStep = method;
-                  errorMessage = e.toString().replaceAll('ApiException: ', '');
-                });
-              }
-            }
-
-            Widget buildHeader(String title) {
-              return Column(
-                children: [
-                  Container(
-                    width: 40,
-                    height: 4,
-                    decoration: BoxDecoration(
-                      color: Colors.grey.shade300,
-                      borderRadius: BorderRadius.circular(2),
-                    ),
-                  ),
-                  const SizedBox(height: 16),
-                  Text(
-                    title,
-                    style: const TextStyle(
-                      fontFamily: AppFonts.heading,
-                      fontSize: 16,
-                      fontWeight: FontWeight.w800,
-                      color: StudentColors.text,
-                    ),
-                  ),
-                  const SizedBox(height: 12),
-                ],
-              );
-            }
-
-            Widget buildFeeSummary() {
-              final double enteredAmount =
-                  double.tryParse(amountController.text) ?? 0.0;
-              final double remainingAmount = amountToPay - enteredAmount;
-              final bool isInvalid =
-                  enteredAmount <= 0 || enteredAmount > amountToPay;
-
-              return Container(
-                margin: const EdgeInsets.only(bottom: 12),
-                padding: const EdgeInsets.all(14),
-                decoration: BoxDecoration(
-                  color: const Color(0xFFF8FAFC),
-                  borderRadius: BorderRadius.circular(16),
-                  border: Border.all(color: const Color(0xFFE2E8F0)),
-                ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      children: [
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                fee.month,
-                                style: const TextStyle(
-                                    fontWeight: FontWeight.w800,
-                                    fontSize: 13,
-                                    color: StudentColors.text),
-                              ),
-                              if (fee.feePeriod != null) ...[
-                                const SizedBox(height: 2),
-                                Text(fee.feePeriod!,
-                                    style: const TextStyle(
-                                        color: StudentColors.text3,
-                                        fontSize: 10)),
-                              ],
-                            ],
-                          ),
-                        ),
-                        Container(
-                          width: 110,
-                          height: 38,
-                          decoration: BoxDecoration(
-                            color: Colors.white,
-                            borderRadius: BorderRadius.circular(10),
-                            border: Border.all(
-                              color: isInvalid
-                                  ? Colors.red
-                                  : const Color(0xFF059669),
-                              width: 1.5,
-                            ),
-                          ),
-                          child: Row(
-                            children: [
-                              const Padding(
-                                padding: EdgeInsets.only(left: 8, right: 2),
-                                child: Text(
-                                  '₹',
-                                  style: TextStyle(
-                                    fontSize: 14,
-                                    fontWeight: FontWeight.bold,
-                                    color: Color(0xFF059669),
-                                  ),
-                                ),
-                              ),
-                              Expanded(
-                                child: TextField(
-                                  controller: amountController,
-                                  keyboardType:
-                                      const TextInputType.numberWithOptions(
-                                          decimal: true),
-                                  style: const TextStyle(
-                                    fontSize: 14,
-                                    fontWeight: FontWeight.w900,
-                                    color: Color(0xFF059669),
-                                  ),
-                                  decoration: const InputDecoration(
-                                    isDense: true,
-                                    contentPadding: EdgeInsets.symmetric(
-                                        vertical: 8, horizontal: 2),
-                                    border: InputBorder.none,
-                                  ),
-                                  onChanged: (val) {
-                                    setModalState(() {});
-                                  },
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ],
-                    ),
-                    const Divider(height: 16, thickness: 0.5),
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      children: [
-                        const Text(
-                          'Remaining Balance after Payment:',
-                          style: TextStyle(
-                              fontSize: 10,
-                              color: Color(0xFF64748B),
-                              fontWeight: FontWeight.w500),
-                        ),
-                        Text(
-                          isInvalid
-                              ? 'Invalid Amount'
-                              : '₹ ${remainingAmount.toStringAsFixed(0)}',
-                          style: TextStyle(
-                            fontSize: 11,
-                            fontWeight: FontWeight.w800,
-                            color: remainingAmount > 0
-                                ? const Color(0xFFD97706)
-                                : const Color(0xFF059669),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ],
-                ),
-              );
-            }
-
-            Widget buildLockBanner() {
-              return Container(
-                margin: const EdgeInsets.only(bottom: 12),
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                decoration: BoxDecoration(
-                  color: const Color(0xFFECFDF5),
-                  borderRadius: BorderRadius.circular(10),
-                ),
-                child: const Row(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    Text('🔒', style: TextStyle(fontSize: 12)),
-                    SizedBox(width: 8),
-                    Text(
-                      '256-bit SSL Encrypted · Secure Payment',
-                      style: TextStyle(
-                          fontSize: 10,
-                          color: Color(0xFF059669),
-                          fontWeight: FontWeight.w600),
-                    ),
-                  ],
-                ),
-              );
-            }
-
-            Widget buildErrorMsg() {
-              if (errorMessage == null) return const SizedBox.shrink();
-              return Container(
-                margin: const EdgeInsets.only(bottom: 12),
-                padding: const EdgeInsets.all(10),
-                decoration: BoxDecoration(
-                  color: const Color(0xFFFEF2F2),
-                  borderRadius: BorderRadius.circular(10),
-                  border: Border.all(color: const Color(0xFFFCA5A5)),
-                ),
-                child: Row(
-                  children: [
-                    const Text('⚠️', style: TextStyle(fontSize: 14)),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: Text(
-                        errorMessage!,
-                        style: const TextStyle(
-                            fontSize: 11,
-                            color: Color(0xFFB91C1C),
-                            fontWeight: FontWeight.w600),
-                      ),
-                    ),
-                  ],
-                ),
-              );
-            }
-
-            Widget body;
-            if (currentStep == 'select') {
-              body = Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  buildHeader('💳 Select Payment Method'),
-                  buildFeeSummary(),
-                  buildLockBanner(),
-                  buildErrorMsg(),
-                  _buildPaymentMethod(
-                      '📱', 'UPI Payment', 'Google Pay, PhonePe, Paytm', () {
-                    final double enteredAmount =
-                        double.tryParse(amountController.text) ?? 0.0;
-                    if (enteredAmount <= 0) {
-                      setModalState(() {
-                        errorMessage = 'Please enter a valid amount to pay.';
-                      });
-                      return;
-                    }
-                    if (enteredAmount > amountToPay) {
-                      setModalState(() {
-                        errorMessage =
-                            'Payment amount cannot exceed the balance due of ₹${amountToPay.toStringAsFixed(0)}.';
-                      });
-                      return;
-                    }
-                    setModalState(() {
-                      currentStep = 'upi';
-                      errorMessage = null;
-                    });
-                  }),
-                  _buildPaymentMethod(
-                      '💳', 'Credit / Debit Card', 'Visa, Mastercard, RuPay',
-                      () {
-                    final double enteredAmount =
-                        double.tryParse(amountController.text) ?? 0.0;
-                    if (enteredAmount <= 0) {
-                      setModalState(() {
-                        errorMessage = 'Please enter a valid amount to pay.';
-                      });
-                      return;
-                    }
-                    if (enteredAmount > amountToPay) {
-                      setModalState(() {
-                        errorMessage =
-                            'Payment amount cannot exceed the balance due of ₹${amountToPay.toStringAsFixed(0)}.';
-                      });
-                      return;
-                    }
-                    setModalState(() {
-                      currentStep = 'card';
-                      errorMessage = null;
-                    });
-                  }),
-                  _buildPaymentMethod(
-                      '🏦', 'Net Banking', 'All major banks supported', () {
-                    final double enteredAmount =
-                        double.tryParse(amountController.text) ?? 0.0;
-                    if (enteredAmount <= 0) {
-                      setModalState(() {
-                        errorMessage = 'Please enter a valid amount to pay.';
-                      });
-                      return;
-                    }
-                    if (enteredAmount > amountToPay) {
-                      setModalState(() {
-                        errorMessage =
-                            'Payment amount cannot exceed the balance due of ₹${amountToPay.toStringAsFixed(0)}.';
-                      });
-                      return;
-                    }
-                    setModalState(() {
-                      currentStep = 'netbank';
-                      errorMessage = null;
-                    });
-                  }),
-                  const SizedBox(height: 12),
-                  TextButton(
-                    onPressed: () => Navigator.pop(ctx),
-                    child: const Text('Cancel'),
-                  ),
-                ],
-              );
-            } else if (currentStep == 'upi') {
-              body = Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  buildHeader('📱 UPI Payment'),
-                  buildFeeSummary(),
-                  buildLockBanner(),
-                  buildErrorMsg(),
-                  const Text(
-                    'Select UPI App',
-                    style: TextStyle(
-                        fontSize: 12,
-                        fontWeight: FontWeight.bold,
-                        color: StudentColors.text),
-                  ),
-                  const SizedBox(height: 8),
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      _buildUpiAppItem(
-                          'Google Pay', '📱', selectedUpiApp == 'gpay', () {
-                        setModalState(() {
-                          selectedUpiApp = 'gpay';
-                          upiController.text = 'student@okaxis';
-                          errorMessage = null;
-                        });
-                      }),
-                      _buildUpiAppItem(
-                          'PhonePe', '💜', selectedUpiApp == 'phonepe', () {
-                        setModalState(() {
-                          selectedUpiApp = 'phonepe';
-                          upiController.text = 'student@ybl';
-                          errorMessage = null;
-                        });
-                      }),
-                      _buildUpiAppItem('Paytm', '💙', selectedUpiApp == 'paytm',
-                          () {
-                        setModalState(() {
-                          selectedUpiApp = 'paytm';
-                          upiController.text = 'student@paytm';
-                          errorMessage = null;
-                        });
-                      }),
-                      _buildUpiAppItem('BHIM', '🇮🇳', selectedUpiApp == 'bhim',
-                          () {
-                        setModalState(() {
-                          selectedUpiApp = 'bhim';
-                          upiController.text = 'student@upi';
-                          errorMessage = null;
-                        });
-                      }),
-                    ],
-                  ),
-                  const SizedBox(height: 12),
-                  const Text(
-                    'Or enter UPI ID manually',
-                    style: TextStyle(
-                        fontSize: 11,
-                        fontWeight: FontWeight.w600,
-                        color: StudentColors.text),
-                  ),
-                  const SizedBox(height: 6),
-                  TextField(
-                    controller: upiController,
-                    decoration: InputDecoration(
-                      hintText: 'e.g. mobile@upi',
-                      hintStyle: const TextStyle(
-                          fontSize: 12, color: StudentColors.text3),
-                      contentPadding: const EdgeInsets.symmetric(
-                          horizontal: 14, vertical: 12),
-                      border: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(10)),
-                      prefixIcon: const Icon(Icons.alternate_email, size: 16),
-                    ),
-                    style: const TextStyle(fontSize: 13),
-                  ),
-                  const SizedBox(height: 20),
-                  Row(
-                    children: [
-                      Expanded(
-                        child: OutlinedButton(
-                          onPressed: () => setModalState(() {
-                            currentStep = 'select';
-                          }),
-                          style: OutlinedButton.styleFrom(
-                            padding: const EdgeInsets.symmetric(vertical: 14),
-                            shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(10)),
-                          ),
-                          child: const Text('Back'),
-                        ),
-                      ),
-                      const SizedBox(width: 8),
-                      Expanded(
-                        child: ElevatedButton(
-                          onPressed: () {
-                            if (upiController.text.trim().isEmpty ||
-                                !upiController.text.contains('@')) {
-                              setModalState(() {
-                                errorMessage = 'Invalid UPI ID Format';
-                              });
-                            } else {
-                              processPayment('upi');
-                            }
-                          },
-                          style: ElevatedButton.styleFrom(
-                            backgroundColor: const Color(0xFF059669),
-                            foregroundColor: Colors.white,
-                            padding: const EdgeInsets.symmetric(vertical: 14),
-                            shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(10)),
-                          ),
-                          child: Text(
-                              'Pay ₹${(double.tryParse(amountController.text) ?? amountToPay).toStringAsFixed(0)}'),
-                        ),
-                      ),
-                    ],
-                  ),
-                ],
-              );
-            } else if (currentStep == 'card') {
-              body = Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  buildHeader('💳 Card Details'),
-                  buildFeeSummary(),
-                  buildLockBanner(),
-                  buildErrorMsg(),
-                  const Text('Cardholder Name',
-                      style:
-                          TextStyle(fontSize: 11, color: StudentColors.text3)),
-                  const SizedBox(height: 4),
-                  TextField(
-                    controller: cardNameController,
-                    decoration: InputDecoration(
-                      hintText: 'Naresh Upadhyay',
-                      hintStyle: const TextStyle(
-                          fontSize: 12, color: StudentColors.text3),
-                      contentPadding: const EdgeInsets.symmetric(
-                          horizontal: 14, vertical: 12),
-                      border: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(10)),
-                    ),
-                    style: const TextStyle(fontSize: 13),
-                  ),
-                  const SizedBox(height: 10),
-                  const Text('Card Number',
-                      style:
-                          TextStyle(fontSize: 11, color: StudentColors.text3)),
-                  const SizedBox(height: 4),
-                  TextField(
-                    controller: cardNumberController,
-                    keyboardType: TextInputType.number,
-                    decoration: InputDecoration(
-                      hintText: 'XXXX XXXX XXXX XXXX',
-                      hintStyle: const TextStyle(
-                          fontSize: 12, color: StudentColors.text3),
-                      contentPadding: const EdgeInsets.symmetric(
-                          horizontal: 14, vertical: 12),
-                      border: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(10)),
-                      prefixIcon: const Icon(Icons.credit_card, size: 16),
-                    ),
-                    style: const TextStyle(fontSize: 13),
-                  ),
-                  const SizedBox(height: 10),
-                  Row(
-                    children: [
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            const Text('Expiry Date',
-                                style: TextStyle(
-                                    fontSize: 11, color: StudentColors.text3)),
-                            const SizedBox(height: 4),
-                            TextField(
-                              controller: cardExpiryController,
-                              decoration: InputDecoration(
-                                hintText: 'MM/YY',
-                                hintStyle: const TextStyle(
-                                    fontSize: 12, color: StudentColors.text3),
-                                contentPadding: const EdgeInsets.symmetric(
-                                    horizontal: 14, vertical: 12),
-                                border: OutlineInputBorder(
-                                    borderRadius: BorderRadius.circular(10)),
-                              ),
-                              style: const TextStyle(fontSize: 13),
-                            ),
-                          ],
-                        ),
-                      ),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            const Text('CVV',
-                                style: TextStyle(
-                                    fontSize: 11, color: StudentColors.text3)),
-                            const SizedBox(height: 4),
-                            TextField(
-                              controller: cardCvvController,
-                              keyboardType: TextInputType.number,
-                              obscureText: true,
-                              decoration: InputDecoration(
-                                hintText: '•••',
-                                hintStyle: const TextStyle(
-                                    fontSize: 12, color: StudentColors.text3),
-                                contentPadding: const EdgeInsets.symmetric(
-                                    horizontal: 14, vertical: 12),
-                                border: OutlineInputBorder(
-                                    borderRadius: BorderRadius.circular(10)),
-                              ),
-                              style: const TextStyle(fontSize: 13),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 20),
-                  Row(
-                    children: [
-                      Expanded(
-                        child: OutlinedButton(
-                          onPressed: () => setModalState(() {
-                            currentStep = 'select';
-                          }),
-                          style: OutlinedButton.styleFrom(
-                            padding: const EdgeInsets.symmetric(vertical: 14),
-                            shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(10)),
-                          ),
-                          child: const Text('Back'),
-                        ),
-                      ),
-                      const SizedBox(width: 8),
-                      Expanded(
-                        child: ElevatedButton(
-                          onPressed: () {
-                            if (cardNameController.text.trim().isEmpty) {
-                              setModalState(() {
-                                errorMessage = 'Cardholder Name Required';
-                              });
-                            } else if (cardNumberController.text
-                                    .replaceAll(' ', '')
-                                    .length <
-                                12) {
-                              setModalState(() {
-                                errorMessage = 'Invalid Card Number';
-                              });
-                            } else if (cardExpiryController.text
-                                .trim()
-                                .isEmpty) {
-                              setModalState(() {
-                                errorMessage = 'Card Expiry Required';
-                              });
-                            } else if (cardCvvController.text.length != 3) {
-                              setModalState(() {
-                                errorMessage = 'Invalid CVV (3 digits)';
-                              });
-                            } else {
-                              processPayment('card');
-                            }
-                          },
-                          style: ElevatedButton.styleFrom(
-                            backgroundColor: const Color(0xFF059669),
-                            foregroundColor: Colors.white,
-                            padding: const EdgeInsets.symmetric(vertical: 14),
-                            shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(10)),
-                          ),
-                          child: Text(
-                              'Pay ₹${(double.tryParse(amountController.text) ?? amountToPay).toStringAsFixed(0)}'),
-                        ),
-                      ),
-                    ],
-                  ),
-                ],
-              );
-            } else if (currentStep == 'netbank') {
-              body = Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  buildHeader('🏦 Net Banking'),
-                  buildFeeSummary(),
-                  buildLockBanner(),
-                  buildErrorMsg(),
-                  const Text(
-                    'Select Your Bank',
-                    style: TextStyle(
-                        fontSize: 12,
-                        fontWeight: FontWeight.bold,
-                        color: StudentColors.text),
-                  ),
-                  const SizedBox(height: 8),
-                  Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 12),
-                    decoration: BoxDecoration(
-                      borderRadius: BorderRadius.circular(10),
-                      border: Border.all(color: Colors.grey.shade400),
-                    ),
-                    child: DropdownButtonHideUnderline(
-                      child: AppSearchableDropdown<String>.fromMenuItems(
-                        value: selectedBank,
-                        isExpanded: true,
-                        icon: const Icon(Icons.arrow_drop_down),
-                        items: <String>[
-                          'State Bank of India',
-                          'HDFC Bank',
-                          'ICICI Bank',
-                          'Axis Bank',
-                          'Kotak Mahindra Bank',
-                          'Punjab National Bank',
-                          'Bank of Baroda',
-                          'Canara Bank',
-                        ].map<DropdownMenuItem<String>>((String value) {
-                          return DropdownMenuItem<String>(
-                            value: value,
-                            child: Text(value,
-                                style: const TextStyle(fontSize: 13)),
-                          );
-                        }).toList(),
-                        onChanged: (String? newValue) {
-                          if (newValue != null) {
-                            setModalState(() {
-                              selectedBank = newValue;
-                            });
-                          }
-                        },
-                      ),
-                    ),
-                  ),
-                  const SizedBox(height: 12),
-                  const Text(
-                    'You will be redirected to your bank\'s secure payment portal.',
-                    style: TextStyle(fontSize: 10, color: StudentColors.text3),
-                  ),
-                  const SizedBox(height: 20),
-                  Row(
-                    children: [
-                      Expanded(
-                        child: OutlinedButton(
-                          onPressed: () => setModalState(() {
-                            currentStep = 'select';
-                          }),
-                          style: OutlinedButton.styleFrom(
-                            padding: const EdgeInsets.symmetric(vertical: 14),
-                            shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(10)),
-                          ),
-                          child: const Text('Back'),
-                        ),
-                      ),
-                      const SizedBox(width: 8),
-                      Expanded(
-                        child: ElevatedButton(
-                          onPressed: () => processPayment('netbanking'),
-                          style: ElevatedButton.styleFrom(
-                            backgroundColor: const Color(0xFF059669),
-                            foregroundColor: Colors.white,
-                            padding: const EdgeInsets.symmetric(vertical: 14),
-                            shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(10)),
-                          ),
-                          child: Text(
-                              'Pay ₹${(double.tryParse(amountController.text) ?? amountToPay).toStringAsFixed(0)}'),
-                        ),
-                      ),
-                    ],
-                  ),
-                ],
-              );
-            } else {
-              // Loading step
-              body = const Center(
-                child: Padding(
-                  padding: EdgeInsets.symmetric(vertical: 36),
-                  child: Column(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      CircularProgressIndicator(
-                          valueColor:
-                              AlwaysStoppedAnimation<Color>(Color(0xFF059669))),
-                      SizedBox(height: 16),
-                      Text(
-                        'Processing secure payment...',
-                        style: TextStyle(
-                            fontWeight: FontWeight.w700, fontSize: 13),
-                      ),
-                      SizedBox(height: 4),
-                      Text(
-                        'Do not close this window or press back.',
-                        style:
-                            TextStyle(color: StudentColors.text3, fontSize: 10),
-                      ),
-                    ],
-                  ),
-                ),
-              );
-            }
-
-            return Padding(
-              padding:
-                  EdgeInsets.only(bottom: MediaQuery.of(ctx).viewInsets.bottom),
-              child: Container(
-                padding: const EdgeInsets.all(20),
-                constraints: BoxConstraints(
-                  maxHeight: MediaQuery.of(ctx).size.height * 0.85,
-                ),
-                decoration: const BoxDecoration(
-                  color: Colors.white,
-                  borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
-                ),
-                child: SingleChildScrollView(child: body),
-              ),
-            );
-          },
-        );
-      },
-    );
-  }
-
-  Widget _buildPaymentMethod(
-      String icon, String title, String subtitle, VoidCallback onTap) {
-    return GestureDetector(
-      onTap: onTap,
-      child: Container(
-        margin: const EdgeInsets.only(bottom: 8),
-        padding: const EdgeInsets.all(14),
-        decoration: BoxDecoration(
-          color: const Color(0xFFF8FAFC),
-          borderRadius: BorderRadius.circular(14),
-          border: Border.all(color: const Color(0xFFE2E8F0)),
-        ),
-        child: Row(
-          children: [
-            Text(icon, style: const TextStyle(fontSize: 24)),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(title,
-                      style: const TextStyle(
-                          fontWeight: FontWeight.w700, fontSize: 13)),
-                  const SizedBox(height: 2),
-                  Text(subtitle,
-                      style: const TextStyle(
-                          color: StudentColors.text3, fontSize: 10)),
-                ],
-              ),
-            ),
-            const Text('›',
-                style: TextStyle(fontSize: 20, color: Color(0xFFCBD5E1))),
-          ],
-        ),
-      ),
-    );
-  }
-
-  void _showPaymentSuccess(BuildContext context, Map<String, dynamic> result) {
-    final data = result['data'] as Map<String, dynamic>? ?? {};
-    final recipient = data['recipient_details'] as Map<String, dynamic>? ?? {};
-    final String transactionId = data['transaction_id'] ??
-        'TXN-${DateTime.now().millisecondsSinceEpoch}';
-    final double amount =
-        double.tryParse(data['amount']?.toString() ?? '0') ?? 0;
-    final String method = data['payment_method'] ?? 'UPI';
-
-    showModalBottomSheet(
-      context: context,
-      backgroundColor: Colors.transparent,
-      isScrollControlled: true,
-      builder: (ctx) => Container(
-        padding: const EdgeInsets.all(24),
-        constraints:
-            BoxConstraints(maxHeight: MediaQuery.of(ctx).size.height * 0.8),
-        decoration: const BoxDecoration(
-          color: Colors.white,
-          borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
-        ),
-        child: SingleChildScrollView(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Container(
-                width: 80,
-                height: 80,
-                decoration: const BoxDecoration(
-                  color: Color(0xFFECFDF5),
-                  shape: BoxShape.circle,
-                ),
-                child: const Center(
-                  child: Text('✅', style: TextStyle(fontSize: 40)),
-                ),
-              ),
-              const SizedBox(height: 12),
-              const Text(
-                'Payment Successful!',
-                style: TextStyle(
-                  fontFamily: AppFonts.heading,
-                  fontSize: 20,
-                  fontWeight: FontWeight.w800,
-                  color: Color(0xFF059669),
-                ),
-              ),
-              const SizedBox(height: 6),
-              Text(
-                '₹ ${amount.toStringAsFixed(0)} paid via ${method.toUpperCase()}',
-                style: const TextStyle(fontSize: 13, color: Color(0xFF64748B)),
-              ),
-              const SizedBox(height: 20),
-              Container(
-                padding: const EdgeInsets.all(14),
-                decoration: BoxDecoration(
-                  color: const Color(0xFFECFDF5),
-                  borderRadius: BorderRadius.circular(12),
-                ),
-                child: Column(
-                  children: [
-                    _buildSuccessRow('Transaction ID', transactionId),
-                    const SizedBox(height: 6),
-                    _buildSuccessRow('Date', _formatCurrentDate()),
-                    const SizedBox(height: 6),
-                    _buildSuccessRow('Status', '✓ Confirmed'),
-                  ],
-                ),
-              ),
-              if (recipient.isNotEmpty) ...[
-                const SizedBox(height: 12),
-                Container(
-                  width: double.infinity,
-                  padding: const EdgeInsets.all(14),
-                  decoration: BoxDecoration(
-                    color: const Color(0xFFF0F9FF),
-                    borderRadius: BorderRadius.circular(12),
-                    border: Border.all(color: const Color(0xFFBAE6FD)),
-                  ),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      const Text(
-                        'Recipient Details',
-                        style: TextStyle(
-                            fontSize: 11,
-                            fontWeight: FontWeight.bold,
-                            color: Color(0xFF0284C7)),
-                      ),
-                      const SizedBox(height: 8),
-                      _buildSuccessRow(
-                          'Name', recipient['account_holder_name'] ?? ''),
-                      if (method == 'upi' && recipient['upi_id'] != null) ...[
-                        const SizedBox(height: 4),
-                        _buildSuccessRow('UPI ID', recipient['upi_id']),
-                      ] else if (recipient['account_number'] != null) ...[
-                        const SizedBox(height: 4),
-                        _buildSuccessRow('Bank', recipient['bank_name'] ?? ''),
-                        const SizedBox(height: 4),
-                        _buildSuccessRow(
-                            'Account No.', recipient['account_number']),
-                        const SizedBox(height: 4),
-                        _buildSuccessRow(
-                            'IFSC Code', recipient['ifsc_code'] ?? ''),
-                      ],
-                    ],
-                  ),
-                ),
-              ],
-              const SizedBox(height: 20),
-              SizedBox(
-                width: double.infinity,
-                child: ElevatedButton(
-                  onPressed: () => Navigator.pop(ctx),
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: const Color(0xFF059669),
-                    foregroundColor: Colors.white,
-                    padding: const EdgeInsets.symmetric(vertical: 14),
-                    shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(14)),
-                  ),
-                  child: const Text('Done',
-                      style:
-                          TextStyle(fontWeight: FontWeight.w700, fontSize: 15)),
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-
-  Widget _buildSuccessRow(String label, String value) {
-    return Row(
-      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-      children: [
-        Text(label,
-            style: const TextStyle(fontSize: 12, color: Color(0xFF64748B))),
-        Flexible(
-          child: Text(
-            value,
-            style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
-            textAlign: TextAlign.end,
-          ),
-        ),
-      ],
-    );
-  }
+  const _KpiCardData({
+    required this.title,
+    required this.value,
+    required this.subtitle,
+    required this.icon,
+    required this.color,
+    this.progress,
+    this.onTap,
+  });
 }

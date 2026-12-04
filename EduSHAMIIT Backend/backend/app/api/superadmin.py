@@ -12,19 +12,33 @@ from app.config import settings
 from app.middleware.auth import (
     get_current_user,
     require_any_role,
+    require_permission,
+    resolve_school_id,
 )
 from app.services.supabase_client import get_supabase
 
 router = APIRouter()
 vault_router = APIRouter()
 
-# Verify director/super_admin access
-require_super_admin_or_director = require_any_role("super_admin", "director")
-# Institute-level admin dashboard & read-only config access (includes onboarded school admins)
-require_institute_admin = require_any_role("super_admin", "superadmin", "director", "admin", "school_admin", "principal")
+# Verify director/super_admin access (gradually replaced per-domain by require_permission)
+require_super_admin_or_director = require_permission(
+    "schools_tenants.screen.main.view",
+    "modules_mgmt.screen.main.view",
+    "infra_monitor.screen.main.view",
+    "platform.screen.main.view",
+    "security_controls.screen.main.view",
+    "api_docs.screen.main.view",
+    "vault_secrets.screen.main.view",
+)
+# Institute-level admin dashboard & read-only config access
+require_institute_admin = require_permission(
+    "dashboard.screen.main.view",
+    "modules_mgmt.screen.main.view",
+    "schools_tenants.screen.main.view",
+)
 
 # ===========================================================
-# Roles CRUD & Role Hierarchy Schemas & Endpoints
+# Roles CRUD & Dynamic RBAC Schemas & Endpoints
 # ===========================================================
 from pydantic import BaseModel
 
@@ -39,6 +53,9 @@ class RoleCreateRequest(BaseModel):
     permissions: List[str] = []
     draft_permissions: Optional[List[str]] = None
     status: Optional[str] = "Active"
+    school_id: Optional[str] = None
+    portal_access: Optional[List[str]] = None
+    default_scope: Optional[str] = "INSTITUTE"
 
 class RoleUpdateRequest(BaseModel):
     name: Optional[str] = None
@@ -51,9 +68,37 @@ class RoleUpdateRequest(BaseModel):
     permissions: Optional[List[str]] = None
     draft_permissions: Optional[List[str]] = None
     status: Optional[str] = None
+    portal_access: Optional[List[str]] = None
+    default_scope: Optional[str] = None
 
 class RoleParentUpdateRequest(BaseModel):
     new_parent_role_id: Optional[str] = None
+
+class RoleMatrixEntry(BaseModel):
+    permission_key: str
+    effect: str = "inherit"  # allow | deny | inherit
+    scope_level: str = "INSTITUTE"
+
+class RoleMatrixSaveRequest(BaseModel):
+    entries: List[RoleMatrixEntry] = []
+
+class RoleCloneRequest(BaseModel):
+    name: Optional[str] = None
+    display_name: Optional[str] = None
+    code: Optional[str] = None
+    description: Optional[str] = None
+    school_id: Optional[str] = None
+
+class RolePublishRequest(BaseModel):
+    note: Optional[str] = None
+
+class UserOverrideUpsertRequest(BaseModel):
+    user_id: str
+    permission_key: str
+    effect: str  # allow | deny
+    scope_level: Optional[str] = None
+    expires_at: Optional[str] = None
+    reason: Optional[str] = None
 
 def count_allowed_permissions(perms_list: list) -> int:
     if not perms_list:
@@ -77,29 +122,30 @@ def check_pending_publish(perms: list, draft: list) -> bool:
     return p_set != d_set
 
 def compute_ancestor_permissions(role_id: str, roles_by_id: dict) -> list:
-    """Recursively collect inherited allowed permissions from ancestor parent roles."""
+    """Recursively collect inherited allowed permissions while honoring inherit_permissions."""
     curr = roles_by_id.get(str(role_id))
-    if not curr:
+    if not curr or curr.get("inherit_permissions") is False:
         return []
-    
+
     inherited = []
     seen_parents = set()
     parent_id = curr.get("parent_role_id")
-    
+
     while parent_id and str(parent_id) not in seen_parents:
         seen_parents.add(str(parent_id))
         parent = roles_by_id.get(str(parent_id))
-        if not parent:
+        if not parent or parent.get("is_system_root") or (parent.get("name") or "").lower() == "super_admin":
             break
-        # If parent has inherit_permissions enabled, accumulate its permissions
         parent_perms = parent.get("permissions") or []
         for p in parent_perms:
             p_str = str(p)
-            if (":" in p_str and p_str.endswith(":allow")) or (":" not in p_str):
+            if (":" in p_str and (p_str.endswith(":allow") or ":allow:" in p_str)) or (":" not in p_str):
                 if p_str not in inherited:
                     inherited.append(p_str)
+        if parent.get("inherit_permissions") is False:
+            break
         parent_id = parent.get("parent_role_id")
-        
+
     return inherited
 
 def detect_circular_parent(role_id: str, new_parent_id: Optional[str], roles_by_id: dict) -> bool:
@@ -208,10 +254,68 @@ async def log_role_audit_event(
     except Exception as e:
         print(f"Error logging role audit event: {e}", flush=True)
 
+@router.get("/roles/catalog")
+async def get_rbac_catalog(
+    portal: Optional[str] = Query(None),
+    module_id: Optional[str] = Query(None),
+    user=Depends(require_permission("roles_permissions.screen.main.view", "roles_permissions.screen.main.tab.assign_permissions.view")),
+):
+    """Fetch complete hierarchical RBAC permission catalog (Modules -> Screens -> Tabs -> Features -> CRUD)."""
+    from app.services.db_pool import call_sp
+    res = await call_sp("fn_rbac_get_catalog", "%s, %s", (portal, module_id))
+    return {"success": True, "data": res or {"items": [], "total_count": 0}}
+
+
+@router.get("/roles/user-overrides")
+async def list_rbac_user_overrides(
+    school_id: Optional[str] = Query(None),
+    user_id: Optional[str] = Query(None),
+    user=Depends(require_permission("roles_permissions.feature.manage_overrides", "roles_permissions.screen.main.tab.user_overrides.view")),
+):
+    """List per-user permission overrides scoped to institution."""
+    from app.services.db_pool import call_sp
+    from app.services.rbac_service import has_permission
+    eff_school = school_id
+    if not (user.get("is_system_root") or has_permission(user, "platform.feature.switch_institution")):
+        eff_school = user.get("effective_school_id") or user.get("school_id")
+    res = await call_sp("fn_rbac_list_user_overrides", "%s::UUID, %s::UUID", (eff_school, user_id))
+    return {"success": True, "data": res if isinstance(res, list) else []}
+
+
+@router.post("/roles/user-overrides")
+async def upsert_rbac_user_override(
+    req: UserOverrideUpsertRequest,
+    user=Depends(require_permission("roles_permissions.feature.manage_overrides")),
+):
+    """Grant or revoke a specific permission/scope for an individual user."""
+    from app.services.db_pool import call_sp
+    from app.services.rbac_service import invalidate_rbac_cache
+    res = await call_sp(
+        "fn_rbac_upsert_user_override",
+        "%s::UUID, %s, %s, %s, %s::TIMESTAMPTZ, %s, %s::UUID",
+        (req.user_id, req.permission_key, req.effect, req.scope_level, req.expires_at, req.reason, user.get("id")),
+    )
+    await invalidate_rbac_cache()
+    return {"success": True, "data": res}
+
+
+@router.delete("/roles/user-overrides/{override_id}")
+async def delete_rbac_user_override(
+    override_id: str,
+    user=Depends(require_permission("roles_permissions.feature.manage_overrides")),
+):
+    """Remove a per-user permission override."""
+    from app.services.db_pool import exec_sql
+    from app.services.rbac_service import invalidate_rbac_cache
+    await exec_sql("DELETE FROM public.rbac_user_overrides WHERE id = %s::UUID;", (override_id,), fetch=False)
+    await invalidate_rbac_cache()
+    return {"success": True, "message": "User override removed"}
+
+
 @router.get("/roles/hierarchy")
 async def get_role_hierarchy(
     school_id: Optional[str] = None,
-    user=Depends(require_super_admin_or_director),
+    user=Depends(require_permission("roles_permissions.screen.main.view", "roles_permissions.screen.main.tab.hierarchy.view")),
 ):
     """
     Get the complete interactive role hierarchy tree and flat metadata.
@@ -292,7 +396,7 @@ async def get_role_hierarchy(
 @router.get("/roles/hierarchy/export-pdf")
 async def export_role_hierarchy_pdf(
     school_id: Optional[str] = None,
-    user=Depends(require_super_admin_or_director),
+    user=Depends(require_permission("roles_permissions.feature.export_pdf", "roles_permissions.screen.main.view")),
 ):
     """
     Generate an authentic, professional PDF report of the active Role Hierarchy Tree
@@ -475,62 +579,21 @@ async def list_roles(
     limit: Optional[int] = Query(None, ge=1, le=500),
     sort_by: str = Query("level"),
     sort_order: str = Query("asc"),
-    user=Depends(require_super_admin_or_director),
+    user=Depends(require_permission("roles_permissions.screen.main.view", "roles_permissions.screen.main.read", "users.screen.main.view")),
 ):
-    """List all application roles with pagination, hierarchy metadata, and filters."""
-    sb = get_supabase()
-    
-    # 1. Fetch all roles to accurately compute hierarchy linkages
-    roles_res = await sb.table("app_roles").select("*").order("level").order("name").aexecute()
-    roles = roles_res.data or []
-    
-    # 2. Get user counts per role dynamically from PostgreSQL stored function
-    role_counts = {}
-    try:
-        from app.services.db_pool import call_sp
-        sp_counts = await call_sp("fn_perf_get_role_user_counts")
-        if isinstance(sp_counts, dict):
-            role_counts = {str(k): int(v) for k, v in sp_counts.items()}
-    except Exception as e:
-        try:
-            profiles_res = await sb.table("profiles").select("role").aexecute()
-            for p in (profiles_res.data or []):
-                rname = p.get("role")
-                if rname:
-                    role_counts[rname] = role_counts.get(rname, 0) + 1
-        except Exception as inner_e:
-            print(f"Error fetching role user counts: {e} / {inner_e}", flush=True)
-        
-    roles_by_id = {str(r["id"]): r for r in roles}
-    
-    # Calculate child counts
-    children_map = {}
-    for r in roles:
-        pid = r.get("parent_role_id")
-        if pid:
-            children_map.setdefault(str(pid), []).append(r)
-            
-    for r in roles:
-        r_id_str = str(r["id"])
-        r["user_count"] = role_counts.get(r["name"], 0)
-        r["child_roles_count"] = len(children_map.get(r_id_str, []))
-        
-        pid = r.get("parent_role_id")
-        if pid and str(pid) in roles_by_id:
-            parent_r = roles_by_id[str(pid)]
-            r["parent_role_name"] = parent_r.get("name")
-            r["parent_role_display_name"] = parent_r.get("display_name") or (parent_r.get("name") or "").replace("_", " ").title()
-            r["parent_role_code"] = parent_r.get("code")
-        else:
-            r["parent_role_name"] = None
-            r["parent_role_display_name"] = "—"
-            r["parent_role_code"] = None
-            
-        augment_role_metadata(r, roles_by_id)
+    """List application roles dynamically via fn_rbac_list_roles_scoped with tenant scoping."""
+    from app.services.db_pool import call_sp
+    from app.services.rbac_service import has_permission
 
-    # 3. Apply in-memory filtering for flexible search across multiple fields
+    can_cross = bool(user.get("is_system_root")) or has_permission(user, "platform.feature.switch_institution")
+    eff_school = school_id if (school_id and school_id != "all" and can_cross) else (None if can_cross and (not school_id or school_id == "all") else (user.get("effective_school_id") or user.get("school_id")))
+
+    roles = await call_sp("fn_rbac_list_roles_scoped", "%s::UUID, %s::BOOLEAN", (eff_school, True))
+    if not isinstance(roles, list):
+        roles = []
+
     filtered_roles = list(roles)
-    
+
     if q and isinstance(q, str) and q.strip():
         search_term = q.strip().lower()
         filtered_roles = [
@@ -541,31 +604,30 @@ async def list_roles(
             or search_term in (r.get("description") or "").lower()
             or search_term in (r.get("parent_role_display_name") or "").lower()
         ]
-        
+
     if role_type and isinstance(role_type, str) and role_type.upper() != "ALL":
         filtered_roles = [
             r for r in filtered_roles
             if (r.get("role_type") or "").upper() == role_type.upper()
         ]
-        
+
     if status and isinstance(status, str) and status != "All Status":
         filtered_roles = [
             r for r in filtered_roles
             if (r.get("status") or "").lower() == status.lower()
         ]
-        
+
     if level is not None and isinstance(level, int) and level > 0:
         filtered_roles = [
             r for r in filtered_roles
             if r.get("level") == level
         ]
 
-    # 4. Sorting
     reverse_sort = (isinstance(sort_order, str) and sort_order.lower() == "desc")
     sort_key = sort_by if isinstance(sort_by, str) else "level"
     if sort_key in ["name", "code", "role_type", "status", "created_at"]:
         filtered_roles.sort(key=lambda x: str(x.get(sort_key) or ""), reverse=reverse_sort)
-    elif sort_key in ["level", "user_count", "permissions_count", "child_roles_count"]:
+    elif sort_key in ["level", "user_count", "direct_permissions_count", "effective_permissions_count", "child_roles_count"]:
         filtered_roles.sort(key=lambda x: int(x.get(sort_key) or 0), reverse=reverse_sort)
     else:
         filtered_roles.sort(key=lambda x: (int(x.get("level") or 1), str(x.get("name") or "")), reverse=reverse_sort)
@@ -574,22 +636,12 @@ async def list_roles(
     page_num = page if isinstance(page, int) and page >= 1 else 1
     if limit is not None and isinstance(limit, int) and limit >= 1:
         start_idx = (page_num - 1) * limit
-        end_idx = start_idx + limit
-        paginated_roles = filtered_roles[start_idx:end_idx]
+        paginated_roles = filtered_roles[start_idx:start_idx + limit]
         total_pages = (total_count + limit - 1) // limit if limit > 0 else 1
     else:
         paginated_roles = filtered_roles
         total_pages = 1
 
-    # All system permissions that can be assigned
-    system_permissions = [
-        "view_courses", "submit_assignments", "view_grades", "view_attendance",
-        "grade_assignments", "manage_classes", "manage_users", "view_reports",
-        "manage_admissions", "manage_infra", "manage_roles", "manage_finance",
-        "manage_staff", "manage_payroll", "manage_transport", "manage_library",
-        "view_logs", "manage_sports", "manage_support", "manage_hostel", "manage_exams"
-    ]
-            
     return {
         "success": True,
         "data": paginated_roles,
@@ -597,13 +649,12 @@ async def list_roles(
         "page": page,
         "limit": limit or total_count,
         "total_pages": total_pages,
-        "system_permissions": system_permissions
     }
 
 @router.get("/roles/{role_id}")
 async def get_role_detail(
     role_id: str,
-    user=Depends(require_super_admin_or_director),
+    user=Depends(require_permission("roles_permissions.screen.main.view", "roles_permissions.screen.main.read")),
 ):
     """Fetch single role details with parent, children, direct, and inherited permissions."""
     sb = get_supabase()
@@ -646,27 +697,32 @@ async def get_role_detail(
 @router.post("/roles")
 async def create_role(
     req: RoleCreateRequest,
-    user=Depends(require_super_admin_or_director),
+    user=Depends(require_permission("roles_permissions.screen.main.create")),
 ):
-    """Create a new role with hierarchy linkage, level calculation, and validation."""
+    """Create a new role with tenant scoping, hierarchy linkage, portal access, and default scope."""
+    from app.services.rbac_service import has_permission, invalidate_rbac_cache
     sb = get_supabase()
-    
+
     role_name = req.name.strip().lower().replace(" ", "_")
     if not role_name:
         raise HTTPException(status_code=400, detail="Role name cannot be empty")
-        
-    # Check if role name already exists (case-insensitive check)
-    exists = await sb.table("app_roles").select("id").ilike("name", role_name).aexecute()
-    if exists.data:
-        raise HTTPException(status_code=400, detail=f"Role with name '{req.name.strip()}' already exists")
-        
+
+    can_cross = bool(user.get("is_system_root")) or has_permission(user, "platform.feature.switch_institution")
+    target_school_id = req.school_id if (can_cross and req.school_id != "all") else (None if can_cross and not req.school_id else (user.get("effective_school_id") or user.get("school_id")))
+
     role_code = req.code.strip().upper() if req.code else f"ROLE_{role_name.upper()}"
-    # Check if role code already exists
-    code_exists = await sb.table("app_roles").select("id").eq("code", role_code).aexecute()
-    if code_exists.data:
-        raise HTTPException(status_code=400, detail=f"Role with code '{role_code}' already exists")
-        
-    # Calculate level based on parent_role_id
+
+    # Scope-aware uniqueness check
+    existing_roles = await sb.table("app_roles").select("id, name, code, school_id").aexecute()
+    for er in (existing_roles.data or []):
+        er_sid = str(er.get("school_id") or "")
+        tgt_sid = str(target_school_id or "")
+        if er_sid == tgt_sid:
+            if (er.get("name") or "").lower() == role_name:
+                raise HTTPException(status_code=400, detail=f"Role with name '{req.name.strip()}' already exists")
+            if (er.get("code") or "").upper() == role_code:
+                raise HTTPException(status_code=400, detail=f"Role with code '{role_code}' already exists")
+
     level = 1
     if req.parent_role_id:
         parent_res = await sb.table("app_roles").select("id, level").eq("id", req.parent_role_id).aexecute()
@@ -674,8 +730,7 @@ async def create_role(
             level = (parent_res.data[0].get("level") or 1) + 1
         else:
             raise HTTPException(status_code=400, detail="Selected parent role does not exist")
-            
-    # Insert new role
+
     payload = {
         "name": role_name,
         "display_name": req.display_name.strip() if req.display_name else req.name.strip().replace("_", " ").title(),
@@ -688,14 +743,18 @@ async def create_role(
         "permissions": req.permissions,
         "draft_permissions": req.draft_permissions or req.permissions or [],
         "is_custom": True,
-        "status": req.status or "Active"
+        "status": req.status or "Active",
+        "school_id": target_school_id,
+        "portal_access": req.portal_access or ["ADMIN"],
+        "default_scope": req.default_scope or "INSTITUTE",
     }
-    
+
     res = await sb.table("app_roles").insert(payload).aexecute()
     if not res.data:
         raise HTTPException(status_code=500, detail="Failed to create role")
-        
+
     created_role = res.data[0]
+    await invalidate_rbac_cache()
     await log_role_audit_event(
         sb=sb,
         user=user,
@@ -704,7 +763,7 @@ async def create_role(
         role_id=str(created_role.get("id")),
         changes={"payload": payload}
     )
-    
+
     res_data = augment_role_metadata(created_role)
     return {"success": True, "data": res_data}
 
@@ -724,7 +783,7 @@ async def recalculate_descendant_levels(sb, parent_id: str, parent_level: int, r
 async def update_role(
     role_id: str,
     req: RoleUpdateRequest,
-    user=Depends(require_super_admin_or_director),
+    user=Depends(require_permission("roles_permissions.screen.main.update")),
 ):
     """Update custom or system role details with hierarchy circular checks."""
     sb = get_supabase()
@@ -803,21 +862,27 @@ async def update_role(
         payload["role_type"] = req.role_type
     if req.inherit_permissions is not None:
         payload["inherit_permissions"] = req.inherit_permissions
-        
+    if req.portal_access is not None:
+        payload["portal_access"] = req.portal_access
+    if req.default_scope is not None:
+        payload["default_scope"] = req.default_scope
+
     if not payload:
         return {"success": True, "data": augment_role_metadata(curr_role, roles_by_id)}
-        
+
     res = await sb.table("app_roles").update(payload).eq("id", role_id).aexecute()
     if not res.data:
         raise HTTPException(status_code=500, detail="Failed to update role")
-        
+
     updated_role = res.data[0]
-    
+    from app.services.rbac_service import invalidate_rbac_cache
+    await invalidate_rbac_cache()
+
     if "level" in payload:
         roles_by_id[str(role_id)]["level"] = payload["level"]
         roles_by_id[str(role_id)]["parent_role_id"] = payload.get("parent_role_id", curr_role.get("parent_role_id"))
         await recalculate_descendant_levels(sb, role_id, payload["level"], roles_by_id)
-        
+
     await log_role_audit_event(
         sb=sb,
         user=user,
@@ -826,7 +891,7 @@ async def update_role(
         role_id=role_id,
         changes={"old": old_values, "new": payload}
     )
-    
+
     res_data = augment_role_metadata(updated_role, roles_by_id)
     return {"success": True, "data": res_data}
 
@@ -834,7 +899,7 @@ async def update_role(
 async def update_role_parent(
     role_id: str,
     req: RoleParentUpdateRequest,
-    user=Depends(require_super_admin_or_director),
+    user=Depends(require_permission("roles_permissions.screen.main.update")),
 ):
     """Quick re-parenting endpoint with strict circular hierarchy detection."""
     sb = get_supabase()
@@ -896,7 +961,7 @@ async def get_role_users(
     q: Optional[str] = None,
     page: int = Query(1, ge=1),
     limit: int = Query(10, ge=1, le=100),
-    user=Depends(require_super_admin_or_director),
+    user=Depends(require_permission("roles_permissions.screen.main.view")),
 ):
     """List all users assigned to this role with pagination and search."""
     sb = get_supabase()
@@ -943,7 +1008,7 @@ async def get_role_audit_logs(
     role_id: str,
     page: int = Query(1, ge=1),
     limit: int = Query(20, ge=1, le=100),
-    user=Depends(require_super_admin_or_director),
+    user=Depends(require_permission("roles_permissions.screen.main.view")),
 ):
     """List audit log history for a specific role."""
     sb = get_supabase()
@@ -964,46 +1029,192 @@ async def get_role_audit_logs(
         "role_name": role_name
     }
 
+
+@router.get("/roles/{role_id}/matrix")
+async def get_role_matrix(
+    role_id: str,
+    user=Depends(require_permission("roles_permissions.screen.main.view", "roles_permissions.screen.main.tab.assign_permissions.view")),
+):
+    """Fetch complete 5-dimension permission matrix (published, draft, inherited provenance) for a role."""
+    from app.services.db_pool import call_sp
+    res = await call_sp("fn_rbac_get_role_matrix", "%s::UUID", (role_id,))
+    if isinstance(res, dict) and res.get("error"):
+        raise HTTPException(status_code=404, detail=res["error"])
+    return {"success": True, "data": res}
+
+
+@router.put("/roles/{role_id}/matrix")
+async def save_role_draft_matrix(
+    role_id: str,
+    req: RoleMatrixSaveRequest,
+    user=Depends(require_permission("roles_permissions.screen.main.update")),
+):
+    """Save draft screen/tab/feature/CRUD/scope permission entries for a role."""
+    import json as _json
+    from app.services.db_pool import call_sp
+    from app.services.rbac_service import has_permission, invalidate_rbac_cache
+
+    sb = get_supabase()
+    role_res = await sb.table("app_roles").select("id, name, school_id, is_system_root").eq("id", role_id).maybe_single().aexecute()
+    if not role_res.data:
+        raise HTTPException(status_code=404, detail="Role not found")
+    target_role = role_res.data
+    if target_role.get("is_system_root"):
+        raise HTTPException(status_code=400, detail="Platform root role retains full wildcard access and cannot be restricted")
+    if target_role.get("school_id") is None and not (user.get("is_system_root") or has_permission(user, "platform.feature.switch_institution")):
+        raise HTTPException(status_code=403, detail="Only platform admins can edit global system templates; clone the role for your institute instead.")
+
+    entries_payload = _json.dumps([e.model_dump() for e in req.entries])
+    res = await call_sp(
+        "fn_rbac_save_role_draft",
+        "%s::UUID, %s::JSONB, %s::UUID",
+        (role_id, entries_payload, user.get("id")),
+    )
+    await invalidate_rbac_cache()
+    await log_role_audit_event(
+        sb=sb,
+        user=user,
+        action="ROLE_DRAFT_SAVED",
+        role_name=target_role["name"],
+        role_id=role_id,
+        changes={"entries_count": len(req.entries)},
+    )
+    return {"success": True, "data": res}
+
+
+@router.post("/roles/{role_id}/discard-draft")
+async def discard_role_draft(
+    role_id: str,
+    user=Depends(require_permission("roles_permissions.screen.main.update")),
+):
+    """Discard unpublished draft changes and revert to published permissions."""
+    from app.services.db_pool import call_sp
+    from app.services.rbac_service import invalidate_rbac_cache
+    res = await call_sp("fn_rbac_discard_draft", "%s::UUID, %s::UUID", (role_id, user.get("id")))
+    await invalidate_rbac_cache()
+    return {"success": True, "data": res}
+
+
 @router.post("/roles/{role_id}/publish")
 async def publish_role_permissions(
     role_id: str,
-    user=Depends(require_super_admin_or_director),
+    req: Optional[RolePublishRequest] = None,
+    user=Depends(require_permission("roles_permissions.feature.publish", "roles_permissions.screen.main.update")),
 ):
-    """Publish draft permissions to active permissions."""
+    """Publish draft permissions to active permissions, snapshot version, and bump perm_version."""
+    from app.services.db_pool import call_sp
+    from app.services.rbac_service import has_permission, invalidate_rbac_cache
+
     sb = get_supabase()
-    
-    # 1. Fetch current role
     role_res = await sb.table("app_roles").select("*").eq("id", role_id).aexecute()
     if not role_res.data:
         raise HTTPException(status_code=404, detail="Role not found")
-        
     curr_role = role_res.data[0]
-    draft_perms = curr_role.get("draft_permissions") or []
-    
-    # 2. Update permissions to match draft_permissions
-    res = await sb.table("app_roles").update({
-        "permissions": draft_perms
-    }).eq("id", role_id).aexecute()
-    
-    if not res.data:
-        raise HTTPException(status_code=500, detail="Failed to publish permissions")
-        
+    if curr_role.get("school_id") is None and not (user.get("is_system_root") or has_permission(user, "platform.feature.switch_institution")):
+        raise HTTPException(status_code=403, detail="Only platform admins can publish global templates; clone the role for your institute.")
+
+    pub_res = await call_sp(
+        "fn_rbac_publish_role",
+        "%s::UUID, %s::UUID, %s",
+        (role_id, user.get("id"), req.note if req else None),
+    )
+    await invalidate_rbac_cache()
+
     await log_role_audit_event(
         sb=sb,
         user=user,
         action="PERMISSIONS_PUBLISHED",
         role_name=curr_role["name"],
         role_id=role_id,
-        changes={"published_permissions": draft_perms}
+        changes=pub_res or {},
     )
-    
-    res_data = augment_role_metadata(res.data[0])
-    return {"success": True, "data": res_data}
+    refreshed = await sb.table("app_roles").select("*").eq("id", role_id).maybe_single().aexecute()
+    return {"success": True, "data": augment_role_metadata(refreshed.data or curr_role), "publish_meta": pub_res}
+
+
+@router.post("/roles/{role_id}/clone")
+async def clone_role(
+    role_id: str,
+    req: RoleCloneRequest,
+    user=Depends(require_permission("roles_permissions.feature.clone", "roles_permissions.screen.main.create")),
+):
+    """Clone an existing role and its full screen/tab/feature/CRUD/scope matrix."""
+    from app.services.db_pool import call_sp
+    from app.services.rbac_service import has_permission, invalidate_rbac_cache
+
+    can_cross = bool(user.get("is_system_root")) or has_permission(user, "platform.feature.switch_institution")
+    target_school = req.school_id if (can_cross and req.school_id != "all") else (user.get("effective_school_id") or user.get("school_id"))
+
+    res = await call_sp(
+        "fn_rbac_clone_role",
+        "%s::UUID, %s::UUID, %s, %s, %s, %s, %s::UUID",
+        (role_id, target_school, req.name, req.display_name, req.code, req.description, user.get("id")),
+    )
+    if isinstance(res, dict) and not res.get("success", True):
+        raise HTTPException(status_code=400, detail=res.get("error", "Clone failed"))
+    await invalidate_rbac_cache()
+    return {"success": True, "data": res}
+
+
+@router.get("/roles/{role_id}/simulate")
+async def simulate_role_access(
+    role_id: str,
+    school_id: Optional[str] = Query(None),
+    use_draft: bool = Query(True),
+    user=Depends(require_permission("roles_permissions.feature.simulate", "roles_permissions.screen.main.view")),
+):
+    """Preview exact effective screens, tabs, features, CRUD, and scopes for a role."""
+    from app.services.db_pool import call_sp
+    from app.services.rbac_service import has_permission
+
+    can_cross = bool(user.get("is_system_root")) or has_permission(user, "platform.feature.switch_institution")
+    eff_school = school_id if (can_cross and school_id and school_id != "all") else (user.get("effective_school_id") or user.get("school_id"))
+    res = await call_sp("fn_rbac_simulate_role", "%s::UUID, %s::UUID, %s::BOOLEAN", (role_id, eff_school, use_draft))
+    return {"success": True, "data": res}
+
+
+@router.get("/roles/{role_id}/versions")
+async def list_role_versions(
+    role_id: str,
+    user=Depends(require_permission("roles_permissions.screen.main.view")),
+):
+    """List historical published permission snapshots for rollback."""
+    from app.services.db_pool import exec_sql
+    rows = await exec_sql(
+        """
+        SELECT v.id, v.version_num, v.note, v.created_at, p.full_name AS published_by_name,
+               jsonb_array_length(v.snapshot) AS permissions_count
+        FROM public.rbac_role_versions v
+        LEFT JOIN public.profiles p ON p.id = v.published_by
+        WHERE v.role_id = %s::UUID
+        ORDER BY v.version_num DESC
+        LIMIT 25;
+        """,
+        (role_id,),
+    )
+    return {"success": True, "data": rows}
+
+
+@router.post("/roles/{role_id}/rollback/{version_id}")
+async def rollback_role_version(
+    role_id: str,
+    version_id: str,
+    user=Depends(require_permission("roles_permissions.feature.rollback", "roles_permissions.feature.publish")),
+):
+    """Rollback a role's published & draft permissions to a historical snapshot."""
+    from app.services.db_pool import call_sp
+    from app.services.rbac_service import invalidate_rbac_cache
+    res = await call_sp("fn_rbac_rollback_role_version", "%s::UUID, %s::UUID, %s::UUID", (role_id, version_id, user.get("id")))
+    if isinstance(res, dict) and not res.get("success", True):
+        raise HTTPException(status_code=400, detail=res.get("error", "Rollback failed"))
+    await invalidate_rbac_cache()
+    return {"success": True, "data": res}
+
 
 @router.delete("/roles/{role_id}")
 async def delete_role(
     role_id: str,
-    user=Depends(require_super_admin_or_director),
+    user=Depends(require_permission("roles_permissions.screen.main.delete")),
 ):
     """Delete a custom user role with safety dependency checks."""
     sb = get_supabase()
@@ -2883,8 +3094,8 @@ async def get_super_admin_dashboard_stats(
     import shutil
     from app.services.db_pool import call_sp
 
-    caller_role = (user.get("role") or "").lower()
-    is_super_admin = caller_role in ("super_admin", "superadmin")
+    from app.services.rbac_service import has_permission
+    is_super_admin = bool(user.get("is_system_root")) or has_permission(user, "platform.feature.switch_institution")
 
     effective_school_id = None
     if not is_super_admin:
@@ -2920,10 +3131,6 @@ async def get_super_admin_dashboard_stats(
         total_institutions = int(s.get("total_institutions") or 0)
         institutions_this_week = int(s.get("institutions_this_week") or 0)
         status_counts = s.get("institutions_overview") or {"active": 0, "inactive": 0, "pending": 0, "suspended": 0}
-        if not is_scoped and total_institutions == 0:
-            total_institutions = 128
-            institutions_this_week = 12
-            status_counts = {"active": 98, "inactive": 18, "pending": 8, "suspended": 4}
 
         total_users = int(s.get("total_users") or 0)
         users_this_week = int(s.get("users_this_week") or 0)
@@ -2936,17 +3143,10 @@ async def get_super_admin_dashboard_stats(
         total_collections = total_revenue
         pending_collections = float(s.get("pending_collections") or 0)
         refunds = float(s.get("refunds") or 0)
-        if not is_scoped and total_revenue == 0.0:
-            if revenue_days_count == 7:
-                total_revenue, total_collections, pending_collections, refunds = 1200000.0, 1120000.0, 80000.0, 5000.0
-            elif revenue_days_count == 30:
-                total_revenue, total_collections, pending_collections, refunds = 4875250.0, 4520300.0, 354950.0, 25000.0
-            else:
-                total_revenue, total_collections, pending_collections, refunds = 58500000.0, 54240000.0, 4260000.0, 300000.0
 
         rev_last_30 = float(s.get("rev_last_30") or 0)
         rev_prev_30 = float(s.get("rev_prev_30") or 0)
-        revenue_growth_percent = round(((rev_last_30 - rev_prev_30) / rev_prev_30) * 100.0, 1) if rev_prev_30 > 0 else (0.0 if is_scoped else 8.5)
+        revenue_growth_percent = round(((rev_last_30 - rev_prev_30) / rev_prev_30) * 100.0, 1) if rev_prev_30 > 0 else 0.0
 
         user_overview_chart = s.get("user_overview_chart") or []
 
@@ -2954,36 +3154,37 @@ async def get_super_admin_dashboard_stats(
         inactive_staff_count = int(s.get("inactive_staff_count") or 0)
         suspended_schools_count = int(s.get("suspended_schools_count") or 0)
         last_backup_at = s.get("last_backup_at")
-        last_backup_time = format_relative_time(last_backup_at) if last_backup_at else "Today, 02:30 AM"
+        last_backup_time = format_relative_time(last_backup_at) if last_backup_at else "Not recorded"
 
         notifications = []
-        if is_super_admin and not is_scoped and (pending_schools_count > 0 or total_institutions == 128):
+        if is_super_admin and not is_scoped and pending_schools_count > 0:
             notifications.append({
-                "title": f"{pending_schools_count or 8} Institutions pending approval",
+                "title": f"{pending_schools_count} Institutions pending approval",
                 "description": "Review and approve new institution registrations.",
-                "time": "10 min ago",
+                "time": "Recent",
                 "type": "warning"
             })
-        if inactive_staff_count > 0 or (not is_scoped and total_users == 1256):
+        if inactive_staff_count > 0:
             notifications.append({
-                "title": f"{inactive_staff_count or 0} Staff accounts inactive",
+                "title": f"{inactive_staff_count} Staff accounts inactive",
                 "description": "Inactive accounts found in this institute.",
-                "time": "1 hour ago",
+                "time": "Recent",
                 "type": "info"
             })
         if suspended_schools_count > 0:
             notifications.append({
                 "title": f"{suspended_schools_count} Institute subscription requires attention",
                 "description": "Subscription is suspended or expired.",
-                "time": "3 hours ago",
+                "time": "Recent",
                 "type": "critical"
             })
-        notifications.append({
-            "title": "Last Backup Completed",
-            "description": "System backup completed successfully.",
-            "time": last_backup_time,
-            "type": "success"
-        })
+        if last_backup_at:
+            notifications.append({
+                "title": "Last Backup Completed",
+                "description": "System backup completed successfully.",
+                "time": last_backup_time,
+                "type": "success"
+            })
 
         recent_activities = []
         for row in (s.get("recent_activities") or []):
@@ -3000,25 +3201,8 @@ async def get_super_admin_dashboard_stats(
                 "description": description,
                 "time": format_relative_time(row.get("created_at")),
             })
-        if not recent_activities and not is_scoped:
-            recent_activities = [
-                {
-                    "activity": "Institution Created",
-                    "user": "Admin User",
-                    "module": "Institutions",
-                    "description": "New institution 'Sunrise Public School' has been created.",
-                    "time": "10 min ago"
-                },
-                {
-                    "activity": "Backup Completed",
-                    "user": "System",
-                    "module": "System",
-                    "description": "System backup completed successfully.",
-                    "time": "Today, 02:30 AM"
-                }
-            ]
 
-        storage_used_percent = 62
+        storage_used_percent = 0
         try:
             total_disk, used_disk, _ = shutil.disk_usage("/")
             storage_used_percent = int((used_disk / total_disk) * 100.0)
@@ -3034,17 +3218,13 @@ async def get_super_admin_dashboard_stats(
         if att_total > 0:
             student_att_pct = round((att_present / att_total) * 100, 1)
             student_absent = max(0, att_total - att_present)
-        elif not is_scoped:
-            student_att_pct = 94.2
-            att_present = int(total_students * 0.942)
-            student_absent = max(0, total_students - att_present)
         else:
             student_att_pct = 0.0
             student_absent = 0
 
-        faculty_att_pct = 97.9 if total_staff > 0 else 0.0
-        faculty_present = int(total_staff * 0.979) if total_staff > 0 else 0
-        student_teacher_ratio = f"{max(1, round(total_students / max(total_staff, 1)))}:1" if total_students > 0 else "0:1"
+        faculty_att_pct = 0.0
+        faculty_present = 0
+        student_teacher_ratio = f"{max(1, round(total_students / max(total_staff, 1)))}:1" if (total_students > 0 and total_staff > 0) else "0:1"
 
         att_trend = [
             {"day": "Mon", "rate": student_att_pct, "students_present": att_present, "staff_present": faculty_present},
@@ -3294,8 +3474,8 @@ async def global_search(
         return {"success": True, "data": []}
     try:
         from app.services.db_pool import call_sp
-        caller_role = (user.get("role") or "").lower()
-        is_super = caller_role in ("super_admin", "superadmin")
+        from app.services.rbac_service import has_permission
+        is_super = bool(user.get("is_system_root")) or has_permission(user, "platform.feature.switch_institution")
         school_id = None if is_super else user.get("school_id")
         if not is_super and not school_id:
             return {"success": True, "data": []}
@@ -3582,6 +3762,7 @@ async def update_my_preferences(
         "weekly_reports": request.get("weeklyReports") if "weeklyReports" in request else request.get("weekly_reports"),
         "preferred_language": request.get("preferredLanguage") or request.get("language"),
         "preferred_theme": request.get("preferredTheme") or request.get("theme"),
+        "preferred_primary_color": request.get("preferredPrimaryColor") or request.get("preferred_primary_color"),
         "timezone": request.get("timezone"),
         "updated_at": datetime.utcnow().isoformat()
     }

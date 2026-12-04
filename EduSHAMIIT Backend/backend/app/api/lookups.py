@@ -15,7 +15,7 @@ import psycopg2
 from psycopg2.extras import RealDictCursor
 
 from app.config import settings
-from app.middleware.auth import get_current_user, require_bulk_admin, require_school_id
+from app.middleware.auth import get_current_user, require_bulk_admin, require_permission, require_school_id
 
 logger = logging.getLogger(__name__)
 router = APIRouter()
@@ -607,7 +607,7 @@ async def export_lookup_key(
 async def import_lookup_values(
     lookup_id: str,
     req: LookupImportRequest,
-    user=Depends(require_bulk_admin),
+    user=Depends(require_permission("lookups.feature.bulk_import", "users.feature.bulk_import")),
     school_id=Depends(require_school_id),
 ):
     """Import values from raw CSV string or parsed array with validation & error report."""

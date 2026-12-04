@@ -363,7 +363,7 @@ class _RecruitmentScreenState extends State<RecruitmentScreen> {
                     children: [
                       Row(
                         children: [
-                          const Icon(Icons.tune_rounded, color: Color(0xFF4F46E5), size: 20),
+                          Icon(Icons.tune_rounded, color: Theme.of(context).colorScheme.primary, size: 20),
                           const SizedBox(width: 8),
                           Text(
                             'Job Openings Filters',
@@ -402,7 +402,7 @@ class _RecruitmentScreenState extends State<RecruitmentScreen> {
                       return ChoiceChip(
                         label: Text(s),
                         selected: sel,
-                        selectedColor: const Color(0xFF4F46E5),
+                        selectedColor: Theme.of(context).colorScheme.primary,
                         labelStyle: TextStyle(
                           color: sel ? Colors.white : (isDark ? const Color(0xFFCBD5E1) : const Color(0xFF334155)),
                           fontWeight: sel ? FontWeight.bold : FontWeight.normal,
@@ -429,7 +429,7 @@ class _RecruitmentScreenState extends State<RecruitmentScreen> {
                       return ChoiceChip(
                         label: Text(d),
                         selected: sel,
-                        selectedColor: const Color(0xFF4F46E5),
+                        selectedColor: Theme.of(context).colorScheme.primary,
                         labelStyle: TextStyle(
                           color: sel ? Colors.white : (isDark ? const Color(0xFFCBD5E1) : const Color(0xFF334155)),
                           fontWeight: sel ? FontWeight.bold : FontWeight.normal,
@@ -461,7 +461,7 @@ class _RecruitmentScreenState extends State<RecruitmentScreen> {
                       return ChoiceChip(
                         label: Text(m['label']!),
                         selected: sel,
-                        selectedColor: const Color(0xFF4F46E5),
+                        selectedColor: Theme.of(context).colorScheme.primary,
                         labelStyle: TextStyle(
                           color: sel ? Colors.white : (isDark ? const Color(0xFFCBD5E1) : const Color(0xFF334155)),
                           fontWeight: sel ? FontWeight.bold : FontWeight.normal,
@@ -484,7 +484,7 @@ class _RecruitmentScreenState extends State<RecruitmentScreen> {
                     child: ElevatedButton(
                       onPressed: () => Navigator.pop(ctx),
                       style: ElevatedButton.styleFrom(
-                        backgroundColor: const Color(0xFF4F46E5),
+                        backgroundColor: Theme.of(context).colorScheme.primary,
                         foregroundColor: Colors.white,
                         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
                       ),
@@ -552,7 +552,7 @@ class _RecruitmentScreenState extends State<RecruitmentScreen> {
                   child: ElevatedButton.icon(
                     onPressed: _openCreateJobDialog,
                     style: ElevatedButton.styleFrom(
-                      backgroundColor: const Color(0xFF4F46E5),
+                      backgroundColor: Theme.of(context).colorScheme.primary,
                       foregroundColor: Colors.white,
                       elevation: 0,
                       padding: const EdgeInsets.symmetric(horizontal: 16),
@@ -595,7 +595,7 @@ class _RecruitmentScreenState extends State<RecruitmentScreen> {
             // Main Content Area
             Expanded(
               child: _isLoading
-                  ? const Center(child: CircularProgressIndicator(color: Color(0xFF4F46E5)))
+                  ? Center(child: CircularProgressIndicator(color: Theme.of(context).colorScheme.primary))
                   : _errorMessage != null
                       ? _buildErrorView()
                       : RefreshIndicator(
@@ -674,10 +674,10 @@ class _RecruitmentScreenState extends State<RecruitmentScreen> {
                   Container(
                     padding: const EdgeInsets.all(8),
                     decoration: BoxDecoration(
-                      color: const Color(0xFF4F46E5).withValues(alpha: 0.1),
+                      color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.1),
                       borderRadius: BorderRadius.circular(8),
                     ),
-                    child: const Icon(Icons.account_tree_outlined, size: 18, color: Color(0xFF4F46E5)),
+                    child: Icon(Icons.account_tree_outlined, size: 18, color: Theme.of(context).colorScheme.primary),
                   ),
                   const SizedBox(width: 10),
                   Text(
@@ -753,7 +753,7 @@ class _RecruitmentScreenState extends State<RecruitmentScreen> {
                   count: '$jobOpeningsCount',
                   conversion: '100%',
                   icon: Icons.work_outline_rounded,
-                  color: const Color(0xFF4F46E5),
+                  color: Theme.of(context).colorScheme.primary,
                   onTap: _openJobOpeningsDialog,
                 ),
                 _buildPipelineArrow(),
@@ -807,7 +807,7 @@ class _RecruitmentScreenState extends State<RecruitmentScreen> {
                   count: '$selCount',
                   conversion: convRate('Selected', '25%'),
                   icon: Icons.verified_outlined,
-                  color: const Color(0xFF6366F1),
+                  color: Theme.of(context).colorScheme.primary,
                   onTap: () => _openStageDetails('Selected'),
                 ),
                 _buildPipelineArrow(),
@@ -929,7 +929,7 @@ class _RecruitmentScreenState extends State<RecruitmentScreen> {
           ];
 
     final colors = [
-      const Color(0xFF4F46E5),
+      Theme.of(context).colorScheme.primary,
       const Color(0xFF8B5CF6),
       const Color(0xFF0284C7),
       const Color(0xFFF59E0B),
@@ -1077,18 +1077,18 @@ class _RecruitmentScreenState extends State<RecruitmentScreen> {
                       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
                       side: BorderSide(
                         color: (_jobStatusFilter != 'Active' || _jobDepartmentFilter != 'All' || _jobVisibilityFilter != 'All')
-                            ? const Color(0xFF4F46E5)
+                            ? Theme.of(context).colorScheme.primary
                             : const Color(0xFFCBD5E1),
                       ),
                       backgroundColor: (_jobStatusFilter != 'Active' || _jobDepartmentFilter != 'All' || _jobVisibilityFilter != 'All')
-                          ? const Color(0xFF4F46E5).withValues(alpha: 0.08)
+                          ? Theme.of(context).colorScheme.primary.withValues(alpha: 0.08)
                           : Colors.transparent,
                     ),
                     icon: Icon(
                       Icons.tune_rounded,
                       size: 16,
                       color: (_jobStatusFilter != 'Active' || _jobDepartmentFilter != 'All' || _jobVisibilityFilter != 'All')
-                          ? const Color(0xFF4F46E5)
+                          ? Theme.of(context).colorScheme.primary
                           : const Color(0xFF475569),
                     ),
                     label: Text(
@@ -1099,7 +1099,7 @@ class _RecruitmentScreenState extends State<RecruitmentScreen> {
                             ? FontWeight.bold
                             : FontWeight.normal,
                         color: (_jobStatusFilter != 'Active' || _jobDepartmentFilter != 'All' || _jobVisibilityFilter != 'All')
-                            ? const Color(0xFF4F46E5)
+                            ? Theme.of(context).colorScheme.primary
                             : const Color(0xFF334155),
                       ),
                     ),
@@ -1184,9 +1184,9 @@ class _RecruitmentScreenState extends State<RecruitmentScreen> {
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
         decoration: BoxDecoration(
-          color: isSelected ? const Color(0xFF4F46E5) : _subBg,
+          color: isSelected ? Theme.of(context).colorScheme.primary : _subBg,
           borderRadius: BorderRadius.circular(20),
-          border: Border.all(color: isSelected ? const Color(0xFF4F46E5) : _border),
+          border: Border.all(color: isSelected ? Theme.of(context).colorScheme.primary : _border),
         ),
         child: Text(
           label,
@@ -1250,10 +1250,10 @@ class _RecruitmentScreenState extends State<RecruitmentScreen> {
                   Container(
                     padding: const EdgeInsets.all(8),
                     decoration: BoxDecoration(
-                      color: const Color(0xFF4F46E5).withValues(alpha: 0.1),
+                      color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.1),
                       borderRadius: BorderRadius.circular(8),
                     ),
-                    child: const Icon(Icons.event_note_rounded, size: 18, color: Color(0xFF4F46E5)),
+                    child: Icon(Icons.event_note_rounded, size: 18, color: Theme.of(context).colorScheme.primary),
                   ),
                   const SizedBox(width: 10),
                   Column(
@@ -1283,7 +1283,7 @@ class _RecruitmentScreenState extends State<RecruitmentScreen> {
                     icon: const Icon(Icons.add_rounded, size: 14),
                     label: const Text('Schedule'),
                     style: ElevatedButton.styleFrom(
-                      backgroundColor: const Color(0xFF4F46E5),
+                      backgroundColor: Theme.of(context).colorScheme.primary,
                       foregroundColor: Colors.white,
                       elevation: 0,
                       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
@@ -1325,12 +1325,12 @@ class _RecruitmentScreenState extends State<RecruitmentScreen> {
           const SizedBox(height: 16),
 
           if (_isLoadingInterviews) ...[
-            const ClipRRect(
+            ClipRRect(
               borderRadius: BorderRadius.all(Radius.circular(4)),
               child: LinearProgressIndicator(
                 minHeight: 3,
                 backgroundColor: Color(0xFFEEF2FF),
-                valueColor: AlwaysStoppedAnimation<Color>(Color(0xFF4F46E5)),
+                valueColor: AlwaysStoppedAnimation<Color>(Theme.of(context).colorScheme.primary),
               ),
             ),
             const SizedBox(height: 12),
@@ -1383,7 +1383,7 @@ class _RecruitmentScreenState extends State<RecruitmentScreen> {
                 padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
                 decoration: BoxDecoration(
                   color: isSelected
-                      ? const Color(0xFF4F46E5).withValues(alpha: 0.12)
+                      ? Theme.of(context).colorScheme.primary.withValues(alpha: 0.12)
                       : const Color(0xFFCBD5E1).withValues(alpha: 0.5),
                   borderRadius: BorderRadius.circular(10),
                 ),
@@ -1392,7 +1392,7 @@ class _RecruitmentScreenState extends State<RecruitmentScreen> {
                   style: TextStyle(
                     fontSize: 10,
                     fontWeight: FontWeight.bold,
-                    color: isSelected ? const Color(0xFF4F46E5) : const Color(0xFF64748B),
+                    color: isSelected ? Theme.of(context).colorScheme.primary : Color(0xFF64748B),
                   ),
                 ),
               ),
@@ -1443,9 +1443,9 @@ class _RecruitmentScreenState extends State<RecruitmentScreen> {
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
         decoration: BoxDecoration(
-          color: isSelected ? const Color(0xFF4F46E5).withValues(alpha: 0.15) : Colors.transparent,
+          color: isSelected ? Theme.of(context).colorScheme.primary.withValues(alpha: 0.15) : Colors.transparent,
           borderRadius: BorderRadius.circular(20),
-          border: Border.all(color: isSelected ? const Color(0xFF4F46E5) : _border),
+          border: Border.all(color: isSelected ? Theme.of(context).colorScheme.primary : _border),
         ),
         child: Text(
           label,
@@ -1549,10 +1549,10 @@ class _RecruitmentScreenState extends State<RecruitmentScreen> {
                                 Container(
                                   padding: const EdgeInsets.all(6),
                                   decoration: BoxDecoration(
-                                    color: const Color(0xFF4F46E5).withValues(alpha: 0.1),
+                                    color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.1),
                                     borderRadius: BorderRadius.circular(6),
                                   ),
-                                  child: const Icon(Icons.work_outline_rounded, size: 14, color: Color(0xFF4F46E5)),
+                                  child: Icon(Icons.work_outline_rounded, size: 14, color: Theme.of(context).colorScheme.primary),
                                 ),
                                 const SizedBox(width: 8),
                                 Expanded(
@@ -1593,7 +1593,7 @@ class _RecruitmentScreenState extends State<RecruitmentScreen> {
                               child: Container(
                                 padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                                 decoration: BoxDecoration(
-                                  color: applicants > 0 ? const Color(0xFF4F46E5).withValues(alpha: 0.15) : _subBg,
+                                  color: applicants > 0 ? Theme.of(context).colorScheme.primary.withValues(alpha: 0.15) : _subBg,
                                   borderRadius: BorderRadius.circular(12),
                                 ),
                                 child: Row(
@@ -1602,7 +1602,7 @@ class _RecruitmentScreenState extends State<RecruitmentScreen> {
                                     Icon(
                                       Icons.people_alt_outlined,
                                       size: 13,
-                                      color: applicants > 0 ? const Color(0xFF4F46E5) : const Color(0xFF94A3B8),
+                                      color: applicants > 0 ? Theme.of(context).colorScheme.primary : Color(0xFF94A3B8),
                                     ),
                                     const SizedBox(width: 4),
                                     Text(
@@ -1610,7 +1610,7 @@ class _RecruitmentScreenState extends State<RecruitmentScreen> {
                                       style: TextStyle(
                                         fontSize: 12,
                                         fontWeight: FontWeight.bold,
-                                        color: applicants > 0 ? const Color(0xFF4F46E5) : const Color(0xFF64748B),
+                                        color: applicants > 0 ? Theme.of(context).colorScheme.primary : Color(0xFF64748B),
                                       ),
                                     ),
                                   ],
@@ -1660,14 +1660,14 @@ class _RecruitmentScreenState extends State<RecruitmentScreen> {
                                     Icon(
                                       isPublic ? Icons.public : Icons.lock_outline,
                                       size: 11,
-                                      color: isPublic ? const Color(0xFF2563EB) : const Color(0xFF94A3B8),
+                                      color: isPublic ? Theme.of(context).colorScheme.primary : Color(0xFF94A3B8),
                                     ),
                                     const SizedBox(width: 2),
                                     Text(
                                       isPublic ? 'Public' : 'Internal',
                                       style: TextStyle(
                                         fontSize: 10,
-                                        color: isPublic ? const Color(0xFF2563EB) : const Color(0xFF64748B),
+                                        color: isPublic ? Theme.of(context).colorScheme.primary : Color(0xFF64748B),
                                       ),
                                     ),
                                   ],
@@ -1710,7 +1710,7 @@ class _RecruitmentScreenState extends State<RecruitmentScreen> {
                                       child: Icon(
                                         isPublic ? Icons.public : Icons.public_off,
                                         size: 16,
-                                        color: isPublic ? const Color(0xFF2563EB) : const Color(0xFF94A3B8),
+                                        color: isPublic ? Theme.of(context).colorScheme.primary : Color(0xFF94A3B8),
                                       ),
                                     ),
                                   ),
@@ -1841,11 +1841,11 @@ class _RecruitmentScreenState extends State<RecruitmentScreen> {
                                     itemBuilder: (ctx) {
                                       final isPaused = status == 'Paused';
                                       return [
-                                        const PopupMenuItem(
+                                        PopupMenuItem(
                                           value: 'preview',
                                           child: Row(
                                             children: [
-                                              Icon(Icons.remove_red_eye_outlined, size: 15, color: Color(0xFF4F46E5)),
+                                              Icon(Icons.remove_red_eye_outlined, size: 15, color: Theme.of(context).colorScheme.primary),
                                               SizedBox(width: 8),
                                               Text('Preview Job Details'),
                                             ],
@@ -1987,12 +1987,12 @@ class _RecruitmentScreenState extends State<RecruitmentScreen> {
                 Container(
                   padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                   decoration: BoxDecoration(
-                    color: const Color(0xFF4F46E5).withValues(alpha: 0.08),
+                    color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.08),
                     borderRadius: BorderRadius.circular(6),
                   ),
                   child: Text(
                     '$_jobCurrentPage of $totalPages',
-                    style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 12, color: Color(0xFF4F46E5)),
+                    style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12, color: Theme.of(context).colorScheme.primary),
                   ),
                 ),
                 IconButton(
@@ -2169,7 +2169,7 @@ class _RecruitmentScreenState extends State<RecruitmentScreen> {
               icon: const Icon(Icons.add_rounded, size: 14),
               label: const Text('Schedule Interview'),
               style: OutlinedButton.styleFrom(
-                foregroundColor: const Color(0xFF4F46E5),
+                foregroundColor: Theme.of(context).colorScheme.primary,
                 side: const BorderSide(color: Color(0xFFC7D2FE)),
                 padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
                 shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(6)),
@@ -2251,7 +2251,7 @@ class _RecruitmentScreenState extends State<RecruitmentScreen> {
                 tagBg = const Color(0xFFFEE2E2);
               } else if (diff == 1) {
                 tag = 'TOMORROW';
-                tagColor = const Color(0xFF4F46E5);
+                tagColor = Theme.of(context).colorScheme.primary;
                 tagBg = const Color(0xFFEEF2FF);
               } else if (diff > 1 && diff <= 7) {
                 tag = 'In $diff days';
@@ -2263,7 +2263,7 @@ class _RecruitmentScreenState extends State<RecruitmentScreen> {
                 tagBg = const Color(0xFFF1F5F9);
               } else {
                 tag = 'In $diff days';
-                tagColor = const Color(0xFF6366F1);
+                tagColor = Theme.of(context).colorScheme.primary;
                 tagBg = const Color(0xFFEEF2FF);
               }
             } catch (_) {}
@@ -2328,10 +2328,10 @@ class _RecruitmentScreenState extends State<RecruitmentScreen> {
                               children: [
                                 Text(
                                   monthStr,
-                                  style: const TextStyle(
+                                  style: TextStyle(
                                     fontSize: 9,
                                     fontWeight: FontWeight.bold,
-                                    color: Color(0xFF4F46E5),
+                                    color: Theme.of(context).colorScheme.primary,
                                     letterSpacing: 0.5,
                                   ),
                                 ),
@@ -2435,7 +2435,7 @@ class _RecruitmentScreenState extends State<RecruitmentScreen> {
                             child: Row(
                               mainAxisSize: MainAxisSize.min,
                               children: [
-                                const Icon(Icons.layers_outlined, size: 11, color: Color(0xFF4F46E5)),
+                                Icon(Icons.layers_outlined, size: 11, color: Theme.of(context).colorScheme.primary),
                                 const SizedBox(width: 3),
                                 Text(
                                   round,
@@ -2573,7 +2573,7 @@ class _RecruitmentScreenState extends State<RecruitmentScreen> {
                             icon: const Icon(Icons.rate_review_outlined, size: 12),
                             label: Text(feedbackCount > 0 ? 'Feedback ($feedbackCount)' : 'Feedback'),
                             style: OutlinedButton.styleFrom(
-                              foregroundColor: const Color(0xFF4F46E5),
+                              foregroundColor: Theme.of(context).colorScheme.primary,
                               side: const BorderSide(color: Color(0xFFC7D2FE)),
                               padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 4),
                               minimumSize: const Size(0, 26),
@@ -2634,12 +2634,12 @@ class _RecruitmentScreenState extends State<RecruitmentScreen> {
                   Container(
                     padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
                     decoration: BoxDecoration(
-                      color: const Color(0xFF4F46E5).withValues(alpha: 0.08),
+                      color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.08),
                       borderRadius: BorderRadius.circular(4),
                     ),
                     child: Text(
                       '$_interviewPage / $totalPages',
-                      style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Color(0xFF4F46E5)),
+                      style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Theme.of(context).colorScheme.primary),
                     ),
                   ),
                   IconButton(
@@ -2876,7 +2876,7 @@ class _RecruitmentScreenState extends State<RecruitmentScreen> {
                     const SizedBox(height: 2),
                     Text('$totalFilled / $totalVacancies', style: TextStyle(fontSize: 14, fontWeight: FontWeight.bold, color: _textPrimary)),
                     const SizedBox(height: 4),
-                    LinearProgressIndicator(value: fillRatio, minHeight: 4, color: const Color(0xFF4F46E5)),
+                    LinearProgressIndicator(value: fillRatio, minHeight: 4, color: Theme.of(context).colorScheme.primary),
                   ],
                 ),
               ),
@@ -2971,13 +2971,13 @@ class _RecruitmentScreenState extends State<RecruitmentScreen> {
                 LineChartBarData(
                   spots: spots,
                   isCurved: true,
-                  color: const Color(0xFF4F46E5),
+                  color: Theme.of(context).colorScheme.primary,
                   barWidth: 2.5,
                   isStrokeCapRound: true,
                   dotData: const FlDotData(show: true),
                   belowBarData: BarAreaData(
                     show: true,
-                    color: const Color(0xFF4F46E5).withValues(alpha: 0.08),
+                    color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.08),
                   ),
                 ),
               ],

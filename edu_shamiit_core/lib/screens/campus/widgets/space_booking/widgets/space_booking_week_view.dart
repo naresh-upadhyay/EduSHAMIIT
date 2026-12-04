@@ -96,7 +96,7 @@ class _SpaceBookingWeekViewState extends State<SpaceBookingWeekView> {
     if (text.contains('club') || text.contains('cultural') || text.contains('sports')) {
       return const Color(0xFF06B6D4);
     }
-    return const Color(0xFF2563EB);
+    return Theme.of(context).colorScheme.primary;
   }
 
   List<_PositionedBooking> _computeDayLayout(List<_BookingEntry> dayEntries) {

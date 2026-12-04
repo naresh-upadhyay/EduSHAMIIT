@@ -37,7 +37,7 @@ class DocumentKpiCards extends StatelessWidget {
             badgeColor: stats.pendingApprovals > 0 ? const Color(0xFFD97706) : const Color(0xFF16A34A),
             badgeBg: stats.pendingApprovals > 0 ? const Color(0xFFFEF3C7) : const Color(0xFFDCFCE7),
             icon: Icons.folder_rounded,
-            iconColor: const Color(0xFF2563EB),
+            iconColor: Theme.of(context).colorScheme.primary,
             iconBg: const Color(0xFFEFF6FF),
             width: cardWidth,
             cardBg: cardBg,

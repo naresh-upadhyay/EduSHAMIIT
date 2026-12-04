@@ -297,7 +297,7 @@ class _CertificatesDialogState extends State<CertificatesDialog> {
                                             child: Row(
                                               mainAxisSize: MainAxisSize.min,
                                               children: [
-                                                const Icon(Icons.verified_outlined, size: 16, color: Color(0xFF4F46E5)),
+                                                Icon(Icons.verified_outlined, size: 16, color: Theme.of(context).colorScheme.primary),
                                                 const SizedBox(width: 6),
                                                 Expanded(
                                                   child: Text(

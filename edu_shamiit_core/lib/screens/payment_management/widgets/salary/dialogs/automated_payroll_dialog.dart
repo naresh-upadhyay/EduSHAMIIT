@@ -114,9 +114,9 @@ class _AutomatedPayrollDialogState extends ConsumerState<AutomatedPayrollDialog>
                         style: const TextStyle(fontSize: 12, color: Color(0xFF64748B)),
                       ),
                       if (_sendEmail)
-                        const Text(
+                        Text(
                           '• Email pay advice dispatched to all registered staff in background.',
-                          style: TextStyle(fontSize: 12, color: Color(0xFF2563EB), fontWeight: FontWeight.w600),
+                          style: TextStyle(fontSize: 12, color: Theme.of(context).colorScheme.primary, fontWeight: FontWeight.w600),
                         ),
                     ],
                   ),
@@ -152,12 +152,12 @@ class _AutomatedPayrollDialogState extends ConsumerState<AutomatedPayrollDialog>
                           Container(
                             padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                             decoration: BoxDecoration(
-                              color: const Color(0xFF2563EB).withValues(alpha: 0.12),
+                              color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.12),
                               borderRadius: BorderRadius.circular(6),
                             ),
                             child: Text(
                               state.selectedMonthStr,
-                              style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: Color(0xFF2563EB)),
+                              style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: Theme.of(context).colorScheme.primary),
                             ),
                           ),
                         ],
@@ -219,13 +219,13 @@ class _AutomatedPayrollDialogState extends ConsumerState<AutomatedPayrollDialog>
                 Container(
                   padding: const EdgeInsets.all(10),
                   decoration: BoxDecoration(
-                    color: const Color(0xFF2563EB).withValues(alpha: 0.08),
+                    color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.08),
                     borderRadius: BorderRadius.circular(6),
-                    border: Border.all(color: const Color(0xFF2563EB).withValues(alpha: 0.2)),
+                    border: Border.all(color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.2)),
                   ),
-                  child: const Row(
+                  child: Row(
                     children: [
-                      Icon(Icons.info_outline_rounded, color: Color(0xFF2563EB), size: 18),
+                      Icon(Icons.info_outline_rounded, color: Theme.of(context).colorScheme.primary, size: 18),
                       SizedBox(width: 8),
                       Expanded(
                         child: Text(

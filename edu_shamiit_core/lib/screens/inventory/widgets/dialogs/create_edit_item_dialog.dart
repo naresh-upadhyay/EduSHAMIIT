@@ -159,7 +159,7 @@ class _CreateEditItemDialogState extends ConsumerState<CreateEditItemDialog> {
                     color: const Color(0xFFEFF6FF),
                     borderRadius: BorderRadius.circular(10),
                   ),
-                  child: const Icon(Icons.inventory_2_outlined, color: Color(0xFF2563EB), size: 22),
+                  child: Icon(Icons.inventory_2_outlined, color: Theme.of(context).colorScheme.primary, size: 22),
                 ),
                 const SizedBox(width: 14),
                 Expanded(
@@ -463,7 +463,7 @@ class _CreateEditItemDialogState extends ConsumerState<CreateEditItemDialog> {
                 ElevatedButton(
                   onPressed: _isSubmitting ? null : _submit,
                   style: ElevatedButton.styleFrom(
-                    backgroundColor: const Color(0xFF2563EB),
+                    backgroundColor: Theme.of(context).colorScheme.primary,
                     foregroundColor: Colors.white,
                     padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
                     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
@@ -535,7 +535,7 @@ class _CreateEditItemDialogState extends ConsumerState<CreateEditItemDialog> {
             ),
             focusedBorder: OutlineInputBorder(
               borderRadius: BorderRadius.circular(8),
-              borderSide: const BorderSide(color: Color(0xFF2563EB), width: 1.5),
+              borderSide: BorderSide(color: Theme.of(context).colorScheme.primary, width: 1.5),
             ),
           ),
         ),

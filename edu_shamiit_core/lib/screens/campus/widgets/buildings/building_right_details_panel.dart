@@ -109,20 +109,20 @@ class BuildingRightDetailsPanel extends StatelessWidget {
                             color: (isDark ? Colors.black : Colors.white).withValues(alpha: 0.6),
                             borderRadius: BorderRadius.circular(8),
                             border: Border.all(
-                              color: const Color(0xFF2563EB).withValues(alpha: 0.4),
+                              color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.4),
                             ),
                           ),
-                          child: const Column(
+                          child: Column(
                             mainAxisSize: MainAxisSize.min,
                             children: [
-                              Icon(Icons.add_a_photo_outlined, size: 28, color: Color(0xFF2563EB)),
+                              Icon(Icons.add_a_photo_outlined, size: 28, color: Theme.of(context).colorScheme.primary),
                               SizedBox(height: 6),
                               Text(
                                 'Upload Building Photo',
                                 style: TextStyle(
                                   fontSize: 12,
                                   fontWeight: FontWeight.w600,
-                                  color: Color(0xFF2563EB),
+                                  color: Theme.of(context).colorScheme.primary,
                                 ),
                               ),
                             ],
@@ -261,7 +261,7 @@ class BuildingRightDetailsPanel extends StatelessWidget {
               children: [
                 Row(
                   children: [
-                    const Icon(Icons.info_outline, size: 18, color: Color(0xFF2563EB)),
+                    Icon(Icons.info_outline, size: 18, color: Theme.of(context).colorScheme.primary),
                     const SizedBox(width: 8),
                     Expanded(
                       child: Text(
@@ -322,7 +322,7 @@ class BuildingRightDetailsPanel extends StatelessWidget {
               children: [
                 Row(
                   children: [
-                    const Icon(Icons.bolt, size: 18, color: Color(0xFF2563EB)),
+                    Icon(Icons.bolt, size: 18, color: Theme.of(context).colorScheme.primary),
                     const SizedBox(width: 8),
                     Expanded(
                       child: Text(

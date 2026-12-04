@@ -68,10 +68,10 @@ class StudentFeeReceiptDialog extends StatelessWidget {
                       child: Container(
                         padding: const EdgeInsets.all(8),
                         decoration: BoxDecoration(
-                          color: const Color(0xFF2563EB).withValues(alpha: 0.1),
+                          color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.1),
                           shape: BoxShape.circle,
                         ),
-                        child: const Icon(Icons.school_rounded, color: Color(0xFF2563EB), size: 28),
+                        child: Icon(Icons.school_rounded, color: Theme.of(context).colorScheme.primary, size: 28),
                       ),
                     ),
                     const SizedBox(height: 8),
@@ -97,14 +97,14 @@ class StudentFeeReceiptDialog extends StatelessWidget {
                         letterSpacing: 0.8,
                       ),
                     ),
-                    const Text(
+                    Text(
                       'OFFICIAL RECEIPT (STUDENT COPY)',
                       textAlign: TextAlign.center,
                       style: TextStyle(
                         fontFamily: 'monospace',
                         fontSize: 9,
                         fontWeight: FontWeight.w700,
-                        color: Color(0xFF2563EB),
+                        color: Theme.of(context).colorScheme.primary,
                       ),
                     ),
                     const SizedBox(height: 14),
@@ -234,7 +234,7 @@ class StudentFeeReceiptDialog extends StatelessWidget {
                     flex: 2,
                     child: ElevatedButton.icon(
                       style: ElevatedButton.styleFrom(
-                        backgroundColor: const Color(0xFF2563EB),
+                        backgroundColor: Theme.of(context).colorScheme.primary,
                         foregroundColor: Colors.white,
                         padding: const EdgeInsets.symmetric(vertical: 12),
                         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
@@ -253,7 +253,7 @@ class StudentFeeReceiptDialog extends StatelessWidget {
                           paymentDate: dateStr,
                         );
                         ScaffoldMessenger.of(context).showSnackBar(
-                          const SnackBar(
+                          SnackBar(
                             content: Row(
                               children: [
                                 Icon(Icons.print_rounded, color: Colors.white, size: 18),
@@ -261,7 +261,7 @@ class StudentFeeReceiptDialog extends StatelessWidget {
                                 Text('Thermal slip print preview launched!'),
                               ],
                             ),
-                            backgroundColor: Color(0xFF2563EB),
+                            backgroundColor: Theme.of(context).colorScheme.primary,
                             duration: Duration(seconds: 2),
                           ),
                         );

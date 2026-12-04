@@ -80,20 +80,19 @@ def _serialize_val(val: Any) -> Any:
 
 
 def get_school_id(current_user: Optional[Dict[str, Any]]) -> str:
-    """Extract authenticated school_id with fallback to Greenwood High School demo ID."""
-    if current_user and current_user.get("school_id"):
-        return str(current_user["school_id"])
-    return "11111111-1111-1111-1111-111111111111"
+    """Strictly resolve authenticated school_id."""
+    from app.middleware.auth import resolve_school_id
+    return resolve_school_id(current_user)
 
 
-def get_user_id(current_user: Optional[Dict[str, Any]]) -> str:
-    """Extract authenticated user profile ID with fallback to primary admin user."""
+def get_user_id(current_user: Optional[Dict[str, Any]]) -> Optional[str]:
+    """Extract authenticated user profile ID."""
     if current_user:
         if current_user.get("id"):
             return str(current_user["id"])
         if current_user.get("user_id"):
             return str(current_user["user_id"])
-    return "00000000-0000-0000-0000-000000000001"
+    return None
 
 
 def get_user_name(current_user: Optional[Dict[str, Any]]) -> str:
@@ -393,12 +392,12 @@ async def create_maintenance_request(
                     vendor_phone = %s,
                     vendor_email = %s,
                     send_vendor_email = %s
-                WHERE id = %s::UUID;
+                WHERE id = %s::UUID AND school_id = %s::UUID;
                 """
                 await exec_sql(sql_up, (
                     loc_fac_id, payload.vendor_id, payload.vendor_name,
                     payload.vendor_phone, payload.vendor_email, payload.send_vendor_email,
-                    req_id
+                    req_id, school_id
                 ), fetch=False)
                 created_records.append(item_res)
 
@@ -444,12 +443,12 @@ async def create_maintenance_request(
             vendor_phone = %s,
             vendor_email = %s,
             send_vendor_email = %s
-        WHERE id = %s::UUID;
+        WHERE id = %s::UUID AND school_id = %s::UUID;
         """
         await exec_sql(sql_up, (
             payload.facility_id, payload.vendor_id, payload.vendor_name,
             payload.vendor_phone, payload.vendor_email, payload.send_vendor_email,
-            req_id
+            req_id, school_id
         ), fetch=False)
 
     return _serialize_val(res)
@@ -817,12 +816,12 @@ async def trigger_single_maintenance_plan(
                     vendor_phone = %s,
                     vendor_email = %s,
                     send_vendor_email = %s
-                WHERE id = %s::UUID;
+                WHERE id = %s::UUID AND school_id = %s::UUID;
                 """
                 await exec_sql(sql_up, (
                     plan_id, fac_id, plan.get("vendor_id"), plan.get("vendor_name"),
                     plan.get("vendor_phone"), plan.get("vendor_email"), plan.get("send_vendor_email"),
-                    req_id
+                    req_id, school_id
                 ), fetch=False)
                 created_records.append(item_res)
     else:
@@ -860,12 +859,12 @@ async def trigger_single_maintenance_plan(
                 vendor_phone = %s,
                 vendor_email = %s,
                 send_vendor_email = %s
-            WHERE id = %s::UUID;
+            WHERE id = %s::UUID AND school_id = %s::UUID;
             """
             await exec_sql(sql_up, (
                 plan_id, plan.get("facility_id"), plan.get("vendor_id"), plan.get("vendor_name"),
                 plan.get("vendor_phone"), plan.get("vendor_email"), plan.get("send_vendor_email"),
-                req_id
+                req_id, school_id
             ), fetch=False)
             created_records.append(item_res)
 
@@ -882,9 +881,9 @@ async def trigger_single_maintenance_plan(
     UPDATE public.maintenance_plans
     SET last_run_date = CURRENT_DATE,
         next_due_date = CURRENT_DATE + INTERVAL '{months} month'
-    WHERE id = %s::UUID;
+    WHERE id = %s::UUID AND school_id = %s::UUID;
     """
-    await exec_sql(sql_adv, (plan_id,), fetch=False)
+    await exec_sql(sql_adv, (plan_id, school_id), fetch=False)
 
     return _serialize_val({
         "success": True,

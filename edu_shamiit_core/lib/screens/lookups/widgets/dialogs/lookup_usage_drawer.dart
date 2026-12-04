@@ -198,10 +198,10 @@ class LookupUsageDrawer extends StatelessWidget {
                           width: 32,
                           height: 32,
                           decoration: BoxDecoration(
-                            color: const Color(0xFF6366F1).withValues(alpha: 0.1),
+                            color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.1),
                             borderRadius: BorderRadius.circular(6),
                           ),
-                          child: const Icon(Icons.table_rows_rounded, size: 16, color: Color(0xFF6366F1)),
+                          child: Icon(Icons.table_rows_rounded, size: 16, color: Theme.of(context).colorScheme.primary),
                         ),
                         title: Text(
                           item['module_name']?.toString() ?? 'ERP Module',

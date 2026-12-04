@@ -343,17 +343,17 @@ class HostelStaffDetailsDrawer extends ConsumerWidget {
                 );
                 await notifier.fetchStaffDetail(detail.assignmentId);
               },
-              child: const Row(
+              child: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  Icon(Icons.edit_outlined, size: 14, color: Color(0xFF2563EB)),
+                  Icon(Icons.edit_outlined, size: 14, color: Theme.of(context).colorScheme.primary),
                   SizedBox(width: 4),
                   Text(
                     'Edit',
                     style: TextStyle(
                       fontSize: 12.5,
                       fontWeight: FontWeight.w600,
-                      color: Color(0xFF2563EB),
+                      color: Theme.of(context).colorScheme.primary,
                     ),
                   ),
                 ],
@@ -531,7 +531,7 @@ class HostelStaffDetailsDrawer extends ConsumerWidget {
                 icon: const Icon(Icons.swap_horiz, size: 16),
                 label: const Text('Transfer to Another Hostel'),
                 style: ElevatedButton.styleFrom(
-                  backgroundColor: const Color(0xFF2563EB),
+                  backgroundColor: Theme.of(context).colorScheme.primary,
                   foregroundColor: Colors.white,
                   elevation: 0,
                   minimumSize: const Size(0, 36),
@@ -649,7 +649,7 @@ class HostelStaffDetailsDrawer extends ConsumerWidget {
                 icon: const Icon(Icons.add_circle_outline, size: 15, color: Colors.white),
                 label: const Text('Record Leave', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: Colors.white)),
                 style: ElevatedButton.styleFrom(
-                  backgroundColor: const Color(0xFF2563EB),
+                  backgroundColor: Theme.of(context).colorScheme.primary,
                   foregroundColor: Colors.white,
                   elevation: 0,
                   minimumSize: const Size(0, 36),
@@ -757,7 +757,7 @@ class HostelStaffDetailsDrawer extends ConsumerWidget {
                 statusColor = const Color(0xFFD97706);
                 break;
               case 'COMPLETED':
-                statusColor = const Color(0xFF2563EB);
+                statusColor = Theme.of(context).colorScheme.primary;
                 break;
               case 'REJECTED':
                 statusColor = const Color(0xFFDC2626);
@@ -810,7 +810,7 @@ class HostelStaffDetailsDrawer extends ConsumerWidget {
                   const SizedBox(height: 4),
                   Row(
                     children: [
-                      const Icon(Icons.date_range_outlined, size: 13, color: Color(0xFF2563EB)),
+                      Icon(Icons.date_range_outlined, size: 13, color: Theme.of(context).colorScheme.primary),
                       const SizedBox(width: 5),
                       Text(
                         '${l.startDate} - ${l.endDate} (${l.daysCount.toStringAsFixed(0)} Days)',
@@ -845,7 +845,7 @@ class HostelStaffDetailsDrawer extends ConsumerWidget {
                       if (l.emergencyContact.isNotEmpty)
                         Text(
                           ' · ${l.emergencyContact}',
-                          style: const TextStyle(fontSize: 10.5, color: Color(0xFF2563EB)),
+                          style: TextStyle(fontSize: 10.5, color: Theme.of(context).colorScheme.primary),
                         ),
                     ],
                   ),
@@ -888,7 +888,7 @@ class HostelStaffDetailsDrawer extends ConsumerWidget {
               label: const Text('Upload', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: Colors.white)),
               style: ElevatedButton.styleFrom(
                 minimumSize: const Size(0, 28),
-                backgroundColor: const Color(0xFF2563EB),
+                backgroundColor: Theme.of(context).colorScheme.primary,
                 padding: const EdgeInsets.symmetric(horizontal: 10),
                 shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(6)),
               ),
@@ -936,7 +936,7 @@ class HostelStaffDetailsDrawer extends ConsumerWidget {
                 ? const Color(0xFFDC2626)
                 : isImage
                     ? const Color(0xFF0D9488)
-                    : const Color(0xFF2563EB);
+                    : Theme.of(context).colorScheme.primary;
 
             Color statusColor;
             switch (d.verificationStatus.toUpperCase()) {
@@ -944,7 +944,7 @@ class HostelStaffDetailsDrawer extends ConsumerWidget {
                 statusColor = const Color(0xFF16A34A);
                 break;
               case 'SIGNED':
-                statusColor = const Color(0xFF2563EB);
+                statusColor = Theme.of(context).colorScheme.primary;
                 break;
               case 'ACKNOWLEDGED':
                 statusColor = const Color(0xFF7C3AED);
@@ -1029,9 +1029,9 @@ class HostelStaffDetailsDrawer extends ConsumerWidget {
                         child: InkWell(
                           borderRadius: BorderRadius.circular(4),
                           onTap: () => _showVerifyStaffDocumentDialog(context, notifier, detail, d, isDark),
-                          child: const Padding(
+                          child: Padding(
                             padding: EdgeInsets.all(5),
-                            child: Icon(Icons.verified_outlined, size: 16, color: Color(0xFF2563EB)),
+                            child: Icon(Icons.verified_outlined, size: 16, color: Theme.of(context).colorScheme.primary),
                           ),
                         ),
                       ),
@@ -1238,7 +1238,7 @@ class HostelStaffDetailsDrawer extends ConsumerWidget {
             shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
             title: Row(
               children: [
-                const Icon(Icons.upload_file_rounded, color: Color(0xFF2563EB), size: 22),
+                Icon(Icons.upload_file_rounded, color: Theme.of(context).colorScheme.primary, size: 22),
                 const SizedBox(width: 8),
                 Text(
                   'Upload Staff Document',
@@ -1309,7 +1309,7 @@ class HostelStaffDetailsDrawer extends ConsumerWidget {
                           children: [
                             Icon(
                               pickedFile != null ? Icons.check_circle_rounded : Icons.attach_file_rounded,
-                              color: pickedFile != null ? const Color(0xFF16A34A) : const Color(0xFF2563EB),
+                              color: pickedFile != null ? Color(0xFF16A34A) : Theme.of(context).colorScheme.primary,
                               size: 26,
                             ),
                             const SizedBox(width: 10),
@@ -1449,7 +1449,7 @@ class HostelStaffDetailsDrawer extends ConsumerWidget {
                 child: const Text('Cancel'),
               ),
               ElevatedButton(
-                style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF2563EB)),
+                style: ElevatedButton.styleFrom(backgroundColor: Theme.of(context).colorScheme.primary),
                 onPressed: isSubmitting
                     ? null
                     : () async {
@@ -1551,7 +1551,7 @@ class HostelStaffDetailsDrawer extends ConsumerWidget {
                 children: [
                   Text(
                     doc.documentName,
-                    style: const TextStyle(fontSize: 13, fontWeight: FontWeight.bold, color: Color(0xFF2563EB)),
+                    style: TextStyle(fontSize: 13, fontWeight: FontWeight.bold, color: Theme.of(context).colorScheme.primary),
                   ),
                   const SizedBox(height: 12),
                   Text('Update Verification Status *', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: isDark ? Colors.white : const Color(0xFF0F172A))),
@@ -1644,7 +1644,7 @@ class HostelStaffDetailsDrawer extends ConsumerWidget {
             shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
             title: Row(
               children: [
-                const Icon(Icons.event_note_rounded, color: Color(0xFF2563EB), size: 22),
+                Icon(Icons.event_note_rounded, color: Theme.of(context).colorScheme.primary, size: 22),
                 const SizedBox(width: 8),
                 Text(
                   'Record Staff Leave & Relief',
@@ -1776,7 +1776,7 @@ class HostelStaffDetailsDrawer extends ConsumerWidget {
                       ],
                     ),
                     const SizedBox(height: 6),
-                    Text('Total Duration: $days Days', style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600, color: Color(0xFF2563EB))),
+                    Text('Total Duration: $days Days', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600, color: Theme.of(context).colorScheme.primary)),
                     
                     // Check for overlap against existing staff leaves
                     Builder(
@@ -1859,7 +1859,7 @@ class HostelStaffDetailsDrawer extends ConsumerWidget {
             actions: [
               TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
               ElevatedButton(
-                style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF2563EB)),
+                style: ElevatedButton.styleFrom(backgroundColor: Theme.of(context).colorScheme.primary),
                 onPressed: isSubmitting
                     ? null
                     : () async {

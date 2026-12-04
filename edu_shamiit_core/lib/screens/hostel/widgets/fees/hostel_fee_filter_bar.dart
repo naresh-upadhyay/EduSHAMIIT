@@ -90,7 +90,7 @@ class HostelFeeFilterBar extends ConsumerWidget {
                 title: 'Invoices',
                 count: '${state.invoicesList.length}',
                 isSelected: state.feesSubTab == 5,
-                badgeColor: const Color(0xFF6366F1),
+                badgeColor: Theme.of(context).colorScheme.primary,
                 onTap: () {
                   notifier.setFeesSubTab(5);
                 },
@@ -205,12 +205,12 @@ class HostelFeeFilterBar extends ConsumerWidget {
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
         decoration: BoxDecoration(
           color: isSelected
-              ? (isDark ? const Color(0xFF2563EB).withValues(alpha: 0.2) : const Color(0xFFEFF6FF))
+              ? (isDark ? Theme.of(context).colorScheme.primary.withValues(alpha: 0.2) : Color(0xFFEFF6FF))
               : Colors.transparent,
           borderRadius: BorderRadius.circular(8),
           border: Border.all(
             color: isSelected
-                ? const Color(0xFF2563EB)
+                ? Theme.of(context).colorScheme.primary
                 : (isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0)),
             width: isSelected ? 1.5 : 1,
           ),
@@ -224,7 +224,7 @@ class HostelFeeFilterBar extends ConsumerWidget {
                 fontSize: 13,
                 fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
                 color: isSelected
-                    ? const Color(0xFF2563EB)
+                    ? Theme.of(context).colorScheme.primary
                     : (isDark ? const Color(0xFFCBD5E1) : const Color(0xFF475569)),
               ),
             ),
@@ -235,7 +235,7 @@ class HostelFeeFilterBar extends ConsumerWidget {
                 color: badgeColor != null
                     ? badgeColor.withValues(alpha: 0.15)
                     : (isSelected
-                        ? const Color(0xFF2563EB).withValues(alpha: 0.15)
+                        ? Theme.of(context).colorScheme.primary.withValues(alpha: 0.15)
                         : (isDark ? const Color(0xFF334155) : const Color(0xFFF1F5F9))),
                 borderRadius: BorderRadius.circular(10),
               ),
@@ -244,7 +244,7 @@ class HostelFeeFilterBar extends ConsumerWidget {
                 style: TextStyle(
                   fontSize: 11,
                   fontWeight: FontWeight.w700,
-                  color: badgeColor ?? (isSelected ? const Color(0xFF2563EB) : const Color(0xFF64748B)),
+                  color: badgeColor ?? (isSelected ? Theme.of(context).colorScheme.primary : Color(0xFF64748B)),
                 ),
               ),
             ),
@@ -408,7 +408,7 @@ class HostelFeeFilterBar extends ConsumerWidget {
           style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
         ),
         style: ElevatedButton.styleFrom(
-          backgroundColor: const Color(0xFF2563EB),
+          backgroundColor: Theme.of(context).colorScheme.primary,
           foregroundColor: Colors.white,
           padding: const EdgeInsets.symmetric(horizontal: 14),
           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
@@ -477,11 +477,11 @@ class HostelFeeFilterBar extends ConsumerWidget {
               ],
             ),
           ),
-          const PopupMenuItem(
+          PopupMenuItem(
             value: 'send_reminders',
             child: Row(
               children: [
-                Icon(Icons.send_rounded, size: 16, color: Color(0xFF2563EB)),
+                Icon(Icons.send_rounded, size: 16, color: Theme.of(context).colorScheme.primary),
                 SizedBox(width: 8),
                 Text('Send Due Reminders', style: TextStyle(fontSize: 13)),
               ],

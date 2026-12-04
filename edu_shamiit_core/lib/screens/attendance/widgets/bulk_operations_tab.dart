@@ -61,7 +61,7 @@ class _BulkOperationsTabState extends ConsumerState<BulkOperationsTab> {
           // 1. Bulk Status Assignment Card
           _buildCard(
             icon: Icons.bolt_rounded,
-            iconColor: const Color(0xFF4F46E5),
+            iconColor: Theme.of(context).colorScheme.primary,
             iconBgColor: const Color(0xFFEEF2FF),
             title: '1. Bulk Mark Entire Class Status',
             subtitle:
@@ -165,8 +165,8 @@ class _BulkOperationsTabState extends ConsumerState<BulkOperationsTab> {
                       ),
                       focusedBorder: OutlineInputBorder(
                         borderRadius: BorderRadius.circular(8),
-                        borderSide: const BorderSide(
-                            color: Color(0xFF4F46E5), width: 1.5),
+                        borderSide: BorderSide(
+                            color: Theme.of(context).colorScheme.primary, width: 1.5),
                       ),
                     ),
                   ),
@@ -190,7 +190,7 @@ class _BulkOperationsTabState extends ConsumerState<BulkOperationsTab> {
                       style:
                           TextStyle(fontSize: 12, fontWeight: FontWeight.w700)),
                   style: ElevatedButton.styleFrom(
-                    backgroundColor: const Color(0xFF4F46E5),
+                    backgroundColor: Theme.of(context).colorScheme.primary,
                     foregroundColor: Colors.white,
                     padding: const EdgeInsets.symmetric(
                         horizontal: 18, vertical: 11),
@@ -229,7 +229,7 @@ class _BulkOperationsTabState extends ConsumerState<BulkOperationsTab> {
                       style:
                           TextStyle(fontSize: 12, fontWeight: FontWeight.w700)),
                   style: ElevatedButton.styleFrom(
-                    backgroundColor: const Color(0xFF4F46E5),
+                    backgroundColor: Theme.of(context).colorScheme.primary,
                     foregroundColor: Colors.white,
                     padding: const EdgeInsets.symmetric(
                         horizontal: 16, vertical: 10),
@@ -309,7 +309,7 @@ class _BulkOperationsTabState extends ConsumerState<BulkOperationsTab> {
           if (ref.watch(isBulkAdminProvider))
             _buildCard(
             icon: Icons.cloud_upload_outlined,
-            iconColor: const Color(0xFF6366F1),
+            iconColor: Theme.of(context).colorScheme.primary,
             iconBgColor: const Color(0xFFEEF2FF),
             title: '4. Bulk Upload & Templates (.xlsx / .csv)',
             subtitle:
@@ -328,7 +328,7 @@ class _BulkOperationsTabState extends ConsumerState<BulkOperationsTab> {
                         title: 'Attendance — Bulk Upload & Templates',
                         subtitle: 'Import or export Student & Staff attendance records tagged to your institute.',
                         icon: Icons.fact_check_rounded,
-                        accentColor: const Color(0xFF6366F1),
+                        accentColor: Theme.of(context).colorScheme.primary,
                         entities: [
                           BulkTransferEntityConfig(
                             key: 'student',
@@ -365,7 +365,7 @@ class _BulkOperationsTabState extends ConsumerState<BulkOperationsTab> {
                   label: const Text('Bulk Upload / Templates',
                       style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700)),
                   style: ElevatedButton.styleFrom(
-                    backgroundColor: const Color(0xFF6366F1),
+                    backgroundColor: Theme.of(context).colorScheme.primary,
                     foregroundColor: Colors.white,
                     padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
                     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),

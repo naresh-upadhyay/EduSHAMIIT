@@ -309,9 +309,9 @@ class _CollectStudentPaymentDialogState extends ConsumerState<CollectStudentPaym
         context: context,
         builder: (ctx) => AlertDialog(
           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-          title: const Row(
+          title: Row(
             children: [
-              Icon(Icons.verified_user_rounded, color: Color(0xFF2563EB)),
+              Icon(Icons.verified_user_rounded, color: Theme.of(context).colorScheme.primary),
               SizedBox(width: 8),
               Text('UTR Submitted Safely', style: TextStyle(fontSize: 16)),
             ],
@@ -680,7 +680,7 @@ class _CollectStudentPaymentDialogState extends ConsumerState<CollectStudentPaym
               else if (isUpi)
                 ElevatedButton.icon(
                   style: ElevatedButton.styleFrom(
-                    backgroundColor: const Color(0xFF2563EB),
+                    backgroundColor: Theme.of(context).colorScheme.primary,
                     foregroundColor: Colors.white,
                     padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
                     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
@@ -757,8 +757,8 @@ class _CollectStudentPaymentDialogState extends ConsumerState<CollectStudentPaym
               children: [
                 Container(
                   padding: const EdgeInsets.all(8),
-                  decoration: BoxDecoration(color: const Color(0xFF2563EB).withValues(alpha: 0.12), borderRadius: BorderRadius.circular(8)),
-                  child: const Icon(Icons.qr_code_2_rounded, color: Color(0xFF2563EB), size: 20),
+                  decoration: BoxDecoration(color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.12), borderRadius: BorderRadius.circular(8)),
+                  child: Icon(Icons.qr_code_2_rounded, color: Theme.of(context).colorScheme.primary, size: 20),
                 ),
                 const SizedBox(width: 10),
                 Column(
@@ -808,18 +808,18 @@ class _CollectStudentPaymentDialogState extends ConsumerState<CollectStudentPaym
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
             decoration: BoxDecoration(
-              color: _inGracePeriod ? Colors.orange.withValues(alpha: 0.15) : const Color(0xFF2563EB).withValues(alpha: 0.15),
+              color: _inGracePeriod ? Colors.orange.withValues(alpha: 0.15) : Theme.of(context).colorScheme.primary.withValues(alpha: 0.15),
               borderRadius: BorderRadius.circular(24),
-              border: Border.all(color: _inGracePeriod ? Colors.orange : const Color(0xFF2563EB)),
+              border: Border.all(color: _inGracePeriod ? Colors.orange : Theme.of(context).colorScheme.primary),
             ),
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                Icon(_inGracePeriod ? Icons.access_time_filled_rounded : Icons.timer_outlined, size: 16, color: _inGracePeriod ? Colors.orange : const Color(0xFF2563EB)),
+                Icon(_inGracePeriod ? Icons.access_time_filled_rounded : Icons.timer_outlined, size: 16, color: _inGracePeriod ? Colors.orange : Theme.of(context).colorScheme.primary),
                 const SizedBox(width: 6),
                 Text(
                   _inGracePeriod ? 'Grace Period: $graceTimerStr' : 'Scan & Pay: $timerStr',
-                  style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13, color: _inGracePeriod ? Colors.orange : const Color(0xFF2563EB)),
+                  style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13, color: _inGracePeriod ? Colors.orange : Theme.of(context).colorScheme.primary),
                 ),
               ],
             ),
@@ -894,7 +894,7 @@ class _CollectStudentPaymentDialogState extends ConsumerState<CollectStudentPaym
                   Text('Payee VPA: ', style: TextStyle(fontSize: 12, color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B))),
                   Text(vpa, style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: isDark ? Colors.white : const Color(0xFF0F172A))),
                   const SizedBox(width: 4),
-                  const Icon(Icons.copy_rounded, size: 14, color: Color(0xFF2563EB)),
+                  Icon(Icons.copy_rounded, size: 14, color: Theme.of(context).colorScheme.primary),
                 ],
               ),
             ),
@@ -932,7 +932,7 @@ class _CollectStudentPaymentDialogState extends ConsumerState<CollectStudentPaym
                 const SizedBox(height: 10),
                 ElevatedButton.icon(
                   style: ElevatedButton.styleFrom(
-                    backgroundColor: const Color(0xFF2563EB),
+                    backgroundColor: Theme.of(context).colorScheme.primary,
                     foregroundColor: Colors.white,
                     padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 16),
                     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
@@ -1044,7 +1044,7 @@ class _CollectStudentPaymentDialogState extends ConsumerState<CollectStudentPaym
                   width: double.infinity,
                   child: ElevatedButton.icon(
                     style: ElevatedButton.styleFrom(
-                      backgroundColor: const Color(0xFF2563EB),
+                      backgroundColor: Theme.of(context).colorScheme.primary,
                       foregroundColor: Colors.white,
                       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
                     ),
@@ -1186,7 +1186,7 @@ class _CollectStudentPaymentDialogState extends ConsumerState<CollectStudentPaym
                     Clipboard.setData(ClipboardData(text: value));
                     ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('$label copied!'), duration: const Duration(seconds: 1)));
                   },
-                  child: const Icon(Icons.copy_rounded, size: 13, color: Color(0xFF2563EB)),
+                  child: Icon(Icons.copy_rounded, size: 13, color: Theme.of(context).colorScheme.primary),
                 ),
               ],
             ],

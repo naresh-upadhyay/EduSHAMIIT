@@ -72,7 +72,7 @@ class MonitoringDonutSummaryCard extends StatelessWidget {
         children: [
           Row(
             children: [
-              const Icon(Icons.pie_chart_rounded, size: 18, color: Color(0xFF2563EB)),
+              Icon(Icons.pie_chart_rounded, size: 18, color: Theme.of(context).colorScheme.primary),
               const SizedBox(width: 8),
               Expanded(
                 child: Text(

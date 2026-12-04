@@ -100,7 +100,7 @@ class _AppointmentRescheduleDialogState extends ConsumerState<AppointmentResched
                       color: const Color(0xFFEFF6FF),
                       borderRadius: BorderRadius.circular(10),
                     ),
-                    child: const Icon(Icons.edit_calendar_rounded, color: Color(0xFF2563EB), size: 22),
+                    child: Icon(Icons.edit_calendar_rounded, color: Theme.of(context).colorScheme.primary, size: 22),
                   ),
                   const SizedBox(width: 14),
                   Expanded(
@@ -155,7 +155,7 @@ class _AppointmentRescheduleDialogState extends ConsumerState<AppointmentResched
                   ),
                   child: Row(
                     children: [
-                      const Icon(Icons.calendar_month_outlined, size: 20, color: Color(0xFF2563EB)),
+                      Icon(Icons.calendar_month_outlined, size: 20, color: Theme.of(context).colorScheme.primary),
                       const SizedBox(width: 12),
                       Text(
                         'New Date: ${_selectedDate.day}/${_selectedDate.month}/${_selectedDate.year}',
@@ -190,7 +190,7 @@ class _AppointmentRescheduleDialogState extends ConsumerState<AppointmentResched
                         ),
                         child: Row(
                           children: [
-                            const Icon(Icons.schedule, size: 18, color: Color(0xFF2563EB)),
+                            Icon(Icons.schedule, size: 18, color: Theme.of(context).colorScheme.primary),
                             const SizedBox(width: 8),
                             Flexible(
                               child: Text(
@@ -219,7 +219,7 @@ class _AppointmentRescheduleDialogState extends ConsumerState<AppointmentResched
                         ),
                         child: Row(
                           children: [
-                            const Icon(Icons.schedule, size: 18, color: Color(0xFF2563EB)),
+                            Icon(Icons.schedule, size: 18, color: Theme.of(context).colorScheme.primary),
                             const SizedBox(width: 8),
                             Flexible(
                               child: Text(
@@ -315,7 +315,7 @@ class _AppointmentRescheduleDialogState extends ConsumerState<AppointmentResched
                   ElevatedButton(
                     onPressed: _isSubmitting ? null : _submit,
                     style: ElevatedButton.styleFrom(
-                      backgroundColor: const Color(0xFF2563EB),
+                      backgroundColor: Theme.of(context).colorScheme.primary,
                       foregroundColor: Colors.white,
                       padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
                       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),

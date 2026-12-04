@@ -84,7 +84,7 @@ class _RichTextEditorDialogState extends State<RichTextEditorDialog> {
 
     final paletteColors = [
       isDark ? const Color(0xFFF8FAFC) : const Color(0xFF0F172A),
-      const Color(0xFF2563EB),
+      Theme.of(context).colorScheme.primary,
       const Color(0xFF0EA5E9),
       const Color(0xFF10B981),
       const Color(0xFF047857),
@@ -93,7 +93,7 @@ class _RichTextEditorDialogState extends State<RichTextEditorDialog> {
       const Color(0xFFDC2626),
       const Color(0xFFE11D48),
       const Color(0xFF8B5CF6),
-      const Color(0xFF4F46E5),
+      Theme.of(context).colorScheme.primary,
       if (isDark) const Color(0xFF94A3B8) else const Color(0xFF64748B),
     ];
 
@@ -129,7 +129,7 @@ class _RichTextEditorDialogState extends State<RichTextEditorDialog> {
             widget.isStickyNote
                 ? Icons.sticky_note_2_rounded
                 : Icons.text_fields_rounded,
-            color: const Color(0xFF2563EB),
+            color: Theme.of(context).colorScheme.primary,
             size: 22,
           ),
           const SizedBox(width: 10),
@@ -215,10 +215,10 @@ class _RichTextEditorDialogState extends State<RichTextEditorDialog> {
                         value: _fontSize,
                         dropdownColor: dialogBg,
                         isDense: true,
-                        style: const TextStyle(
+                        style: TextStyle(
                             fontSize: 11,
                             fontWeight: FontWeight.bold,
-                            color: Color(0xFF2563EB)),
+                            color: Theme.of(context).colorScheme.primary),
                         items: allSizes
                             .map((s) => DropdownMenuItem(
                                   value: s,
@@ -312,7 +312,7 @@ class _RichTextEditorDialogState extends State<RichTextEditorDialog> {
                             borderRadius: BorderRadius.circular(4),
                             border: Border.all(
                               color: _bgColor == bg
-                                  ? const Color(0xFF2563EB)
+                                  ? Theme.of(context).colorScheme.primary
                                   : borderColor,
                               width: _bgColor == bg ? 2.0 : 1.0,
                             ),
@@ -362,7 +362,7 @@ class _RichTextEditorDialogState extends State<RichTextEditorDialog> {
                   focusedBorder: OutlineInputBorder(
                     borderRadius: BorderRadius.circular(8),
                     borderSide:
-                        const BorderSide(color: Color(0xFF2563EB), width: 1.5),
+                        BorderSide(color: Theme.of(context).colorScheme.primary, width: 1.5),
                   ),
                 ),
               ),
@@ -422,7 +422,7 @@ class _RichTextEditorDialogState extends State<RichTextEditorDialog> {
         ),
         ElevatedButton(
           style: ElevatedButton.styleFrom(
-            backgroundColor: const Color(0xFF2563EB),
+            backgroundColor: Theme.of(context).colorScheme.primary,
             foregroundColor: Colors.white,
             padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 10),
             shape:
@@ -460,7 +460,7 @@ class _RichTextEditorDialogState extends State<RichTextEditorDialog> {
         padding: const EdgeInsets.all(5),
         decoration: BoxDecoration(
           color: active
-              ? const Color(0xFF2563EB)
+              ? Theme.of(context).colorScheme.primary
               : (isDark ? const Color(0xFF2A314A) : const Color(0xFFE2E8F0)),
           borderRadius: BorderRadius.circular(6),
         ),
@@ -527,8 +527,8 @@ class _WhiteboardTemplatesDialogState
       ),
       title: Row(
         children: [
-          const Icon(Icons.dashboard_customize_rounded,
-              color: Color(0xFF2563EB)),
+          Icon(Icons.dashboard_customize_rounded,
+              color: Theme.of(context).colorScheme.primary),
           const SizedBox(width: 8),
           Text(
             'Create New Board / Select Template',
@@ -560,7 +560,7 @@ class _WhiteboardTemplatesDialogState
                       borderSide: BorderSide(color: borderColor)),
                   focusedBorder: OutlineInputBorder(
                       borderRadius: BorderRadius.circular(8),
-                      borderSide: const BorderSide(color: Color(0xFF2563EB))),
+                      borderSide: BorderSide(color: Theme.of(context).colorScheme.primary)),
                 ),
               ),
               const SizedBox(height: 10),
@@ -572,7 +572,7 @@ class _WhiteboardTemplatesDialogState
                         fontWeight: FontWeight.w600,
                         color: textPrimary)),
                 value: _collabEnabled,
-                activeThumbColor: const Color(0xFF2563EB),
+                activeThumbColor: Theme.of(context).colorScheme.primary,
                 onChanged: (v) => setState(() => _collabEnabled = v),
               ),
               const SizedBox(height: 8),
@@ -619,13 +619,13 @@ class _WhiteboardTemplatesDialogState
                         color: cardBg,
                         borderRadius: BorderRadius.circular(10),
                         border: Border.all(
-                          color: sel ? const Color(0xFF2563EB) : borderColor,
+                          color: sel ? Theme.of(context).colorScheme.primary : borderColor,
                           width: sel ? 2.0 : 1.0,
                         ),
                         boxShadow: sel
                             ? [
                                 BoxShadow(
-                                    color: const Color(0xFF2563EB)
+                                    color: Theme.of(context).colorScheme.primary
                                         .withValues(alpha: 0.25),
                                     blurRadius: 8,
                                     spreadRadius: 1)
@@ -679,7 +679,7 @@ class _WhiteboardTemplatesDialogState
               : const Icon(Icons.add_rounded, size: 16),
           label: Text(_isCreating ? 'Creating...' : 'Create Board'),
           style: ElevatedButton.styleFrom(
-            backgroundColor: const Color(0xFF2563EB),
+            backgroundColor: Theme.of(context).colorScheme.primary,
             foregroundColor: Colors.white,
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
             shape:
@@ -753,9 +753,9 @@ class _WhiteboardVersionHistoryDialogState
 
     return AlertDialog(
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-      title: const Row(
+      title: Row(
         children: [
-          Icon(Icons.history_rounded, color: Color(0xFF2563EB)),
+          Icon(Icons.history_rounded, color: Theme.of(context).colorScheme.primary),
           SizedBox(width: 8),
           Text('Version History & Checkpoints',
               style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
@@ -784,7 +784,7 @@ class _WhiteboardVersionHistoryDialogState
                   icon: const Icon(Icons.bookmark_add_outlined, size: 16),
                   label: const Text('Save Checkpoint'),
                   style: ElevatedButton.styleFrom(
-                      backgroundColor: const Color(0xFF2563EB),
+                      backgroundColor: Theme.of(context).colorScheme.primary,
                       foregroundColor: Colors.white),
                   onPressed: () async {
                     final name = _nameCtrl.text.trim().isEmpty
@@ -822,7 +822,7 @@ class _WhiteboardVersionHistoryDialogState
                                   : Icons.schedule_rounded,
                               size: 14,
                               color: v.isCheckpoint
-                                  ? const Color(0xFF2563EB)
+                                  ? Theme.of(context).colorScheme.primary
                                   : const Color(0xFF64748B),
                             ),
                           ),
@@ -1239,11 +1239,11 @@ class _WhiteboardShareDialogState extends ConsumerState<WhiteboardShareDialog> {
           Container(
             padding: const EdgeInsets.all(8),
             decoration: BoxDecoration(
-              color: const Color(0xFF2563EB).withValues(alpha: 0.14),
+              color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.14),
               borderRadius: BorderRadius.circular(10),
             ),
-            child: const Icon(Icons.share_rounded,
-                color: Color(0xFF2563EB), size: 20),
+            child: Icon(Icons.share_rounded,
+                color: Theme.of(context).colorScheme.primary, size: 20),
           ),
           const SizedBox(width: 10),
           Expanded(
@@ -1449,7 +1449,7 @@ class _WhiteboardShareDialogState extends ConsumerState<WhiteboardShareDialog> {
               : const Icon(Icons.send_rounded, size: 15),
           label: Text(_isSubmitting ? 'Sharing...' : 'Share & Assign Access'),
           style: ElevatedButton.styleFrom(
-            backgroundColor: const Color(0xFF2563EB),
+            backgroundColor: Theme.of(context).colorScheme.primary,
             foregroundColor: Colors.white,
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
             shape:
@@ -1471,7 +1471,7 @@ class _WhiteboardShareDialogState extends ConsumerState<WhiteboardShareDialog> {
         child: Container(
           padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 6),
           decoration: BoxDecoration(
-            color: active ? const Color(0xFF2563EB) : Colors.transparent,
+            color: active ? Theme.of(context).colorScheme.primary : Colors.transparent,
             borderRadius: BorderRadius.circular(7),
           ),
           child: Row(
@@ -1586,9 +1586,9 @@ class _WhiteboardShareDialogState extends ConsumerState<WhiteboardShareDialog> {
               _selectedSectionIds.isEmpty
                   ? 'All sections included'
                   : '${_selectedSectionIds.length} section(s) selected',
-              style: const TextStyle(
+              style: TextStyle(
                   fontSize: 11,
-                  color: Color(0xFF2563EB),
+                  color: Theme.of(context).colorScheme.primary,
                   fontWeight: FontWeight.w600),
             ),
           ],
@@ -1606,7 +1606,7 @@ class _WhiteboardShareDialogState extends ConsumerState<WhiteboardShareDialog> {
                           ? Colors.white
                           : textPrimary)),
               selected: _selectedSectionIds.isEmpty,
-              selectedColor: const Color(0xFF2563EB),
+              selectedColor: Theme.of(context).colorScheme.primary,
               backgroundColor: cardBg,
               checkmarkColor: Colors.white,
               onSelected: (_) async {
@@ -1626,7 +1626,7 @@ class _WhiteboardShareDialogState extends ConsumerState<WhiteboardShareDialog> {
                           fontSize: 11,
                           color: isSel ? Colors.white : textPrimary)),
                   selected: isSel,
-                  selectedColor: const Color(0xFF2563EB),
+                  selectedColor: Theme.of(context).colorScheme.primary,
                   backgroundColor: cardBg,
                   checkmarkColor: Colors.white,
                   onSelected: (checked) async {
@@ -1693,7 +1693,7 @@ class _WhiteboardShareDialogState extends ConsumerState<WhiteboardShareDialog> {
                           color:
                               _includeStudents ? Colors.white : textPrimary)),
                   selected: _includeStudents,
-                  selectedColor: const Color(0xFF2563EB),
+                  selectedColor: Theme.of(context).colorScheme.primary,
                   backgroundColor: cardBg,
                   checkmarkColor: Colors.white,
                   visualDensity: VisualDensity.compact,
@@ -1821,7 +1821,7 @@ class _WhiteboardShareDialogState extends ConsumerState<WhiteboardShareDialog> {
                           dense: true,
                           visualDensity: VisualDensity.compact,
                           value: checked,
-                          activeColor: const Color(0xFF2563EB),
+                          activeColor: Theme.of(context).colorScheme.primary,
                           onChanged: (v) {
                             setState(() {
                               if (v == true) {
@@ -1850,7 +1850,7 @@ class _WhiteboardShareDialogState extends ConsumerState<WhiteboardShareDialog> {
                                 decoration: BoxDecoration(
                                   color: (isTeacher
                                           ? const Color(0xFF10B981)
-                                          : const Color(0xFF2563EB))
+                                          : Theme.of(context).colorScheme.primary)
                                       .withValues(alpha: 0.14),
                                   borderRadius: BorderRadius.circular(4),
                                 ),
@@ -1949,7 +1949,7 @@ class _WhiteboardShareDialogState extends ConsumerState<WhiteboardShareDialog> {
                                 ? Colors.white
                                 : textPrimary)),
                     selected: _individualRoleFilter == rf.$1,
-                    selectedColor: const Color(0xFF2563EB),
+                    selectedColor: Theme.of(context).colorScheme.primary,
                     backgroundColor: cardBg,
                     visualDensity: VisualDensity.compact,
                     onSelected: (_) {
@@ -1960,10 +1960,10 @@ class _WhiteboardShareDialogState extends ConsumerState<WhiteboardShareDialog> {
               ],
             ),
             Text('${_selectedIndividuals.length} selected',
-                style: const TextStyle(
+                style: TextStyle(
                     fontSize: 11,
                     fontWeight: FontWeight.bold,
-                    color: Color(0xFF2563EB))),
+                    color: Theme.of(context).colorScheme.primary)),
           ],
         ),
         if (_selectedIndividuals.isNotEmpty) ...[
@@ -1972,11 +1972,11 @@ class _WhiteboardShareDialogState extends ConsumerState<WhiteboardShareDialog> {
             width: double.infinity,
             padding: const EdgeInsets.all(8),
             decoration: BoxDecoration(
-              color: const Color(0xFF2563EB)
+              color: Theme.of(context).colorScheme.primary
                   .withValues(alpha: isDark ? 0.16 : 0.06),
               borderRadius: BorderRadius.circular(8),
               border: Border.all(
-                  color: const Color(0xFF2563EB).withValues(alpha: 0.35)),
+                  color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.35)),
             ),
             child: Wrap(
               spacing: 6,
@@ -2043,7 +2043,7 @@ class _WhiteboardShareDialogState extends ConsumerState<WhiteboardShareDialog> {
                               dense: true,
                               visualDensity: VisualDensity.compact,
                               value: selected,
-                              activeColor: const Color(0xFF2563EB),
+                              activeColor: Theme.of(context).colorScheme.primary,
                               onChanged: (checked) {
                                 setState(() {
                                   if (checked == true) {
@@ -2072,7 +2072,7 @@ class _WhiteboardShareDialogState extends ConsumerState<WhiteboardShareDialog> {
                                     decoration: BoxDecoration(
                                       color: (isTeacher
                                               ? const Color(0xFF10B981)
-                                              : const Color(0xFF2563EB))
+                                              : Theme.of(context).colorScheme.primary)
                                           .withValues(alpha: 0.14),
                                       borderRadius: BorderRadius.circular(4),
                                     ),
@@ -2242,11 +2242,11 @@ class _WhiteboardShareDialogState extends ConsumerState<WhiteboardShareDialog> {
           padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
           decoration: BoxDecoration(
             color: active
-                ? const Color(0xFF2563EB).withValues(alpha: isDark ? 0.25 : 0.1)
+                ? Theme.of(context).colorScheme.primary.withValues(alpha: isDark ? 0.25 : 0.1)
                 : Colors.transparent,
             borderRadius: BorderRadius.circular(8),
             border: Border.all(
-                color: active ? const Color(0xFF2563EB) : borderColor,
+                color: active ? Theme.of(context).colorScheme.primary : borderColor,
                 width: active ? 1.6 : 1),
           ),
           child: Column(
@@ -2256,7 +2256,7 @@ class _WhiteboardShareDialogState extends ConsumerState<WhiteboardShareDialog> {
                 children: [
                   Icon(icon,
                       size: 14,
-                      color: active ? const Color(0xFF2563EB) : textSecondary),
+                      color: active ? Theme.of(context).colorScheme.primary : textSecondary),
                   const SizedBox(width: 4),
                   Flexible(
                     child: Text(
@@ -2265,7 +2265,7 @@ class _WhiteboardShareDialogState extends ConsumerState<WhiteboardShareDialog> {
                           fontSize: 11.5,
                           fontWeight: FontWeight.bold,
                           color:
-                              active ? const Color(0xFF2563EB) : textPrimary),
+                              active ? Theme.of(context).colorScheme.primary : textPrimary),
                       overflow: TextOverflow.ellipsis,
                     ),
                   ),
@@ -2289,7 +2289,7 @@ class _WhiteboardShareDialogState extends ConsumerState<WhiteboardShareDialog> {
           style: TextStyle(
               fontSize: 10.5, color: enabled ? Colors.white : textPrimary)),
       selected: enabled,
-      selectedColor: const Color(0xFF2563EB),
+      selectedColor: Theme.of(context).colorScheme.primary,
       checkmarkColor: Colors.white,
       visualDensity: VisualDensity.compact,
       onSelected: onToggle,
@@ -2328,9 +2328,9 @@ class _WhiteboardExportDialogState
 
     return AlertDialog(
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-      title: const Row(
+      title: Row(
         children: [
-          Icon(Icons.download_rounded, color: Color(0xFF2563EB)),
+          Icon(Icons.download_rounded, color: Theme.of(context).colorScheme.primary),
           SizedBox(width: 8),
           Text('Export Whiteboard Notes',
               style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
@@ -2435,7 +2435,7 @@ class _WhiteboardExportDialogState
               : const Icon(Icons.file_download_outlined, size: 16),
           label: Text(_isExporting ? 'Exporting...' : 'Download $_format'),
           style: ElevatedButton.styleFrom(
-              backgroundColor: const Color(0xFF2563EB),
+              backgroundColor: Theme.of(context).colorScheme.primary,
               foregroundColor: Colors.white),
           onPressed: _isExporting
               ? null
@@ -2488,9 +2488,9 @@ class WhiteboardPermissionsDialog extends ConsumerWidget {
 
     return AlertDialog(
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-      title: const Row(
+      title: Row(
         children: [
-          Icon(Icons.admin_panel_settings_outlined, color: Color(0xFF2563EB)),
+          Icon(Icons.admin_panel_settings_outlined, color: Theme.of(context).colorScheme.primary),
           SizedBox(width: 8),
           Text('Classroom Whiteboard Permissions',
               style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),

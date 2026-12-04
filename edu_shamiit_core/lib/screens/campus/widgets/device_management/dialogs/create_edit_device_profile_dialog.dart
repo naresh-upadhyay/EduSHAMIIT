@@ -425,7 +425,7 @@ class _CreateEditDeviceProfileDialogState extends State<CreateEditDeviceProfileD
                         contentPadding: EdgeInsets.zero,
                         title: Text('Make this the Default Profile for this Device Type', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: isDark ? Colors.white : const Color(0xFF0F172A))),
                         subtitle: Text('Newly registered devices will automatically adopt this profile.', style: TextStyle(fontSize: 11, color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B))),
-                        activeColor: const Color(0xFF2563EB),
+                        activeColor: Theme.of(context).colorScheme.primary,
                         controlAffinity: ListTileControlAffinity.leading,
                         onChanged: (v) => setState(() => _isDefault = v ?? false),
                       ),
@@ -452,7 +452,7 @@ class _CreateEditDeviceProfileDialogState extends State<CreateEditDeviceProfileD
                                   Expanded(child: Text('Default Power State', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: isDark ? const Color(0xFFCBD5E1) : const Color(0xFF334155)))),
                                   Switch(
                                     value: _defaultPower,
-                                    activeThumbColor: const Color(0xFF2563EB),
+                                    activeThumbColor: Theme.of(context).colorScheme.primary,
                                     onChanged: (v) => setState(() => _defaultPower = v),
                                   ),
                                 ],
@@ -475,7 +475,7 @@ class _CreateEditDeviceProfileDialogState extends State<CreateEditDeviceProfileD
                                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                                     children: [
                                       Text('Default Brightness', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: isDark ? const Color(0xFFCBD5E1) : const Color(0xFF334155))),
-                                      Text('${_defaultBrightness.round()}%', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: Color(0xFF2563EB))),
+                                      Text('${_defaultBrightness.round()}%', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: Theme.of(context).colorScheme.primary)),
                                     ],
                                   ),
                                   Slider(
@@ -483,7 +483,7 @@ class _CreateEditDeviceProfileDialogState extends State<CreateEditDeviceProfileD
                                     min: 0,
                                     max: 100,
                                     divisions: 20,
-                                    activeColor: const Color(0xFF2563EB),
+                                    activeColor: Theme.of(context).colorScheme.primary,
                                     onChanged: (v) => setState(() => _defaultBrightness = v),
                                   ),
                                 ],
@@ -518,7 +518,7 @@ class _CreateEditDeviceProfileDialogState extends State<CreateEditDeviceProfileD
                                       onPressed: _defaultTemperature > 16.0 ? () => setState(() => _defaultTemperature -= 0.5) : null,
                                     ),
                                     const SizedBox(width: 8),
-                                    Text('${_defaultTemperature.toStringAsFixed(1)}°C', style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: Color(0xFF2563EB))),
+                                    Text('${_defaultTemperature.toStringAsFixed(1)}°C', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: Theme.of(context).colorScheme.primary)),
                                     const SizedBox(width: 8),
                                     IconButton(
                                       icon: Icon(Icons.add_circle_outline, size: 20, color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B)),
@@ -586,7 +586,7 @@ class _CreateEditDeviceProfileDialogState extends State<CreateEditDeviceProfileD
                         : const Icon(Icons.save_rounded, size: 16),
                     label: Text(_isSaving ? 'Saving...' : (isEdit ? 'Save Changes' : 'Create Profile')),
                     style: ElevatedButton.styleFrom(
-                      backgroundColor: const Color(0xFF2563EB),
+                      backgroundColor: Theme.of(context).colorScheme.primary,
                       foregroundColor: Colors.white,
                       padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
                       elevation: 0,

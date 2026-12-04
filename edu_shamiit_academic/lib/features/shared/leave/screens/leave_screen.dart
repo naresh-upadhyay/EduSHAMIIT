@@ -1,18 +1,22 @@
-import 'package:edu_shamiit_core/widgets/dropdowns/dropdowns.dart';
-import 'package:edu_shamiit_core/constants/app_fonts.dart';
-import 'package:edu_shamiit_core/providers/auth_provider.dart';
+import 'dart:convert';
+import 'dart:math' as math;
+import 'dart:ui';
 import 'package:edu_shamiit_academic/core/providers/leave_provider.dart';
-import 'package:edu_shamiit_core/providers/role_provider.dart';
-import 'package:edu_shamiit_core/utils/responsive.dart';
+import 'package:edu_shamiit_academic/core/utils/download_helper_stub.dart'
+    if (dart.library.js) 'package:edu_shamiit_academic/core/utils/download_helper_web.dart'
+    if (dart.library.io) 'package:edu_shamiit_academic/core/utils/download_helper_mobile.dart';
 import 'package:edu_shamiit_academic/shared/widgets/nav_helper.dart';
+import 'package:edu_shamiit_core/constants/app_fonts.dart';
+import 'package:edu_shamiit_core/constants/student_colors.dart';
+import 'package:edu_shamiit_core/utils/responsive.dart';
+import 'package:edu_shamiit_core/widgets/dropdowns/dropdowns.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:edu_shamiit_academic/shared/widgets/azure_grid.dart';
+import 'package:intl/intl.dart';
+import 'package:url_launcher/url_launcher.dart';
 
-// ─── Leave type definitions ──────────────────────────────────────────────────
-
-const _studentLeaveTypes = [
+const _fallbackStudentLeaveTypes = [
   'Sick Leave',
   'Casual Leave',
   'Family Event',
@@ -21,20 +25,13 @@ const _studentLeaveTypes = [
   'Others',
 ];
 
-const _teacherLeaveTypes = [
-  'Sick Leave',
-  'Casual Leave',
-  'Earned Leave',
-  'Maternity Leave',
-  'Paternity Leave',
-  'Personal Leave',
-  'Others',
-];
-
-String _leaveIcon(String type) {
+String _leaveEmoji(String type) {
   switch (type.toLowerCase()) {
     case 'sick leave':
+    case 'sick':
       return '🤒';
+    case 'medical leave':
+      return '🏥';
     case 'casual leave':
       return '☀️';
     case 'family event':
@@ -43,31 +40,10 @@ String _leaveIcon(String type) {
       return '⚡';
     case 'sports competition':
       return '🏅';
-    case 'earned leave':
-      return '🌴';
-    case 'maternity leave':
-      return '🤱';
-    case 'paternity leave':
-      return '👶';
-    case 'personal leave':
-      return '🙏';
     default:
       return '📋';
   }
 }
-
-// ─── Color constants ─────────────────────────────────────────────────────────
-
-const _primaryStudent = Color(0xFF4F46E5);
-const _primaryTeacher = Color(0xFF8B5CF6);
-const _accentColor = Color(0xFF06B6D4);
-const _bgColor = Color(0xFFF0F2FF);
-const _cardColor = Colors.white;
-
-Color _primaryFor(bool isTeacher) =>
-    isTeacher ? _primaryTeacher : _primaryStudent;
-
-// ─── Main screen ─────────────────────────────────────────────────────────────
 
 class LeaveScreen extends ConsumerStatefulWidget {
   const LeaveScreen({super.key});
@@ -76,1016 +52,2148 @@ class LeaveScreen extends ConsumerStatefulWidget {
   ConsumerState<LeaveScreen> createState() => _LeaveScreenState();
 }
 
-class _LeaveScreenState extends ConsumerState<LeaveScreen>
-    with SingleTickerProviderStateMixin {
-  late TabController _tabController;
-
-  bool _isStatsCollapsed = true;
+class _LeaveScreenState extends ConsumerState<LeaveScreen> {
+  final _searchCtrl = TextEditingController();
+  final _gridScrollCtrl = ScrollController();
+  int _page = 1;
+  int _pageSize = 10;
+  bool _forceCardsView = false;
+  bool _showQuotaStrip = true;
 
   @override
   void initState() {
     super.initState();
-    _tabController = TabController(length: 2, vsync: this);
-    _tabController.addListener(() {
-      if (mounted) setState(() {});
-    });
     Future.microtask(
-        () => ref.read(leaveProvider.notifier).fetchLeaves(forceRefresh: true));
+      () => ref.read(leaveProvider.notifier).fetchLeaves(forceRefresh: true),
+    );
   }
 
   @override
   void dispose() {
-    _tabController.dispose();
+    _searchCtrl.dispose();
+    _gridScrollCtrl.dispose();
     super.dispose();
   }
 
-  bool get _isTeacher => ref.read(authProvider).role == UserRole.teacher;
+  List<String> _availableLeaveTypeNames(LeaveState state) {
+    final names = <String>{};
+    for (final t in state.leaveTypes) {
+      if (t.name.isNotEmpty) names.add(t.name);
+    }
+    for (final a in state.applications) {
+      if (a.leaveType.isNotEmpty) names.add(a.leaveType);
+    }
+    if (names.isEmpty) {
+      names.addAll(_fallbackStudentLeaveTypes);
+    }
+    return names.toList()..sort();
+  }
 
-  String get _dashboardRoute =>
-      _isTeacher ? '/teacher/dashboard' : '/student/dashboard';
-
-  List<String> get _leaveTypes =>
-      _isTeacher ? _teacherLeaveTypes : _studentLeaveTypes;
-
-  Color get _primary => _primaryFor(_isTeacher);
+  Future<void> _exportCsv(List<LeaveApplication> items) async {
+    if (items.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('No leave records to export'),
+          backgroundColor: StudentColors.warning,
+        ),
+      );
+      return;
+    }
+    final buf = StringBuffer();
+    buf.write('\uFEFF');
+    buf.writeln(
+        'Request ID,Leave Type,From Date,To Date,Billable Days,Half Day,Status,Reason,Applied On,Remarks');
+    for (final a in items) {
+      final code = a.requestCode.isNotEmpty ? a.requestCode : a.id.substring(0, math.min(8, a.id.length));
+      final type = '"${a.leaveType.replaceAll('"', '""')}"';
+      final reason = '"${a.reason.replaceAll('"', '""')}"';
+      final remarks = '"${(a.rejectionReason ?? a.remarks ?? '').replaceAll('"', '""')}"';
+      final applied = DateFormat('yyyy-MM-dd').format(a.appliedAt);
+      buf.writeln(
+          '$code,$type,${a.startDate},${a.endDate},${a.effectiveDays.toStringAsFixed(1)},${a.halfDayType},${a.status.toUpperCase()},$reason,$applied,$remarks');
+    }
+    try {
+      final bytes = utf8.encode(buf.toString());
+      final filename =
+          'my_leaves_${DateFormat('yyyyMMdd_HHmm').format(DateTime.now())}.csv';
+      await getDownloadHelper().downloadBytes(bytes, filename);
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('Exported ${items.length} leave records to $filename'),
+            backgroundColor: StudentColors.success,
+          ),
+        );
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('Export failed: $e'),
+            backgroundColor: StudentColors.error,
+          ),
+        );
+      }
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
     final state = ref.watch(leaveProvider);
-    final isTeacher = _isTeacher;
-    final primary = _primary;
+    final notifier = ref.read(leaveProvider.notifier);
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final primary = Theme.of(context).colorScheme.primary;
+    final isWide = MediaQuery.of(context).size.width >= 960;
+
+    final filtered = state.filteredApplications;
+    final totalPages =
+        math.max(1, (filtered.length / _pageSize).ceil());
+    final currentPage = _page.clamp(1, totalPages);
+    final startIdx = filtered.isEmpty ? 0 : (currentPage - 1) * _pageSize;
+    final endIdx =
+        filtered.isEmpty ? 0 : math.min(startIdx + _pageSize, filtered.length);
+    final pageItems =
+        filtered.isEmpty ? <LeaveApplication>[] : filtered.sublist(startIdx, endIdx);
 
     return Scaffold(
-      backgroundColor: _bgColor,
-      body: SingleChildScrollView(
-        child: Column(
-          children: [
-            // ── Header ──────────────────────────────────────────────────────
-            Container(
-              padding: EdgeInsets.fromLTRB(
-                  16, Responsive.headerTopPadding(context), 16, 0),
-              decoration: BoxDecoration(
-                gradient: LinearGradient(
-                  begin: Alignment.topLeft,
-                  end: Alignment.bottomRight,
-                  colors: [
-                    primary,
-                    isTeacher ? const Color(0xFFA78BFA) : _accentColor,
+      backgroundColor:
+          isDark ? StudentColors.darkBackground : const Color(0xFFF4F6FB),
+      body: RefreshIndicator(
+        onRefresh: () => notifier.fetchLeaves(forceRefresh: true),
+        child: SingleChildScrollView(
+          physics: const AlwaysScrollableScrollPhysics(),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              // 1. PREMIUM HEADER
+              _buildHeader(context, state, notifier, filtered, primary, isDark),
+
+              Padding(
+                padding: EdgeInsets.symmetric(
+                  horizontal: isWide ? 24 : 14,
+                  vertical: 18,
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    // 2. ALWAYS-VISIBLE KPI METRIC CARDS
+                    _buildKpiStrip(state, primary, isDark),
+                    const SizedBox(height: 14),
+
+                    // 3. PER-TYPE QUOTA PROGRESS STRIP (Collapsible)
+                    if (state.balances.isNotEmpty) ...[
+                      _buildQuotaBreakdownCard(state, primary, isDark),
+                      const SizedBox(height: 16),
+                    ],
+
+                    // 4. MAIN CARD: SCOPE TABS + FILTER BAR + PREMIUM GRID / CARDS
+                    Container(
+                      decoration: BoxDecoration(
+                        color: isDark ? StudentColors.darkSurface : Colors.white,
+                        borderRadius: BorderRadius.circular(16),
+                        border: Border.all(
+                          color: isDark
+                              ? StudentColors.darkBorder
+                              : StudentColors.border,
+                        ),
+                        boxShadow: [
+                          BoxShadow(
+                            color: Colors.black
+                                .withValues(alpha: isDark ? 0.25 : 0.04),
+                            blurRadius: 14,
+                            offset: const Offset(0, 4),
+                          ),
+                        ],
+                      ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          // Scope Tabs + View Toggle
+                          _buildScopeHeader(
+                              state, notifier, primary, isDark, isWide),
+
+                          const Divider(height: 1),
+
+                          // Comprehensive Filter Bar
+                          _buildFilterBar(state, notifier, primary, isDark),
+
+                          if (state.isLoading)
+                            LinearProgressIndicator(
+                              minHeight: 2.5,
+                              backgroundColor: Colors.transparent,
+                              valueColor:
+                                  AlwaysStoppedAnimation<Color>(primary),
+                            ),
+
+                          // Error Banner
+                          if (state.error != null)
+                            _buildErrorBanner(state.error!, notifier),
+
+                          // Content (Grid or Cards)
+                          if (state.isLoading && state.applications.isEmpty)
+                            _buildLoadingSkeleton(isDark)
+                          else if (pageItems.isEmpty)
+                            _buildEmptyState(state, notifier, primary, isDark)
+                          else if (isWide && !_forceCardsView)
+                            _buildPremiumGrid(
+                                pageItems, state, notifier, primary, isDark)
+                          else
+                            _buildPremiumCardsList(
+                                pageItems, notifier, primary, isDark),
+
+                          // Pagination Footer
+                          if (filtered.isNotEmpty)
+                            _buildPaginationFooter(
+                              totalItems: filtered.length,
+                              startIdx: startIdx + 1,
+                              endIdx: endIdx,
+                              currentPage: currentPage,
+                              totalPages: totalPages,
+                              primary: primary,
+                              isDark: isDark,
+                            ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(height: 48),
                   ],
                 ),
               ),
-              child: Column(
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  // ==========================================================================
+  // 1. HEADER
+  // ==========================================================================
+  Widget _buildHeader(
+    BuildContext context,
+    LeaveState state,
+    LeaveNotifier notifier,
+    List<LeaveApplication> filtered,
+    Color primary,
+    bool isDark,
+  ) {
+    final isCompact = MediaQuery.of(context).size.width < 680;
+    return Container(
+      width: double.infinity,
+      padding: EdgeInsets.fromLTRB(
+        20,
+        Responsive.headerTopPadding(context),
+        20,
+        20,
+      ),
+      decoration: BoxDecoration(
+        gradient: LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [
+            primary,
+            const Color(0xFF4338CA),
+            const Color(0xFF0891B2),
+          ],
+        ),
+        boxShadow: [
+          BoxShadow(
+            color: primary.withValues(alpha: 0.25),
+            blurRadius: 16,
+            offset: const Offset(0, 6),
+          ),
+        ],
+      ),
+      child: Wrap(
+        alignment: WrapAlignment.spaceBetween,
+        crossAxisAlignment: WrapCrossAlignment.center,
+        spacing: 12,
+        runSpacing: 12,
+        children: [
+          Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              if (shouldShowScreenBackButton(context)) ...[
+                _HeaderGlassIconBtn(
+                  icon: Icons.arrow_back_ios_new_rounded,
+                  tooltip: 'Back to Dashboard',
+                  onTap: () => safeGoBack(context, '/student/dashboard'),
+                ),
+                const SizedBox(width: 14),
+              ],
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  // Top row
+                  if (!hasShellTopBar(context)) ...[
+                    const Text(
+                      'Leave Management',
+                      style: TextStyle(
+                        fontFamily: AppFonts.heading,
+                        fontSize: 21,
+                        fontWeight: FontWeight.w800,
+                        color: Colors.white,
+                        letterSpacing: -0.3,
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                  ],
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                        horizontal: 10, vertical: 3),
+                    decoration: BoxDecoration(
+                      color: Colors.white.withValues(alpha: 0.16),
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                    child: Text(
+                      'AY ${state.academicYear}',
+                      style: const TextStyle(
+                        fontSize: 11,
+                        fontWeight: FontWeight.w700,
+                        color: Colors.white,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              _HeaderGlassIconBtn(
+                icon: Icons.download_rounded,
+                tooltip: 'Export Filtered CSV',
+                onTap: () => _exportCsv(filtered),
+              ),
+              _HeaderGlassIconBtn(
+                icon: Icons.refresh_rounded,
+                tooltip: 'Refresh',
+                onTap: () => notifier.fetchLeaves(forceRefresh: true),
+              ),
+              ElevatedButton.icon(
+                onPressed: () => _showApplySheet(context),
+                icon: const Icon(Icons.add_rounded, size: 18),
+                label: Text(
+                  isCompact ? 'Apply' : 'Apply for Leave',
+                  style: const TextStyle(
+                    fontFamily: AppFonts.heading,
+                    fontSize: 12.5,
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: Colors.white,
+                  foregroundColor: primary,
+                  elevation: 0,
+                  padding: EdgeInsets.symmetric(
+                    horizontal: isCompact ? 14 : 18,
+                    vertical: 11,
+                  ),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  // ==========================================================================
+  // 2. KPI STRIP (5 CARDS)
+  // ==========================================================================
+  Widget _buildKpiStrip(LeaveState state, Color primary, bool isDark) {
+    final usedPct = state.totalQuota > 0
+        ? (state.usedDays / state.totalQuota).clamp(0.0, 1.0)
+        : 0.0;
+
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final w = constraints.maxWidth;
+        int cols = 5;
+        if (w < 640) {
+          cols = 2;
+        } else if (w < 1020) {
+          cols = 3;
+        }
+
+        final cards = [
+          _KpiCard(
+            title: 'Total Quota',
+            value: _fmtNum(state.totalQuota),
+            unit: 'days',
+            subtitle: 'AY ${state.academicYear}',
+            icon: Icons.calendar_month_rounded,
+            color: primary,
+            isDark: isDark,
+          ),
+          _KpiCard(
+            title: 'Used Leaves',
+            value: _fmtNum(state.usedDays),
+            unit: 'days',
+            subtitle: '${state.approvedCount} approved',
+            icon: Icons.check_circle_rounded,
+            color: StudentColors.success,
+            progress: usedPct,
+            isDark: isDark,
+          ),
+          _KpiCard(
+            title: 'Pending Review',
+            value: '${state.pendingCount}',
+            unit: state.pendingCount == 1 ? 'req' : 'reqs',
+            subtitle: '${_fmtNum(state.pendingDays)} days awaiting',
+            icon: Icons.hourglass_top_rounded,
+            color: StudentColors.warning,
+            isDark: isDark,
+          ),
+          _KpiCard(
+            title: 'Available Balance',
+            value: _fmtNum(state.balanceDays),
+            unit: 'days',
+            subtitle: 'Remaining quota',
+            icon: Icons.account_balance_wallet_rounded,
+            color: const Color(0xFF0891B2),
+            isDark: isDark,
+          ),
+          _KpiCard(
+            title: 'History Summary',
+            value: '${state.applications.length}',
+            unit: 'total',
+            subtitle:
+                '${state.rejectedCount} rejected • ${state.cancelledCount} cancelled',
+            icon: Icons.history_edu_rounded,
+            color: const Color(0xFF8B5CF6),
+            isDark: isDark,
+          ),
+        ];
+
+        if (cols == 5) {
+          return Row(
+            children: cards
+                .map((c) => Expanded(
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 5),
+                        child: c,
+                      ),
+                    ))
+                .toList(),
+          );
+        }
+
+        return Wrap(
+          spacing: 10,
+          runSpacing: 10,
+          children: cards
+              .map((c) => SizedBox(
+                    width: (w - (cols - 1) * 10) / cols,
+                    child: c,
+                  ))
+              .toList(),
+        );
+      },
+    );
+  }
+
+  // ==========================================================================
+  // 3. PER-TYPE QUOTA BREAKDOWN STRIP
+  // ==========================================================================
+  Widget _buildQuotaBreakdownCard(
+      LeaveState state, Color primary, bool isDark) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+      decoration: BoxDecoration(
+        color: isDark ? StudentColors.darkSurface : Colors.white,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(
+            color: isDark ? StudentColors.darkBorder : StudentColors.border),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          InkWell(
+            onTap: () => setState(() => _showQuotaStrip = !_showQuotaStrip),
+            child: Row(
+              children: [
+                Icon(Icons.pie_chart_outline_rounded, size: 17, color: primary),
+                const SizedBox(width: 8),
+                Text(
+                  'Leave Balance Breakdown by Category',
+                  style: TextStyle(
+                    fontFamily: AppFonts.heading,
+                    fontSize: 13,
+                    fontWeight: FontWeight.w800,
+                    color: isDark ? StudentColors.darkText : StudentColors.text,
+                  ),
+                ),
+                const Spacer(),
+                Text(
+                  _showQuotaStrip ? 'Hide' : 'Show',
+                  style: TextStyle(
+                      fontSize: 11.5,
+                      fontWeight: FontWeight.w700,
+                      color: primary),
+                ),
+                Icon(
+                  _showQuotaStrip
+                      ? Icons.keyboard_arrow_up_rounded
+                      : Icons.keyboard_arrow_down_rounded,
+                  size: 18,
+                  color: primary,
+                ),
+              ],
+            ),
+          ),
+          if (_showQuotaStrip) ...[
+            const SizedBox(height: 12),
+            Wrap(
+              spacing: 10,
+              runSpacing: 10,
+              children: state.balances.map((b) {
+                final ratio = b.allocatedDays > 0
+                    ? (b.availableDays / b.allocatedDays).clamp(0.0, 1.0)
+                    : 1.0;
+                return Container(
+                  width: 190,
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
+                  decoration: BoxDecoration(
+                    color: isDark
+                        ? StudentColors.darkBackground
+                        : const Color(0xFFF8FAFC),
+                    borderRadius: BorderRadius.circular(10),
+                    border:
+                        Border.all(color: b.color.withValues(alpha: 0.28)),
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        children: [
+                          Text(_leaveEmoji(b.leaveTypeName),
+                              style: const TextStyle(fontSize: 13)),
+                          const SizedBox(width: 6),
+                          Expanded(
+                            child: Text(
+                              b.leaveTypeName,
+                              style: TextStyle(
+                                fontSize: 11.5,
+                                fontWeight: FontWeight.w700,
+                                color: isDark
+                                    ? StudentColors.darkText
+                                    : StudentColors.text,
+                              ),
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ),
+                          Text(
+                            '${_fmtNum(b.availableDays)}/${_fmtNum(b.allocatedDays)}',
+                            style: TextStyle(
+                                fontSize: 11,
+                                fontWeight: FontWeight.w800,
+                                color: b.color),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 6),
+                      ClipRRect(
+                        borderRadius: BorderRadius.circular(4),
+                        child: LinearProgressIndicator(
+                          value: ratio,
+                          minHeight: 5,
+                          backgroundColor: isDark
+                              ? const Color(0xFF334155)
+                              : const Color(0xFFE2E8F0),
+                          valueColor: AlwaysStoppedAnimation<Color>(b.color),
+                        ),
+                      ),
+                    ],
+                  ),
+                );
+              }).toList(),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+
+  // ==========================================================================
+  // 4. SCOPE TABS + VIEW TOGGLE HEADER
+  // ==========================================================================
+  Widget _buildScopeHeader(
+    LeaveState state,
+    LeaveNotifier notifier,
+    Color primary,
+    bool isDark,
+    bool isWide,
+  ) {
+    final scopes = [
+      ('ALL', 'All Applications', state.applications.length),
+      ('UPCOMING', 'Upcoming & Active', state.upcomingLeaves.length),
+      ('PENDING', 'Pending', state.pendingLeaves.length),
+      ('PAST', 'Past & History', state.pastLeaves.length),
+    ];
+
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 14, 16, 12),
+      child: Wrap(
+        alignment: WrapAlignment.spaceBetween,
+        crossAxisAlignment: WrapCrossAlignment.center,
+        spacing: 12,
+        runSpacing: 10,
+        children: [
+          SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            child: Row(
+              children: scopes.map((s) {
+                final selected = state.scopeFilter == s.$1;
+                return Padding(
+                  padding: const EdgeInsets.only(right: 8),
+                  child: InkWell(
+                    onTap: () {
+                      setState(() => _page = 1);
+                      notifier.setScopeFilter(s.$1);
+                    },
+                    borderRadius: BorderRadius.circular(10),
+                    child: AnimatedContainer(
+                      duration: const Duration(milliseconds: 160),
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 14, vertical: 8),
+                      decoration: BoxDecoration(
+                        color: selected
+                            ? primary
+                            : (isDark
+                                ? StudentColors.darkBackground
+                                : const Color(0xFFF1F5F9)),
+                        borderRadius: BorderRadius.circular(10),
+                        border: Border.all(
+                          color: selected
+                              ? primary
+                              : (isDark
+                                  ? StudentColors.darkBorder
+                                  : const Color(0xFFE2E8F0)),
+                        ),
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Text(
+                            s.$2,
+                            style: TextStyle(
+                              fontSize: 12.5,
+                              fontWeight: FontWeight.w700,
+                              color: selected
+                                  ? Colors.white
+                                  : (isDark
+                                      ? StudentColors.darkText2
+                                      : StudentColors.text2),
+                            ),
+                          ),
+                          const SizedBox(width: 6),
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                                horizontal: 7, vertical: 1.5),
+                            decoration: BoxDecoration(
+                              color: selected
+                                  ? Colors.white.withValues(alpha: 0.22)
+                                  : primary.withValues(alpha: 0.12),
+                              borderRadius: BorderRadius.circular(10),
+                            ),
+                            child: Text(
+                              '${s.$3}',
+                              style: TextStyle(
+                                fontSize: 10.5,
+                                fontWeight: FontWeight.w800,
+                                color: selected ? Colors.white : primary,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                );
+              }).toList(),
+            ),
+          ),
+          if (isWide)
+            Container(
+              decoration: BoxDecoration(
+                color: isDark
+                    ? StudentColors.darkBackground
+                    : const Color(0xFFF1F5F9),
+                borderRadius: BorderRadius.circular(10),
+                border: Border.all(
+                    color: isDark
+                        ? StudentColors.darkBorder
+                        : const Color(0xFFE2E8F0)),
+              ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  IconButton(
+                    icon: Icon(Icons.table_chart_rounded,
+                        size: 18,
+                        color: !_forceCardsView ? primary : Colors.grey),
+                    tooltip: 'Premium Table Grid',
+                    padding: const EdgeInsets.all(6),
+                    constraints: const BoxConstraints(),
+                    onPressed: () => setState(() => _forceCardsView = false),
+                  ),
+                  IconButton(
+                    icon: Icon(Icons.view_agenda_rounded,
+                        size: 18,
+                        color: _forceCardsView ? primary : Colors.grey),
+                    tooltip: 'Cards View',
+                    padding: const EdgeInsets.all(6),
+                    constraints: const BoxConstraints(),
+                    onPressed: () => setState(() => _forceCardsView = true),
+                  ),
+                ],
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+
+  // ==========================================================================
+  // 5. FILTER & SEARCH BAR
+  // ==========================================================================
+  Widget _buildFilterBar(
+      LeaveState state, LeaveNotifier notifier, Color primary, bool isDark) {
+    final typeNames = _availableLeaveTypeNames(state);
+    final bgField =
+        isDark ? StudentColors.darkBackground : const Color(0xFFF8FAFC);
+    final borderCol = isDark ? StudentColors.darkBorder : StudentColors.border;
+
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+      color: isDark
+          ? const Color(0xFF0F172A).withValues(alpha: 0.4)
+          : const Color(0xFFFAFBFD),
+      child: Wrap(
+        spacing: 10,
+        runSpacing: 10,
+        crossAxisAlignment: WrapCrossAlignment.center,
+        children: [
+          // Search Input
+          SizedBox(
+            width: 240,
+            height: 38,
+            child: TextField(
+              controller: _searchCtrl,
+              onChanged: (v) {
+                setState(() => _page = 1);
+                notifier.setSearchQuery(v);
+              },
+              style: TextStyle(
+                  fontSize: 12.5,
+                  color: isDark ? Colors.white : StudentColors.text),
+              decoration: InputDecoration(
+                hintText: 'Search ID, leave type, reason...',
+                hintStyle: const TextStyle(fontSize: 12, color: Colors.grey),
+                prefixIcon:
+                    const Icon(Icons.search_rounded, size: 17, color: Colors.grey),
+                suffixIcon: _searchCtrl.text.isNotEmpty
+                    ? IconButton(
+                        icon: const Icon(Icons.close_rounded, size: 15),
+                        onPressed: () {
+                          _searchCtrl.clear();
+                          setState(() => _page = 1);
+                          notifier.setSearchQuery('');
+                        },
+                      )
+                    : null,
+                filled: true,
+                fillColor: bgField,
+                contentPadding:
+                    const EdgeInsets.symmetric(horizontal: 10, vertical: 0),
+                border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(9),
+                    borderSide: BorderSide(color: borderCol)),
+                enabledBorder: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(9),
+                    borderSide: BorderSide(color: borderCol)),
+                focusedBorder: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(9),
+                    borderSide: BorderSide(color: primary, width: 1.5)),
+              ),
+            ),
+          ),
+
+          // Status Filter
+          _buildDropdownFilter(
+            value: state.statusFilter,
+            width: 140,
+            isDark: isDark,
+            primary: primary,
+            items: const [
+              DropdownMenuItem(value: 'ALL', child: Text('All Status')),
+              DropdownMenuItem(value: 'pending', child: Text('Pending')),
+              DropdownMenuItem(value: 'approved', child: Text('Approved')),
+              DropdownMenuItem(value: 'rejected', child: Text('Rejected')),
+              DropdownMenuItem(value: 'cancelled', child: Text('Cancelled')),
+            ],
+            onChanged: (v) {
+              setState(() => _page = 1);
+              notifier.setStatusFilter(v ?? 'ALL');
+            },
+          ),
+
+          // Leave Type Filter
+          _buildDropdownFilter(
+            value: state.leaveTypeFilter,
+            width: 165,
+            isDark: isDark,
+            primary: primary,
+            items: [
+              const DropdownMenuItem(value: 'ALL', child: Text('All Leave Types')),
+              ...typeNames.map((t) => DropdownMenuItem(value: t, child: Text(t))),
+            ],
+            onChanged: (v) {
+              setState(() => _page = 1);
+              notifier.setLeaveTypeFilter(v ?? 'ALL');
+            },
+          ),
+
+          // From Date Pill
+          _buildDatePill(
+            label: state.fromDate != null
+                ? DateFormat('dd MMM yyyy').format(state.fromDate!)
+                : 'From Date',
+            isSelected: state.fromDate != null,
+            isDark: isDark,
+            primary: primary,
+            onTap: () async {
+              final picked = await showDatePicker(
+                context: context,
+                initialDate: state.fromDate ?? DateTime.now(),
+                firstDate: DateTime(2024),
+                lastDate: DateTime(2030),
+              );
+              if (picked != null) {
+                setState(() => _page = 1);
+                notifier.setDateRange(picked, state.toDate);
+              }
+            },
+            onClear: state.fromDate != null
+                ? () {
+                    setState(() => _page = 1);
+                    notifier.setDateRange(null, state.toDate);
+                  }
+                : null,
+          ),
+
+          // To Date Pill
+          _buildDatePill(
+            label: state.toDate != null
+                ? DateFormat('dd MMM yyyy').format(state.toDate!)
+                : 'To Date',
+            isSelected: state.toDate != null,
+            isDark: isDark,
+            primary: primary,
+            onTap: () async {
+              final picked = await showDatePicker(
+                context: context,
+                initialDate:
+                    state.toDate ?? (state.fromDate ?? DateTime.now()),
+                firstDate: state.fromDate ?? DateTime(2024),
+                lastDate: DateTime(2030),
+              );
+              if (picked != null) {
+                setState(() => _page = 1);
+                notifier.setDateRange(state.fromDate, picked);
+              }
+            },
+            onClear: state.toDate != null
+                ? () {
+                    setState(() => _page = 1);
+                    notifier.setDateRange(state.fromDate, null);
+                  }
+                : null,
+          ),
+
+          if (state.hasActiveFilters)
+            TextButton.icon(
+              onPressed: () {
+                _searchCtrl.clear();
+                setState(() => _page = 1);
+                notifier.resetFilters();
+              },
+              icon: const Icon(Icons.filter_alt_off_rounded,
+                  size: 15, color: StudentColors.error),
+              label: const Text(
+                'Reset Filters',
+                style: TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w700,
+                    color: StudentColors.error),
+              ),
+              style: TextButton.styleFrom(
+                backgroundColor: StudentColors.error.withValues(alpha: 0.08),
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(8)),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildDropdownFilter({
+    required String value,
+    required double width,
+    required bool isDark,
+    required Color primary,
+    required List<DropdownMenuItem<String>> items,
+    required ValueChanged<String?> onChanged,
+  }) {
+    final seen = <String>{};
+    final unique = <DropdownMenuItem<String>>[];
+    for (final it in items) {
+      final v = it.value ?? '';
+      if (v.isNotEmpty && seen.add(v)) unique.add(it);
+    }
+    final activeVal = seen.contains(value) ? value : unique.first.value;
+    final isFiltered = activeVal != null && activeVal != 'ALL';
+
+    return Container(
+      width: width,
+      height: 38,
+      decoration: BoxDecoration(
+        color: isDark ? StudentColors.darkBackground : const Color(0xFFF8FAFC),
+        borderRadius: BorderRadius.circular(9),
+        border: Border.all(
+          color: isFiltered
+              ? primary
+              : (isDark ? StudentColors.darkBorder : StudentColors.border),
+          width: isFiltered ? 1.3 : 1.0,
+        ),
+      ),
+      child: DropdownButtonHideUnderline(
+        child: AppSearchableDropdown<String>.fromMenuItems(
+          value: activeVal,
+          width: width,
+          isExpanded: false,
+          compact: true,
+          isDense: true,
+          itemHeight: 34,
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 0),
+          dropdownColor: isDark ? StudentColors.darkSurface : Colors.white,
+          style: TextStyle(
+            fontSize: 12.5,
+            fontWeight: isFiltered ? FontWeight.w700 : FontWeight.w500,
+            color: isDark ? Colors.white : StudentColors.text,
+          ),
+          items: unique,
+          onChanged: onChanged,
+        ),
+      ),
+    );
+  }
+
+  Widget _buildDatePill({
+    required String label,
+    required bool isSelected,
+    required bool isDark,
+    required Color primary,
+    required VoidCallback onTap,
+    VoidCallback? onClear,
+  }) {
+    return Container(
+      height: 38,
+      decoration: BoxDecoration(
+        color: isDark ? StudentColors.darkBackground : const Color(0xFFF8FAFC),
+        borderRadius: BorderRadius.circular(9),
+        border: Border.all(
+          color: isSelected
+              ? primary
+              : (isDark ? StudentColors.darkBorder : StudentColors.border),
+          width: isSelected ? 1.3 : 1.0,
+        ),
+      ),
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(9),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 10),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(Icons.calendar_today_rounded,
+                  size: 14, color: isSelected ? primary : Colors.grey),
+              const SizedBox(width: 6),
+              Text(
+                label,
+                style: TextStyle(
+                  fontSize: 12,
+                  fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
+                  color: isSelected
+                      ? (isDark ? Colors.white : StudentColors.text)
+                      : (isDark ? StudentColors.darkText2 : StudentColors.text2),
+                ),
+              ),
+              if (onClear != null) ...[
+                const SizedBox(width: 4),
+                InkWell(
+                  onTap: onClear,
+                  child: const Icon(Icons.close_rounded,
+                      size: 14, color: Colors.grey),
+                ),
+              ],
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  // ==========================================================================
+  // 6. PREMIUM DATA GRID (DESKTOP / TABLET)
+  // ==========================================================================
+  Widget _buildPremiumGrid(
+    List<LeaveApplication> items,
+    LeaveState state,
+    LeaveNotifier notifier,
+    Color primary,
+    bool isDark,
+  ) {
+    Widget sortHeader(String label, String colKey, double width) {
+      final isSorted = state.sortColumn == colKey;
+      return InkWell(
+        onTap: () => notifier.setSort(colKey),
+        borderRadius: BorderRadius.circular(6),
+        child: SizedBox(
+          width: width,
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Flexible(
+                child: Text(
+                  label,
+                  style: TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w800,
+                    color: isSorted
+                        ? primary
+                        : (isDark
+                            ? StudentColors.darkText
+                            : const Color(0xFF334155)),
+                  ),
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ),
+              const SizedBox(width: 4),
+              Icon(
+                isSorted
+                    ? (state.sortAscending
+                        ? Icons.arrow_upward_rounded
+                        : Icons.arrow_downward_rounded)
+                    : Icons.unfold_more_rounded,
+                size: 14,
+                color: isSorted ? primary : Colors.grey.shade400,
+              ),
+            ],
+          ),
+        ),
+      );
+    }
+
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        return ScrollConfiguration(
+          behavior: ScrollConfiguration.of(context).copyWith(
+            dragDevices: {
+              PointerDeviceKind.touch,
+              PointerDeviceKind.mouse,
+              PointerDeviceKind.trackpad,
+            },
+          ),
+          child: Scrollbar(
+            controller: _gridScrollCtrl,
+            thumbVisibility: true,
+            trackVisibility: true,
+            child: SingleChildScrollView(
+              controller: _gridScrollCtrl,
+              scrollDirection: Axis.horizontal,
+              child: ConstrainedBox(
+                constraints: BoxConstraints(minWidth: constraints.maxWidth),
+                child: DataTable(
+                  horizontalMargin: 16,
+                  columnSpacing: 14,
+                  headingRowHeight: 46,
+                  dataRowMinHeight: 58,
+                  dataRowMaxHeight: 68,
+                  headingRowColor: WidgetStateProperty.all(
+                    isDark ? const Color(0xFF0F172A) : const Color(0xFFF8FAFC),
+                  ),
+                  dividerThickness: 0.7,
+                  columns: [
+                    const DataColumn(
+                      label: SizedBox(
+                        width: 96,
+                        child: Text('Request ID',
+                            style: TextStyle(
+                                fontSize: 12, fontWeight: FontWeight.w800)),
+                      ),
+                    ),
+                    DataColumn(
+                        label: sortHeader('Leave Type', 'leaveType', 145)),
+                    DataColumn(
+                        label: sortHeader('Dates & Duration', 'startDate', 195)),
+                    const DataColumn(
+                      label: SizedBox(
+                        width: 210,
+                        child: Text('Reason',
+                            style: TextStyle(
+                                fontSize: 12, fontWeight: FontWeight.w800)),
+                      ),
+                    ),
+                    const DataColumn(
+                      label: SizedBox(
+                        width: 90,
+                        child: Text('Proof',
+                            style: TextStyle(
+                                fontSize: 12, fontWeight: FontWeight.w800)),
+                      ),
+                    ),
+                    DataColumn(
+                        label: sortHeader('Applied On', 'appliedAt', 100)),
+                    DataColumn(label: sortHeader('Status', 'status', 115)),
+                    const DataColumn(
+                      label: SizedBox(
+                        width: 120,
+                        child: Text('Actions',
+                            style: TextStyle(
+                                fontSize: 12, fontWeight: FontWeight.w800)),
+                      ),
+                    ),
+                  ],
+                  rows: items.map((leave) {
+                    final code = leave.requestCode.isNotEmpty
+                        ? leave.requestCode
+                        : 'LV-${leave.id.substring(0, math.min(6, leave.id.length)).toUpperCase()}';
+
+                    return DataRow(
+                      cells: [
+                        // Request ID
+                        DataCell(
+                          InkWell(
+                            onTap: () => _openDetailSheet(leave),
+                            borderRadius: BorderRadius.circular(6),
+                            child: Container(
+                              padding: const EdgeInsets.symmetric(
+                                  horizontal: 8, vertical: 4),
+                              decoration: BoxDecoration(
+                                color: primary.withValues(alpha: 0.09),
+                                borderRadius: BorderRadius.circular(6),
+                              ),
+                              child: Text(
+                                code,
+                                style: TextStyle(
+                                  fontSize: 11.5,
+                                  fontWeight: FontWeight.w800,
+                                  color: primary,
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
+                        // Leave Type
+                        DataCell(
+                          SizedBox(
+                            width: 145,
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              mainAxisAlignment: MainAxisAlignment.center,
+                              children: [
+                                Container(
+                                  padding: const EdgeInsets.symmetric(
+                                      horizontal: 8, vertical: 3),
+                                  decoration: BoxDecoration(
+                                    color: leave.color.withValues(alpha: 0.12),
+                                    borderRadius: BorderRadius.circular(6),
+                                  ),
+                                  child: Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      Text(_leaveEmoji(leave.leaveType),
+                                          style: const TextStyle(fontSize: 12)),
+                                      const SizedBox(width: 5),
+                                      Flexible(
+                                        child: Text(
+                                          leave.leaveType,
+                                          style: TextStyle(
+                                              fontSize: 11.5,
+                                              fontWeight: FontWeight.w700,
+                                              color: leave.color),
+                                          overflow: TextOverflow.ellipsis,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                                if (leave.halfDayType != 'FULL_DAY')
+                                  Padding(
+                                    padding: const EdgeInsets.only(top: 3),
+                                    child: Text(
+                                      leave.halfDayType == 'FIRST_HALF'
+                                          ? 'Morning Half'
+                                          : 'Afternoon Half',
+                                      style: const TextStyle(
+                                          fontSize: 10,
+                                          fontWeight: FontWeight.w600,
+                                          color: Color(0xFF6366F1)),
+                                    ),
+                                  ),
+                              ],
+                            ),
+                          ),
+                        ),
+                        // Dates & Duration
+                        DataCell(
+                          SizedBox(
+                            width: 195,
+                            child: Row(
+                              children: [
+                                Expanded(
+                                  child: Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    mainAxisAlignment: MainAxisAlignment.center,
+                                    children: [
+                                      Text(
+                                        leave.startDate == leave.endDate
+                                            ? _fmtDate(leave.startDate)
+                                            : '${_fmtDate(leave.startDate)} → ${_fmtDate(leave.endDate)}',
+                                        style: TextStyle(
+                                          fontSize: 12,
+                                          fontWeight: FontWeight.w700,
+                                          color: isDark
+                                              ? Colors.white
+                                              : StudentColors.text,
+                                        ),
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                      ),
+                                      if (leave.holidaysCount > 0)
+                                        Text(
+                                          '${leave.holidaysCount} holiday(s) excluded',
+                                          style: const TextStyle(
+                                              fontSize: 10,
+                                              color: StudentColors.success,
+                                              fontWeight: FontWeight.w600),
+                                        ),
+                                    ],
+                                  ),
+                                ),
+                                const SizedBox(width: 6),
+                                Container(
+                                  padding: const EdgeInsets.symmetric(
+                                      horizontal: 7, vertical: 3),
+                                  decoration: BoxDecoration(
+                                    color: isDark
+                                        ? const Color(0xFF334155)
+                                        : const Color(0xFFF1F5F9),
+                                    borderRadius: BorderRadius.circular(6),
+                                  ),
+                                  child: Text(
+                                    '${_fmtNum(leave.effectiveDays)}d',
+                                    style: const TextStyle(
+                                        fontSize: 11,
+                                        fontWeight: FontWeight.w800),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                        // Reason
+                        DataCell(
+                          InkWell(
+                            onTap: () => _openDetailSheet(leave),
+                            child: SizedBox(
+                              width: 210,
+                              child: Text(
+                                leave.reason,
+                                style: TextStyle(
+                                  fontSize: 12,
+                                  color: isDark
+                                      ? StudentColors.darkText2
+                                      : StudentColors.text2,
+                                ),
+                                maxLines: 2,
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                            ),
+                          ),
+                        ),
+                        // Attachment
+                        DataCell(
+                          SizedBox(
+                            width: 90,
+                            child: (leave.attachmentUrl != null &&
+                                    leave.attachmentUrl!.isNotEmpty)
+                                ? InkWell(
+                                    onTap: () => launchUrl(
+                                        Uri.parse(leave.attachmentUrl!)),
+                                    borderRadius: BorderRadius.circular(6),
+                                    child: Container(
+                                      padding: const EdgeInsets.symmetric(
+                                          horizontal: 8, vertical: 4),
+                                      decoration: BoxDecoration(
+                                        color: const Color(0xFF3B82F6)
+                                            .withValues(alpha: 0.1),
+                                        borderRadius: BorderRadius.circular(6),
+                                      ),
+                                      child: const Row(
+                                        mainAxisSize: MainAxisSize.min,
+                                        children: [
+                                          Icon(Icons.attach_file_rounded,
+                                              size: 13,
+                                              color: Color(0xFF3B82F6)),
+                                          SizedBox(width: 3),
+                                          Text('View',
+                                              style: TextStyle(
+                                                  fontSize: 11,
+                                                  fontWeight: FontWeight.w700,
+                                                  color: Color(0xFF3B82F6))),
+                                        ],
+                                      ),
+                                    ),
+                                  )
+                                : Text('—',
+                                    style: TextStyle(
+                                        color: Colors.grey.shade400)),
+                          ),
+                        ),
+                        // Applied On
+                        DataCell(
+                          SizedBox(
+                            width: 100,
+                            child: Text(
+                              DateFormat('dd MMM yyyy').format(leave.appliedAt),
+                              style: TextStyle(
+                                  fontSize: 11.5,
+                                  color: isDark
+                                      ? StudentColors.darkText2
+                                      : StudentColors.text2),
+                            ),
+                          ),
+                        ),
+                        // Status
+                        DataCell(
+                          SizedBox(
+                            width: 115,
+                            child: _StatusBadge(status: leave.status),
+                          ),
+                        ),
+                        // Actions
+                        DataCell(
+                          SizedBox(
+                            width: 120,
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Tooltip(
+                                  message: 'View Details',
+                                  child: InkWell(
+                                    onTap: () => _openDetailSheet(leave),
+                                    borderRadius: BorderRadius.circular(6),
+                                    child: Container(
+                                      padding: const EdgeInsets.all(6),
+                                      decoration: BoxDecoration(
+                                        color: primary.withValues(alpha: 0.1),
+                                        borderRadius: BorderRadius.circular(6),
+                                      ),
+                                      child: Icon(Icons.visibility_outlined,
+                                          size: 15, color: primary),
+                                    ),
+                                  ),
+                                ),
+                                if (leave.isPending) ...[
+                                  const SizedBox(width: 6),
+                                  Tooltip(
+                                    message: 'Edit Application',
+                                    child: InkWell(
+                                      onTap: () => _showApplySheet(context,
+                                          editLeave: leave),
+                                      borderRadius: BorderRadius.circular(6),
+                                      child: Container(
+                                        padding: const EdgeInsets.all(6),
+                                        decoration: BoxDecoration(
+                                          color: const Color(0xFF0891B2)
+                                              .withValues(alpha: 0.1),
+                                          borderRadius:
+                                              BorderRadius.circular(6),
+                                        ),
+                                        child: const Icon(Icons.edit_outlined,
+                                            size: 15, color: Color(0xFF0891B2)),
+                                      ),
+                                    ),
+                                  ),
+                                  const SizedBox(width: 6),
+                                  Tooltip(
+                                    message: 'Cancel Leave',
+                                    child: InkWell(
+                                      onTap: () => _confirmCancelOrDelete(
+                                          context, leave, true),
+                                      borderRadius: BorderRadius.circular(6),
+                                      child: Container(
+                                        padding: const EdgeInsets.all(6),
+                                        decoration: BoxDecoration(
+                                          color: StudentColors.error
+                                              .withValues(alpha: 0.1),
+                                          borderRadius:
+                                              BorderRadius.circular(6),
+                                        ),
+                                        child: const Icon(
+                                            Icons.cancel_outlined,
+                                            size: 15,
+                                            color: StudentColors.error),
+                                      ),
+                                    ),
+                                  ),
+                                ] else if (leave.isRejected ||
+                                    leave.isCancelled) ...[
+                                  const SizedBox(width: 6),
+                                  Tooltip(
+                                    message: 'Delete Record',
+                                    child: InkWell(
+                                      onTap: () => _confirmCancelOrDelete(
+                                          context, leave, false),
+                                      borderRadius: BorderRadius.circular(6),
+                                      child: Container(
+                                        padding: const EdgeInsets.all(6),
+                                        decoration: BoxDecoration(
+                                          color: StudentColors.error
+                                              .withValues(alpha: 0.1),
+                                          borderRadius:
+                                              BorderRadius.circular(6),
+                                        ),
+                                        child: const Icon(
+                                            Icons.delete_outline_rounded,
+                                            size: 15,
+                                            color: StudentColors.error),
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ],
+                            ),
+                          ),
+                        ),
+                      ],
+                    );
+                  }).toList(),
+                ),
+              ),
+            ),
+          ),
+        );
+      },
+    );
+  }
+
+  // ==========================================================================
+  // 7. PREMIUM CARDS LIST (MOBILE OR CARD MODE)
+  // ==========================================================================
+  Widget _buildPremiumCardsList(
+    List<LeaveApplication> items,
+    LeaveNotifier notifier,
+    Color primary,
+    bool isDark,
+  ) {
+    return ListView.separated(
+      shrinkWrap: true,
+      physics: const NeverScrollableScrollPhysics(),
+      padding: const EdgeInsets.all(14),
+      itemCount: items.length,
+      separatorBuilder: (_, __) => const SizedBox(height: 12),
+      itemBuilder: (context, index) {
+        final leave = items[index];
+        final code = leave.requestCode.isNotEmpty
+            ? leave.requestCode
+            : 'LV-${leave.id.substring(0, math.min(6, leave.id.length)).toUpperCase()}';
+
+        return InkWell(
+          onTap: () => _openDetailSheet(leave),
+          borderRadius: BorderRadius.circular(14),
+          child: Container(
+            padding: const EdgeInsets.all(14),
+            decoration: BoxDecoration(
+              color: isDark
+                  ? StudentColors.darkBackground
+                  : const Color(0xFFFAFBFD),
+              borderRadius: BorderRadius.circular(14),
+              border: Border.all(
+                  color: leave.isPending
+                      ? StudentColors.warning.withValues(alpha: 0.35)
+                      : (isDark
+                          ? StudentColors.darkBorder
+                          : StudentColors.border)),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    Container(
+                      width: 42,
+                      height: 42,
+                      decoration: BoxDecoration(
+                        color: leave.color.withValues(alpha: 0.12),
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                      child: Center(
+                        child: Text(_leaveEmoji(leave.leaveType),
+                            style: const TextStyle(fontSize: 20)),
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Row(
+                            children: [
+                              Text(
+                                leave.leaveType,
+                                style: TextStyle(
+                                  fontFamily: AppFonts.heading,
+                                  fontSize: 14,
+                                  fontWeight: FontWeight.w800,
+                                  color: isDark
+                                      ? Colors.white
+                                      : StudentColors.text,
+                                ),
+                              ),
+                              const SizedBox(width: 8),
+                              Text(code,
+                                  style: TextStyle(
+                                      fontSize: 11,
+                                      fontWeight: FontWeight.w700,
+                                      color: primary)),
+                            ],
+                          ),
+                          const SizedBox(height: 3),
+                          Text(
+                            '${_fmtDate(leave.startDate)} → ${_fmtDate(leave.endDate)} • ${_fmtNum(leave.effectiveDays)} day(s)',
+                            style: TextStyle(
+                                fontSize: 11.5,
+                                color: isDark
+                                    ? StudentColors.darkText2
+                                    : StudentColors.text2),
+                          ),
+                        ],
+                      ),
+                    ),
+                    _StatusBadge(status: leave.status),
+                  ],
+                ),
+                const SizedBox(height: 10),
+                Container(
+                  width: double.infinity,
+                  padding: const EdgeInsets.all(10),
+                  decoration: BoxDecoration(
+                    color: isDark ? StudentColors.darkSurface : Colors.white,
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                  child: Text(
+                    leave.reason,
+                    style: TextStyle(
+                        fontSize: 12,
+                        color: isDark
+                            ? StudentColors.darkText2
+                            : StudentColors.text2),
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ),
+                if (leave.isRejected &&
+                    leave.rejectionReason != null &&
+                    leave.rejectionReason!.isNotEmpty) ...[
+                  const SizedBox(height: 8),
+                  Container(
+                    width: double.infinity,
+                    padding: const EdgeInsets.all(8),
+                    decoration: BoxDecoration(
+                      color: StudentColors.errorBg,
+                      borderRadius: BorderRadius.circular(8),
+                    ),
+                    child: Text(
+                      'Rejection Reason: ${leave.rejectionReason}',
+                      style: const TextStyle(
+                          fontSize: 11,
+                          color: StudentColors.error,
+                          fontWeight: FontWeight.w600),
+                    ),
+                  ),
+                ],
+                const SizedBox(height: 10),
+                Row(
+                  children: [
+                    Text(
+                      'Applied ${DateFormat('dd MMM yyyy').format(leave.appliedAt)}',
+                      style: const TextStyle(fontSize: 11, color: Colors.grey),
+                    ),
+                    const Spacer(),
+                    if (leave.isPending) ...[
+                      TextButton.icon(
+                        onPressed: () =>
+                            _showApplySheet(context, editLeave: leave),
+                        icon: const Icon(Icons.edit_outlined, size: 14),
+                        label:
+                            const Text('Edit', style: TextStyle(fontSize: 12)),
+                      ),
+                      TextButton.icon(
+                        onPressed: () =>
+                            _confirmCancelOrDelete(context, leave, true),
+                        icon: const Icon(Icons.cancel_outlined,
+                            size: 14, color: StudentColors.error),
+                        label: const Text('Cancel',
+                            style: TextStyle(
+                                fontSize: 12, color: StudentColors.error)),
+                      ),
+                    ] else if (leave.isRejected || leave.isCancelled)
+                      TextButton.icon(
+                        onPressed: () =>
+                            _confirmCancelOrDelete(context, leave, false),
+                        icon: const Icon(Icons.delete_outline,
+                            size: 14, color: StudentColors.error),
+                        label: const Text('Delete',
+                            style: TextStyle(
+                                fontSize: 12, color: StudentColors.error)),
+                      ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+        );
+      },
+    );
+  }
+
+  // ==========================================================================
+  // 8. PAGINATION FOOTER
+  // ==========================================================================
+  Widget _buildPaginationFooter({
+    required int totalItems,
+    required int startIdx,
+    required int endIdx,
+    required int currentPage,
+    required int totalPages,
+    required Color primary,
+    required bool isDark,
+  }) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
+      decoration: BoxDecoration(
+        border: Border(
+          top: BorderSide(
+              color: isDark ? StudentColors.darkBorder : StudentColors.border),
+        ),
+      ),
+      child: Wrap(
+        alignment: WrapAlignment.spaceBetween,
+        crossAxisAlignment: WrapCrossAlignment.center,
+        spacing: 12,
+        runSpacing: 10,
+        children: [
+          Text(
+            'Showing $startIdx to $endIdx of $totalItems applications',
+            style: TextStyle(
+                fontSize: 12,
+                color:
+                    isDark ? StudentColors.darkText2 : StudentColors.text2),
+          ),
+          Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text('Rows:',
+                  style: TextStyle(
+                      fontSize: 12,
+                      color: isDark
+                          ? StudentColors.darkText2
+                          : StudentColors.text2)),
+              const SizedBox(width: 6),
+              DropdownButtonHideUnderline(
+                child: AppSearchableDropdown<int>.fromMenuItems(
+                  value: [10, 25, 50].contains(_pageSize) ? _pageSize : 10,
+                  isDense: true,
+                  dropdownColor:
+                      isDark ? StudentColors.darkSurface : Colors.white,
+                  style: TextStyle(
+                      fontSize: 12,
+                      color: isDark ? Colors.white : StudentColors.text),
+                  items: const [
+                    DropdownMenuItem(value: 10, child: Text('10')),
+                    DropdownMenuItem(value: 25, child: Text('25')),
+                    DropdownMenuItem(value: 50, child: Text('50')),
+                  ],
+                  onChanged: (v) {
+                    if (v != null) {
+                      setState(() {
+                        _pageSize = v;
+                        _page = 1;
+                      });
+                    }
+                  },
+                ),
+              ),
+              const SizedBox(width: 12),
+              IconButton(
+                icon: const Icon(Icons.chevron_left_rounded, size: 18),
+                onPressed: currentPage > 1
+                    ? () => setState(() => _page = currentPage - 1)
+                    : null,
+              ),
+              for (int p = 1; p <= totalPages; p++)
+                if (p == 1 ||
+                    p == totalPages ||
+                    (p - currentPage).abs() <= 1)
+                  InkWell(
+                    onTap: () => setState(() => _page = p),
+                    borderRadius: BorderRadius.circular(6),
+                    child: Container(
+                      margin: const EdgeInsets.symmetric(horizontal: 2),
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 9, vertical: 5),
+                      decoration: BoxDecoration(
+                        color: p == currentPage ? primary : Colors.transparent,
+                        borderRadius: BorderRadius.circular(6),
+                      ),
+                      child: Text(
+                        '$p',
+                        style: TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w700,
+                          color: p == currentPage
+                              ? Colors.white
+                              : (isDark
+                                  ? StudentColors.darkText2
+                                  : StudentColors.text2),
+                        ),
+                      ),
+                    ),
+                  ),
+              IconButton(
+                icon: const Icon(Icons.chevron_right_rounded, size: 18),
+                onPressed: currentPage < totalPages
+                    ? () => setState(() => _page = currentPage + 1)
+                    : null,
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildErrorBanner(String msg, LeaveNotifier notifier) {
+    return Container(
+      margin: const EdgeInsets.all(16),
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: StudentColors.errorBg,
+        borderRadius: BorderRadius.circular(10),
+        border: Border.all(color: StudentColors.error.withValues(alpha: 0.3)),
+      ),
+      child: Row(
+        children: [
+          const Icon(Icons.error_outline, color: StudentColors.error, size: 18),
+          const SizedBox(width: 10),
+          Expanded(
+              child: Text(msg,
+                  style: const TextStyle(
+                      fontSize: 12, color: StudentColors.error))),
+          TextButton(
+            onPressed: () => notifier.fetchLeaves(forceRefresh: true),
+            child: const Text('Retry'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildLoadingSkeleton(bool isDark) {
+    final c = isDark
+        ? const Color(0xFF334155).withValues(alpha: 0.4)
+        : const Color(0xFFE2E8F0);
+    return Padding(
+      padding: const EdgeInsets.all(20),
+      child: Column(
+        children: List.generate(
+          5,
+          (_) => Container(
+            margin: const EdgeInsets.only(bottom: 12),
+            height: 52,
+            decoration:
+                BoxDecoration(color: c, borderRadius: BorderRadius.circular(10)),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildEmptyState(
+      LeaveState state, LeaveNotifier notifier, Color primary, bool isDark) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 56, horizontal: 24),
+      child: Center(
+        child: Column(
+          children: [
+            Container(
+              padding: const EdgeInsets.all(18),
+              decoration: BoxDecoration(
+                color: primary.withValues(alpha: 0.1),
+                shape: BoxShape.circle,
+              ),
+              child: Icon(Icons.event_note_rounded, size: 36, color: primary),
+            ),
+            const SizedBox(height: 14),
+            Text(
+              state.hasActiveFilters
+                  ? 'No leave applications match your filters'
+                  : 'No leave applications yet',
+              style: TextStyle(
+                fontFamily: AppFonts.heading,
+                fontSize: 16,
+                fontWeight: FontWeight.w800,
+                color: isDark ? Colors.white : StudentColors.text,
+              ),
+            ),
+            const SizedBox(height: 6),
+            Text(
+              state.hasActiveFilters
+                  ? 'Try clearing filters or changing the search query'
+                  : 'Click "Apply for Leave" to submit your first leave request',
+              style: TextStyle(
+                  fontSize: 12.5,
+                  color:
+                      isDark ? StudentColors.darkText2 : StudentColors.text2),
+            ),
+            const SizedBox(height: 16),
+            if (state.hasActiveFilters)
+              OutlinedButton.icon(
+                onPressed: () {
+                  _searchCtrl.clear();
+                  notifier.resetFilters();
+                },
+                icon: const Icon(Icons.refresh_rounded, size: 16),
+                label: const Text('Reset All Filters'),
+              )
+            else
+              ElevatedButton.icon(
+                onPressed: () => _showApplySheet(context),
+                icon: const Icon(Icons.add_rounded, size: 16),
+                label: const Text('Apply for Leave'),
+                style: ElevatedButton.styleFrom(
+                    backgroundColor: primary, foregroundColor: Colors.white),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  // ==========================================================================
+  // 9. DETAIL SHEET / MODAL + CANCEL / EDIT
+  // ==========================================================================
+  void _openDetailSheet(LeaveApplication leave) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final primary = Theme.of(context).colorScheme.primary;
+    final code = leave.requestCode.isNotEmpty
+        ? leave.requestCode
+        : 'LV-${leave.id.substring(0, math.min(6, leave.id.length)).toUpperCase()}';
+
+    showDialog(
+      context: context,
+      builder: (ctx) => Dialog(
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+        backgroundColor: isDark ? StudentColors.darkSurface : Colors.white,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 500),
+          child: Padding(
+            padding: const EdgeInsets.all(22),
+            child: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
                   Row(
                     children: [
-                      _GlassBtn(
-                        icon: Icons.arrow_back_ios_new_rounded,
-                        onTap: () => safeGoBack(context, _dashboardRoute),
+                      Container(
+                        width: 44,
+                        height: 44,
+                        decoration: BoxDecoration(
+                          color: leave.color.withValues(alpha: 0.14),
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                        child: Center(
+                          child: Text(_leaveEmoji(leave.leaveType),
+                              style: const TextStyle(fontSize: 22)),
+                        ),
                       ),
                       const SizedBox(width: 12),
                       Expanded(
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            const Text(
-                              'Leave Management',
-                              style: TextStyle(
+                            Text(
+                              '${leave.leaveType} ($code)',
+                              style: const TextStyle(
                                 fontFamily: AppFonts.heading,
-                                fontSize: 20,
+                                fontSize: 16,
                                 fontWeight: FontWeight.w800,
-                                color: Colors.white,
                               ),
                             ),
                             Text(
-                              isTeacher ? 'Teacher Portal' : 'Student Portal',
-                              style: TextStyle(
-                                fontSize: 11,
-                                color: Colors.white.withValues(alpha: 0.7),
-                              ),
+                              'Applied on ${DateFormat('dd MMM yyyy, hh:mm a').format(leave.appliedAt)}',
+                              style: const TextStyle(
+                                  fontSize: 11.5, color: Colors.grey),
                             ),
                           ],
                         ),
                       ),
-                      _GlassBtn(
-                        icon: _isStatsCollapsed
-                            ? Icons.keyboard_arrow_down
-                            : Icons.keyboard_arrow_up,
-                        onTap: () => setState(
-                            () => _isStatsCollapsed = !_isStatsCollapsed),
-                      ),
-                      const SizedBox(width: 8),
-                      _GlassBtn(
-                        icon: Icons.refresh_rounded,
-                        onTap: () => ref
-                            .read(leaveProvider.notifier)
-                            .fetchLeaves(forceRefresh: true),
-                      ),
-                      const SizedBox(width: 8),
-                      _GlassBtn(
-                        icon: Icons.add_rounded,
-                        onTap: () => _showApplySheet(context),
+                      _StatusBadge(status: leave.status),
+                      const SizedBox(width: 6),
+                      IconButton(
+                        onPressed: () => Navigator.pop(ctx),
+                        icon: const Icon(Icons.close, size: 18),
                       ),
                     ],
                   ),
-                  const SizedBox(height: 16),
-
-                  // Stats row
-                  if (!_isStatsCollapsed) ...[
-                    _StatsBar(state: state, primary: primary),
-                    const SizedBox(height: 12),
-                  ],
-
-                  // Tab bar
+                  const Divider(height: 22),
+                  _detailRow('From Date', _fmtDate(leave.startDate)),
+                  _detailRow('To Date', _fmtDate(leave.endDate)),
+                  _detailRow('Net Billable Days',
+                      '${_fmtNum(leave.effectiveDays)} day(s)'),
+                  if (leave.halfDayType != 'FULL_DAY')
+                    _detailRow('Session', leave.halfDayType.replaceAll('_', ' ')),
+                  if (leave.holidaysCount > 0)
+                    _detailRow(
+                        'Holidays Excluded', '${leave.holidaysCount} day(s)'),
+                  if (leave.contactNumber != null &&
+                      leave.contactNumber!.isNotEmpty)
+                    _detailRow('Contact Number', leave.contactNumber!),
+                  if (leave.approvedByName != null &&
+                      leave.approvedByName!.isNotEmpty)
+                    _detailRow('Reviewed By', leave.approvedByName!),
+                  const SizedBox(height: 12),
+                  const Text('Reason',
+                      style:
+                          TextStyle(fontSize: 12, fontWeight: FontWeight.w800)),
+                  const SizedBox(height: 6),
                   Container(
+                    width: double.infinity,
+                    padding: const EdgeInsets.all(12),
                     decoration: BoxDecoration(
-                      color: Colors.white.withValues(alpha: 0.15),
-                      borderRadius: BorderRadius.circular(12),
+                      color: isDark
+                          ? StudentColors.darkBackground
+                          : const Color(0xFFF8FAFC),
+                      borderRadius: BorderRadius.circular(10),
+                      border: Border.all(
+                          color: isDark
+                              ? StudentColors.darkBorder
+                              : StudentColors.border),
                     ),
-                    child: TabBar(
-                      controller: _tabController,
-                      indicator: BoxDecoration(
-                        color: Colors.white,
+                    child: Text(leave.reason,
+                        style: const TextStyle(fontSize: 12.5, height: 1.4)),
+                  ),
+                  if (leave.rejectionReason != null &&
+                      leave.rejectionReason!.isNotEmpty) ...[
+                    const SizedBox(height: 12),
+                    Container(
+                      width: double.infinity,
+                      padding: const EdgeInsets.all(12),
+                      decoration: BoxDecoration(
+                        color: leave.isRejected
+                            ? StudentColors.errorBg
+                            : StudentColors.infoBg,
                         borderRadius: BorderRadius.circular(10),
                       ),
-                      indicatorSize: TabBarIndicatorSize.tab,
-                      labelColor: primary,
-                      unselectedLabelColor: Colors.white,
-                      labelStyle: const TextStyle(
-                        fontFamily: AppFonts.heading,
-                        fontSize: 12,
-                        fontWeight: FontWeight.w700,
-                      ),
-                      tabs: const [
-                        Tab(text: 'Upcoming'),
-                        Tab(text: 'Past Leaves'),
-                      ],
-                    ),
-                  ),
-                  const SizedBox(height: 12),
-                ],
-              ),
-            ),
-
-            // ── Body ────────────────────────────────────────────────────────
-            _tabController.index == 0
-                ? _UpcomingTab(
-                    state: state,
-                    primary: primary,
-                    leaveTypes: _leaveTypes,
-                    isTeacher: isTeacher,
-                  )
-                : _PastTab(
-                    state: state,
-                    primary: primary,
-                  ),
-            const SizedBox(height: 80), // FAB clearance
-          ],
-        ),
-      ),
-    );
-  }
-
-  void _showApplySheet(BuildContext context,
-      {LeaveApplication? editLeave}) async {
-    final result = await showModalBottomSheet<bool>(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: Colors.transparent,
-      builder: (_) => _ApplyLeaveSheet(
-        leaveTypes: _leaveTypes,
-        primary: _primary,
-        editLeave: editLeave,
-      ),
-    );
-
-    if (result == true && context.mounted) {
-      _showSuccessDialog(context, _primary, editLeave != null);
-      ref.read(leaveProvider.notifier).fetchLeaves(forceRefresh: true);
-    }
-  }
-}
-
-// ─── Stats bar widget ─────────────────────────────────────────────────────────
-
-class _StatsBar extends StatelessWidget {
-  final LeaveState state;
-  final Color primary;
-
-  const _StatsBar({required this.state, required this.primary});
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 8),
-      decoration: BoxDecoration(
-        color: Colors.white.withValues(alpha: 0.15),
-        borderRadius: BorderRadius.circular(16),
-      ),
-      child: Row(
-        children: [
-          _StatCell(
-              value: state.totalQuota.toString(),
-              label: 'Quota',
-              icon: '📅',
-              primary: primary),
-          _Vdivider(),
-          _StatCell(
-              value: state.usedDays.toString(),
-              label: 'Used',
-              icon: '✅',
-              primary: primary),
-          _Vdivider(),
-          _StatCell(
-              value: state.pendingCount.toString(),
-              label: 'Pending',
-              icon: '⏳',
-              primary: primary),
-          _Vdivider(),
-          _StatCell(
-              value: state.balanceDays.toString(),
-              label: 'Balance',
-              icon: '💰',
-              primary: primary),
-        ],
-      ),
-    );
-  }
-}
-
-class _Vdivider extends StatelessWidget {
-  @override
-  Widget build(BuildContext context) => Container(
-      height: 32, width: 1, color: Colors.white.withValues(alpha: 0.3));
-}
-
-class _StatCell extends StatelessWidget {
-  final String value;
-  final String label;
-  final String icon;
-  final Color primary;
-
-  const _StatCell(
-      {required this.value,
-      required this.label,
-      required this.icon,
-      required this.primary});
-
-  @override
-  Widget build(BuildContext context) {
-    return Expanded(
-      child: Column(
-        children: [
-          Text(icon, style: const TextStyle(fontSize: 16)),
-          const SizedBox(height: 2),
-          Text(
-            value,
-            style: const TextStyle(
-              fontFamily: AppFonts.heading,
-              fontSize: 18,
-              fontWeight: FontWeight.w900,
-              color: Colors.white,
-            ),
-          ),
-          Text(
-            label,
-            style: TextStyle(
-              fontSize: 9,
-              color: Colors.white.withValues(alpha: 0.75),
-              fontWeight: FontWeight.w600,
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-// ─── Global helpers ───────────────────────────────────────────────────────────
-
-void _cancelOrDeleteLeaveHelper(BuildContext context, WidgetRef ref,
-    LeaveApplication leave, bool isPending) {
-  showDialog(
-    context: context,
-    builder: (ctx) => AlertDialog(
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-      title: Text(
-        isPending ? '⚠️ Cancel Leave?' : '🗑️ Delete Record?',
-        style: const TextStyle(
-            fontFamily: AppFonts.heading, fontWeight: FontWeight.w800),
-      ),
-      content: Text(
-        isPending
-            ? 'Are you sure you want to cancel this leave application?'
-            : 'This will permanently delete this leave record.',
-        style: const TextStyle(fontSize: 13, color: Color(0xFF64748B)),
-      ),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.pop(ctx),
-          child: const Text('Keep'),
-        ),
-        ElevatedButton(
-          onPressed: () async {
-            Navigator.pop(ctx);
-            final success = await ref
-                .read(leaveProvider.notifier)
-                .cancelOrDeleteLeave(leave.id);
-            if (success) {
-              ref.read(leaveProvider.notifier).fetchLeaves(forceRefresh: true);
-            }
-            if (context.mounted) {
-              ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-                content: Text(success
-                    ? (isPending
-                        ? '✅ Leave cancelled successfully'
-                        : '🗑️ Record deleted')
-                    : '❌ Failed. Please try again.'),
-                backgroundColor:
-                    success ? const Color(0xFF059669) : const Color(0xFFDC2626),
-              ));
-            }
-          },
-          style: ElevatedButton.styleFrom(
-            backgroundColor: const Color(0xFFDC2626),
-            foregroundColor: Colors.white,
-            shape:
-                RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-          ),
-          child: Text(isPending ? 'Cancel Leave' : 'Delete'),
-        ),
-      ],
-    ),
-  );
-}
-
-List<AzureGridColumn<LeaveApplication>> _buildLeaveGridColumns(
-    BuildContext context, WidgetRef ref) {
-  return [
-    AzureGridColumn<LeaveApplication>(
-      label: 'Leave Type',
-      width: 140.0,
-      compare: (a, b) => a.leaveType.compareTo(b.leaveType),
-      cellBuilder: (leave) => Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Text(_leaveIcon(leave.leaveType),
-              style: const TextStyle(fontSize: 16)),
-          const SizedBox(width: 8),
-          Text(leave.leaveType,
-              style: const TextStyle(fontWeight: FontWeight.bold)),
-        ],
-      ),
-    ),
-    AzureGridColumn<LeaveApplication>(
-      label: 'Duration',
-      width: 200.0,
-      compare: (a, b) {
-        final da = a.durationDays ?? _calcDays(a.startDate, a.endDate);
-        final db = b.durationDays ?? _calcDays(b.startDate, b.endDate);
-        return da.compareTo(db);
-      },
-      cellBuilder: (leave) {
-        final days =
-            leave.durationDays ?? _calcDays(leave.startDate, leave.endDate);
-        return Text(
-            '$days days (${_fmtDate(leave.startDate)} → ${_fmtDate(leave.endDate)})');
-      },
-    ),
-    AzureGridColumn<LeaveApplication>(
-      label: 'Reason',
-      width: 220.0,
-      cellBuilder: (leave) =>
-          Text(leave.reason, overflow: TextOverflow.ellipsis),
-    ),
-    AzureGridColumn<LeaveApplication>(
-      label: 'Status',
-      width: 110.0,
-      compare: (a, b) => a.status.compareTo(b.status),
-      cellBuilder: (leave) {
-        final isPending = leave.status == 'pending';
-        final isApproved = leave.status == 'approved';
-        final isRejected = leave.status == 'rejected';
-
-        Color statusColor;
-        Color statusBg;
-        String statusLabel;
-        if (isPending) {
-          statusColor = const Color(0xFFD97706);
-          statusBg = const Color(0xFFFFF7ED);
-          statusLabel = '⏳ Pending';
-        } else if (isApproved) {
-          statusColor = const Color(0xFF059669);
-          statusBg = const Color(0xFFECFDF5);
-          statusLabel = '✅ Approved';
-        } else if (isRejected) {
-          statusColor = const Color(0xFFDC2626);
-          statusBg = const Color(0xFFFEF2F2);
-          statusLabel = '❌ Rejected';
-        } else {
-          statusColor = const Color(0xFF64748B);
-          statusBg = const Color(0xFFF1F5F9);
-          statusLabel = '🚫 Cancelled';
-        }
-
-        return Container(
-          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-          decoration: BoxDecoration(
-            color: statusBg,
-            borderRadius: BorderRadius.circular(4),
-            border: Border.all(color: statusColor.withValues(alpha: 0.3)),
-          ),
-          child: Text(
-            statusLabel,
-            style: TextStyle(
-                fontSize: 10, fontWeight: FontWeight.bold, color: statusColor),
-          ),
-        );
-      },
-    ),
-    AzureGridColumn<LeaveApplication>(
-      label: 'Action',
-      width: 110.0,
-      cellBuilder: (leave) {
-        final isPending = leave.status == 'pending';
-        final isCancelable = isPending;
-        final isDeletable =
-            leave.status == 'rejected' || leave.status == 'cancelled';
-        if (!isCancelable && !isDeletable) return const SizedBox();
-        return SizedBox(
-          height: 26,
-          child: ElevatedButton(
-            onPressed: () =>
-                _cancelOrDeleteLeaveHelper(context, ref, leave, isPending),
-            style: ElevatedButton.styleFrom(
-              backgroundColor: const Color(0xFFDC2626),
-              padding: const EdgeInsets.symmetric(horizontal: 8),
-              shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(4)),
-            ),
-            child: Text(isPending ? 'Cancel' : 'Delete',
-                style: const TextStyle(fontSize: 10, color: Colors.white)),
-          ),
-        );
-      },
-    ),
-  ];
-}
-
-// ─── Upcoming tab ─────────────────────────────────────────────────────────────
-
-class _UpcomingTab extends ConsumerWidget {
-  final LeaveState state;
-  final Color primary;
-  final List<String> leaveTypes;
-  final bool isTeacher;
-
-  const _UpcomingTab({
-    required this.state,
-    required this.primary,
-    required this.leaveTypes,
-    required this.isTeacher,
-  });
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    if (state.isLoading && state.applications.isEmpty) {
-      return const Center(child: CircularProgressIndicator());
-    }
-    if (state.error != null) {
-      return _ErrorView(
-          message: state.error!,
-          onRetry: () {
-            ref.read(leaveProvider.notifier).fetchLeaves(forceRefresh: true);
-          });
-    }
-
-    final upcoming = state.upcomingLeaves;
-
-    if (Responsive.isWide(context)) {
-      return Padding(
-        padding: const EdgeInsets.fromLTRB(16.0, 16.0, 16.0, 80.0),
-        child: AzureGrid<LeaveApplication>(
-          title: 'Upcoming Applications',
-          items: upcoming,
-          columns: _buildLeaveGridColumns(context, ref),
-          searchMatcher: (leave) =>
-              '${leave.leaveType} ${leave.reason} ${leave.status}',
-          onRefresh: () =>
-              ref.read(leaveProvider.notifier).fetchLeaves(forceRefresh: true),
-          mobileCardBuilder: (context, leave) => const SizedBox(),
-          disableVerticalScroll: true,
-        ),
-      );
-    }
-
-    return RefreshIndicator(
-      onRefresh: () =>
-          ref.read(leaveProvider.notifier).fetchLeaves(forceRefresh: true),
-      child: ListView(
-        padding:
-            const EdgeInsets.only(left: 16, right: 16, top: 16, bottom: 80),
-        children: [
-          if (upcoming.isEmpty)
-            const _EmptyState(
-              message: 'No upcoming leaves',
-              subMessage: 'Tap + to apply for a new leave',
-              icon: '🗓️',
-            )
-          else ...[
-            ...upcoming.map((leave) => _LeaveCard(
-                  leave: leave,
-                  primary: primary,
-                  isUpcoming: true,
-                )),
-          ],
-          const SizedBox(height: 80), // FAB clearance
-        ],
-      ),
-    );
-  }
-}
-
-// ─── Past tab ─────────────────────────────────────────────────────────────────
-
-class _PastTab extends ConsumerWidget {
-  final LeaveState state;
-  final Color primary;
-
-  const _PastTab({required this.state, required this.primary});
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    if (state.isLoading && state.applications.isEmpty) {
-      return const Center(child: CircularProgressIndicator());
-    }
-    if (state.error != null) {
-      return _ErrorView(
-          message: state.error!,
-          onRetry: () {
-            ref.read(leaveProvider.notifier).fetchLeaves(forceRefresh: true);
-          });
-    }
-
-    final past = state.pastLeaves;
-
-    if (Responsive.isWide(context)) {
-      return Padding(
-        padding: const EdgeInsets.fromLTRB(16.0, 16.0, 16.0, 80.0),
-        child: AzureGrid<LeaveApplication>(
-          title: 'Past Applications History',
-          items: past,
-          columns: _buildLeaveGridColumns(context, ref),
-          searchMatcher: (leave) =>
-              '${leave.leaveType} ${leave.reason} ${leave.status}',
-          onRefresh: () =>
-              ref.read(leaveProvider.notifier).fetchLeaves(forceRefresh: true),
-          mobileCardBuilder: (context, leave) => const SizedBox(),
-          disableVerticalScroll: true,
-        ),
-      );
-    }
-
-    return RefreshIndicator(
-      onRefresh: () =>
-          ref.read(leaveProvider.notifier).fetchLeaves(forceRefresh: true),
-      child: ListView(
-        padding:
-            const EdgeInsets.only(left: 16, right: 16, top: 16, bottom: 80),
-        children: [
-          if (past.isEmpty)
-            const _EmptyState(
-              message: 'No past leaves',
-              subMessage: 'Your leave history will appear here',
-              icon: '📜',
-            )
-          else ...[
-            ...past.map((leave) => _LeaveCard(
-                  leave: leave,
-                  primary: primary,
-                  isUpcoming: false,
-                )),
-          ],
-          const SizedBox(height: 80),
-        ],
-      ),
-    );
-  }
-}
-
-// ─── Leave Card ───────────────────────────────────────────────────────────────
-
-class _LeaveCard extends ConsumerWidget {
-  final LeaveApplication leave;
-  final Color primary;
-  final bool isUpcoming;
-
-  const _LeaveCard({
-    required this.leave,
-    required this.primary,
-    required this.isUpcoming,
-  });
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final isPending = leave.status == 'pending';
-    final isApproved = leave.status == 'approved';
-    final isRejected = leave.status == 'rejected';
-    // isCancelled: status == 'cancelled'
-
-    Color statusColor;
-    Color statusBg;
-    String statusLabel;
-    if (isPending) {
-      statusColor = const Color(0xFFD97706);
-      statusBg = const Color(0xFFFFF7ED);
-      statusLabel = '⏳ Pending';
-    } else if (isApproved) {
-      statusColor = const Color(0xFF059669);
-      statusBg = const Color(0xFFECFDF5);
-      statusLabel = '✅ Approved';
-    } else if (isRejected) {
-      statusColor = const Color(0xFFDC2626);
-      statusBg = const Color(0xFFFEF2F2);
-      statusLabel = '❌ Rejected';
-    } else {
-      statusColor = const Color(0xFF64748B);
-      statusBg = const Color(0xFFF1F5F9);
-      statusLabel = '🚫 Cancelled';
-    }
-
-    // Compute duration
-    int days = leave.durationDays ?? _calcDays(leave.startDate, leave.endDate);
-    final formattedRange =
-        '${_fmtDate(leave.startDate)} → ${_fmtDate(leave.endDate)}';
-
-    return Container(
-      margin: const EdgeInsets.only(bottom: 14),
-      decoration: BoxDecoration(
-        color: _cardColor,
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(
-          color: isPending
-              ? primary.withValues(alpha: 0.25)
-              : isApproved
-                  ? const Color(0xFF059669).withValues(alpha: 0.2)
-                  : const Color(0xFFE2E8F0),
-          width: 1.5,
-        ),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.05),
-            blurRadius: 12,
-            offset: const Offset(0, 4),
-          ),
-        ],
-      ),
-      child: Column(
-        children: [
-          // ── Card Header ──────────────────────────────────────────────
-          Padding(
-            padding: const EdgeInsets.all(14),
-            child: Row(
-              children: [
-                // Icon bubble
-                Container(
-                  width: 48,
-                  height: 48,
-                  decoration: BoxDecoration(
-                    color: statusBg,
-                    borderRadius: BorderRadius.circular(14),
-                  ),
-                  child: Center(
-                    child: Text(
-                      _leaveIcon(leave.leaveType),
-                      style: const TextStyle(fontSize: 22),
-                    ),
-                  ),
-                ),
-                const SizedBox(width: 12),
-
-                // Title + Date
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        leave.leaveType,
-                        style: const TextStyle(
-                          fontFamily: AppFonts.heading,
-                          fontSize: 14,
-                          fontWeight: FontWeight.w700,
-                          color: Color(0xFF0F172A),
-                        ),
-                      ),
-                      const SizedBox(height: 3),
-                      Row(
-                        children: [
-                          const Icon(Icons.calendar_today_rounded,
-                              size: 11, color: Color(0xFF94A3B8)),
-                          const SizedBox(width: 4),
-                          Text(
-                            formattedRange,
-                            style: const TextStyle(
-                              fontSize: 11,
-                              color: Color(0xFF64748B),
-                            ),
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: 2),
-                      Row(
-                        children: [
-                          const Icon(Icons.schedule_rounded,
-                              size: 11, color: Color(0xFF94A3B8)),
-                          const SizedBox(width: 4),
-                          Text(
-                            '$days ${days == 1 ? "day" : "days"}',
-                            style: const TextStyle(
-                              fontSize: 11,
-                              color: Color(0xFF64748B),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ],
-                  ),
-                ),
-
-                // Status badge
-                Container(
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-                  decoration: BoxDecoration(
-                    color: statusBg,
-                    borderRadius: BorderRadius.circular(10),
-                    border:
-                        Border.all(color: statusColor.withValues(alpha: 0.3)),
-                  ),
-                  child: Text(
-                    statusLabel,
-                    style: TextStyle(
-                      fontSize: 10,
-                      fontWeight: FontWeight.w700,
-                      color: statusColor,
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          ),
-
-          // ── Reason preview ───────────────────────────────────────────
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 14),
-            child: Container(
-              width: double.infinity,
-              padding: const EdgeInsets.all(10),
-              decoration: BoxDecoration(
-                color: const Color(0xFFF8FAFC),
-                borderRadius: BorderRadius.circular(10),
-              ),
-              child: Text(
-                leave.reason,
-                style: const TextStyle(
-                  fontSize: 12,
-                  color: Color(0xFF475569),
-                  height: 1.4,
-                ),
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
-              ),
-            ),
-          ),
-
-          // ── Rejection reason ─────────────────────────────────────────
-          if (isRejected && leave.rejectionReason != null) ...[
-            const SizedBox(height: 6),
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 14),
-              child: Container(
-                width: double.infinity,
-                padding: const EdgeInsets.all(10),
-                decoration: BoxDecoration(
-                  color: const Color(0xFFFEF2F2),
-                  borderRadius: BorderRadius.circular(10),
-                  border: Border.all(
-                      color: const Color(0xFFDC2626).withValues(alpha: 0.2)),
-                ),
-                child: Row(
-                  children: [
-                    const Text('⚠️', style: TextStyle(fontSize: 12)),
-                    const SizedBox(width: 6),
-                    Expanded(
                       child: Text(
-                        'Rejection Reason: ${leave.rejectionReason}',
-                        style: const TextStyle(
-                          fontSize: 11,
-                          color: Color(0xFFDC2626),
-                          fontStyle: FontStyle.italic,
+                        '${leave.isRejected ? 'Rejection Reason' : 'Reviewer Remarks'}: ${leave.rejectionReason}',
+                        style: TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w600,
+                          color: leave.isRejected
+                              ? StudentColors.error
+                              : StudentColors.info,
                         ),
                       ),
                     ),
                   ],
-                ),
-              ),
-            ),
-          ],
-
-          const SizedBox(height: 10),
-
-          // ── Action buttons ───────────────────────────────────────────
-          if (isUpcoming && (isPending || isApproved)) ...[
-            const Divider(height: 1, color: Color(0xFFF1F5F9)),
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-              child: Row(
-                children: [
-                  if (isPending)
-                    Expanded(
-                      child: _ActionBtn(
-                        label: 'Edit',
-                        icon: Icons.edit_rounded,
-                        color: primary,
-                        bgColor: primary.withValues(alpha: 0.08),
-                        onTap: () => _showEditSheet(context, ref),
-                      ),
+                  if (leave.attachmentUrl != null &&
+                      leave.attachmentUrl!.isNotEmpty) ...[
+                    const SizedBox(height: 12),
+                    OutlinedButton.icon(
+                      onPressed: () =>
+                          launchUrl(Uri.parse(leave.attachmentUrl!)),
+                      icon: const Icon(Icons.open_in_new_rounded, size: 16),
+                      label: const Text('Open Supporting Document'),
                     ),
-                  if (isPending) const SizedBox(width: 8),
-                  Expanded(
-                    child: _ActionBtn(
-                      label: isPending ? 'Cancel' : 'Withdraw',
-                      icon: isPending
-                          ? Icons.cancel_outlined
-                          : Icons.undo_rounded,
-                      color: const Color(0xFFDC2626),
-                      bgColor: const Color(0xFFFEF2F2),
-                      onTap: () =>
-                          _confirmCancelOrDelete(context, ref, isPending),
-                    ),
+                  ],
+                  const SizedBox(height: 18),
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.end,
+                    children: [
+                      if (leave.isPending) ...[
+                        OutlinedButton.icon(
+                          onPressed: () {
+                            Navigator.pop(ctx);
+                            _showApplySheet(context, editLeave: leave);
+                          },
+                          icon: const Icon(Icons.edit_outlined, size: 15),
+                          label: const Text('Edit'),
+                        ),
+                        const SizedBox(width: 8),
+                        ElevatedButton.icon(
+                          onPressed: () {
+                            Navigator.pop(ctx);
+                            _confirmCancelOrDelete(context, leave, true);
+                          },
+                          icon: const Icon(Icons.cancel_outlined, size: 15),
+                          label: const Text('Cancel Leave'),
+                          style: ElevatedButton.styleFrom(
+                              backgroundColor: StudentColors.error,
+                              foregroundColor: Colors.white),
+                        ),
+                      ] else if (leave.isRejected || leave.isCancelled)
+                        ElevatedButton.icon(
+                          onPressed: () {
+                            Navigator.pop(ctx);
+                            _confirmCancelOrDelete(context, leave, false);
+                          },
+                          icon: const Icon(Icons.delete_outline, size: 15),
+                          label: const Text('Delete Record'),
+                          style: ElevatedButton.styleFrom(
+                              backgroundColor: StudentColors.error,
+                              foregroundColor: Colors.white),
+                        )
+                      else
+                        ElevatedButton(
+                          onPressed: () => Navigator.pop(ctx),
+                          style: ElevatedButton.styleFrom(
+                              backgroundColor: primary,
+                              foregroundColor: Colors.white),
+                          child: const Text('Close'),
+                        ),
+                    ],
                   ),
                 ],
               ),
             ),
-          ] else if (!isUpcoming &&
-              (leave.status == 'rejected' || leave.status == 'cancelled')) ...[
-            const Divider(height: 1, color: Color(0xFFF1F5F9)),
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-              child: _ActionBtn(
-                label: 'Delete Record',
-                icon: Icons.delete_outline_rounded,
-                color: const Color(0xFFDC2626),
-                bgColor: const Color(0xFFFEF2F2),
-                onTap: () => _confirmCancelOrDelete(context, ref, false),
-              ),
-            ),
-          ] else
-            const SizedBox(height: 4),
-        ],
+          ),
+        ),
       ),
     );
   }
 
-  void _showEditSheet(BuildContext context, WidgetRef ref) async {
-    final isTeacher = ref.read(authProvider).role == UserRole.teacher;
-    final types = isTeacher ? _teacherLeaveTypes : _studentLeaveTypes;
-    final result = await showModalBottomSheet<bool>(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: Colors.transparent,
-      builder: (_) => _ApplyLeaveSheet(
-        leaveTypes: types,
-        primary: primary,
-        editLeave: leave,
+  Widget _detailRow(String label, String value) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 4),
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        children: [
+          Text(label, style: const TextStyle(fontSize: 12, color: Colors.grey)),
+          Text(value,
+              style:
+                  const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700)),
+        ],
       ),
     );
-
-    if (result == true && context.mounted) {
-      _showSuccessDialog(context, primary, true);
-      ref.read(leaveProvider.notifier).fetchLeaves(forceRefresh: true);
-    }
   }
 
   void _confirmCancelOrDelete(
-      BuildContext context, WidgetRef ref, bool isPending) {
+      BuildContext context, LeaveApplication leave, bool isPending) {
     showDialog(
       context: context,
       builder: (ctx) => AlertDialog(
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
         title: Text(
-          isPending ? '⚠️ Cancel Leave?' : '🗑️ Delete Record?',
+          isPending ? 'Cancel Leave Application?' : 'Delete Leave Record?',
           style: const TextStyle(
               fontFamily: AppFonts.heading, fontWeight: FontWeight.w800),
         ),
         content: Text(
           isPending
-              ? 'Are you sure you want to cancel this leave application?'
-              : 'This will permanently delete this leave record.',
+              ? 'Are you sure you want to cancel this pending leave application? Any reserved quota days will be released.'
+              : 'This will permanently delete this past leave record.',
           style: const TextStyle(fontSize: 13, color: Color(0xFF64748B)),
         ),
         actions: [
           TextButton(
-            onPressed: () => Navigator.pop(ctx),
-            child: const Text('Keep'),
-          ),
+              onPressed: () => Navigator.pop(ctx), child: const Text('Keep')),
           ElevatedButton(
             onPressed: () async {
               Navigator.pop(ctx);
-              final success = await ref
+              final ok = await ref
                   .read(leaveProvider.notifier)
                   .cancelOrDeleteLeave(leave.id);
-              if (success) {
-                ref
-                    .read(leaveProvider.notifier)
-                    .fetchLeaves(forceRefresh: true);
-              }
               if (context.mounted) {
                 ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-                  content: Text(success
+                  content: Text(ok
                       ? (isPending
-                          ? '✅ Leave cancelled successfully'
-                          : '🗑️ Record deleted')
-                      : '❌ Failed. Please try again.'),
-                  backgroundColor: success
-                      ? const Color(0xFF059669)
-                      : const Color(0xFFDC2626),
+                          ? 'Leave cancelled successfully'
+                          : 'Record deleted')
+                      : (ref.read(leaveProvider).error ?? 'Operation failed')),
+                  backgroundColor:
+                      ok ? StudentColors.success : StudentColors.error,
                 ));
               }
             },
             style: ElevatedButton.styleFrom(
-              backgroundColor: const Color(0xFFDC2626),
-              foregroundColor: Colors.white,
-              shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(10)),
-            ),
+                backgroundColor: StudentColors.error,
+                foregroundColor: Colors.white),
             child: Text(isPending ? 'Cancel Leave' : 'Delete'),
           ),
         ],
       ),
     );
   }
-}
 
-// ─── Action button ────────────────────────────────────────────────────────────
-
-class _ActionBtn extends StatelessWidget {
-  final String label;
-  final IconData icon;
-  final Color color;
-  final Color bgColor;
-  final VoidCallback onTap;
-
-  const _ActionBtn({
-    required this.label,
-    required this.icon,
-    required this.color,
-    required this.bgColor,
-    required this.onTap,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return GestureDetector(
-      onTap: onTap,
-      child: Container(
-        padding: const EdgeInsets.symmetric(vertical: 9),
-        decoration: BoxDecoration(
-          color: bgColor,
-          borderRadius: BorderRadius.circular(10),
-        ),
-        child: Row(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Icon(icon, size: 14, color: color),
-            const SizedBox(width: 5),
-            Text(
-              label,
-              style: TextStyle(
-                fontSize: 12,
-                fontWeight: FontWeight.w700,
-                color: color,
-              ),
-            ),
-          ],
-        ),
+  void _showApplySheet(BuildContext context,
+      {LeaveApplication? editLeave}) async {
+    final primary = Theme.of(context).colorScheme.primary;
+    final result = await showModalBottomSheet<bool>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (_) => _ApplyLeaveSheet(
+        primary: primary,
+        editLeave: editLeave,
       ),
     );
+    if (result == true && context.mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+        content: Text(editLeave != null
+            ? 'Leave application updated successfully!'
+            : 'Leave application submitted for approval!'),
+        backgroundColor: StudentColors.success,
+      ));
+    }
   }
 }
 
-// ─── Apply / Edit Leave bottom sheet ─────────────────────────────────────────
-
+// ─────────────────────────────────────────────────────────────────────────────
+// APPLY / EDIT LEAVE SHEET
+// ─────────────────────────────────────────────────────────────────────────────
 class _ApplyLeaveSheet extends ConsumerStatefulWidget {
-  final List<String> leaveTypes;
   final Color primary;
   final LeaveApplication? editLeave;
 
-  const _ApplyLeaveSheet({
-    required this.leaveTypes,
-    required this.primary,
-    this.editLeave,
-  });
+  const _ApplyLeaveSheet({required this.primary, this.editLeave});
 
   @override
   ConsumerState<_ApplyLeaveSheet> createState() => _ApplyLeaveSheetState();
@@ -1096,24 +2204,27 @@ class _ApplyLeaveSheetState extends ConsumerState<_ApplyLeaveSheet> {
   late String _selectedType;
   DateTime? _startDate;
   DateTime? _endDate;
+  String _halfDayType = 'FULL_DAY';
   final _reasonCtrl = TextEditingController();
-  bool _isSubmitting = false;
-
-  // Attachment state variables
+  final _contactCtrl = TextEditingController();
   String? _attachmentUrl;
   String? _attachmentName;
-  bool _isUploadingAttachment = false;
+  bool _isUploading = false;
+  bool _isSubmitting = false;
 
   @override
   void initState() {
     super.initState();
     final e = widget.editLeave;
+    final types = ref.read(leaveProvider).leaveTypes;
     _selectedType = e?.leaveType ??
-        (widget.leaveTypes.isNotEmpty ? widget.leaveTypes.first : 'Others');
+        (types.isNotEmpty ? types.first.name : _fallbackStudentLeaveTypes.first);
     if (e != null) {
       _startDate = DateTime.tryParse(e.startDate);
       _endDate = DateTime.tryParse(e.endDate);
+      _halfDayType = e.halfDayType;
       _reasonCtrl.text = e.reason;
+      _contactCtrl.text = e.contactNumber ?? '';
       _attachmentUrl = e.attachmentUrl;
       if (_attachmentUrl != null && _attachmentUrl!.isNotEmpty) {
         _attachmentName = _attachmentUrl!.split('/').last.split('?').first;
@@ -1124,41 +2235,40 @@ class _ApplyLeaveSheetState extends ConsumerState<_ApplyLeaveSheet> {
   @override
   void dispose() {
     _reasonCtrl.dispose();
+    _contactCtrl.dispose();
     super.dispose();
   }
 
   bool get _isEditing => widget.editLeave != null;
 
-  int get _leaveDays {
+  double get _leaveDays {
     if (_startDate == null || _endDate == null) return 0;
-    return _endDate!.difference(_startDate!).inDays + 1;
+    if (_halfDayType != 'FULL_DAY') return 0.5;
+    return (_endDate!.difference(_startDate!).inDays + 1).toDouble();
   }
 
   Future<void> _pickDate(bool isStart) async {
     final now = DateTime.now();
+    final today = DateTime(now.year, now.month, now.day);
     final initial = isStart
-        ? (_startDate ?? now)
-        : (_endDate ?? (_startDate ?? now).add(const Duration(days: 1)));
-    final first = isStart ? now : (_startDate ?? now);
-    final last = now.add(const Duration(days: 90));
+        ? (_startDate ?? today)
+        : (_endDate ?? (_startDate ?? today));
+    final first = isStart ? today : (_startDate ?? today);
+    final last = today.add(const Duration(days: 180));
 
     final picked = await showDatePicker(
       context: context,
       initialDate: initial.isBefore(first) ? first : initial,
       firstDate: first,
       lastDate: last,
-      builder: (ctx, child) => Theme(
-        data: ThemeData.light().copyWith(
-          colorScheme: ColorScheme.light(primary: widget.primary),
-        ),
-        child: child!,
-      ),
     );
     if (picked != null) {
       setState(() {
         if (isStart) {
           _startDate = picked;
-          if (_endDate != null && _endDate!.isBefore(picked)) {
+          if (_endDate == null ||
+              _endDate!.isBefore(picked) ||
+              _halfDayType != 'FULL_DAY') {
             _endDate = picked;
           }
         } else {
@@ -1175,420 +2285,446 @@ class _ApplyLeaveSheetState extends ConsumerState<_ApplyLeaveSheet> {
         allowedExtensions: ['jpg', 'jpeg', 'png', 'pdf', 'doc', 'docx'],
         withData: true,
       );
-
       if (result != null && result.files.isNotEmpty) {
-        final file = result.files.first;
-        final bytes = file.bytes;
-        final name = file.name;
-
-        if (bytes == null) {
-          _showError('Could not read file data.');
-          return;
-        }
-
-        setState(() => _isUploadingAttachment = true);
-
+        final f = result.files.first;
+        if (f.bytes == null) return;
+        setState(() => _isUploading = true);
         final url = await ref
             .read(leaveProvider.notifier)
-            .uploadAttachment(bytes, name);
-
-        setState(() {
-          _isUploadingAttachment = false;
-          if (url != null) {
-            _attachmentUrl = url;
-            _attachmentName = name;
-          }
-        });
+            .uploadAttachment(f.bytes!, f.name);
+        if (mounted) {
+          setState(() {
+            _isUploading = false;
+            if (url != null) {
+              _attachmentUrl = url;
+              _attachmentName = f.name;
+            }
+          });
+        }
       }
     } catch (e) {
-      setState(() => _isUploadingAttachment = false);
-      _showError('Error picking file: $e');
+      if (mounted) {
+        setState(() => _isUploading = false);
+        _showErr('Upload error: $e');
+      }
     }
+  }
+
+  void _showErr(String msg) {
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text(msg), backgroundColor: StudentColors.error),
+    );
   }
 
   Future<void> _submit() async {
     if (!_formKey.currentState!.validate()) return;
     if (_startDate == null || _endDate == null) {
-      _showError('Please select both start and end dates.');
+      _showErr('Please select both start and end dates.');
       return;
     }
     if (_endDate!.isBefore(_startDate!)) {
-      _showError('End date must be on or after start date.');
+      _showErr('End date must be on or after start date.');
       return;
     }
 
     setState(() => _isSubmitting = true);
+    final fmt = DateFormat('yyyy-MM-dd');
+    final notifier = ref.read(leaveProvider.notifier);
 
-    String fmt(DateTime d) =>
-        '${d.year}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
-
-    bool success;
+    bool ok;
     if (_isEditing) {
-      success = await ref.read(leaveProvider.notifier).editLeave(
-            leaveId: widget.editLeave!.id,
-            leaveType: _selectedType,
-            startDate: fmt(_startDate!),
-            endDate: fmt(_endDate!),
-            reason: _reasonCtrl.text.trim(),
-            attachmentUrl: _attachmentUrl ?? "",
-          );
+      ok = await notifier.editLeave(
+        leaveId: widget.editLeave!.id,
+        leaveType: _selectedType,
+        startDate: fmt.format(_startDate!),
+        endDate: fmt.format(_endDate!),
+        reason: _reasonCtrl.text.trim(),
+        halfDayType: _halfDayType,
+        contactNumber: _contactCtrl.text.trim().isNotEmpty
+            ? _contactCtrl.text.trim()
+            : null,
+        attachmentUrl: _attachmentUrl ?? '',
+      );
     } else {
-      success = await ref.read(leaveProvider.notifier).submitLeave(
-            leaveType: _selectedType,
-            startDate: fmt(_startDate!),
-            endDate: fmt(_endDate!),
-            reason: _reasonCtrl.text.trim(),
-            attachmentUrl: _attachmentUrl,
-          );
+      ok = await notifier.submitLeave(
+        leaveType: _selectedType,
+        startDate: fmt.format(_startDate!),
+        endDate: fmt.format(_endDate!),
+        reason: _reasonCtrl.text.trim(),
+        halfDayType: _halfDayType,
+        contactNumber: _contactCtrl.text.trim().isNotEmpty
+            ? _contactCtrl.text.trim()
+            : null,
+        attachmentUrl: _attachmentUrl,
+      );
     }
-
-    setState(() => _isSubmitting = false);
 
     if (!mounted) return;
-    if (success) {
-      Navigator.pop(context, true); // Return true indicating success!
+    setState(() => _isSubmitting = false);
+    if (ok) {
+      Navigator.pop(context, true);
     } else {
-      final err = ref.read(leaveProvider).error ?? 'Something went wrong';
-      _showError(err);
+      _showErr(ref.read(leaveProvider).error ?? 'Submission failed');
     }
-  }
-
-  void _showError(String msg) {
-    ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-      content: Text(msg),
-      backgroundColor: const Color(0xFFDC2626),
-    ));
   }
 
   @override
   Widget build(BuildContext context) {
+    final state = ref.watch(leaveProvider);
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     final bottom = MediaQuery.of(context).viewInsets.bottom;
 
-    return Container(
-      constraints: BoxConstraints(
-        maxHeight: MediaQuery.of(context).size.height * 0.9,
-      ),
-      decoration: const BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
-      ),
-      padding: EdgeInsets.fromLTRB(20, 16, 20, 20 + bottom),
-      child: Form(
-        key: _formKey,
-        child: SingleChildScrollView(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              // Handle
-              Center(
-                child: Container(
-                  width: 40,
-                  height: 4,
-                  decoration: BoxDecoration(
-                    color: const Color(0xFFE2E8F0),
-                    borderRadius: BorderRadius.circular(2),
+    final typeOptions = state.leaveTypes.isNotEmpty
+        ? state.leaveTypes.map((t) => t.name).toList()
+        : _fallbackStudentLeaveTypes;
+    if (!typeOptions.contains(_selectedType)) {
+      _selectedType = typeOptions.first;
+    }
+
+    final matchedBalance = state.balances
+        .where((b) =>
+            b.leaveTypeName.toLowerCase() == _selectedType.toLowerCase())
+        .toList();
+    final selectedBal =
+        matchedBalance.isNotEmpty ? matchedBalance.first : null;
+
+    return Center(
+      child: Container(
+        constraints: BoxConstraints(
+          maxWidth: 560,
+          maxHeight: MediaQuery.of(context).size.height * 0.9,
+        ),
+        margin: const EdgeInsets.symmetric(horizontal: 12),
+        decoration: BoxDecoration(
+          color: isDark ? StudentColors.darkSurface : Colors.white,
+          borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
+        ),
+        padding: EdgeInsets.fromLTRB(22, 16, 22, 22 + bottom),
+        child: Form(
+          key: _formKey,
+          child: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Center(
+                  child: Container(
+                    width: 40,
+                    height: 4,
+                    decoration: BoxDecoration(
+                      color: Colors.grey.shade300,
+                      borderRadius: BorderRadius.circular(2),
+                    ),
                   ),
                 ),
-              ),
-              const SizedBox(height: 14),
-
-              // Title
-              Row(
-                children: [
-                  Text(
-                    _isEditing ? '✏️ Edit Leave' : '📋 Apply for Leave',
-                    style: const TextStyle(
-                      fontFamily: AppFonts.heading,
-                      fontSize: 18,
-                      fontWeight: FontWeight.w800,
-                      color: Color(0xFF0F172A),
-                    ),
-                  ),
-                  const Spacer(),
-                  GestureDetector(
-                    onTap: () => Navigator.pop(context),
-                    child: Container(
-                      width: 30,
-                      height: 30,
-                      decoration: BoxDecoration(
-                        color: const Color(0xFFF1F5F9),
-                        borderRadius: BorderRadius.circular(15),
+                const SizedBox(height: 14),
+                Row(
+                  children: [
+                    Text(
+                      _isEditing
+                          ? 'Edit Leave Application'
+                          : 'Apply for Leave',
+                      style: const TextStyle(
+                        fontFamily: AppFonts.heading,
+                        fontSize: 18,
+                        fontWeight: FontWeight.w800,
                       ),
-                      child: const Icon(Icons.close,
-                          size: 16, color: Color(0xFF64748B)),
                     ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 20),
+                    const Spacer(),
+                    IconButton(
+                      onPressed: () => Navigator.pop(context),
+                      icon: const Icon(Icons.close, size: 18),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 12),
 
-              // Leave type dropdown
-              const _FieldLabel('Leave Type'),
-              const SizedBox(height: 6),
-              AppSearchableDropdownFormField<String>.fromMenuItems(
-                initialValue: widget.leaveTypes.contains(_selectedType)
-                    ? _selectedType
-                    : widget.leaveTypes.first,
-                decoration: _inputDeco('Select leave type'),
-                items: widget.leaveTypes
-                    .map((t) => DropdownMenuItem(
-                          value: t,
-                          child: Row(children: [
-                            Text(_leaveIcon(t),
-                                style: const TextStyle(fontSize: 16)),
-                            const SizedBox(width: 8),
-                            Text(t, style: const TextStyle(fontSize: 13)),
-                          ]),
-                        ))
-                    .toList(),
-                onChanged: (v) => setState(() => _selectedType = v!),
-                validator: (v) => v == null || v.isEmpty
-                    ? 'Please select a leave type'
-                    : null,
-              ),
-              const SizedBox(height: 14),
+                // Leave Type + Half Day
+                Row(
+                  children: [
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          const Text('Leave Type *',
+                              style: TextStyle(
+                                  fontSize: 12, fontWeight: FontWeight.w700)),
+                          const SizedBox(height: 6),
+                          AppSearchableDropdownFormField<String>.fromMenuItems(
+                            initialValue: _selectedType,
+                            isExpanded: true,
+                            decoration: InputDecoration(
+                              border: OutlineInputBorder(
+                                  borderRadius: BorderRadius.circular(10)),
+                              contentPadding: const EdgeInsets.symmetric(
+                                  horizontal: 12, vertical: 10),
+                            ),
+                            items: typeOptions
+                                .map((t) => DropdownMenuItem(
+                                      value: t,
+                                      child: Row(
+                                        children: [
+                                          Text(_leaveEmoji(t),
+                                              style: const TextStyle(
+                                                  fontSize: 15)),
+                                          const SizedBox(width: 8),
+                                          Flexible(
+                                              child: Text(t,
+                                                  overflow:
+                                                      TextOverflow.ellipsis)),
+                                        ],
+                                      ),
+                                    ))
+                                .toList(),
+                            onChanged: (v) {
+                              if (v != null) setState(() => _selectedType = v);
+                            },
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          const Text('Duration Mode',
+                              style: TextStyle(
+                                  fontSize: 12, fontWeight: FontWeight.w700)),
+                          const SizedBox(height: 6),
+                          AppSearchableDropdownFormField<String>.fromMenuItems(
+                            initialValue: _halfDayType,
+                            isExpanded: true,
+                            decoration: InputDecoration(
+                              border: OutlineInputBorder(
+                                  borderRadius: BorderRadius.circular(10)),
+                              contentPadding: const EdgeInsets.symmetric(
+                                  horizontal: 12, vertical: 10),
+                            ),
+                            items: const [
+                              DropdownMenuItem(
+                                  value: 'FULL_DAY', child: Text('Full Day')),
+                              DropdownMenuItem(
+                                  value: 'FIRST_HALF',
+                                  child: Text('First Half')),
+                              DropdownMenuItem(
+                                  value: 'SECOND_HALF',
+                                  child: Text('Second Half')),
+                            ],
+                            onChanged: (v) {
+                              setState(() {
+                                _halfDayType = v ?? 'FULL_DAY';
+                                if (_halfDayType != 'FULL_DAY' &&
+                                    _startDate != null) {
+                                  _endDate = _startDate;
+                                }
+                              });
+                            },
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
 
-              // Date row
-              Row(
-                children: [
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
+                // Balance indicator for selected type
+                if (selectedBal != null) ...[
+                  const SizedBox(height: 10),
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                        horizontal: 12, vertical: 8),
+                    decoration: BoxDecoration(
+                      color: selectedBal.color.withValues(alpha: 0.08),
+                      borderRadius: BorderRadius.circular(10),
+                      border: Border.all(
+                          color: selectedBal.color.withValues(alpha: 0.25)),
+                    ),
+                    child: Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
-                        const _FieldLabel('From Date'),
-                        const SizedBox(height: 6),
-                        _DatePicker(
-                          label: _startDate != null
-                              ? _fmtDate(
-                                  _startDate!.toIso8601String().split('T')[0])
-                              : 'Select Date',
-                          icon: Icons.calendar_month_rounded,
-                          primary: widget.primary,
-                          onTap: () => _pickDate(true),
+                        Text(
+                          '${selectedBal.leaveTypeName} Balance:',
+                          style: const TextStyle(
+                              fontSize: 11.5, fontWeight: FontWeight.w700),
+                        ),
+                        Text(
+                          '${_fmtNum(selectedBal.availableDays)} / ${_fmtNum(selectedBal.allocatedDays)} days left (Used: ${_fmtNum(selectedBal.usedDays)}, Pending: ${_fmtNum(selectedBal.pendingDays)})',
+                          style: TextStyle(
+                            fontSize: 11.5,
+                            fontWeight: FontWeight.w800,
+                            color: selectedBal.color,
+                          ),
                         ),
                       ],
                     ),
                   ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        const _FieldLabel('To Date'),
-                        const SizedBox(height: 6),
-                        _DatePicker(
-                          label: _endDate != null
-                              ? _fmtDate(
-                                  _endDate!.toIso8601String().split('T')[0])
-                              : 'Select Date',
-                          icon: Icons.calendar_month_rounded,
-                          primary: widget.primary,
-                          onTap: () => _pickDate(false),
+                ],
+                const SizedBox(height: 14),
+
+                // Dates
+                Row(
+                  children: [
+                    Expanded(
+                      child: InkWell(
+                        onTap: () => _pickDate(true),
+                        child: InputDecorator(
+                          decoration: InputDecoration(
+                            labelText: 'From Date *',
+                            prefixIcon: const Icon(
+                                Icons.calendar_month_rounded,
+                                size: 17),
+                            border: OutlineInputBorder(
+                                borderRadius: BorderRadius.circular(10)),
+                          ),
+                          child: Text(
+                            _startDate != null
+                                ? DateFormat('dd MMM yyyy').format(_startDate!)
+                                : 'Select Date',
+                            style: const TextStyle(fontSize: 12.5),
+                          ),
                         ),
-                      ],
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: InkWell(
+                        onTap: _halfDayType != 'FULL_DAY'
+                            ? null
+                            : () => _pickDate(false),
+                        child: InputDecorator(
+                          decoration: InputDecoration(
+                            labelText: 'To Date *',
+                            prefixIcon: const Icon(
+                                Icons.calendar_month_rounded,
+                                size: 17),
+                            border: OutlineInputBorder(
+                                borderRadius: BorderRadius.circular(10)),
+                          ),
+                          child: Text(
+                            _endDate != null
+                                ? DateFormat('dd MMM yyyy').format(_endDate!)
+                                : 'Select Date',
+                            style: const TextStyle(fontSize: 12.5),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+
+                if (_leaveDays > 0) ...[
+                  const SizedBox(height: 10),
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                        horizontal: 12, vertical: 6),
+                    decoration: BoxDecoration(
+                      color: widget.primary.withValues(alpha: 0.08),
+                      borderRadius: BorderRadius.circular(20),
+                    ),
+                    child: Text(
+                      '📅 ${_fmtNum(_leaveDays)} ${_leaveDays == 1 ? "day" : "days"} selected (holidays excluded automatically on submit)',
+                      style: TextStyle(
+                        fontSize: 11.5,
+                        fontWeight: FontWeight.w700,
+                        color: widget.primary,
+                      ),
                     ),
                   ),
                 ],
-              ),
+                const SizedBox(height: 14),
 
-              // Duration pill
-              if (_leaveDays > 0) ...[
-                const SizedBox(height: 8),
-                Container(
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-                  decoration: BoxDecoration(
-                    color: widget.primary.withValues(alpha: 0.08),
-                    borderRadius: BorderRadius.circular(20),
+                // Reason
+                TextFormField(
+                  controller: _reasonCtrl,
+                  maxLines: 3,
+                  decoration: InputDecoration(
+                    labelText: 'Reason for Leave *',
+                    hintText: 'Explain the reason for your leave...',
+                    border: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(10)),
                   ),
-                  child: Text(
-                    '📅 $_leaveDays ${_leaveDays == 1 ? "day" : "days"} of leave',
-                    style: TextStyle(
-                      fontSize: 12,
-                      fontWeight: FontWeight.w700,
-                      color: widget.primary,
+                  validator: (v) {
+                    if (v == null || v.trim().isEmpty) {
+                      return 'Please provide a reason';
+                    }
+                    if (v.trim().length < 5) {
+                      return 'Reason should be at least 5 characters';
+                    }
+                    return null;
+                  },
+                ),
+                const SizedBox(height: 12),
+
+                // Contact & Document
+                Row(
+                  children: [
+                    Expanded(
+                      child: TextFormField(
+                        controller: _contactCtrl,
+                        decoration: InputDecoration(
+                          labelText: 'Parent / Emergency Contact',
+                          prefixIcon:
+                              const Icon(Icons.phone_outlined, size: 17),
+                          border: OutlineInputBorder(
+                              borderRadius: BorderRadius.circular(10)),
+                        ),
+                      ),
                     ),
+                    const SizedBox(width: 12),
+                    OutlinedButton.icon(
+                      onPressed: _isUploading ? null : _pickAttachment,
+                      icon: Icon(
+                        _attachmentUrl != null
+                            ? Icons.check_circle
+                            : Icons.attach_file_rounded,
+                        size: 16,
+                        color: _attachmentUrl != null
+                            ? StudentColors.success
+                            : null,
+                      ),
+                      label: Text(
+                        _isUploading
+                            ? 'Uploading...'
+                            : (_attachmentName ?? 'Attach Proof'),
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 20),
+
+                SizedBox(
+                  width: double.infinity,
+                  height: 48,
+                  child: ElevatedButton(
+                    onPressed: _isSubmitting ? null : _submit,
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: widget.primary,
+                      foregroundColor: Colors.white,
+                      shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(12)),
+                    ),
+                    child: _isSubmitting
+                        ? const SizedBox(
+                            width: 20,
+                            height: 20,
+                            child: CircularProgressIndicator(
+                                strokeWidth: 2, color: Colors.white),
+                          )
+                        : Text(
+                            _isEditing
+                                ? 'Update Application'
+                                : 'Submit Leave Application',
+                            style: const TextStyle(
+                              fontFamily: AppFonts.heading,
+                              fontSize: 14.5,
+                              fontWeight: FontWeight.w800,
+                            ),
+                          ),
                   ),
                 ),
               ],
-              const SizedBox(height: 14),
-
-              // Reason
-              const _FieldLabel('Reason for Leave'),
-              const SizedBox(height: 6),
-              TextFormField(
-                controller: _reasonCtrl,
-                maxLines: 3,
-                decoration: _inputDeco('Describe the reason for your leave...'),
-                style: const TextStyle(fontSize: 13),
-                validator: (v) {
-                  if (v == null || v.trim().isEmpty) {
-                    return 'Please provide a reason';
-                  }
-                  if (v.trim().length < 10) {
-                    return 'Reason should be at least 10 characters';
-                  }
-                  return null;
-                },
-              ),
-              const SizedBox(height: 14),
-
-              // Attachment section
-              const _FieldLabel('Supporting Document (Optional)'),
-              const SizedBox(height: 6),
-              if (_isUploadingAttachment)
-                Container(
-                  width: double.infinity,
-                  padding: const EdgeInsets.symmetric(vertical: 20),
-                  decoration: BoxDecoration(
-                    border: Border.all(
-                        color: const Color(0xFFCBD5E1),
-                        style: BorderStyle.solid),
-                    borderRadius: BorderRadius.circular(12),
-                    color: const Color(0xFFF8FAFC),
-                  ),
-                  child: const Center(
-                    child: Column(
-                      children: [
-                        CircularProgressIndicator(strokeWidth: 2),
-                        SizedBox(height: 8),
-                        Text(
-                          'Uploading document...',
-                          style:
-                              TextStyle(fontSize: 11, color: Color(0xFF64748B)),
-                        ),
-                      ],
-                    ),
-                  ),
-                )
-              else if (_attachmentUrl != null && _attachmentUrl!.isNotEmpty)
-                Container(
-                  width: double.infinity,
-                  padding: const EdgeInsets.all(12),
-                  decoration: BoxDecoration(
-                    border: Border.all(
-                        color: widget.primary.withValues(alpha: 0.4)),
-                    borderRadius: BorderRadius.circular(12),
-                    color: widget.primary.withValues(alpha: 0.06),
-                  ),
-                  child: Row(
-                    children: [
-                      Text(
-                        _attachmentName?.endsWith('.pdf') == true
-                            ? '📕'
-                            : '🖼️',
-                        style: const TextStyle(fontSize: 22),
-                      ),
-                      const SizedBox(width: 8),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              _attachmentName ?? 'Document.pdf',
-                              style: TextStyle(
-                                fontSize: 12,
-                                fontWeight: FontWeight.w700,
-                                color: widget.primary,
-                              ),
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                            ),
-                            const Text(
-                              'Uploaded successfully',
-                              style: TextStyle(
-                                  fontSize: 10, color: Color(0xFF059669)),
-                            ),
-                          ],
-                        ),
-                      ),
-                      IconButton(
-                        icon: const Icon(Icons.delete_outline,
-                            color: Color(0xFFDC2626)),
-                        onPressed: () {
-                          setState(() {
-                            _attachmentUrl = null;
-                            _attachmentName = null;
-                          });
-                        },
-                      ),
-                    ],
-                  ),
-                )
-              else
-                GestureDetector(
-                  onTap: _pickAttachment,
-                  child: Container(
-                    width: double.infinity,
-                    padding: const EdgeInsets.symmetric(vertical: 14),
-                    decoration: BoxDecoration(
-                      border: Border.all(
-                          color: const Color(0xFFCBD5E1),
-                          style: BorderStyle.solid),
-                      borderRadius: BorderRadius.circular(12),
-                      color: const Color(0xFFF8FAFC),
-                    ),
-                    child: const Column(
-                      children: [
-                        Text('📎', style: TextStyle(fontSize: 22)),
-                        SizedBox(height: 4),
-                        Text(
-                          'Attach Supporting Document',
-                          style: TextStyle(
-                            fontSize: 11,
-                            fontWeight: FontWeight.w600,
-                            color: Color(0xFF64748B),
-                          ),
-                        ),
-                        SizedBox(height: 2),
-                        Text(
-                          'Medical note, slip, etc.',
-                          style: TextStyle(
-                            fontSize: 10,
-                            color: Color(0xFF94A3B8),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-              const SizedBox(height: 20),
-
-              // Submit button
-              SizedBox(
-                width: double.infinity,
-                height: 50,
-                child: ElevatedButton(
-                  onPressed: _isSubmitting ? null : _submit,
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: widget.primary,
-                    foregroundColor: Colors.white,
-                    shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(14)),
-                    elevation: 0,
-                  ),
-                  child: _isSubmitting
-                      ? const SizedBox(
-                          width: 22,
-                          height: 22,
-                          child: CircularProgressIndicator(
-                            strokeWidth: 2.5,
-                            valueColor:
-                                AlwaysStoppedAnimation<Color>(Colors.white),
-                          ),
-                        )
-                      : Text(
-                          _isEditing ? 'Update Leave' : '🚀 Submit Application',
-                          style: const TextStyle(
-                            fontFamily: AppFonts.heading,
-                            fontSize: 15,
-                            fontWeight: FontWeight.w700,
-                          ),
-                        ),
-                ),
-              ),
-            ],
+            ),
           ),
         ),
       ),
@@ -1596,133 +2732,160 @@ class _ApplyLeaveSheetState extends ConsumerState<_ApplyLeaveSheet> {
   }
 }
 
-// ─── Helper widgets ────────────────────────────────────────────────────────────
+// ─────────────────────────────────────────────────────────────────────────────
+// SMALL REUSABLE UI WIDGETS
+// ─────────────────────────────────────────────────────────────────────────────
 
-class _FieldLabel extends StatelessWidget {
-  final String text;
-  const _FieldLabel(this.text);
-  @override
-  Widget build(BuildContext context) => Text(
-        text,
-        style: const TextStyle(
-          fontSize: 12,
-          fontWeight: FontWeight.w700,
-          color: Color(0xFF475569),
-        ),
-      );
-}
-
-class _DatePicker extends StatelessWidget {
-  final String label;
+class _HeaderGlassIconBtn extends StatelessWidget {
   final IconData icon;
-  final Color primary;
+  final String tooltip;
   final VoidCallback onTap;
 
-  const _DatePicker({
-    required this.label,
+  const _HeaderGlassIconBtn({
     required this.icon,
-    required this.primary,
+    required this.tooltip,
     required this.onTap,
   });
 
   @override
   Widget build(BuildContext context) {
-    final hasDate = label != 'Select Date';
-    return GestureDetector(
-      onTap: onTap,
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 11),
-        decoration: BoxDecoration(
-          color: hasDate
-              ? primary.withValues(alpha: 0.06)
-              : const Color(0xFFF8FAFC),
-          border: Border.all(
-            color: hasDate
-                ? primary.withValues(alpha: 0.4)
-                : const Color(0xFFE2E8F0),
-            width: 1.5,
+    return Tooltip(
+      message: tooltip,
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(11),
+        child: Container(
+          width: 38,
+          height: 38,
+          decoration: BoxDecoration(
+            color: Colors.white.withValues(alpha: 0.16),
+            borderRadius: BorderRadius.circular(11),
+            border: Border.all(color: Colors.white.withValues(alpha: 0.25)),
           ),
-          borderRadius: BorderRadius.circular(12),
+          child: Icon(icon, color: Colors.white, size: 18),
         ),
-        child: Row(
-          children: [
-            Icon(icon,
-                size: 15, color: hasDate ? primary : const Color(0xFF94A3B8)),
-            const SizedBox(width: 6),
-            Expanded(
-              child: Text(
-                label,
-                style: TextStyle(
-                  fontSize: 12,
-                  fontWeight: hasDate ? FontWeight.w600 : FontWeight.normal,
-                  color: hasDate ? primary : const Color(0xFF94A3B8),
+      ),
+    );
+  }
+}
+
+class _KpiCard extends StatelessWidget {
+  final String title;
+  final String value;
+  final String unit;
+  final String subtitle;
+  final IconData icon;
+  final Color color;
+  final double? progress;
+  final bool isDark;
+
+  const _KpiCard({
+    required this.title,
+    required this.value,
+    required this.unit,
+    required this.subtitle,
+    required this.icon,
+    required this.color,
+    this.progress,
+    required this.isDark,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: isDark ? StudentColors.darkSurface : Colors.white,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(
+            color: isDark ? StudentColors.darkBorder : StudentColors.border),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: isDark ? 0.2 : 0.03),
+            blurRadius: 8,
+            offset: const Offset(0, 2),
+          ),
+        ],
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Row(
+            children: [
+              Container(
+                padding: const EdgeInsets.all(8),
+                decoration: BoxDecoration(
+                  color: color.withValues(alpha: 0.12),
+                  borderRadius: BorderRadius.circular(10),
                 ),
-                overflow: TextOverflow.ellipsis,
+                child: Icon(icon, color: color, size: 18),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  title,
+                  style: TextStyle(
+                    fontSize: 11.5,
+                    fontWeight: FontWeight.w600,
+                    color:
+                        isDark ? StudentColors.darkText2 : StudentColors.text2,
+                  ),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 10),
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.baseline,
+            textBaseline: TextBaseline.alphabetic,
+            children: [
+              Text(
+                value,
+                style: TextStyle(
+                  fontFamily: AppFonts.heading,
+                  fontSize: 22,
+                  fontWeight: FontWeight.w900,
+                  color: isDark ? Colors.white : StudentColors.text,
+                ),
+              ),
+              const SizedBox(width: 4),
+              Text(
+                unit,
+                style: TextStyle(
+                  fontSize: 11,
+                  fontWeight: FontWeight.w600,
+                  color: color,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 4),
+          if (progress != null) ...[
+            ClipRRect(
+              borderRadius: BorderRadius.circular(3),
+              child: LinearProgressIndicator(
+                value: progress,
+                minHeight: 4,
+                backgroundColor: isDark
+                    ? const Color(0xFF334155)
+                    : const Color(0xFFE2E8F0),
+                valueColor: AlwaysStoppedAnimation<Color>(color),
               ),
             ),
+            const SizedBox(height: 4),
           ],
-        ),
-      ),
-    );
-  }
-}
-
-class _GlassBtn extends StatelessWidget {
-  final IconData icon;
-  final VoidCallback onTap;
-
-  const _GlassBtn({required this.icon, required this.onTap});
-
-  @override
-  Widget build(BuildContext context) {
-    return GestureDetector(
-      onTap: onTap,
-      child: Container(
-        width: 36,
-        height: 36,
-        decoration: BoxDecoration(
-          color: Colors.white.withValues(alpha: 0.15),
-          borderRadius: BorderRadius.circular(10),
-          border: Border.all(color: Colors.white.withValues(alpha: 0.2)),
-        ),
-        child: Icon(icon, color: Colors.white, size: 18),
-      ),
-    );
-  }
-}
-
-class _EmptyState extends StatelessWidget {
-  final String message;
-  final String subMessage;
-  final String icon;
-
-  const _EmptyState(
-      {required this.message, required this.subMessage, required this.icon});
-
-  @override
-  Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.only(top: 60),
-      child: Column(
-        children: [
-          Text(icon, style: const TextStyle(fontSize: 56)),
-          const SizedBox(height: 16),
           Text(
-            message,
-            style: const TextStyle(
-              fontFamily: AppFonts.heading,
-              fontSize: 16,
-              fontWeight: FontWeight.w700,
-              color: Color(0xFF334155),
+            subtitle,
+            style: TextStyle(
+              fontSize: 10.5,
+              fontWeight: FontWeight.w600,
+              color: isDark ? StudentColors.darkText3 : StudentColors.text3,
             ),
-          ),
-          const SizedBox(height: 6),
-          Text(
-            subMessage,
-            style: const TextStyle(
-              fontSize: 12,
-              color: Color(0xFF94A3B8),
-            ),
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
           ),
         ],
       ),
@@ -1730,171 +2893,75 @@ class _EmptyState extends StatelessWidget {
   }
 }
 
-class _ErrorView extends StatelessWidget {
-  final String message;
-  final VoidCallback onRetry;
+class _StatusBadge extends StatelessWidget {
+  final String status;
 
-  const _ErrorView({required this.message, required this.onRetry});
+  const _StatusBadge({required this.status});
 
   @override
   Widget build(BuildContext context) {
-    return Center(
-      child: Padding(
-        padding: const EdgeInsets.all(32),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            const Text('⚠️', style: TextStyle(fontSize: 48)),
-            const SizedBox(height: 16),
-            const Text(
-              'Could not load leaves',
-              style: TextStyle(
-                fontFamily: AppFonts.heading,
-                fontSize: 16,
-                fontWeight: FontWeight.w700,
-              ),
-            ),
-            const SizedBox(height: 8),
-            Text(
-              message,
-              textAlign: TextAlign.center,
-              style: const TextStyle(fontSize: 12, color: Color(0xFF64748B)),
-            ),
-            const SizedBox(height: 20),
-            ElevatedButton.icon(
-              onPressed: onRetry,
-              icon: const Icon(Icons.refresh_rounded),
-              label: const Text('Retry'),
-            ),
-          ],
-        ),
+    Color fg;
+    Color bg;
+    String label;
+    switch (status.toLowerCase()) {
+      case 'approved':
+        fg = StudentColors.success;
+        bg = StudentColors.successBg;
+        label = 'Approved';
+        break;
+      case 'rejected':
+        fg = StudentColors.error;
+        bg = StudentColors.errorBg;
+        label = 'Rejected';
+        break;
+      case 'cancelled':
+        fg = const Color(0xFF64748B);
+        bg = const Color(0xFFF1F5F9);
+        label = 'Cancelled';
+        break;
+      case 'pending':
+      default:
+        fg = const Color(0xFFD97706);
+        bg = StudentColors.warningBg;
+        label = 'Pending';
+        break;
+    }
+
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+      decoration: BoxDecoration(
+        color: bg,
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: fg.withValues(alpha: 0.3)),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Container(
+            width: 6,
+            height: 6,
+            decoration: BoxDecoration(color: fg, shape: BoxShape.circle),
+          ),
+          const SizedBox(width: 6),
+          Text(
+            label,
+            style: TextStyle(
+                fontSize: 11, fontWeight: FontWeight.w800, color: fg),
+          ),
+        ],
       ),
     );
   }
 }
 
-// ─── Input decoration helper ──────────────────────────────────────────────────
-
-InputDecoration _inputDeco(String hint) => InputDecoration(
-      hintText: hint,
-      hintStyle: const TextStyle(fontSize: 12, color: Color(0xFF94A3B8)),
-      filled: true,
-      fillColor: const Color(0xFFF8FAFC),
-      border: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(12),
-        borderSide: const BorderSide(color: Color(0xFFE2E8F0)),
-      ),
-      enabledBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(12),
-        borderSide: const BorderSide(color: Color(0xFFE2E8F0), width: 1.5),
-      ),
-      focusedBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(12),
-        borderSide: const BorderSide(color: Color(0xFF4F46E5), width: 1.5),
-      ),
-      errorBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(12),
-        borderSide: const BorderSide(color: Color(0xFFDC2626)),
-      ),
-      contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-    );
-
-// ─── Date formatting helpers ──────────────────────────────────────────────────
-
 String _fmtDate(String iso) {
   try {
     final d = DateTime.parse(iso);
-    const months = [
-      'Jan',
-      'Feb',
-      'Mar',
-      'Apr',
-      'May',
-      'Jun',
-      'Jul',
-      'Aug',
-      'Sep',
-      'Oct',
-      'Nov',
-      'Dec'
-    ];
-    return '${d.day} ${months[d.month - 1]} ${d.year}';
+    return DateFormat('dd MMM yyyy').format(d);
   } catch (_) {
     return iso;
   }
 }
 
-int _calcDays(String start, String end) {
-  try {
-    final s = DateTime.parse(start);
-    final e = DateTime.parse(end);
-    return e.difference(s).inDays + 1;
-  } catch (_) {
-    return 1;
-  }
-}
-
-void _showSuccessDialog(BuildContext ctx, Color primaryColor, bool isEditing) {
-  showDialog(
-    context: ctx,
-    builder: (dialogCtx) => AlertDialog(
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
-      content: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          const SizedBox(height: 12),
-          Container(
-            width: 72,
-            height: 72,
-            decoration: BoxDecoration(
-              color: const Color(0xFFECFDF5),
-              borderRadius: BorderRadius.circular(36),
-            ),
-            child: const Center(
-              child: Text('✅', style: TextStyle(fontSize: 36)),
-            ),
-          ),
-          const SizedBox(height: 16),
-          Text(
-            isEditing ? 'Leave Updated!' : 'Leave Applied!',
-            style: const TextStyle(
-              fontFamily: AppFonts.heading,
-              fontSize: 18,
-              fontWeight: FontWeight.w800,
-            ),
-          ),
-          const SizedBox(height: 8),
-          Text(
-            isEditing
-                ? 'Your leave application has been updated.'
-                : 'Your leave request has been submitted and is pending approval.',
-            textAlign: TextAlign.center,
-            style: const TextStyle(
-              fontSize: 12,
-              color: Color(0xFF64748B),
-              height: 1.5,
-            ),
-          ),
-          const SizedBox(height: 16),
-          SizedBox(
-            width: double.infinity,
-            child: ElevatedButton(
-              onPressed: () => Navigator.pop(dialogCtx),
-              style: ElevatedButton.styleFrom(
-                backgroundColor: primaryColor,
-                foregroundColor: Colors.white,
-                shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(12)),
-                padding: const EdgeInsets.symmetric(vertical: 12),
-              ),
-              child: const Text('Great!',
-                  style: TextStyle(
-                      fontFamily: AppFonts.heading,
-                      fontWeight: FontWeight.w700)),
-            ),
-          ),
-        ],
-      ),
-    ),
-  );
-}
+String _fmtNum(double v) =>
+    v % 1 == 0 ? v.toInt().toString() : v.toStringAsFixed(1);

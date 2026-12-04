@@ -313,7 +313,7 @@ class _AssignStudentDialogState extends ConsumerState<AssignStudentDialog> {
                   subtitle: const Text('Enrolls student into fee system with deposit & first month rent invoice', style: TextStyle(fontSize: 11, color: Color(0xFF64748B))),
                   contentPadding: EdgeInsets.zero,
                   dense: true,
-                  activeColor: const Color(0xFF2563EB),
+                  activeColor: Theme.of(context).colorScheme.primary,
                   controlAffinity: ListTileControlAffinity.leading,
                 ),
               ],

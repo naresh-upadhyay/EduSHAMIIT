@@ -28,7 +28,7 @@ class StaffSalaryKPICards extends ConsumerWidget {
           value: kpis.totalBudgetFormatted,
           subtitle: 'Active Payroll Cycle',
           icon: Icons.account_balance_rounded,
-          iconColor: const Color(0xFF2563EB),
+          iconColor: Theme.of(context).colorScheme.primary,
           isSelected: isAllSelected,
           tooltip: 'Total scheduled payroll expenditure',
           onTap: () {

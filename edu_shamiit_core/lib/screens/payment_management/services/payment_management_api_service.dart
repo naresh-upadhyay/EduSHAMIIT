@@ -490,13 +490,23 @@ class PaymentManagementApiService {
 
   Future<Map<String, dynamic>> getAllStudentPayments({
     String search = '',
+    String? status,
+    String? paymentMethod,
     int page = 1,
     int pageSize = 15,
   }) async {
     try {
+      final query = <String, dynamic>{
+        'search': search,
+        'page': page,
+        'page_size': pageSize,
+      };
+      if (status != null && status.isNotEmpty) query['status'] = status;
+      if (paymentMethod != null && paymentMethod.isNotEmpty) query['payment_method'] = paymentMethod;
+
       final res = await _api.get(
         '/v1/payment-management/student-fees/payments-list',
-        query: {'search': search, 'page': page, 'page_size': pageSize},
+        query: query,
         useCache: false,
       );
       if (res['success'] == true && res['payments'] is List) {
@@ -505,11 +515,12 @@ class PaymentManagementApiService {
             .toList();
         return {
           'payments': items,
+          'pendingVerificationCount': (res['pending_verification_count'] as num?)?.toInt() ?? 0,
           'pagination': res['pagination'] ?? {},
         };
       }
     } catch (_) {}
-    return {'payments': <StudentFeePaymentItem>[], 'pagination': {}};
+    return {'payments': <StudentFeePaymentItem>[], 'pendingVerificationCount': 0, 'pagination': {}};
   }
 
   Future<bool> executeStudentFeeBulkAction(Map<String, dynamic> payload) async {

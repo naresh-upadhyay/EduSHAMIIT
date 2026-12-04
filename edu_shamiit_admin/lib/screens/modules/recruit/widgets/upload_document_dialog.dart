@@ -333,10 +333,10 @@ class _UploadDocumentDialogState extends State<UploadDocumentDialog> {
                         Container(
                           padding: const EdgeInsets.all(10),
                           decoration: BoxDecoration(
-                            color: const Color(0xFF4F46E5).withValues(alpha: 0.1),
+                            color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.1),
                             borderRadius: BorderRadius.circular(10),
                           ),
-                          child: const Icon(Icons.cloud_upload_rounded, color: Color(0xFF4F46E5), size: 24),
+                          child: Icon(Icons.cloud_upload_rounded, color: Theme.of(context).colorScheme.primary, size: 24),
                         ),
                         const SizedBox(width: 14),
                         Expanded(
@@ -397,7 +397,7 @@ class _UploadDocumentDialogState extends State<UploadDocumentDialog> {
                             children: [
                               Icon(
                                 _fileName != null ? Icons.check_circle_rounded : Icons.file_upload_outlined,
-                                color: _fileName != null ? const Color(0xFF10B981) : const Color(0xFF4F46E5),
+                                color: _fileName != null ? Color(0xFF10B981) : Theme.of(context).colorScheme.primary,
                                 size: 36,
                               ),
                               const SizedBox(height: 8),
@@ -421,7 +421,7 @@ class _UploadDocumentDialogState extends State<UploadDocumentDialog> {
                       ),
                       if (_isUploading) ...[
                         const SizedBox(height: 12),
-                        LinearProgressIndicator(value: _uploadProgress, color: const Color(0xFF4F46E5)),
+                        LinearProgressIndicator(value: _uploadProgress, color: Theme.of(context).colorScheme.primary),
                       ],
                       const SizedBox(height: 20),
                       // Form Fields
@@ -601,7 +601,7 @@ class _UploadDocumentDialogState extends State<UploadDocumentDialog> {
                         : const Icon(Icons.cloud_upload_rounded, size: 18, color: Colors.white),
                     label: Text(_isUploading ? 'Uploading...' : 'Upload Document', style: const TextStyle(color: Colors.white)),
                     style: ElevatedButton.styleFrom(
-                      backgroundColor: const Color(0xFF4F46E5),
+                      backgroundColor: Theme.of(context).colorScheme.primary,
                       padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
                       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
                     ),

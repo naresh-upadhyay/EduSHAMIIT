@@ -67,7 +67,7 @@ class DeviceQuickControlsCard extends StatelessWidget {
             padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
             child: Row(
               children: [
-                const Icon(Icons.flash_on_rounded, color: Color(0xFF2563EB), size: 18),
+                Icon(Icons.flash_on_rounded, color: Theme.of(context).colorScheme.primary, size: 18),
                 const SizedBox(width: 8),
                 Expanded(
                   child: Text(

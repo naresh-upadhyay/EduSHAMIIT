@@ -11,35 +11,71 @@ export 'package:edu_shamiit_core/providers/messaging_provider.dart';
 // DATA MODELS
 // ============================================================================
 
-/// Attendance record model (matches backend response)
+/// Attendance record model (matches unified backend SP response)
 class AttendanceRecord {
-  final String status; // present, absent, late, void
+  final String id;
+  final String status; // present, absent, late, half_day, on_leave, void
   final String? subjectName;
+  final String? rawSubjectName;
   final String? subjectId;
+  final String? subjectColor;
   final String? remarks;
   final String? markedByName;
+  final String recordScope; // DAILY or PERIOD
+  final int? periodNumber;
+  final bool isLocked;
+  final bool isOverridden;
+  final String? overrideReason;
+  final String? source;
+  final String? formattedDate;
+  final String? dayName;
+  final bool canRequestCorrection;
   final DateTime date;
   final bool present;
 
   AttendanceRecord({
+    this.id = '',
     required this.status,
     this.subjectName,
+    this.rawSubjectName,
     this.subjectId,
+    this.subjectColor,
     this.remarks,
     this.markedByName,
+    this.recordScope = 'DAILY',
+    this.periodNumber,
+    this.isLocked = false,
+    this.isOverridden = false,
+    this.overrideReason,
+    this.source,
+    this.formattedDate,
+    this.dayName,
+    this.canRequestCorrection = false,
     required this.date,
     required this.present,
   });
 
   factory AttendanceRecord.fromJson(Map<String, dynamic> json) {
-    final statusVal = json['status']?.toString() ?? 'present';
+    final statusVal = (json['status']?.toString() ?? 'present').toLowerCase();
     return AttendanceRecord(
+      id: json['id']?.toString() ?? '',
       status: statusVal,
       subjectName: json['subject_name']?.toString() ??
           (json['subjects']?['name'] ?? json['subject'])?.toString(),
+      rawSubjectName: json['raw_subject_name']?.toString(),
       subjectId: json['subject_id']?.toString(),
+      subjectColor: json['subject_color']?.toString(),
       remarks: json['remarks']?.toString(),
-      markedByName: json['marked_by_name']?.toString() ?? 'Teacher',
+      markedByName: json['marked_by_name']?.toString() ?? 'Admin / Teacher',
+      recordScope: json['record_scope']?.toString() ?? 'DAILY',
+      periodNumber: (json['period_number'] as num?)?.toInt(),
+      isLocked: json['is_locked'] == true,
+      isOverridden: json['is_overridden'] == true,
+      overrideReason: json['override_reason']?.toString(),
+      source: json['source']?.toString(),
+      formattedDate: json['formatted_date']?.toString(),
+      dayName: json['day_name']?.toString(),
+      canRequestCorrection: json['can_request_correction'] == true,
       date: DateTime.tryParse(json['date']?.toString() ?? '') ?? DateTime.now(),
       present: statusVal == 'present' || statusVal == 'late',
     );
@@ -372,36 +408,119 @@ class ExamItem {
 
 class AttendanceState {
   final bool isLoading;
+  final bool isSubmitting;
   final String? error;
+  final Map<String, dynamic> profile;
+  final Map<String, dynamic> settings;
+  final Map<String, dynamic> today;
   final List<AttendanceRecord> records;
   final Map<String, dynamic> summary;
   final List<Map<String, dynamic>> subjectWise;
+  final List<Map<String, dynamic>> availableSubjects;
   final List<Map<String, dynamic>> monthly;
+  final List<Map<String, dynamic>> dayOfWeek;
+  final List<Map<String, dynamic>> calendarDays;
+  final int calendarMonth;
+  final int calendarYear;
+  final Map<String, dynamic> pagination;
+  final List<Map<String, dynamic>> correctionRequests;
+  final List<Map<String, dynamic>> recentLeaves;
+
+  // Active Query Filters
+  final String statusFilter;
+  final String? subjectIdFilter;
+  final String searchQuery;
+  final DateTime? startDate;
+  final DateTime? endDate;
+  final int page;
+  final int pageSize;
 
   AttendanceState({
     this.isLoading = false,
+    this.isSubmitting = false,
     this.error,
+    this.profile = const {},
+    this.settings = const {},
+    this.today = const {},
     this.records = const [],
     this.summary = const {},
     this.subjectWise = const [],
+    this.availableSubjects = const [],
     this.monthly = const [],
-  });
+    this.dayOfWeek = const [],
+    this.calendarDays = const [],
+    int? calendarMonth,
+    int? calendarYear,
+    this.pagination = const {},
+    this.correctionRequests = const [],
+    this.recentLeaves = const [],
+    this.statusFilter = 'ALL',
+    this.subjectIdFilter,
+    this.searchQuery = '',
+    this.startDate,
+    this.endDate,
+    this.page = 1,
+    this.pageSize = 15,
+  })  : calendarMonth = calendarMonth ?? DateTime.now().month,
+        calendarYear = calendarYear ?? DateTime.now().year;
 
   AttendanceState copyWith({
     bool? isLoading,
+    bool? isSubmitting,
     String? error,
+    Map<String, dynamic>? profile,
+    Map<String, dynamic>? settings,
+    Map<String, dynamic>? today,
     List<AttendanceRecord>? records,
     Map<String, dynamic>? summary,
     List<Map<String, dynamic>>? subjectWise,
+    List<Map<String, dynamic>>? availableSubjects,
     List<Map<String, dynamic>>? monthly,
+    List<Map<String, dynamic>>? dayOfWeek,
+    List<Map<String, dynamic>>? calendarDays,
+    int? calendarMonth,
+    int? calendarYear,
+    Map<String, dynamic>? pagination,
+    List<Map<String, dynamic>>? correctionRequests,
+    List<Map<String, dynamic>>? recentLeaves,
+    String? statusFilter,
+    String? subjectIdFilter,
+    bool clearSubjectFilter = false,
+    String? searchQuery,
+    DateTime? startDate,
+    DateTime? endDate,
+    bool clearDateRange = false,
+    int? page,
+    int? pageSize,
   }) {
     return AttendanceState(
       isLoading: isLoading ?? this.isLoading,
+      isSubmitting: isSubmitting ?? this.isSubmitting,
       error: error,
+      profile: profile ?? this.profile,
+      settings: settings ?? this.settings,
+      today: today ?? this.today,
       records: records ?? this.records,
       summary: summary ?? this.summary,
       subjectWise: subjectWise ?? this.subjectWise,
+      availableSubjects: availableSubjects ?? this.availableSubjects,
       monthly: monthly ?? this.monthly,
+      dayOfWeek: dayOfWeek ?? this.dayOfWeek,
+      calendarDays: calendarDays ?? this.calendarDays,
+      calendarMonth: calendarMonth ?? this.calendarMonth,
+      calendarYear: calendarYear ?? this.calendarYear,
+      pagination: pagination ?? this.pagination,
+      correctionRequests: correctionRequests ?? this.correctionRequests,
+      recentLeaves: recentLeaves ?? this.recentLeaves,
+      statusFilter: statusFilter ?? this.statusFilter,
+      subjectIdFilter: clearSubjectFilter
+          ? null
+          : (subjectIdFilter ?? this.subjectIdFilter),
+      searchQuery: searchQuery ?? this.searchQuery,
+      startDate: clearDateRange ? null : (startDate ?? this.startDate),
+      endDate: clearDateRange ? null : (endDate ?? this.endDate),
+      page: page ?? this.page,
+      pageSize: pageSize ?? this.pageSize,
     );
   }
 }
@@ -411,38 +530,136 @@ class AttendanceNotifier extends StateNotifier<AttendanceState> {
 
   AttendanceNotifier(this._apiService) : super(AttendanceState());
 
-  Future<void> fetchAttendance() async {
-    if (state.records.isEmpty) {
+  String _fmtDate(DateTime d) =>
+      '${d.year.toString().padLeft(4, '0')}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
+
+  Future<void> fetchAttendance({
+    int? month,
+    int? year,
+    String? statusFilter,
+    String? subjectId,
+    bool clearSubject = false,
+    String? search,
+    DateTime? startDate,
+    DateTime? endDate,
+    bool clearDates = false,
+    int? page,
+    int? pageSize,
+  }) async {
+    final targetMonth = month ?? state.calendarMonth;
+    final targetYear = year ?? state.calendarYear;
+    final targetStatus = statusFilter ?? state.statusFilter;
+    final targetSubject =
+        clearSubject ? null : (subjectId ?? state.subjectIdFilter);
+    final targetSearch = search ?? state.searchQuery;
+    final targetStart = clearDates ? null : (startDate ?? state.startDate);
+    final targetEnd = clearDates ? null : (endDate ?? state.endDate);
+    final targetPage = page ?? state.page;
+    final targetSize = pageSize ?? state.pageSize;
+
+    if (state.records.isEmpty && state.summary.isEmpty) {
       state = state.copyWith(isLoading: true, error: null);
     }
+
     try {
-      final response = await _apiService.get('/student/attendance');
-      final data = response.containsKey('data') ? response['data'] : response;
-      final rawRecords = data['records'] ?? [];
-      final recordsList = (rawRecords as List)
-          .map((r) => AttendanceRecord.fromJson(r))
+      final qp = <String>[
+        'month=$targetMonth',
+        'year=$targetYear',
+        'status_filter=${Uri.encodeQueryComponent(targetStatus)}',
+        'page=$targetPage',
+        'page_size=$targetSize',
+      ];
+      if (targetSubject != null && targetSubject.isNotEmpty) {
+        qp.add('subject_id=${Uri.encodeQueryComponent(targetSubject)}');
+      }
+      if (targetSearch.trim().isNotEmpty) {
+        qp.add('search=${Uri.encodeQueryComponent(targetSearch.trim())}');
+      }
+      if (targetStart != null) {
+        qp.add('start_date=${_fmtDate(targetStart)}');
+      }
+      if (targetEnd != null) {
+        qp.add('end_date=${_fmtDate(targetEnd)}');
+      }
+
+      final response =
+          await _apiService.get('/student/attendance?${qp.join('&')}');
+      final data = response.containsKey('data') && response['data'] is Map
+          ? Map<String, dynamic>.from(response['data'])
+          : Map<String, dynamic>.from(response);
+
+      final rawRecords = data['records'] as List? ?? [];
+      final recordsList = rawRecords
+          .map((r) => AttendanceRecord.fromJson(Map<String, dynamic>.from(r)))
           .toList();
 
-      final rawSubjectWise = data['subject_wise'] as List? ?? [];
-      final subjectWiseList =
-          rawSubjectWise.map((e) => Map<String, dynamic>.from(e)).toList();
+      List<Map<String, dynamic>> mapList(dynamic raw) =>
+          (raw as List? ?? []).map((e) => Map<String, dynamic>.from(e)).toList();
 
-      final rawMonthly = data['monthly'] as List? ?? [];
-      final monthlyList =
-          rawMonthly.map((e) => Map<String, dynamic>.from(e)).toList();
+      final calObj = data['calendar'] as Map<String, dynamic>? ?? {};
 
       state = state.copyWith(
         isLoading: false,
+        profile: Map<String, dynamic>.from(data['profile'] ?? {}),
+        settings: Map<String, dynamic>.from(data['settings'] ?? {}),
+        today: Map<String, dynamic>.from(data['today'] ?? {}),
         records: recordsList,
-        summary: data['summary'] as Map<String, dynamic>? ?? {},
-        subjectWise: subjectWiseList,
-        monthly: monthlyList,
+        summary: Map<String, dynamic>.from(data['summary'] ?? {}),
+        subjectWise: mapList(data['subject_wise']),
+        availableSubjects: mapList(data['available_subjects']),
+        monthly: mapList(data['monthly']),
+        dayOfWeek: mapList(data['day_of_week']),
+        calendarDays: mapList(calObj['days']),
+        calendarMonth: (calObj['month'] as num?)?.toInt() ?? targetMonth,
+        calendarYear: (calObj['year'] as num?)?.toInt() ?? targetYear,
+        pagination: Map<String, dynamic>.from(data['pagination'] ?? {}),
+        correctionRequests: mapList(data['correction_requests']),
+        recentLeaves: mapList(data['recent_leaves']),
+        statusFilter: targetStatus,
+        subjectIdFilter: targetSubject,
+        clearSubjectFilter: targetSubject == null,
+        searchQuery: targetSearch,
+        startDate: targetStart,
+        endDate: targetEnd,
+        clearDateRange: targetStart == null && targetEnd == null,
+        page: targetPage,
+        pageSize: targetSize,
       );
     } catch (e) {
       state = state.copyWith(
         isLoading: false,
         error: e.toString(),
       );
+    }
+  }
+
+  Future<Map<String, dynamic>> submitCorrectionRequest({
+    required DateTime attendanceDate,
+    String scope = 'DAILY',
+    int? periodNumber,
+    String? subjectId,
+    required String requestedStatus,
+    required String reason,
+  }) async {
+    state = state.copyWith(isSubmitting: true, error: null);
+    try {
+      final res = await _apiService.post(
+        '/student/attendance/correction-requests',
+        {
+          'attendance_date': _fmtDate(attendanceDate),
+          'scope': scope,
+          if (periodNumber != null) 'period_number': periodNumber,
+          if (subjectId != null && subjectId.isNotEmpty) 'subject_id': subjectId,
+          'requested_status': requestedStatus,
+          'reason': reason,
+        },
+      );
+      state = state.copyWith(isSubmitting: false);
+      await fetchAttendance();
+      return Map<String, dynamic>.from(res);
+    } catch (e) {
+      state = state.copyWith(isSubmitting: false);
+      rethrow;
     }
   }
 }
@@ -1120,4 +1337,186 @@ class OnlineExamNotifier extends StateNotifier<OnlineExamState> {
 final onlineExamProvider =
     StateNotifierProvider<OnlineExamNotifier, OnlineExamState>((ref) {
   return OnlineExamNotifier(ref.watch(apiServiceProvider));
+});
+
+// ============================================================================
+// UNIFIED STUDENT RESULTS & ACADEMIC PERFORMANCE PORTAL PROVIDER
+// ============================================================================
+
+class StudentResultsPortalState {
+  final bool isLoading;
+  final String? error;
+  final Map<String, dynamic> profile;
+  final Map<String, dynamic> summary;
+  final Map<String, dynamic> filters;
+  final List<Map<String, dynamic>> subjectWise;
+  final List<Map<String, dynamic>> termTrend;
+  final List<Map<String, dynamic>> categoryBreakdown;
+  final List<Map<String, dynamic>> gradeDistribution;
+  final List<Map<String, dynamic>> items;
+  final Map<String, dynamic> pagination;
+  final List<Map<String, dynamic>> publishedResults;
+  final List<Map<String, dynamic>> revaluations;
+  final List<Map<String, dynamic>> remedial;
+
+  // Active filters
+  final String academicYear;
+  final String termCode;
+  final String sourceFilter;
+  final String subjectName;
+  final String searchQuery;
+  final int page;
+  final int pageSize;
+
+  StudentResultsPortalState({
+    this.isLoading = false,
+    this.error,
+    this.profile = const {},
+    this.summary = const {},
+    this.filters = const {},
+    this.subjectWise = const [],
+    this.termTrend = const [],
+    this.categoryBreakdown = const [],
+    this.gradeDistribution = const [],
+    this.items = const [],
+    this.pagination = const {},
+    this.publishedResults = const [],
+    this.revaluations = const [],
+    this.remedial = const [],
+    this.academicYear = 'ALL',
+    this.termCode = 'ALL',
+    this.sourceFilter = 'ALL',
+    this.subjectName = '',
+    this.searchQuery = '',
+    this.page = 1,
+    this.pageSize = 20,
+  });
+
+  StudentResultsPortalState copyWith({
+    bool? isLoading,
+    String? error,
+    Map<String, dynamic>? profile,
+    Map<String, dynamic>? summary,
+    Map<String, dynamic>? filters,
+    List<Map<String, dynamic>>? subjectWise,
+    List<Map<String, dynamic>>? termTrend,
+    List<Map<String, dynamic>>? categoryBreakdown,
+    List<Map<String, dynamic>>? gradeDistribution,
+    List<Map<String, dynamic>>? items,
+    Map<String, dynamic>? pagination,
+    List<Map<String, dynamic>>? publishedResults,
+    List<Map<String, dynamic>>? revaluations,
+    List<Map<String, dynamic>>? remedial,
+    String? academicYear,
+    String? termCode,
+    String? sourceFilter,
+    String? subjectName,
+    String? searchQuery,
+    int? page,
+    int? pageSize,
+  }) {
+    return StudentResultsPortalState(
+      isLoading: isLoading ?? this.isLoading,
+      error: error,
+      profile: profile ?? this.profile,
+      summary: summary ?? this.summary,
+      filters: filters ?? this.filters,
+      subjectWise: subjectWise ?? this.subjectWise,
+      termTrend: termTrend ?? this.termTrend,
+      categoryBreakdown: categoryBreakdown ?? this.categoryBreakdown,
+      gradeDistribution: gradeDistribution ?? this.gradeDistribution,
+      items: items ?? this.items,
+      pagination: pagination ?? this.pagination,
+      publishedResults: publishedResults ?? this.publishedResults,
+      revaluations: revaluations ?? this.revaluations,
+      remedial: remedial ?? this.remedial,
+      academicYear: academicYear ?? this.academicYear,
+      termCode: termCode ?? this.termCode,
+      sourceFilter: sourceFilter ?? this.sourceFilter,
+      subjectName: subjectName ?? this.subjectName,
+      searchQuery: searchQuery ?? this.searchQuery,
+      page: page ?? this.page,
+      pageSize: pageSize ?? this.pageSize,
+    );
+  }
+}
+
+class StudentResultsPortalNotifier
+    extends StateNotifier<StudentResultsPortalState> {
+  final ApiService _apiService;
+
+  StudentResultsPortalNotifier(this._apiService)
+      : super(StudentResultsPortalState());
+
+  Future<void> fetchPortal({
+    String? academicYear,
+    String? termCode,
+    String? sourceFilter,
+    String? subjectName,
+    String? search,
+    int? page,
+    int? pageSize,
+  }) async {
+    final fy = academicYear ?? state.academicYear;
+    final tm = termCode ?? state.termCode;
+    final src = sourceFilter ?? state.sourceFilter;
+    final sub = subjectName ?? state.subjectName;
+    final q = search ?? state.searchQuery;
+    final pg = page ?? state.page;
+    final ps = pageSize ?? state.pageSize;
+
+    if (state.summary.isEmpty) {
+      state = state.copyWith(isLoading: true, error: null);
+    }
+
+    try {
+      final params = <String>[
+        'academic_year=${Uri.encodeQueryComponent(fy)}',
+        'term_code=${Uri.encodeQueryComponent(tm)}',
+        'source_filter=${Uri.encodeQueryComponent(src)}',
+        'subject_name=${Uri.encodeQueryComponent(sub)}',
+        'search=${Uri.encodeQueryComponent(q)}',
+        'page=$pg',
+        'page_size=$ps',
+      ];
+      final res =
+          await _apiService.get('/student/results/portal?${params.join('&')}');
+      final data = res.containsKey('data') && res['data'] is Map
+          ? Map<String, dynamic>.from(res['data'])
+          : Map<String, dynamic>.from(res);
+
+      List<Map<String, dynamic>> mapList(dynamic raw) =>
+          (raw as List? ?? []).map((e) => Map<String, dynamic>.from(e)).toList();
+
+      state = state.copyWith(
+        isLoading: false,
+        profile: Map<String, dynamic>.from(data['profile'] ?? {}),
+        summary: Map<String, dynamic>.from(data['summary'] ?? {}),
+        filters: Map<String, dynamic>.from(data['filters'] ?? {}),
+        subjectWise: mapList(data['subject_wise']),
+        termTrend: mapList(data['term_trend']),
+        categoryBreakdown: mapList(data['category_breakdown']),
+        gradeDistribution: mapList(data['grade_distribution']),
+        items: mapList(data['items']),
+        pagination: Map<String, dynamic>.from(data['pagination'] ?? {}),
+        publishedResults: mapList(data['published_results']),
+        revaluations: mapList(data['revaluations']),
+        remedial: mapList(data['remedial']),
+        academicYear: fy,
+        termCode: tm,
+        sourceFilter: src,
+        subjectName: sub,
+        searchQuery: q,
+        page: pg,
+        pageSize: ps,
+      );
+    } catch (e) {
+      state = state.copyWith(isLoading: false, error: e.toString());
+    }
+  }
+}
+
+final studentResultsPortalProvider = StateNotifierProvider<
+    StudentResultsPortalNotifier, StudentResultsPortalState>((ref) {
+  return StudentResultsPortalNotifier(ref.watch(apiServiceProvider));
 });

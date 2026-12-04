@@ -196,7 +196,7 @@ class _SafetyComplianceCenterPanelState extends ConsumerState<SafetyComplianceCe
                               IconButton(
                                 icon: const Icon(Icons.file_download_outlined, size: 18),
                                 tooltip: 'Export CSV',
-                                color: const Color(0xFF2563EB),
+                                color: Theme.of(context).colorScheme.primary,
                                 onPressed: () {
                                   final types = ['inspections', 'incidents', 'certificates', 'drills'];
                                   notifier.exportData(types[state.activeSubTab]);
@@ -213,7 +213,7 @@ class _SafetyComplianceCenterPanelState extends ConsumerState<SafetyComplianceCe
                                     style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: Colors.white),
                                   ),
                                   style: ElevatedButton.styleFrom(
-                                    backgroundColor: state.activeSubTab == 1 ? const Color(0xFFDC2626) : const Color(0xFF2563EB),
+                                    backgroundColor: state.activeSubTab == 1 ? Color(0xFFDC2626) : Theme.of(context).colorScheme.primary,
                                     elevation: 0,
                                     padding: const EdgeInsets.symmetric(horizontal: 12),
                                     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(6)),
@@ -257,7 +257,7 @@ class _SafetyComplianceCenterPanelState extends ConsumerState<SafetyComplianceCe
       child: Container(
         padding: const EdgeInsets.symmetric(vertical: 9, horizontal: 10),
         decoration: BoxDecoration(
-          color: isSelected ? (isDark ? const Color(0xFF2563EB) : Colors.white) : Colors.transparent,
+          color: isSelected ? (isDark ? Theme.of(context).colorScheme.primary : Colors.white) : Colors.transparent,
           borderRadius: BorderRadius.circular(8),
           boxShadow: isSelected && !isDark
               ? [BoxShadow(color: Colors.black.withValues(alpha: 0.05), blurRadius: 4, offset: const Offset(0, 1))]
@@ -276,7 +276,7 @@ class _SafetyComplianceCenterPanelState extends ConsumerState<SafetyComplianceCe
                   fontSize: 12.5,
                   fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
                   color: isSelected
-                      ? (isDark ? Colors.white : const Color(0xFF2563EB))
+                      ? (isDark ? Colors.white : Theme.of(context).colorScheme.primary)
                       : (isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B)),
                 ),
               ),
@@ -296,7 +296,7 @@ class _SafetyComplianceCenterPanelState extends ConsumerState<SafetyComplianceCe
                   fontSize: 10.5,
                   fontWeight: FontWeight.w700,
                   color: isSelected
-                      ? (isDark ? Colors.white : const Color(0xFF2563EB))
+                      ? (isDark ? Colors.white : Theme.of(context).colorScheme.primary)
                       : (isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B)),
                 ),
               ),
@@ -494,7 +494,7 @@ class _SafetyComplianceCenterPanelState extends ConsumerState<SafetyComplianceCe
           final isHigh = item.severity.toLowerCase() == 'high';
           final sevColor = isCritical
               ? const Color(0xFFDC2626)
-              : (isHigh ? const Color(0xFFEA580C) : const Color(0xFF2563EB));
+              : (isHigh ? Color(0xFFEA580C) : Theme.of(context).colorScheme.primary);
 
           return DataRow(
             cells: [
@@ -744,7 +744,7 @@ class _SafetyComplianceCenterPanelState extends ConsumerState<SafetyComplianceCe
         ],
         rows: list.map((item) {
           final isCompleted = item.status.toLowerCase() == 'completed';
-          final statusColor = isCompleted ? const Color(0xFF10B981) : const Color(0xFF2563EB);
+          final statusColor = isCompleted ? Color(0xFF10B981) : Theme.of(context).colorScheme.primary;
 
           return DataRow(
             cells: [

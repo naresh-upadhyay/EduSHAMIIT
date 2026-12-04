@@ -83,7 +83,7 @@ class VisitorsFilterBar extends ConsumerWidget {
                 ),
                 focusedBorder: OutlineInputBorder(
                   borderRadius: BorderRadius.circular(8),
-                  borderSide: const BorderSide(color: Color(0xFF2563EB), width: 1.5),
+                  borderSide: BorderSide(color: Theme.of(context).colorScheme.primary, width: 1.5),
                 ),
               ),
             ),
@@ -199,7 +199,7 @@ class VisitorsFilterBar extends ConsumerWidget {
               style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: Colors.white),
             ),
             style: ElevatedButton.styleFrom(
-              backgroundColor: const Color(0xFF2563EB),
+              backgroundColor: Theme.of(context).colorScheme.primary,
               elevation: 0,
               padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 0),
               minimumSize: const Size(0, 38),
@@ -242,11 +242,11 @@ class VisitorsFilterBar extends ConsumerWidget {
               }
             },
             itemBuilder: (ctx) => [
-              const PopupMenuItem(
+              PopupMenuItem(
                 value: 'refresh',
                 child: Row(
                   children: [
-                    Icon(Icons.refresh_rounded, size: 16, color: Color(0xFF2563EB)),
+                    Icon(Icons.refresh_rounded, size: 16, color: Theme.of(context).colorScheme.primary),
                     SizedBox(width: 8),
                     Text('Refresh Grid'),
                   ],

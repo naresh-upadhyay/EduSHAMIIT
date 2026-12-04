@@ -8,11 +8,13 @@ import '../providers/calendar_provider.dart';
 class CalendarHeaderWidget extends ConsumerWidget {
   final VoidCallback onCreateSchedule;
   final Function(String type) onSelectScheduleType;
+  final VoidCallback? onToggleRightPanel;
 
   const CalendarHeaderWidget({
     super.key,
     required this.onCreateSchedule,
     required this.onSelectScheduleType,
+    this.onToggleRightPanel,
   });
 
   @override
@@ -42,95 +44,135 @@ class CalendarHeaderWidget extends ConsumerWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           // Row 1: Title & Search Bar on Mobile / Desktop
-          Row(
-            children: [
-              Text(
-                'Calendar',
-                style: TextStyle(
-                fontSize: (24 * ts).roundToDouble(),
-                  fontWeight: FontWeight.w800,
-                  color: isDark ? Colors.white : const Color(0xFF0F172A),
-                  letterSpacing: -0.5,
-                ),
-              ),
-              if (!isMobile) ...[
-                const SizedBox(width: 16),
-
-                // Institution / Calendar Quick Dropdown if multiple
-                Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                  decoration: BoxDecoration(
-                    color: primaryColor.withValues(alpha: isDark ? 0.2 : 0.12),
-                    borderRadius: BorderRadius.circular(20),
-                    border: Border.all(color: primaryColor.withValues(alpha: isDark ? 0.5 : 0.3)),
-                  ),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Container(
-                        width: 8,
-                        height: 8,
-                        decoration: const BoxDecoration(
-                          color: Color(0xFF10B981),
-                          shape: BoxShape.circle,
-                        ),
-                      ),
-                      const SizedBox(width: 6),
-                      Text(
-                        'Live Sync Active',
-                        style: TextStyle(
-                          fontSize: (12 * ts).roundToDouble(),
-                          fontWeight: FontWeight.w700,
-                          color: isDark ? Color.lerp(primaryColor, Colors.white, 0.4)! : primaryColor,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ],
-
-              const Spacer(),
-
-              // Quick Search Input
-              if (isDesktop)
-                Container(
-                  width: 320,
-                  height: 40,
-                  margin: const EdgeInsets.only(right: 16),
-                  decoration: BoxDecoration(
-                    color: isDark ? const Color(0xFF0F172A) : const Color(0xFFF8FAFC),
-                    borderRadius: BorderRadius.circular(10),
-                    border: Border.all(color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0)),
-                  ),
-                  child: TextField(
-                    onChanged: notifier.setSearchQuery,
-                    style: TextStyle(color: isDark ? Colors.white : const Color(0xFF0F172A), fontSize: 13),
-                    decoration: InputDecoration(
-                      hintText: 'Search events, people, rooms, tasks...',
-                      hintStyle: TextStyle(fontSize: 13, color: isDark ? const Color(0xFF64748B) : const Color(0xFF94A3B8)),
-                      prefixIcon: Icon(Icons.search_rounded, size: 18, color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B)),
-                      suffixIcon: Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                        margin: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
-                        decoration: BoxDecoration(
-                          color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0),
-                          borderRadius: BorderRadius.circular(4),
-                        ),
-                        child: Text(
-                          'Ctrl + K',
-                          style: TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: isDark ? const Color(0xFFCBD5E1) : const Color(0xFF475569)),
-                        ),
-                      ),
-                      border: InputBorder.none,
-                      contentPadding: const EdgeInsets.only(top: 8),
+          LayoutBuilder(
+            builder: (context, constraints) {
+              final availW = constraints.maxWidth;
+              final showLiveBadge = !isMobile && availW >= 540;
+              final showSearch = isDesktop && availW >= 620;
+              return Row(
+                children: [
+                  Text(
+                    'Calendar',
+                    style: TextStyle(
+                      fontSize: (24 * ts).roundToDouble(),
+                      fontWeight: FontWeight.w800,
+                      color: isDark ? Colors.white : const Color(0xFF0F172A),
+                      letterSpacing: -0.5,
                     ),
                   ),
-                ),
-
-              // Create Schedule Primary Button with Dropdown Menu
-              _buildCreateScheduleButton(context, ref),
-
-            ],
+                  if (showLiveBadge) ...[
+                    const SizedBox(width: 14),
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                      decoration: BoxDecoration(
+                        color: primaryColor.withValues(alpha: isDark ? 0.2 : 0.12),
+                        borderRadius: BorderRadius.circular(20),
+                        border: Border.all(color: primaryColor.withValues(alpha: isDark ? 0.5 : 0.3)),
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Container(
+                            width: 8,
+                            height: 8,
+                            decoration: const BoxDecoration(
+                              color: Color(0xFF10B981),
+                              shape: BoxShape.circle,
+                            ),
+                          ),
+                          const SizedBox(width: 6),
+                          Text(
+                            'Live Sync Active',
+                            style: TextStyle(
+                              fontSize: (12 * ts).roundToDouble(),
+                              fontWeight: FontWeight.w700,
+                              color: isDark ? Color.lerp(primaryColor, Colors.white, 0.4)! : primaryColor,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                  const Spacer(),
+                  if (showSearch)
+                    Flexible(
+                      child: ConstrainedBox(
+                        constraints: const BoxConstraints(maxWidth: 320, minWidth: 160),
+                        child: Container(
+                          height: 40,
+                          margin: const EdgeInsets.only(right: 12),
+                          decoration: BoxDecoration(
+                            color: isDark ? const Color(0xFF0F172A) : const Color(0xFFF8FAFC),
+                            borderRadius: BorderRadius.circular(10),
+                            border: Border.all(color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0)),
+                          ),
+                          child: TextField(
+                            onChanged: notifier.setSearchQuery,
+                            style: TextStyle(color: isDark ? Colors.white : const Color(0xFF0F172A), fontSize: 13),
+                            decoration: InputDecoration(
+                              hintText: 'Search events, people, rooms...',
+                              hintStyle: TextStyle(fontSize: 13, color: isDark ? const Color(0xFF64748B) : const Color(0xFF94A3B8)),
+                              prefixIcon: Icon(Icons.search_rounded, size: 18, color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B)),
+                              suffixIcon: availW >= 760
+                                  ? Container(
+                                      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                                      margin: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
+                                      decoration: BoxDecoration(
+                                        color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0),
+                                        borderRadius: BorderRadius.circular(4),
+                                      ),
+                                      child: Text(
+                                        'Ctrl + K',
+                                        style: TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: isDark ? const Color(0xFFCBD5E1) : const Color(0xFF475569)),
+                                      ),
+                                    )
+                                  : null,
+                              border: InputBorder.none,
+                              contentPadding: const EdgeInsets.only(top: 8),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  // Create Schedule Primary Button with Dropdown Menu
+                  _buildCreateScheduleButton(context, ref),
+                  const SizedBox(width: 8),
+                  Tooltip(
+                    message: isDesktop
+                        ? (state.isRightPanelOpen ? 'Hide Schedule Sidebar' : 'Show Schedule Sidebar')
+                        : 'Open Schedule & Mini Calendar',
+                    child: InkWell(
+                      onTap: onToggleRightPanel ?? notifier.toggleRightPanel,
+                      borderRadius: BorderRadius.circular(10),
+                      child: Container(
+                        height: isMobile ? 34 : 40,
+                        width: isMobile ? 34 : 40,
+                        decoration: BoxDecoration(
+                          color: (isDesktop && state.isRightPanelOpen)
+                              ? primaryColor.withValues(alpha: isDark ? 0.25 : 0.12)
+                              : (isDark ? const Color(0xFF0F172A) : const Color(0xFFF8FAFC)),
+                          borderRadius: BorderRadius.circular(10),
+                          border: Border.all(
+                            color: (isDesktop && state.isRightPanelOpen)
+                                ? primaryColor.withValues(alpha: 0.5)
+                                : (isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0)),
+                          ),
+                        ),
+                        child: Icon(
+                          isDesktop && state.isRightPanelOpen
+                              ? Icons.view_sidebar_rounded
+                              : Icons.view_sidebar_outlined,
+                          size: isMobile ? 18 : 20,
+                          color: (isDesktop && state.isRightPanelOpen)
+                              ? (isDark ? Color.lerp(primaryColor, Colors.white, 0.3)! : primaryColor)
+                              : (isDark ? const Color(0xFF94A3B8) : const Color(0xFF475569)),
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+              );
+            },
           ),
 
           SizedBox(height: isMobile ? 8 : 14),

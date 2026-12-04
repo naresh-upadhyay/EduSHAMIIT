@@ -707,7 +707,7 @@ class _CreateEditWorkItemDialogState extends ConsumerState<CreateEditWorkItemDia
   Color _getTypeColor(String type) {
     switch (type.toUpperCase()) {
       case 'TASK':
-        return const Color(0xFF2563EB);
+        return Theme.of(context).colorScheme.primary;
       case 'STORY':
         return const Color(0xFF059669);
       case 'BUG':
@@ -715,9 +715,9 @@ class _CreateEditWorkItemDialogState extends ConsumerState<CreateEditWorkItemDia
       case 'EPIC':
         return const Color(0xFF7C3AED);
       case 'HOMEWORK':
-        return const Color(0xFF4F46E5);
+        return Theme.of(context).colorScheme.primary;
       case 'ASSIGNMENT':
-        return const Color(0xFF6366F1);
+        return Theme.of(context).colorScheme.primary;
       default:
         return const Color(0xFF0284C7);
     }
@@ -1366,9 +1366,9 @@ class _CreateEditWorkItemDialogState extends ConsumerState<CreateEditWorkItemDia
             padding: const EdgeInsets.all(8),
             margin: const EdgeInsets.only(bottom: 10),
             decoration: BoxDecoration(
-              color: const Color(0xFF2563EB).withValues(alpha: isDark ? 0.14 : 0.07),
+              color: Theme.of(context).colorScheme.primary.withValues(alpha: isDark ? 0.14 : 0.07),
               borderRadius: BorderRadius.circular(8),
-              border: Border.all(color: const Color(0xFF2563EB).withValues(alpha: 0.3)),
+              border: Border.all(color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.3)),
             ),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -1480,7 +1480,7 @@ class _CreateEditWorkItemDialogState extends ConsumerState<CreateEditWorkItemDia
                             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
                             decoration: BoxDecoration(
                               color: isSelected
-                                  ? (isDark ? const Color(0xFF2563EB).withValues(alpha: 0.15) : const Color(0xFFEFF6FF))
+                                  ? (isDark ? Theme.of(context).colorScheme.primary.withValues(alpha: 0.15) : Color(0xFFEFF6FF))
                                   : Colors.transparent,
                               border: Border(
                                 bottom: BorderSide(
@@ -1493,7 +1493,7 @@ class _CreateEditWorkItemDialogState extends ConsumerState<CreateEditWorkItemDia
                                 Checkbox(
                                   value: isSelected,
                                   onChanged: (_) => _toggleUserSelection(user),
-                                  activeColor: const Color(0xFF2563EB),
+                                  activeColor: Theme.of(context).colorScheme.primary,
                                   materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
                                   visualDensity: VisualDensity.compact,
                                   shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(4)),
@@ -1621,6 +1621,7 @@ class _CreateEditWorkItemDialogState extends ConsumerState<CreateEditWorkItemDia
 
   Widget _buildModeSegment(String mode, String label, IconData icon, bool isDark) {
     final isSelected = _assignmentMode == mode;
+    final primary = Theme.of(context).colorScheme.primary;
     return Expanded(
       child: InkWell(
         onTap: () {
@@ -1652,7 +1653,7 @@ class _CreateEditWorkItemDialogState extends ConsumerState<CreateEditWorkItemDia
           duration: const Duration(milliseconds: 180),
           padding: const EdgeInsets.symmetric(vertical: 7),
           decoration: BoxDecoration(
-            color: isSelected ? (isDark ? const Color(0xFF2563EB) : Colors.white) : Colors.transparent,
+            color: isSelected ? (isDark ? primary : Colors.white) : Colors.transparent,
             borderRadius: BorderRadius.circular(8),
             boxShadow: isSelected && !isDark ? [const BoxShadow(color: Colors.black12, blurRadius: 4, offset: Offset(0, 1))] : null,
           ),
@@ -1662,7 +1663,9 @@ class _CreateEditWorkItemDialogState extends ConsumerState<CreateEditWorkItemDia
               Icon(
                 icon,
                 size: 14,
-                color: isSelected ? Colors.white : (isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B)),
+                color: isSelected
+                    ? (isDark ? Colors.white : primary)
+                    : (isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B)),
               ),
               const SizedBox(width: 4),
               Flexible(
@@ -1671,7 +1674,9 @@ class _CreateEditWorkItemDialogState extends ConsumerState<CreateEditWorkItemDia
                   style: TextStyle(
                     fontSize: 11,
                     fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
-                    color: isSelected ? Colors.white : (isDark ? const Color(0xFFCBD5E1) : const Color(0xFF475569)),
+                    color: isSelected
+                        ? (isDark ? Colors.white : primary)
+                        : (isDark ? const Color(0xFFCBD5E1) : const Color(0xFF475569)),
                   ),
                   overflow: TextOverflow.ellipsis,
                   maxLines: 1,
@@ -2055,7 +2060,7 @@ class _CreateEditWorkItemDialogState extends ConsumerState<CreateEditWorkItemDia
                 ElevatedButton(
                   onPressed: _isSubmitting ? null : _submit,
                   style: ElevatedButton.styleFrom(
-                    backgroundColor: const Color(0xFF2563EB),
+                    backgroundColor: Theme.of(context).colorScheme.primary,
                     foregroundColor: Colors.white,
                     padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 10),
                     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
@@ -2092,7 +2097,7 @@ class _CreateEditWorkItemDialogState extends ConsumerState<CreateEditWorkItemDia
   Widget _buildSectionTitle(String title, IconData icon, bool isDark) {
     return Row(
       children: [
-        Icon(icon, size: 18, color: const Color(0xFF2563EB)),
+        Icon(icon, size: 18, color: Theme.of(context).colorScheme.primary),
         const SizedBox(width: 8),
         Expanded(
           child: Text(
@@ -2331,7 +2336,7 @@ class _CreateEditWorkItemDialogState extends ConsumerState<CreateEditWorkItemDia
                   value: b.id,
                   child: Row(
                     children: [
-                      const Icon(Icons.dashboard_outlined, size: 15, color: Color(0xFF2563EB)),
+                      Icon(Icons.dashboard_outlined, size: 15, color: Theme.of(context).colorScheme.primary),
                       const SizedBox(width: 8),
                       Expanded(
                         child: Text(
@@ -2586,7 +2591,7 @@ class _CreateEditWorkItemDialogState extends ConsumerState<CreateEditWorkItemDia
                   child: Row(
                     children: [
                       if (opt['name'] != null) ...[
-                        const Icon(Icons.groups_rounded, size: 15, color: Color(0xFF6366F1)),
+                        Icon(Icons.groups_rounded, size: 15, color: Theme.of(context).colorScheme.primary),
                         const SizedBox(width: 8),
                       ],
                       Expanded(
@@ -2715,7 +2720,7 @@ class _CreateEditWorkItemDialogState extends ConsumerState<CreateEditWorkItemDia
       ),
       focusedBorder: OutlineInputBorder(
         borderRadius: BorderRadius.circular(8),
-        borderSide: const BorderSide(color: Color(0xFF2563EB), width: 1.5),
+        borderSide: BorderSide(color: Theme.of(context).colorScheme.primary, width: 1.5),
       ),
     );
   }

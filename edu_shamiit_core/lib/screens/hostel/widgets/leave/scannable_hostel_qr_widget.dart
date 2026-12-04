@@ -76,7 +76,7 @@ class ScannableHostelQrWidget extends StatelessWidget {
                     ? loadingProgress.cumulativeBytesLoaded /
                         loadingProgress.expectedTotalBytes!
                     : null,
-                color: const Color(0xFF2563EB),
+                color: Theme.of(context).colorScheme.primary,
               ),
             ),
           );

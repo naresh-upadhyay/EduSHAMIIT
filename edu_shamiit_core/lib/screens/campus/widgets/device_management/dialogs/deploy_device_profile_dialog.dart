@@ -145,7 +145,7 @@ class _DeployDeviceProfileDialogState extends State<DeployDeviceProfileDialog> {
                     RadioListTile<String>(
                       value: 'all',
                       groupValue: _targetType,
-                      activeColor: const Color(0xFF2563EB),
+                      activeColor: Theme.of(context).colorScheme.primary,
                       contentPadding: EdgeInsets.zero,
                       title: Text(
                         'All Active Devices ($mappedCount devices)',
@@ -161,7 +161,7 @@ class _DeployDeviceProfileDialogState extends State<DeployDeviceProfileDialog> {
                     RadioListTile<String>(
                       value: 'new_only',
                       groupValue: _targetType,
-                      activeColor: const Color(0xFF2563EB),
+                      activeColor: Theme.of(context).colorScheme.primary,
                       contentPadding: EdgeInsets.zero,
                       title: Text(
                         'New & Unassigned Devices Only',
@@ -195,13 +195,13 @@ class _DeployDeviceProfileDialogState extends State<DeployDeviceProfileDialog> {
                     Container(
                       padding: const EdgeInsets.all(12),
                       decoration: BoxDecoration(
-                        color: isDark ? const Color(0xFF2563EB).withValues(alpha: 0.15) : const Color(0xFFEFF6FF),
-                        border: Border.all(color: isDark ? const Color(0xFF2563EB).withValues(alpha: 0.3) : const Color(0xFFBFDBFE)),
+                        color: isDark ? Theme.of(context).colorScheme.primary.withValues(alpha: 0.15) : Color(0xFFEFF6FF),
+                        border: Border.all(color: isDark ? Theme.of(context).colorScheme.primary.withValues(alpha: 0.3) : Color(0xFFBFDBFE)),
                         borderRadius: BorderRadius.circular(8),
                       ),
                       child: Row(
                         children: [
-                          const Icon(Icons.sync_rounded, color: Color(0xFF2563EB), size: 18),
+                          Icon(Icons.sync_rounded, color: Theme.of(context).colorScheme.primary, size: 18),
                           const SizedBox(width: 10),
                           Expanded(
                             child: Text(
@@ -242,7 +242,7 @@ class _DeployDeviceProfileDialogState extends State<DeployDeviceProfileDialog> {
                         : const Icon(Icons.rocket_launch_rounded, size: 16),
                     label: Text(_isDeploying ? 'Deploying...' : 'Confirm & Deploy'),
                     style: ElevatedButton.styleFrom(
-                      backgroundColor: const Color(0xFF2563EB),
+                      backgroundColor: Theme.of(context).colorScheme.primary,
                       foregroundColor: Colors.white,
                       padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
                       elevation: 0,

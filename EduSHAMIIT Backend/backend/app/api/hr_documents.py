@@ -59,8 +59,11 @@ def check_hr_permission(user: dict, action: str = "policies.view"):
     Enforces that administrative actions require HR or Admin roles,
     while view actions are allowed for institution employees.
     """
-    role = (user.get("role") or "").lower()
-    
+    from app.services.rbac_service import has_permission
+
+    if user.get("is_system_root"):
+        return
+
     admin_actions = {
         "policies.create", "policies.update", "policies.delete", "policies.approve",
         "policies.publish", "policies.archive", "documents.create", "documents.update",
@@ -71,17 +74,26 @@ def check_hr_permission(user: dict, action: str = "policies.view"):
     }
 
     if action in admin_actions:
-        if role not in HR_ADMIN_ROLES:
-            raise HTTPException(
-                status_code=403,
-                detail=f"Access denied: Action '{action}' requires HR or Admin authorization."
-            )
-    else:
-        if role not in HR_VIEWER_ROLES:
-            raise HTTPException(
-                status_code=403,
-                detail="Access denied: You do not have permission to access HR Policies & Documents."
-            )
+        if has_permission(
+            user,
+            "hr_suite.screen.policies.create",
+            "hr_suite.screen.policies.update",
+            "hr_suite.screen.policies.delete",
+            "hr_suite.feature.publish_policy",
+            "hr_suite.feature.request_acknowledgements",
+        ):
+            return
+        raise HTTPException(
+            status_code=403,
+            detail=f"Access denied: Action '{action}' requires HR Policies administrative permission.",
+        )
+
+    if has_permission(user, "hr_suite.screen.policies.view", "hr_suite.screen.policies.read"):
+        return
+    raise HTTPException(
+        status_code=403,
+        detail="Access denied: You do not have permission to access HR Policies & Documents.",
+    )
 
 
 async def log_hr_activity(
@@ -2471,10 +2483,10 @@ async def download_document(
     doc = rows[0]
 
     access_lvl = doc.get("access_level") or "INSTITUTE_WIDE"
-    user_role = (user.get("role") or "").lower()
-    if access_lvl == "HR_ONLY" and user_role not in HR_ADMIN_ROLES:
+    from app.services.rbac_service import has_permission
+    if access_lvl == "HR_ONLY" and not (user.get("is_system_root") or has_permission(user, "hr_suite.screen.policies.update", "hr_suite.feature.publish_policy")):
         raise HTTPException(status_code=403, detail="Access denied: Document is restricted to HR & Administration.")
-    if access_lvl == "MANAGEMENT" and user_role not in HR_ADMIN_ROLES | {"director", "principal"}:
+    if access_lvl == "MANAGEMENT" and not (user.get("is_system_root") or has_permission(user, "hr_suite.screen.policies.update", "hr_suite.feature.publish_policy", "hr_suite.screen.overview.view")):
         raise HTTPException(status_code=403, detail="Access denied: Document is restricted to Management.")
 
     target_file_name = doc["file_name"] or f"{doc['document_name']}.pdf"
@@ -3149,7 +3161,7 @@ async def get_template_lookups(
         FROM public.lookup_values v
         JOIN public.lookup_keys k ON k.id = v.lookup_key_id
         WHERE k.key_code = 'HR_TEMPLATE_TYPE' 
-          AND (v.school_id = %s OR v.school_id = '11111111-1111-1111-1111-111111111111')
+          AND v.school_id = %s
           AND v.status = 'ACTIVE' AND v.deleted_at IS NULL
         ORDER BY v.sort_order ASC;
     """
@@ -3166,7 +3178,7 @@ async def get_template_lookups(
         FROM public.lookup_values v
         JOIN public.lookup_keys k ON k.id = v.lookup_key_id
         WHERE k.key_code = 'HR_TEMPLATE_CATEGORY' 
-          AND (v.school_id = %s OR v.school_id = '11111111-1111-1111-1111-111111111111')
+          AND v.school_id = %s
           AND v.status = 'ACTIVE' AND v.deleted_at IS NULL
         ORDER BY v.sort_order ASC;
     """

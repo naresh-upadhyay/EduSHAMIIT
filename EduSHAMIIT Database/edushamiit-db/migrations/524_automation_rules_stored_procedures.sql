@@ -454,7 +454,7 @@ BEGIN
     ), '[]'::jsonb)
     INTO v_device_types
     FROM public.device_types dt
-    WHERE dt.school_id = p_school_id OR dt.school_id = '11111111-1111-1111-1111-111111111111'::UUID;
+    WHERE dt.school_id = p_school_id;
 
     -- 5. Device Groups
     SELECT COALESCE(jsonb_agg(

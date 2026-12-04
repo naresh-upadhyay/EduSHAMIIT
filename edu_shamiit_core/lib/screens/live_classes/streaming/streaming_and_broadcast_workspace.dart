@@ -55,7 +55,7 @@ class _StreamingAndBroadcastWorkspaceState extends State<StreamingAndBroadcastWo
                         color: const Color(0xFFEFF6FF),
                         borderRadius: BorderRadius.circular(10),
                       ),
-                      child: const Icon(Icons.sensors, color: Color(0xFF2563EB), size: 22),
+                      child: Icon(Icons.sensors, color: Theme.of(context).colorScheme.primary, size: 22),
                     ),
                     const SizedBox(width: 12),
                     const Expanded(
@@ -136,7 +136,7 @@ class _StreamingAndBroadcastWorkspaceState extends State<StreamingAndBroadcastWo
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
         decoration: BoxDecoration(
-          color: isSelected ? const Color(0xFF2563EB) : const Color(0xFFF1F5F9),
+          color: isSelected ? Theme.of(context).colorScheme.primary : Color(0xFFF1F5F9),
           borderRadius: BorderRadius.circular(20),
         ),
         child: Row(

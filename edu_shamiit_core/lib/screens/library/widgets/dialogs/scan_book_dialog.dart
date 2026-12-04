@@ -73,8 +73,8 @@ class _ScanBookDialogState extends ConsumerState<ScanBookDialog> {
               ),
               child: Row(
                 children: [
-                  const Icon(Icons.qr_code_scanner_rounded,
-                      color: Color(0xFF6366F1), size: 22),
+                  Icon(Icons.qr_code_scanner_rounded,
+                      color: Theme.of(context).colorScheme.primary, size: 22),
                   const SizedBox(width: 10),
                   const Text('Scan & Lookup Book',
                       style:
@@ -129,7 +129,7 @@ class _ScanBookDialogState extends ConsumerState<ScanBookDialog> {
                       const SizedBox(width: 8),
                       ElevatedButton(
                         style: ElevatedButton.styleFrom(
-                          backgroundColor: const Color(0xFF6366F1),
+                          backgroundColor: Theme.of(context).colorScheme.primary,
                           foregroundColor: Colors.white,
                           padding: const EdgeInsets.symmetric(
                               horizontal: 16, vertical: 12),
@@ -180,7 +180,7 @@ class _ScanBookDialogState extends ConsumerState<ScanBookDialog> {
                         borderRadius: BorderRadius.circular(10),
                         border: Border.all(
                             color:
-                                const Color(0xFF6366F1).withValues(alpha: 0.4)),
+                                Theme.of(context).colorScheme.primary.withValues(alpha: 0.4)),
                       ),
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
@@ -241,7 +241,7 @@ class _ScanBookDialogState extends ConsumerState<ScanBookDialog> {
                                   size: 16),
                               label: const Text('Open Book Details'),
                               style: ElevatedButton.styleFrom(
-                                backgroundColor: const Color(0xFF6366F1),
+                                backgroundColor: Theme.of(context).colorScheme.primary,
                                 foregroundColor: Colors.white,
                               ),
                               onPressed: () {

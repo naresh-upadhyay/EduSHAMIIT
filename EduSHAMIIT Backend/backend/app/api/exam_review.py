@@ -39,8 +39,14 @@ def _validate_uuid(val: str, label: str = "ID") -> str:
 
 
 def _is_staff(user: Dict[str, Any]) -> bool:
-    role = str(user.get("role") or "student").lower()
-    return role not in ("student", "parent", "candidate", "guest", "applicant")
+    from app.services.rbac_service import has_permission
+    return bool(user.get("is_system_root")) or has_permission(
+        user,
+        "exam_system.screen.evaluate.view",
+        "exam_system.screen.review.view",
+        "exam_system.screen.monitor.view",
+        "academic_teacher_portal.feature.evaluate",
+    )
 
 
 async def _notify_user(school_id: str, user_id: str, title: str, message: str, ref_id: Optional[str] = None, ref_type: str = "exam_review") -> None:

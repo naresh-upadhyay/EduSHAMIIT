@@ -223,10 +223,10 @@ class _StartOnboardingDialogState extends State<StartOnboardingDialog> {
                       Container(
                         padding: const EdgeInsets.all(10),
                         decoration: BoxDecoration(
-                          color: const Color(0xFF4F46E5).withValues(alpha: 0.1),
+                          color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.1),
                           borderRadius: BorderRadius.circular(10),
                         ),
-                        child: const Icon(Icons.person_add_alt_1_outlined, color: Color(0xFF4F46E5), size: 22),
+                        child: Icon(Icons.person_add_alt_1_outlined, color: Theme.of(context).colorScheme.primary, size: 22),
                       ),
                       const SizedBox(width: 14),
                       Expanded(
@@ -344,7 +344,7 @@ class _StartOnboardingDialogState extends State<StartOnboardingDialog> {
                               }
                             },
                       style: ElevatedButton.styleFrom(
-                        backgroundColor: const Color(0xFF4F46E5),
+                        backgroundColor: Theme.of(context).colorScheme.primary,
                         foregroundColor: Colors.white,
                         padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
                         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
@@ -383,7 +383,7 @@ class _StartOnboardingDialogState extends State<StartOnboardingDialog> {
                   shape: BoxShape.circle,
                   color: isPassed
                       ? const Color(0xFF10B981)
-                      : (isActive ? const Color(0xFF4F46E5) : (isDark ? const Color(0xFF1E293B) : const Color(0xFFE2E8F0))),
+                      : (isActive ? Theme.of(context).colorScheme.primary : (isDark ? Color(0xFF1E293B) : Color(0xFFE2E8F0))),
                 ),
                 child: Center(
                   child: isPassed
@@ -518,21 +518,21 @@ class _StartOnboardingDialogState extends State<StartOnboardingDialog> {
                     child: ListTile(
                   dense: true,
                   selected: isSelected,
-                  selectedTileColor: const Color(0xFF4F46E5).withValues(alpha: 0.08),
+                  selectedTileColor: Theme.of(context).colorScheme.primary.withValues(alpha: 0.08),
                   leading: CircleAvatar(
-                    backgroundColor: const Color(0xFF4F46E5).withValues(alpha: 0.15),
+                    backgroundColor: Theme.of(context).colorScheme.primary.withValues(alpha: 0.15),
                     child: Text(
                       cand['full_name'] != null && cand['full_name'].toString().isNotEmpty
                           ? cand['full_name'][0].toUpperCase()
                           : 'C',
-                      style: const TextStyle(fontWeight: FontWeight.bold, color: Color(0xFF4F46E5)),
+                      style: TextStyle(fontWeight: FontWeight.bold, color: Theme.of(context).colorScheme.primary),
                     ),
                   ),
                   title: Text(
                     cand['full_name'] ?? 'Unknown Candidate',
                     style: TextStyle(
                       fontWeight: FontWeight.w600,
-                      color: isSelected ? const Color(0xFF4F46E5) : (isDark ? Colors.white : const Color(0xFF0F172A)),
+                      color: isSelected ? Theme.of(context).colorScheme.primary : (isDark ? Colors.white : Color(0xFF0F172A)),
                     ),
                   ),
                   subtitle: Text(
@@ -540,7 +540,7 @@ class _StartOnboardingDialogState extends State<StartOnboardingDialog> {
                     style: const TextStyle(fontSize: 11),
                   ),
                   trailing: isSelected
-                      ? const Icon(Icons.check_circle, color: Color(0xFF4F46E5), size: 20)
+                      ? Icon(Icons.check_circle, color: Theme.of(context).colorScheme.primary, size: 20)
                       : OutlinedButton(
                           onPressed: () => _onCandidateSelected(cand),
                           style: OutlinedButton.styleFrom(
@@ -671,7 +671,7 @@ class _StartOnboardingDialogState extends State<StartOnboardingDialog> {
                               DateFormat('dd MMM yyyy').format(_expectedJoiningDate),
                               style: TextStyle(fontSize: 13, color: isDark ? Colors.white : const Color(0xFF0F172A)),
                             ),
-                            const Icon(Icons.calendar_today_rounded, size: 16, color: Color(0xFF4F46E5)),
+                            Icon(Icons.calendar_today_rounded, size: 16, color: Theme.of(context).colorScheme.primary),
                           ],
                         ),
                       ),
@@ -807,12 +807,12 @@ class _StartOnboardingDialogState extends State<StartOnboardingDialog> {
               padding: const EdgeInsets.all(16),
               decoration: BoxDecoration(
                 color: isSelected
-                    ? const Color(0xFF4F46E5).withValues(alpha: 0.06)
+                    ? Theme.of(context).colorScheme.primary.withValues(alpha: 0.06)
                     : (isDark ? const Color(0xFF0B0E1B) : const Color(0xFFF8FAFC)),
                 borderRadius: BorderRadius.circular(10),
                 border: Border.all(
                   color: isSelected
-                      ? const Color(0xFF4F46E5)
+                      ? Theme.of(context).colorScheme.primary
                       : (isDark ? const Color(0xFF1E293B) : const Color(0xFFE2E8F0)),
                   width: isSelected ? 1.5 : 1,
                 ),
@@ -838,18 +838,18 @@ class _StartOnboardingDialogState extends State<StartOnboardingDialog> {
                               style: TextStyle(
                                 fontSize: 14,
                                 fontWeight: FontWeight.bold,
-                                color: isSelected ? const Color(0xFF4F46E5) : null,
+                                color: isSelected ? Theme.of(context).colorScheme.primary : null,
                               ),
                             ),
                             Container(
                               padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
                               decoration: BoxDecoration(
-                                color: const Color(0xFF4F46E5).withValues(alpha: 0.1),
+                                color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.1),
                                 borderRadius: BorderRadius.circular(6),
                               ),
                               child: Text(
                                 tmpl['department'] ?? 'General',
-                                style: const TextStyle(fontSize: 11, color: Color(0xFF4F46E5), fontWeight: FontWeight.w600),
+                                style: TextStyle(fontSize: 11, color: Theme.of(context).colorScheme.primary, fontWeight: FontWeight.w600),
                               ),
                             ),
                           ],

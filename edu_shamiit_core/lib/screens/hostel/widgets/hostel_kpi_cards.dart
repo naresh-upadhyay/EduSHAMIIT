@@ -23,7 +23,7 @@ class HostelKPICards extends ConsumerWidget {
           value: '${kpis.totalBuildings}',
           subtitle: 'Total hostel buildings',
           icon: Icons.apartment_rounded,
-          iconColor: const Color(0xFF2563EB),
+          iconColor: Theme.of(context).colorScheme.primary,
           isSelected: state.hostelFilter != 'All Hostels',
           tooltip: 'Hostel buildings inventory',
           onTap: () {

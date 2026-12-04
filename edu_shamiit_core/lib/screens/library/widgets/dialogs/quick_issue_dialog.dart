@@ -113,11 +113,11 @@ class _QuickIssueDialogState extends ConsumerState<QuickIssueDialog> {
                     Container(
                       padding: const EdgeInsets.all(8),
                       decoration: BoxDecoration(
-                        color: const Color(0xFF6366F1).withValues(alpha: 0.12),
+                        color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.12),
                         borderRadius: BorderRadius.circular(8),
                       ),
-                      child: const Icon(Icons.menu_book_rounded,
-                          color: Color(0xFF6366F1), size: 20),
+                      child: Icon(Icons.menu_book_rounded,
+                          color: Theme.of(context).colorScheme.primary, size: 20),
                     ),
                     const SizedBox(width: 12),
                     Text(
@@ -175,7 +175,7 @@ class _QuickIssueDialogState extends ConsumerState<QuickIssueDialog> {
                 if (_currentStep < 2)
                   ElevatedButton(
                     style: ElevatedButton.styleFrom(
-                      backgroundColor: const Color(0xFF6366F1),
+                      backgroundColor: Theme.of(context).colorScheme.primary,
                       foregroundColor: Colors.white,
                     ),
                     onPressed: (_currentStep == 0 && _selectedMember != null) ||
@@ -218,7 +218,7 @@ class _QuickIssueDialogState extends ConsumerState<QuickIssueDialog> {
 
     Color bg = const Color(0xFF94A3B8);
     if (isDone) bg = const Color(0xFF10B981);
-    if (isCurrent) bg = const Color(0xFF6366F1);
+    if (isCurrent) bg = Theme.of(context).colorScheme.primary;
 
     return Row(
       mainAxisSize: MainAxisSize.min,
@@ -241,7 +241,7 @@ class _QuickIssueDialogState extends ConsumerState<QuickIssueDialog> {
             fontSize: 12,
             fontWeight: isCurrent ? FontWeight.w700 : FontWeight.w500,
             color:
-                isCurrent ? const Color(0xFF6366F1) : const Color(0xFF94A3B8),
+                isCurrent ? Theme.of(context).colorScheme.primary : Color(0xFF94A3B8),
           ),
         ),
       ],
@@ -298,12 +298,12 @@ class _QuickIssueDialogState extends ConsumerState<QuickIssueDialog> {
                     return ListTile(
                       selected: isSelected,
                       selectedTileColor:
-                          const Color(0xFF6366F1).withValues(alpha: 0.1),
+                          Theme.of(context).colorScheme.primary.withValues(alpha: 0.1),
                       shape: RoundedRectangleBorder(
                           borderRadius: BorderRadius.circular(8)),
                       leading: CircleAvatar(
                         radius: 16,
-                        backgroundColor: const Color(0xFF6366F1),
+                        backgroundColor: Theme.of(context).colorScheme.primary,
                         child: Text(
                             m.memberName.isNotEmpty ? m.memberName[0] : 'M',
                             style: const TextStyle(
@@ -315,8 +315,8 @@ class _QuickIssueDialogState extends ConsumerState<QuickIssueDialog> {
                       subtitle: Text(
                           '${m.memberCode} • ${m.membershipType} • Loans: ${m.booksIssued}/${m.borrowingLimit}'),
                       trailing: isSelected
-                          ? const Icon(Icons.check_circle,
-                              color: Color(0xFF6366F1))
+                          ? Icon(Icons.check_circle,
+                              color: Theme.of(context).colorScheme.primary)
                           : null,
                       onTap: () {
                         setState(() => _selectedMember = m);
@@ -371,7 +371,7 @@ class _QuickIssueDialogState extends ConsumerState<QuickIssueDialog> {
                     return ListTile(
                       selected: isSelected,
                       selectedTileColor:
-                          const Color(0xFF6366F1).withValues(alpha: 0.1),
+                          Theme.of(context).colorScheme.primary.withValues(alpha: 0.1),
                       shape: RoundedRectangleBorder(
                           borderRadius: BorderRadius.circular(8)),
                       enabled: available,
@@ -379,7 +379,7 @@ class _QuickIssueDialogState extends ConsumerState<QuickIssueDialog> {
                         b.hasDigitalEdition
                             ? Icons.cloud_done_rounded
                             : Icons.menu_book_rounded,
-                        color: const Color(0xFF6366F1),
+                        color: Theme.of(context).colorScheme.primary,
                       ),
                       title: Text(b.title,
                           style: const TextStyle(
@@ -390,8 +390,8 @@ class _QuickIssueDialogState extends ConsumerState<QuickIssueDialog> {
                             : '${b.author} • Available: ${b.availableCopies}/${b.totalCopies}${b.hasDigitalEdition ? " + Digital" : ""}',
                       ),
                       trailing: isSelected
-                          ? const Icon(Icons.check_circle,
-                              color: Color(0xFF6366F1))
+                          ? Icon(Icons.check_circle,
+                              color: Theme.of(context).colorScheme.primary)
                           : null,
                       onTap: available
                           ? () {
@@ -433,7 +433,7 @@ class _QuickIssueDialogState extends ConsumerState<QuickIssueDialog> {
                   selected: _issueEditionType == 'PHYSICAL',
                   label: const Text('Physical Copy'),
                   avatar: const Icon(Icons.book_rounded, size: 14),
-                  selectedColor: const Color(0xFF6366F1).withValues(alpha: 0.2),
+                  selectedColor: Theme.of(context).colorScheme.primary.withValues(alpha: 0.2),
                   onSelected: (val) {
                     if (val) {
                       setState(() => _issueEditionType = 'PHYSICAL');
@@ -491,8 +491,8 @@ class _QuickIssueDialogState extends ConsumerState<QuickIssueDialog> {
               decoration: InputDecoration(
                 labelText: 'Physical Copy Barcode / Accession No. *',
                 hintText: 'Enter or scan physical copy barcode...',
-                prefixIcon: const Icon(Icons.qr_code_scanner_rounded,
-                    size: 18, color: Color(0xFF6366F1)),
+                prefixIcon: Icon(Icons.qr_code_scanner_rounded,
+                    size: 18, color: Theme.of(context).colorScheme.primary),
                 filled: true,
                 fillColor:
                     isDark ? const Color(0xFF1E293B) : const Color(0xFFF8FAFC),
@@ -528,7 +528,7 @@ class _QuickIssueDialogState extends ConsumerState<QuickIssueDialog> {
                   return ChoiceChip(
                     selected: isSelected,
                     selectedColor:
-                        const Color(0xFF6366F1).withValues(alpha: 0.2),
+                        Theme.of(context).colorScheme.primary.withValues(alpha: 0.2),
                     label: Text('${copy.barcode} (Copy #${copy.copyNumber})',
                         style: const TextStyle(fontSize: 11)),
                     onSelected: (val) {
@@ -609,8 +609,8 @@ class _QuickIssueDialogState extends ConsumerState<QuickIssueDialog> {
               children: [
                 Row(
                   children: [
-                    const Icon(Icons.calendar_today_rounded,
-                        size: 16, color: Color(0xFF6366F1)),
+                    Icon(Icons.calendar_today_rounded,
+                        size: 16, color: Theme.of(context).colorScheme.primary),
                     const SizedBox(width: 8),
                     Text(
                         'Due Date: ${DateFormat('dd MMM yyyy').format(_dueDate)}',
@@ -618,9 +618,9 @@ class _QuickIssueDialogState extends ConsumerState<QuickIssueDialog> {
                             fontWeight: FontWeight.w700, fontSize: 13)),
                   ],
                 ),
-                const Text('Change',
+                Text('Change',
                     style: TextStyle(
-                        color: Color(0xFF6366F1),
+                        color: Theme.of(context).colorScheme.primary,
                         fontWeight: FontWeight.w600,
                         fontSize: 12)),
               ],

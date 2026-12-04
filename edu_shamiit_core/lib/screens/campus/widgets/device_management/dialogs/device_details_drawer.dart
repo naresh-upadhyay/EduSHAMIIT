@@ -218,8 +218,8 @@ class _DeviceDetailsDrawerState extends State<DeviceDetailsDrawer> {
         children: [
           CircleAvatar(
             radius: 16,
-            backgroundColor: const Color(0xFF2563EB).withValues(alpha: 0.12),
-            child: const Icon(Icons.memory_rounded, color: Color(0xFF2563EB), size: 18),
+            backgroundColor: Theme.of(context).colorScheme.primary.withValues(alpha: 0.12),
+            child: Icon(Icons.memory_rounded, color: Theme.of(context).colorScheme.primary, size: 18),
           ),
           const SizedBox(width: 10),
           Expanded(
@@ -248,7 +248,7 @@ class _DeviceDetailsDrawerState extends State<DeviceDetailsDrawer> {
           IconButton(
             icon: Icon(_isEditing ? Icons.visibility_outlined : Icons.edit_outlined, size: 19),
             tooltip: _isEditing ? 'Cancel Editing' : 'Edit Specifications',
-            color: _isEditing ? const Color(0xFF2563EB) : (isDark ? Colors.white70 : const Color(0xFF475569)),
+            color: _isEditing ? Theme.of(context).colorScheme.primary : (isDark ? Colors.white70 : Color(0xFF475569)),
             onPressed: () => setState(() => _isEditing = !_isEditing),
           ),
           // Delete Action
@@ -335,8 +335,8 @@ class _DeviceDetailsDrawerState extends State<DeviceDetailsDrawer> {
               if (widget.onReboot != null)
                 OutlinedButton.icon(
                   onPressed: widget.onReboot,
-                  icon: const Icon(Icons.restart_alt_rounded, size: 14, color: Color(0xFF2563EB)),
-                  label: const Text('Reboot', style: TextStyle(fontSize: 11, color: Color(0xFF2563EB))),
+                  icon: Icon(Icons.restart_alt_rounded, size: 14, color: Theme.of(context).colorScheme.primary),
+                  label: Text('Reboot', style: TextStyle(fontSize: 11, color: Theme.of(context).colorScheme.primary)),
                   style: OutlinedButton.styleFrom(
                     padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
                     minimumSize: const Size(60, 26),
@@ -403,7 +403,7 @@ class _DeviceDetailsDrawerState extends State<DeviceDetailsDrawer> {
         children: [
           Row(
             children: [
-              const Icon(Icons.tune_rounded, color: Color(0xFF2563EB), size: 18),
+              Icon(Icons.tune_rounded, color: Theme.of(context).colorScheme.primary, size: 18),
               const SizedBox(width: 8),
               Text(
                 sectionHeader,
@@ -437,13 +437,13 @@ class _DeviceDetailsDrawerState extends State<DeviceDetailsDrawer> {
             decoration: BoxDecoration(
               color: isDark ? const Color(0xFF0F172A) : const Color(0xFFEFF6FF),
               borderRadius: BorderRadius.circular(30),
-              border: Border.all(color: const Color(0xFF2563EB).withValues(alpha: 0.3)),
+              border: Border.all(color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.3)),
             ),
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
                 IconButton(
-                  icon: const Icon(Icons.remove_circle_outline, color: Color(0xFF2563EB), size: 24),
+                  icon: Icon(Icons.remove_circle_outline, color: Theme.of(context).colorScheme.primary, size: 24),
                   onPressed: () {
                     if (_temperature > 16) {
                       setState(() => _temperature--);
@@ -463,7 +463,7 @@ class _DeviceDetailsDrawerState extends State<DeviceDetailsDrawer> {
                   ),
                 ),
                 IconButton(
-                  icon: const Icon(Icons.add_circle_outline, color: Color(0xFF2563EB), size: 24),
+                  icon: Icon(Icons.add_circle_outline, color: Theme.of(context).colorScheme.primary, size: 24),
                   onPressed: () {
                     if (_temperature < 32) {
                       setState(() => _temperature++);
@@ -480,8 +480,8 @@ class _DeviceDetailsDrawerState extends State<DeviceDetailsDrawer> {
         // Temperature Slider
         SliderTheme(
           data: SliderTheme.of(context).copyWith(
-            activeTrackColor: const Color(0xFF2563EB),
-            thumbColor: const Color(0xFF2563EB),
+            activeTrackColor: Theme.of(context).colorScheme.primary,
+            thumbColor: Theme.of(context).colorScheme.primary,
             thumbShape: const RoundSliderThumbShape(enabledThumbRadius: 6),
             trackHeight: 4,
           ),
@@ -512,7 +512,7 @@ class _DeviceDetailsDrawerState extends State<DeviceDetailsDrawer> {
                 child: ChoiceChip(
                   label: Text(m, style: TextStyle(fontSize: 11, color: isSel ? Colors.white : (isDark ? Colors.white70 : Colors.black87))),
                   selected: isSel,
-                  selectedColor: const Color(0xFF2563EB),
+                  selectedColor: Theme.of(context).colorScheme.primary,
                   onSelected: (val) {
                     if (val) {
                       setState(() => _hvacMode = m);
@@ -635,7 +635,7 @@ class _DeviceDetailsDrawerState extends State<DeviceDetailsDrawer> {
                     widget.onSetFanSpeed?.call(s);
                   },
                   style: ElevatedButton.styleFrom(
-                    backgroundColor: isSel ? const Color(0xFF2563EB) : (isDark ? const Color(0xFF334155) : const Color(0xFFF1F5F9)),
+                    backgroundColor: isSel ? Theme.of(context).colorScheme.primary : (isDark ? Color(0xFF334155) : Color(0xFFF1F5F9)),
                     foregroundColor: isSel ? Colors.white : (isDark ? Colors.white70 : Colors.black87),
                     padding: const EdgeInsets.symmetric(vertical: 8),
                     elevation: 0,
@@ -690,7 +690,7 @@ class _DeviceDetailsDrawerState extends State<DeviceDetailsDrawer> {
         ),
         SliderTheme(
           data: SliderTheme.of(context).copyWith(
-            activeTrackColor: const Color(0xFF2563EB),
+            activeTrackColor: Theme.of(context).colorScheme.primary,
             thumbShape: const RoundSliderThumbShape(enabledThumbRadius: 5),
             trackHeight: 3,
           ),
@@ -778,14 +778,14 @@ class _DeviceDetailsDrawerState extends State<DeviceDetailsDrawer> {
         decoration: BoxDecoration(
           color: isDark ? const Color(0xFF1E293B) : Colors.white,
           borderRadius: BorderRadius.circular(10),
-          border: Border.all(color: const Color(0xFF2563EB)),
+          border: Border.all(color: Theme.of(context).colorScheme.primary),
         ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            const Row(
+            Row(
               children: [
-                Icon(Icons.edit_note_rounded, color: Color(0xFF2563EB), size: 18),
+                Icon(Icons.edit_note_rounded, color: Theme.of(context).colorScheme.primary, size: 18),
                 SizedBox(width: 8),
                 Expanded(
                   child: Text(
@@ -822,7 +822,7 @@ class _DeviceDetailsDrawerState extends State<DeviceDetailsDrawer> {
                     onPressed: _saveEdits,
                     icon: const Icon(Icons.check, size: 16),
                     label: const Text('Save Changes'),
-                    style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF2563EB), foregroundColor: Colors.white),
+                    style: ElevatedButton.styleFrom(backgroundColor: Theme.of(context).colorScheme.primary, foregroundColor: Colors.white),
                   ),
                 ],
               ),
@@ -851,9 +851,9 @@ class _DeviceDetailsDrawerState extends State<DeviceDetailsDrawer> {
               ),
               InkWell(
                 onTap: () => setState(() => _isEditing = true),
-                child: const Padding(
+                child: Padding(
                   padding: EdgeInsets.symmetric(horizontal: 4, vertical: 2),
-                  child: Text('Edit', style: TextStyle(fontSize: 11.5, color: Color(0xFF2563EB), fontWeight: FontWeight.bold)),
+                  child: Text('Edit', style: TextStyle(fontSize: 11.5, color: Theme.of(context).colorScheme.primary, fontWeight: FontWeight.bold)),
                 ),
               ),
             ],
@@ -894,7 +894,7 @@ class _DeviceDetailsDrawerState extends State<DeviceDetailsDrawer> {
   }
 
   Widget _buildMqttSection(bool isDark) {
-    final topic = 'campus/11111111-1111-1111-1111-111111111111/${widget.device.deviceCode}/cmd';
+    final topic = 'campus/${widget.device.deviceCode}/cmd';
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -910,7 +910,7 @@ class _DeviceDetailsDrawerState extends State<DeviceDetailsDrawer> {
                 Clipboard.setData(ClipboardData(text: topic));
                 ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('MQTT topic copied!')));
               },
-              child: const Text('Copy', style: TextStyle(fontSize: 11, color: Color(0xFF2563EB), fontWeight: FontWeight.bold)),
+              child: Text('Copy', style: TextStyle(fontSize: 11, color: Theme.of(context).colorScheme.primary, fontWeight: FontWeight.bold)),
             ),
           ],
         ),
@@ -924,7 +924,7 @@ class _DeviceDetailsDrawerState extends State<DeviceDetailsDrawer> {
           ),
           child: SelectableText(
             topic,
-            style: const TextStyle(fontSize: 11, fontFamily: 'monospace', color: Color(0xFF2563EB)),
+            style: TextStyle(fontSize: 11, fontFamily: 'monospace', color: Theme.of(context).colorScheme.primary),
           ),
         ),
       ],
@@ -949,7 +949,7 @@ class _DeviceDetailsDrawerState extends State<DeviceDetailsDrawer> {
                 Clipboard.setData(ClipboardData(text: jsonStr));
                 ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('State JSON copied!')));
               },
-              child: const Text('Copy JSON', style: TextStyle(fontSize: 11, color: Color(0xFF2563EB), fontWeight: FontWeight.bold)),
+              child: Text('Copy JSON', style: TextStyle(fontSize: 11, color: Theme.of(context).colorScheme.primary, fontWeight: FontWeight.bold)),
             ),
           ],
         ),

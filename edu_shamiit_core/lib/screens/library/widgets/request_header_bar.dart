@@ -76,7 +76,7 @@ class RequestHeaderBar extends ConsumerWidget {
                   style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13.5),
                 ),
                 style: ElevatedButton.styleFrom(
-                  backgroundColor: const Color(0xFF6366F1), // Royal Purple/Indigo consistent with ERP
+                  backgroundColor: Theme.of(context).colorScheme.primary, // Royal Purple/Indigo consistent with ERP
                   foregroundColor: Colors.white,
                   elevation: 0,
                   padding: EdgeInsets.symmetric(

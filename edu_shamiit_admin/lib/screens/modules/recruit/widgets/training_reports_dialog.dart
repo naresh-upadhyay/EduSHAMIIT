@@ -48,7 +48,7 @@ class _TrainingReportsDialogState extends State<TrainingReportsDialog> {
         'title': 'Training Programs Master Ledger',
         'subtitle': 'All courses, trainers, duration, enrollments, completion rates, and status.',
         'icon': Icons.table_chart_outlined,
-        'color': const Color(0xFF4F46E5),
+        'color': Theme.of(context).colorScheme.primary,
       },
       {
         'id': 'participants',
@@ -89,10 +89,10 @@ class _TrainingReportsDialogState extends State<TrainingReportsDialog> {
                       Container(
                         padding: const EdgeInsets.all(10),
                         decoration: BoxDecoration(
-                          color: const Color(0xFF4F46E5).withValues(alpha: 0.1),
+                          color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.1),
                           borderRadius: BorderRadius.circular(10),
                         ),
-                        child: const Icon(Icons.analytics_outlined, color: Color(0xFF4F46E5), size: 24),
+                        child: Icon(Icons.analytics_outlined, color: Theme.of(context).colorScheme.primary, size: 24),
                       ),
                       const SizedBox(width: 14),
                       const Expanded(

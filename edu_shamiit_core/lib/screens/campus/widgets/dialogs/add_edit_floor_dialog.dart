@@ -129,7 +129,7 @@ class _AddEditFloorDialogState extends State<AddEditFloorDialog> {
                 Expanded(
                   child: Row(
                     children: [
-                      const Icon(Icons.layers_rounded, color: Color(0xFF2563EB)),
+                      Icon(Icons.layers_rounded, color: Theme.of(context).colorScheme.primary),
                       const SizedBox(width: 8),
                       Expanded(
                         child: Text(
@@ -305,7 +305,7 @@ class _AddEditFloorDialogState extends State<AddEditFloorDialog> {
                 ElevatedButton(
                   onPressed: _isSaving ? null : _submit,
                   style: ElevatedButton.styleFrom(
-                    backgroundColor: const Color(0xFF2563EB),
+                    backgroundColor: Theme.of(context).colorScheme.primary,
                     foregroundColor: Colors.white,
                     padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
                   ),

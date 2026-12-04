@@ -320,7 +320,7 @@ class _LibraryManagementScreenState extends ConsumerState<LibraryManagementScree
                 decoration: BoxDecoration(
                   border: Border(
                     bottom: BorderSide(
-                      color: isSelected ? const Color(0xFF6366F1) : Colors.transparent,
+                      color: isSelected ? Theme.of(context).colorScheme.primary : Colors.transparent,
                       width: 2.5,
                     ),
                   ),
@@ -334,7 +334,7 @@ class _LibraryManagementScreenState extends ConsumerState<LibraryManagementScree
                         fontSize: 13.5,
                         fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
                         color: isSelected
-                            ? const Color(0xFF6366F1)
+                            ? Theme.of(context).colorScheme.primary
                             : (isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B)),
                       ),
                     ),
@@ -344,7 +344,7 @@ class _LibraryManagementScreenState extends ConsumerState<LibraryManagementScree
                         padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
                         decoration: BoxDecoration(
                           color: isSelected
-                              ? const Color(0xFF6366F1).withValues(alpha: 0.12)
+                              ? Theme.of(context).colorScheme.primary.withValues(alpha: 0.12)
                               : (isDark ? const Color(0xFF1E293B) : const Color(0xFFF1F5F9)),
                           borderRadius: BorderRadius.circular(10),
                         ),
@@ -364,7 +364,7 @@ class _LibraryManagementScreenState extends ConsumerState<LibraryManagementScree
                             fontSize: 11,
                             fontWeight: FontWeight.w700,
                             color: isSelected
-                                ? const Color(0xFF6366F1)
+                                ? Theme.of(context).colorScheme.primary
                                 : (isDark ? const Color(0xFFCBD5E1) : const Color(0xFF475569)),
                           ),
                         ),
@@ -375,7 +375,7 @@ class _LibraryManagementScreenState extends ConsumerState<LibraryManagementScree
                         padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
                         decoration: BoxDecoration(
                           color: isSelected
-                              ? const Color(0xFF6366F1).withValues(alpha: 0.12)
+                              ? Theme.of(context).colorScheme.primary.withValues(alpha: 0.12)
                               : (isDark ? const Color(0xFF1E293B) : const Color(0xFFF1F5F9)),
                           borderRadius: BorderRadius.circular(10),
                         ),
@@ -387,7 +387,7 @@ class _LibraryManagementScreenState extends ConsumerState<LibraryManagementScree
                             fontSize: 11,
                             fontWeight: FontWeight.w700,
                             color: isSelected
-                                ? const Color(0xFF6366F1)
+                                ? Theme.of(context).colorScheme.primary
                                 : (isDark ? const Color(0xFFCBD5E1) : const Color(0xFF475569)),
                           ),
                         ),
@@ -398,7 +398,7 @@ class _LibraryManagementScreenState extends ConsumerState<LibraryManagementScree
                         padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
                         decoration: BoxDecoration(
                           color: isSelected
-                              ? const Color(0xFF6366F1).withValues(alpha: 0.12)
+                              ? Theme.of(context).colorScheme.primary.withValues(alpha: 0.12)
                               : (isDark ? const Color(0xFF1E293B) : const Color(0xFFF1F5F9)),
                           borderRadius: BorderRadius.circular(10),
                         ),
@@ -410,7 +410,7 @@ class _LibraryManagementScreenState extends ConsumerState<LibraryManagementScree
                             fontSize: 11,
                             fontWeight: FontWeight.w700,
                             color: isSelected
-                                ? const Color(0xFF6366F1)
+                                ? Theme.of(context).colorScheme.primary
                                 : (isDark ? const Color(0xFFCBD5E1) : const Color(0xFF475569)),
                           ),
                         ),
@@ -421,7 +421,7 @@ class _LibraryManagementScreenState extends ConsumerState<LibraryManagementScree
                         padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
                         decoration: BoxDecoration(
                           color: isSelected
-                              ? const Color(0xFF6366F1).withValues(alpha: 0.12)
+                              ? Theme.of(context).colorScheme.primary.withValues(alpha: 0.12)
                               : (isDark ? const Color(0xFF1E293B) : const Color(0xFFF1F5F9)),
                           borderRadius: BorderRadius.circular(10),
                         ),
@@ -433,7 +433,7 @@ class _LibraryManagementScreenState extends ConsumerState<LibraryManagementScree
                             fontSize: 11,
                             fontWeight: FontWeight.w700,
                             color: isSelected
-                                ? const Color(0xFF6366F1)
+                                ? Theme.of(context).colorScheme.primary
                                 : (isDark ? const Color(0xFFCBD5E1) : const Color(0xFF475569)),
                           ),
                         ),

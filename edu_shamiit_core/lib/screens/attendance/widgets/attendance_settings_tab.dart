@@ -205,7 +205,7 @@ class _AttendanceSettingsTabState extends ConsumerState<AttendanceSettingsTab> {
                     style: const TextStyle(
                         fontSize: 12, fontWeight: FontWeight.w700)),
                 style: ElevatedButton.styleFrom(
-                  backgroundColor: const Color(0xFF4F46E5),
+                  backgroundColor: Theme.of(context).colorScheme.primary,
                   foregroundColor: Colors.white,
                   padding:
                       const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
@@ -257,7 +257,7 @@ class _AttendanceSettingsTabState extends ConsumerState<AttendanceSettingsTab> {
         Switch.adaptive(
           value: value,
           onChanged: onChanged,
-          activeColor: const Color(0xFF4F46E5),
+          activeColor: Theme.of(context).colorScheme.primary,
         ),
       ],
     );
@@ -291,10 +291,10 @@ class _AttendanceSettingsTabState extends ConsumerState<AttendanceSettingsTab> {
               ),
               child: Text(
                 '$value mins',
-                style: const TextStyle(
+                style: TextStyle(
                     fontWeight: FontWeight.w800,
                     fontSize: 11,
-                    color: Color(0xFF4F46E5)),
+                    color: Theme.of(context).colorScheme.primary),
               ),
             ),
           ],
@@ -313,7 +313,7 @@ class _AttendanceSettingsTabState extends ConsumerState<AttendanceSettingsTab> {
           max: 60,
           divisions: 11,
           label: '$value mins',
-          activeColor: const Color(0xFF4F46E5),
+          activeColor: Theme.of(context).colorScheme.primary,
           onChanged: (val) => onChanged(val.round()),
         ),
       ],

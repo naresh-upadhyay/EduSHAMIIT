@@ -346,7 +346,7 @@ class _DeviceAudioTestDialogState extends ConsumerState<DeviceAudioTestDialog> {
                           isReady: _isTestingMic,
                           actionWidget: OutlinedButton(
                             style: OutlinedButton.styleFrom(
-                              foregroundColor: _isTestingMic ? Colors.redAccent : const Color(0xFF2563EB),
+                              foregroundColor: _isTestingMic ? Colors.redAccent : Theme.of(context).colorScheme.primary,
                               side: BorderSide(color: _isTestingMic ? Colors.redAccent.withValues(alpha: 0.5) : const Color(0xFF3B82F6)),
                               padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                               minimumSize: Size.zero,
@@ -434,7 +434,7 @@ class _DeviceAudioTestDialogState extends ConsumerState<DeviceAudioTestDialog> {
                           cardBg: cardBg,
                           borderColor: borderColor,
                           icon: Icons.videocam_rounded,
-                          iconBgColor: _isTestingCam ? const Color(0xFF2563EB) : const Color(0xFF64748B),
+                          iconBgColor: _isTestingCam ? Theme.of(context).colorScheme.primary : Color(0xFF64748B),
                           title: 'HD Webcam Video Feed',
                           subtitle: _isTestingCam
                               ? 'Live Feed: Operational (720p 30fps)'
@@ -443,7 +443,7 @@ class _DeviceAudioTestDialogState extends ConsumerState<DeviceAudioTestDialog> {
                           isReady: _isTestingCam,
                           actionWidget: OutlinedButton(
                             style: OutlinedButton.styleFrom(
-                              foregroundColor: _isTestingCam ? Colors.redAccent : const Color(0xFF2563EB),
+                              foregroundColor: _isTestingCam ? Colors.redAccent : Theme.of(context).colorScheme.primary,
                               side: BorderSide(color: _isTestingCam ? Colors.redAccent.withValues(alpha: 0.5) : const Color(0xFF3B82F6)),
                               padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                               minimumSize: Size.zero,
@@ -520,7 +520,7 @@ class _DeviceAudioTestDialogState extends ConsumerState<DeviceAudioTestDialog> {
                                                 icon: const Icon(Icons.play_arrow_rounded, size: 14),
                                                 label: const Text('Start Video Test', style: TextStyle(fontSize: 11)),
                                                 style: ElevatedButton.styleFrom(
-                                                  backgroundColor: const Color(0xFF2563EB),
+                                                  backgroundColor: Theme.of(context).colorScheme.primary,
                                                   foregroundColor: Colors.white,
                                                   padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                                                   minimumSize: Size.zero,
@@ -550,7 +550,7 @@ class _DeviceAudioTestDialogState extends ConsumerState<DeviceAudioTestDialog> {
                           isReady: _hasHeardChime == true,
                           actionWidget: ElevatedButton.icon(
                             style: ElevatedButton.styleFrom(
-                              backgroundColor: const Color(0xFF2563EB),
+                              backgroundColor: Theme.of(context).colorScheme.primary,
                               foregroundColor: Colors.white,
                               padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
                               minimumSize: Size.zero,
@@ -642,7 +642,7 @@ class _DeviceAudioTestDialogState extends ConsumerState<DeviceAudioTestDialog> {
                   ElevatedButton(
                     onPressed: _cleanupAndClose,
                     style: ElevatedButton.styleFrom(
-                      backgroundColor: const Color(0xFF2563EB),
+                      backgroundColor: Theme.of(context).colorScheme.primary,
                       foregroundColor: Colors.white,
                       padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 10),
                       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),

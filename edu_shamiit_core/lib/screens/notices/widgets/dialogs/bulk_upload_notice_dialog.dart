@@ -285,11 +285,11 @@ class _BulkUploadNoticeDialogState
                     width: 40,
                     height: 40,
                     decoration: BoxDecoration(
-                      color: const Color(0xFF4F46E5).withValues(alpha: 0.12),
+                      color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.12),
                       borderRadius: BorderRadius.circular(10),
                     ),
-                    child: const Icon(Icons.upload_file_rounded,
-                        size: 22, color: Color(0xFF4F46E5)),
+                    child: Icon(Icons.upload_file_rounded,
+                        size: 22, color: Theme.of(context).colorScheme.primary),
                   ),
                   const SizedBox(width: 14),
                   Expanded(
@@ -329,14 +329,14 @@ class _BulkUploadNoticeDialogState
                       backgroundColor: isDark
                           ? const Color(0xFF334155)
                           : const Color(0xFFEEF2FF),
-                      foregroundColor: const Color(0xFF4F46E5),
+                      foregroundColor: Theme.of(context).colorScheme.primary,
                       elevation: 0,
                       padding: const EdgeInsets.symmetric(
                           horizontal: 14, vertical: 10),
                       shape: RoundedRectangleBorder(
                         borderRadius: BorderRadius.circular(8),
-                        side: const BorderSide(
-                            color: Color(0xFF4F46E5), width: 1.2),
+                        side: BorderSide(
+                            color: Theme.of(context).colorScheme.primary, width: 1.2),
                       ),
                     ),
                   ),
@@ -369,7 +369,7 @@ class _BulkUploadNoticeDialogState
                         border: Border.all(
                           color: _selectedFileName != null
                               ? const Color(0xFF10B981)
-                              : const Color(0xFF4F46E5).withValues(alpha: 0.4),
+                              : Theme.of(context).colorScheme.primary.withValues(alpha: 0.4),
                           width: 1.8,
                           style: BorderStyle.solid,
                         ),
@@ -384,7 +384,7 @@ class _BulkUploadNoticeDialogState
                               color: _selectedFileName != null
                                   ? const Color(0xFF10B981)
                                       .withValues(alpha: 0.12)
-                                  : const Color(0xFF4F46E5)
+                                  : Theme.of(context).colorScheme.primary
                                       .withValues(alpha: 0.12),
                               shape: BoxShape.circle,
                             ),
@@ -395,7 +395,7 @@ class _BulkUploadNoticeDialogState
                               size: 28,
                               color: _selectedFileName != null
                                   ? const Color(0xFF10B981)
-                                  : const Color(0xFF4F46E5),
+                                  : Theme.of(context).colorScheme.primary,
                             ),
                           ),
                           const SizedBox(height: 12),
@@ -456,7 +456,7 @@ class _BulkUploadNoticeDialogState
                             ? 'Selecting...'
                             : 'Browse Local File'),
                         style: ElevatedButton.styleFrom(
-                          backgroundColor: const Color(0xFF4F46E5),
+                          backgroundColor: Theme.of(context).colorScheme.primary,
                           foregroundColor: Colors.white,
                           padding: const EdgeInsets.symmetric(
                               horizontal: 16, vertical: 10),
@@ -476,13 +476,13 @@ class _BulkUploadNoticeDialogState
                           _selectedFileSize = 1024;
                           _parseCsvText(_csvController.text);
                         },
-                        icon: const Icon(Icons.auto_fix_high_rounded,
-                            size: 16, color: Color(0xFF6366F1)),
-                        label: const Text('Load Demo Sample Data',
+                        icon: Icon(Icons.auto_fix_high_rounded,
+                            size: 16, color: Theme.of(context).colorScheme.primary),
+                        label: Text('Load Demo Sample Data',
                             style: TextStyle(
                                 fontSize: 12,
                                 fontWeight: FontWeight.w600,
-                                color: Color(0xFF6366F1))),
+                                color: Theme.of(context).colorScheme.primary)),
                       ),
                       const Spacer(),
                       TextButton(
@@ -743,7 +743,7 @@ class _BulkUploadNoticeDialogState
                     onPressed:
                         _isImporting || validCount == 0 ? null : _handleImport,
                     style: ElevatedButton.styleFrom(
-                      backgroundColor: const Color(0xFF4F46E5),
+                      backgroundColor: Theme.of(context).colorScheme.primary,
                       foregroundColor: Colors.white,
                       padding: const EdgeInsets.symmetric(
                           horizontal: 22, vertical: 12),

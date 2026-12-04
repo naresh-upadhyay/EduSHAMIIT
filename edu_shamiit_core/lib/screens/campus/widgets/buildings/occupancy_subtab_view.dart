@@ -232,10 +232,10 @@ class _OccupancySubtabViewState extends ConsumerState<OccupancySubtabView> {
               Container(
                 padding: const EdgeInsets.all(7),
                 decoration: BoxDecoration(
-                  color: const Color(0xFF4F46E5).withValues(alpha: 0.12),
+                  color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.12),
                   borderRadius: BorderRadius.circular(8),
                 ),
-                child: const Icon(Icons.meeting_room_rounded, color: Color(0xFF4F46E5), size: 18),
+                child: Icon(Icons.meeting_room_rounded, color: Theme.of(context).colorScheme.primary, size: 18),
               ),
               const SizedBox(width: 10),
               Column(
@@ -257,12 +257,12 @@ class _OccupancySubtabViewState extends ConsumerState<OccupancySubtabView> {
                       Container(
                         padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                         decoration: BoxDecoration(
-                          color: const Color(0xFF4F46E5).withValues(alpha: 0.1),
+                          color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.1),
                           borderRadius: BorderRadius.circular(4),
                         ),
                         child: Text(
                           widget.building.code,
-                          style: const TextStyle(fontSize: 10, fontWeight: FontWeight.w700, color: Color(0xFF4F46E5)),
+                          style: TextStyle(fontSize: 10, fontWeight: FontWeight.w700, color: Theme.of(context).colorScheme.primary),
                         ),
                       ),
                     ],
@@ -334,7 +334,7 @@ class _OccupancySubtabViewState extends ConsumerState<OccupancySubtabView> {
                 icon: const Icon(Icons.add_task_rounded, size: 14, color: Colors.white),
                 label: const Text('Assign Class / Section', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: Colors.white)),
                 style: ElevatedButton.styleFrom(
-                  backgroundColor: const Color(0xFF4F46E5),
+                  backgroundColor: Theme.of(context).colorScheme.primary,
                   elevation: 0,
                   padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
                   shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
@@ -356,7 +356,7 @@ class _OccupancySubtabViewState extends ConsumerState<OccupancySubtabView> {
         duration: const Duration(milliseconds: 150),
         padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
         decoration: BoxDecoration(
-          color: isSelected ? const Color(0xFF4F46E5) : Colors.transparent,
+          color: isSelected ? Theme.of(context).colorScheme.primary : Colors.transparent,
           borderRadius: BorderRadius.circular(6),
         ),
         child: Text(
@@ -630,11 +630,11 @@ class _OccupancySubtabViewState extends ConsumerState<OccupancySubtabView> {
         padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
         decoration: BoxDecoration(
           color: isSelected
-              ? const Color(0xFF4F46E5).withValues(alpha: 0.15)
+              ? Theme.of(context).colorScheme.primary.withValues(alpha: 0.15)
               : Colors.transparent,
           borderRadius: BorderRadius.circular(6),
           border: Border.all(
-            color: isSelected ? const Color(0xFF4F46E5) : (isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0)),
+            color: isSelected ? Theme.of(context).colorScheme.primary : (isDark ? Color(0xFF334155) : Color(0xFFE2E8F0)),
           ),
         ),
         child: Text(
@@ -642,7 +642,7 @@ class _OccupancySubtabViewState extends ConsumerState<OccupancySubtabView> {
           style: TextStyle(
             fontSize: 11,
             fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
-            color: isSelected ? const Color(0xFF4F46E5) : (isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B)),
+            color: isSelected ? Theme.of(context).colorScheme.primary : (isDark ? Color(0xFF94A3B8) : Color(0xFF64748B)),
           ),
         ),
       ),
@@ -707,10 +707,10 @@ class _OccupancySubtabViewState extends ConsumerState<OccupancySubtabView> {
                           Container(
                             padding: const EdgeInsets.all(6),
                             decoration: BoxDecoration(
-                              color: const Color(0xFF4F46E5).withValues(alpha: 0.1),
+                              color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.1),
                               borderRadius: BorderRadius.circular(6),
                             ),
-                            child: const Icon(Icons.meeting_room_outlined, size: 15, color: Color(0xFF4F46E5)),
+                            child: Icon(Icons.meeting_room_outlined, size: 15, color: Theme.of(context).colorScheme.primary),
                           ),
                           const SizedBox(width: 8),
                           Column(
@@ -802,7 +802,7 @@ class _OccupancySubtabViewState extends ConsumerState<OccupancySubtabView> {
                           IconButton(
                             icon: const Icon(Icons.add_circle_outline, size: 16),
                             tooltip: 'Assign Class / Section',
-                            color: const Color(0xFF4F46E5),
+                            color: Theme.of(context).colorScheme.primary,
                             padding: EdgeInsets.zero,
                             constraints: const BoxConstraints(minWidth: 26, minHeight: 26),
                             onPressed: () => _openAssignDialog(room),
@@ -864,7 +864,7 @@ class _OccupancySubtabViewState extends ConsumerState<OccupancySubtabView> {
       label = 'Maintenance';
     } else {
       bg = const Color(0xFF3B82F6).withValues(alpha: 0.12);
-      fg = const Color(0xFF2563EB);
+      fg = Theme.of(context).colorScheme.primary;
       label = '${room.todaySessionsCount} Sessions';
     }
 
@@ -921,7 +921,7 @@ class _OccupancySubtabViewState extends ConsumerState<OccupancySubtabView> {
                       decoration: BoxDecoration(
                         color: index == 0 && room.bookingStatus == 'OCCUPIED_NOW'
                             ? const Color(0xFFF59E0B)
-                            : const Color(0xFF4F46E5),
+                            : Theme.of(context).colorScheme.primary,
                         borderRadius: BorderRadius.circular(2),
                       ),
                     ),
@@ -1015,7 +1015,7 @@ class _OccupancySubtabViewState extends ConsumerState<OccupancySubtabView> {
                 icon: const Icon(Icons.add, size: 14, color: Colors.white),
                 label: const Text('Assign Session to this Room', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600, color: Colors.white)),
                 style: ElevatedButton.styleFrom(
-                  backgroundColor: const Color(0xFF4F46E5),
+                  backgroundColor: Theme.of(context).colorScheme.primary,
                   elevation: 0,
                   padding: const EdgeInsets.symmetric(vertical: 9),
                   shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(6)),
@@ -1035,7 +1035,7 @@ class _OccupancySubtabViewState extends ConsumerState<OccupancySubtabView> {
         // 1. Metrics Grid (2x2)
         Row(
           children: [
-            Expanded(child: _buildMetricTileCompact('Seating Capacity', '${room.maxCapacity} seats', Icons.event_seat_rounded, const Color(0xFF4F46E5), isDark)),
+            Expanded(child: _buildMetricTileCompact('Seating Capacity', '${room.maxCapacity} seats', Icons.event_seat_rounded, Theme.of(context).colorScheme.primary, isDark)),
             const SizedBox(width: 8),
             Expanded(child: _buildMetricTileCompact('Today Sessions', '${room.todaySessionsCount} booked', Icons.schedule_rounded, const Color(0xFF10B981), isDark)),
           ],
@@ -1091,7 +1091,7 @@ class _OccupancySubtabViewState extends ConsumerState<OccupancySubtabView> {
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
             Text('TODAY\'S TIMETABLE SCHEDULE', style: _headerStyle(isDark)),
-            Text('${room.todaySessionsCount} Sessions', style: const TextStyle(fontSize: 10.5, fontWeight: FontWeight.w700, color: Color(0xFF4F46E5))),
+            Text('${room.todaySessionsCount} Sessions', style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w700, color: Theme.of(context).colorScheme.primary)),
           ],
         ),
         const SizedBox(height: 8),
@@ -1131,11 +1131,11 @@ class _OccupancySubtabViewState extends ConsumerState<OccupancySubtabView> {
                       children: [
                         Row(
                           children: [
-                            const Icon(Icons.access_time_rounded, size: 12, color: Color(0xFF4F46E5)),
+                            Icon(Icons.access_time_rounded, size: 12, color: Theme.of(context).colorScheme.primary),
                             const SizedBox(width: 4),
                             Text(
                               '${b['start_time']} - ${b['end_time']}',
-                              style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700, color: Color(0xFF4F46E5)),
+                              style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700, color: Theme.of(context).colorScheme.primary),
                             ),
                           ],
                         ),
@@ -1233,6 +1233,6 @@ class _OccupancySubtabViewState extends ConsumerState<OccupancySubtabView> {
     if (t.contains('computer')) return const Color(0xFF3B82F6);
     if (t.contains('hall') || t.contains('auditorium')) return const Color(0xFF8B5CF6);
     if (t.contains('office') || t.contains('staff')) return const Color(0xFFF59E0B);
-    return const Color(0xFF4F46E5);
+    return Theme.of(context).colorScheme.primary;
   }
 }

@@ -10,6 +10,7 @@ class FolderTreePanel extends StatefulWidget {
   final ValueChanged<String?> onFolderSelected;
   final VoidCallback onNewFolder;
   final ValueChanged<FolderModel>? onDeleteFolder;
+  final ValueChanged<FolderModel>? onShareFolder;
   final bool isDark;
 
   const FolderTreePanel({
@@ -21,6 +22,7 @@ class FolderTreePanel extends StatefulWidget {
     required this.onFolderSelected,
     required this.onNewFolder,
     this.onDeleteFolder,
+    this.onShareFolder,
     this.isDark = false,
   });
 
@@ -130,7 +132,7 @@ class _FolderTreePanelState extends State<FolderTreePanel> {
                 TextButton.icon(
                   style: TextButton.styleFrom(
                     backgroundColor: widget.isDark ? const Color(0xFF334155) : const Color(0xFFEFF6FF),
-                    foregroundColor: const Color(0xFF2563EB),
+                    foregroundColor: Theme.of(context).colorScheme.primary,
                     padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
                     minimumSize: Size.zero,
                     tapTargetSize: MaterialTapTargetSize.shrinkWrap,
@@ -165,7 +167,7 @@ class _FolderTreePanelState extends State<FolderTreePanel> {
                   count: widget.totalDocuments,
                   isSelected: widget.activeFolderId == null,
                   icon: Icons.folder_rounded,
-                  iconColor: const Color(0xFF2563EB),
+                  iconColor: Theme.of(context).colorScheme.primary,
                   onTap: () => widget.onFolderSelected(null),
                   textPrimary: textPrimary,
                   textMuted: textMuted,
@@ -281,21 +283,42 @@ class _FolderTreePanelState extends State<FolderTreePanel> {
             Icon(
               icon,
               size: depth > 0 ? 15 : 17,
-              color: isSelected ? const Color(0xFF2563EB) : iconColor,
+              color: isSelected ? Theme.of(context).colorScheme.primary : iconColor,
             ),
             const SizedBox(width: 7),
 
             Expanded(
-              child: Text(
-                name,
-                style: TextStyle(
-                  fontFamily: AppFonts.body,
-                  fontSize: depth > 0 ? 11.5 : 12.5,
-                  fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
-                  color: isSelected ? const Color(0xFF2563EB) : textPrimary,
-                ),
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      name,
+                      style: TextStyle(
+                        fontFamily: AppFonts.body,
+                        fontSize: depth > 0 ? 11.5 : 12.5,
+                        fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
+                        color: isSelected ? Theme.of(context).colorScheme.primary : textPrimary,
+                      ),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ),
+                  if (folder != null && (folder.isShared || folder.isSharedWithMe)) ...[
+                    const SizedBox(width: 4),
+                    Tooltip(
+                      message: folder.isSharedWithMe
+                          ? 'Shared with you (${folder.currentUserPermission}) by ${folder.ownerName}'
+                          : 'Shared folder (${folder.sharesCount})',
+                      child: Icon(
+                        Icons.people_alt_outlined,
+                        size: 13,
+                        color: folder.isSharedWithMe
+                            ? const Color(0xFF7C3AED)
+                            : const Color(0xFF0EA5E9),
+                      ),
+                    ),
+                  ],
+                ],
               ),
             ),
 
@@ -304,7 +327,7 @@ class _FolderTreePanelState extends State<FolderTreePanel> {
               padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1.5),
               decoration: BoxDecoration(
                 color: isSelected
-                    ? const Color(0xFF2563EB)
+                    ? Theme.of(context).colorScheme.primary
                     : (widget.isDark ? const Color(0xFF334155) : const Color(0xFFF1F5F9)),
                 borderRadius: BorderRadius.circular(10),
               ),
@@ -319,8 +342,8 @@ class _FolderTreePanelState extends State<FolderTreePanel> {
               ),
             ),
 
-            // Quick Delete Button for Empty Folders
-            if (isEmpty && widget.onDeleteFolder != null) ...[
+            // Quick Delete Button for Empty Owned Folders
+            if (isEmpty && folder.canDelete && widget.onDeleteFolder != null) ...[
               const SizedBox(width: 4),
               InkWell(
                 onTap: () => _confirmDeleteFolder(context, folder),
@@ -332,8 +355,8 @@ class _FolderTreePanelState extends State<FolderTreePanel> {
               ),
             ],
 
-            // Folder Context Options (More)
-            if (folder != null && !isRootAll) ...[
+            // Folder Context Options (Share / Subfolder / Delete)
+            if (folder != null && !isRootAll && (folder.canShare || folder.canUpload || folder.canDelete)) ...[
               const SizedBox(width: 2),
               PopupMenuButton<String>(
                 padding: EdgeInsets.zero,
@@ -342,38 +365,55 @@ class _FolderTreePanelState extends State<FolderTreePanel> {
                 constraints: const BoxConstraints(),
                 icon: Icon(Icons.more_vert_rounded, size: 14, color: textMuted.withValues(alpha: 0.7)),
                 onSelected: (action) {
-                  if (action == 'new_subfolder') {
+                  if (action == 'share') {
+                    widget.onShareFolder?.call(folder);
+                  } else if (action == 'new_subfolder') {
+                    widget.onFolderSelected(folder.id);
                     widget.onNewFolder();
                   } else if (action == 'delete') {
                     _confirmDeleteFolder(context, folder);
                   }
                 },
                 itemBuilder: (ctx) => [
-                  const PopupMenuItem(
-                    value: 'new_subfolder',
-                    height: 32,
-                    child: Row(
-                      children: [
-                        Icon(Icons.create_new_folder_outlined, size: 15, color: Color(0xFF2563EB)),
-                        SizedBox(width: 8),
-                        Text('New Subfolder', style: TextStyle(fontSize: 12)),
-                      ],
+                  if (folder.canShare && widget.onShareFolder != null)
+                    const PopupMenuItem(
+                      value: 'share',
+                      height: 32,
+                      child: Row(
+                        children: [
+                          Icon(Icons.share_outlined, size: 15, color: Color(0xFF7C3AED)),
+                          SizedBox(width: 8),
+                          Text('Share Folder', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
+                        ],
+                      ),
                     ),
-                  ),
-                  PopupMenuItem(
-                    value: 'delete',
-                    height: 32,
-                    child: Row(
-                      children: [
-                        const Icon(Icons.delete_outline_rounded, size: 15, color: Color(0xFFDC2626)),
-                        const SizedBox(width: 8),
-                        Text(
-                          isEmpty ? 'Delete Empty Folder' : 'Delete Folder',
-                          style: const TextStyle(fontSize: 12, color: Color(0xFFDC2626)),
-                        ),
-                      ],
+                  if (folder.canUpload)
+                    PopupMenuItem(
+                      value: 'new_subfolder',
+                      height: 32,
+                      child: Row(
+                        children: [
+                          Icon(Icons.create_new_folder_outlined, size: 15, color: Theme.of(context).colorScheme.primary),
+                          const SizedBox(width: 8),
+                          const Text('New Subfolder', style: TextStyle(fontSize: 12)),
+                        ],
+                      ),
                     ),
-                  ),
+                  if (folder.canDelete && widget.onDeleteFolder != null)
+                    PopupMenuItem(
+                      value: 'delete',
+                      height: 32,
+                      child: Row(
+                        children: [
+                          const Icon(Icons.delete_outline_rounded, size: 15, color: Color(0xFFDC2626)),
+                          const SizedBox(width: 8),
+                          Text(
+                            isEmpty ? 'Delete Empty Folder' : 'Delete Folder',
+                            style: const TextStyle(fontSize: 12, color: Color(0xFFDC2626)),
+                          ),
+                        ],
+                      ),
+                    ),
                 ],
               ),
             ],

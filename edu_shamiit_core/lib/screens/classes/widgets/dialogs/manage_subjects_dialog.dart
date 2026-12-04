@@ -123,11 +123,11 @@ class _ManageSubjectsDialogState extends State<ManageSubjectsDialog> {
                   Container(
                     padding: const EdgeInsets.all(8),
                     decoration: BoxDecoration(
-                      color: const Color(0xFF6366F1).withValues(alpha: 0.1),
+                      color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.1),
                       borderRadius: BorderRadius.circular(8),
                     ),
-                    child: const Icon(Icons.auto_stories_rounded,
-                        color: Color(0xFF6366F1), size: 22),
+                    child: Icon(Icons.auto_stories_rounded,
+                        color: Theme.of(context).colorScheme.primary, size: 22),
                   ),
                   const SizedBox(width: 14),
                   Expanded(
@@ -316,7 +316,7 @@ class _ManageSubjectsDialogState extends State<ManageSubjectsDialog> {
                                     ),
                                     Checkbox(
                                       value: isSelected,
-                                      activeColor: const Color(0xFF4F46E5),
+                                      activeColor: Theme.of(context).colorScheme.primary,
                                       shape: RoundedRectangleBorder(
                                           borderRadius:
                                               BorderRadius.circular(4)),
@@ -396,7 +396,7 @@ class _ManageSubjectsDialogState extends State<ManageSubjectsDialog> {
                       ElevatedButton(
                         onPressed: _isSaving ? null : _submit,
                         style: ElevatedButton.styleFrom(
-                          backgroundColor: const Color(0xFF4F46E5),
+                          backgroundColor: Theme.of(context).colorScheme.primary,
                           foregroundColor: Colors.white,
                           elevation: 0,
                           padding: const EdgeInsets.symmetric(

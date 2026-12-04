@@ -126,7 +126,7 @@ class _StageDetailsDialogState extends State<StageDetailsDialog> {
   Color _getStageColor(String? stage) {
     switch (stage?.toLowerCase()) {
       case 'applied':
-        return const Color(0xFF6366F1);
+        return Theme.of(context).colorScheme.primary;
       case 'screening':
         return const Color(0xFF0284C7);
       case 'shortlisted':
@@ -374,29 +374,29 @@ class _StageDetailsDialogState extends State<StageDetailsDialog> {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
       decoration: BoxDecoration(
-        color: const Color(0xFF4F46E5).withValues(alpha: 0.08),
+        color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.08),
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: const Color(0xFF4F46E5).withValues(alpha: 0.25)),
+        border: Border.all(color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.25)),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
           Text(
             label,
-            style: const TextStyle(
+            style: TextStyle(
               fontSize: 11,
               fontWeight: FontWeight.w600,
-              color: Color(0xFF4F46E5),
+              color: Theme.of(context).colorScheme.primary,
             ),
           ),
           const SizedBox(width: 4),
           InkWell(
             onTap: onDeleted,
             borderRadius: BorderRadius.circular(10),
-            child: const Icon(
+            child: Icon(
               Icons.close_rounded,
               size: 13,
-              color: Color(0xFF4F46E5),
+              color: Theme.of(context).colorScheme.primary,
             ),
           ),
         ],
@@ -454,10 +454,10 @@ class _StageDetailsDialogState extends State<StageDetailsDialog> {
                       Container(
                         padding: const EdgeInsets.all(10),
                         decoration: BoxDecoration(
-                          color: const Color(0xFF4F46E5).withValues(alpha: 0.1),
+                          color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.1),
                           borderRadius: BorderRadius.circular(10),
                         ),
-                        child: const Icon(Icons.filter_alt_outlined, color: Color(0xFF4F46E5), size: 24),
+                        child: Icon(Icons.filter_alt_outlined, color: Theme.of(context).colorScheme.primary, size: 24),
                       ),
                       const SizedBox(width: 14),
                       Expanded(
@@ -488,15 +488,15 @@ class _StageDetailsDialogState extends State<StageDetailsDialog> {
                                 Container(
                                   padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                                   decoration: BoxDecoration(
-                                    color: const Color(0xFF4F46E5).withValues(alpha: 0.12),
+                                    color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.12),
                                     borderRadius: BorderRadius.circular(20),
                                   ),
                                   child: Text(
                                     badgeText,
-                                    style: const TextStyle(
+                                    style: TextStyle(
                                       fontSize: 12,
                                       fontWeight: FontWeight.bold,
-                                      color: Color(0xFF4F46E5),
+                                      color: Theme.of(context).colorScheme.primary,
                                     ),
                                   ),
                                 ),
@@ -831,15 +831,15 @@ class _StageDetailsDialogState extends State<StageDetailsDialog> {
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
                 decoration: BoxDecoration(
-                  color: const Color(0xFF4F46E5).withValues(alpha: 0.08),
+                  color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.08),
                   borderRadius: BorderRadius.circular(8),
-                  border: Border.all(color: const Color(0xFF4F46E5).withValues(alpha: 0.3)),
+                  border: Border.all(color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.3)),
                 ),
                 child: Row(
                   children: [
                     Text(
                       '${_selectedCandidateIds.length} candidate(s) selected',
-                      style: const TextStyle(fontSize: 13, fontWeight: FontWeight.bold, color: Color(0xFF4F46E5)),
+                      style: TextStyle(fontSize: 13, fontWeight: FontWeight.bold, color: Theme.of(context).colorScheme.primary),
                     ),
                     const Spacer(),
                     PopupMenuButton<String>(
@@ -866,11 +866,11 @@ class _StageDetailsDialogState extends State<StageDetailsDialog> {
                       child: Container(
                         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
                         decoration: BoxDecoration(
-                          color: const Color(0xFF4F46E5),
+                          color: Theme.of(context).colorScheme.primary,
                           borderRadius: BorderRadius.circular(6),
                           boxShadow: [
                             BoxShadow(
-                              color: const Color(0xFF4F46E5).withValues(alpha: 0.25),
+                              color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.25),
                               blurRadius: 4,
                               offset: const Offset(0, 2),
                             ),
@@ -905,7 +905,7 @@ class _StageDetailsDialogState extends State<StageDetailsDialog> {
             // Candidate Table / Workspace
             Expanded(
               child: _isLoading
-                  ? const Center(child: CircularProgressIndicator(color: Color(0xFF4F46E5)))
+                  ? Center(child: CircularProgressIndicator(color: Theme.of(context).colorScheme.primary))
                   : _errorMessage != null
                       ? Center(
                           child: Column(
@@ -1029,10 +1029,10 @@ class _StageDetailsDialogState extends State<StageDetailsDialog> {
                                               children: [
                                                 CircleAvatar(
                                                   radius: 16,
-                                                  backgroundColor: const Color(0xFF4F46E5).withValues(alpha: 0.1),
+                                                  backgroundColor: Theme.of(context).colorScheme.primary.withValues(alpha: 0.1),
                                                   child: Text(
                                                     (cand['full_name'] ?? 'C')[0].toUpperCase(),
-                                                    style: const TextStyle(color: Color(0xFF4F46E5), fontWeight: FontWeight.bold, fontSize: 13),
+                                                    style: TextStyle(color: Theme.of(context).colorScheme.primary, fontWeight: FontWeight.bold, fontSize: 13),
                                                   ),
                                                 ),
                                                 const SizedBox(width: 10),
@@ -1158,7 +1158,7 @@ class _StageDetailsDialogState extends State<StageDetailsDialog> {
                                           interview != null
                                               ? Text(
                                                   '${interview['round'] ?? 'Round'}: ${interview['status'] ?? ''}',
-                                                  style: const TextStyle(fontSize: 11, color: Color(0xFF4F46E5)),
+                                                  style: TextStyle(fontSize: 11, color: Theme.of(context).colorScheme.primary),
                                                 )
                                               : const Text('None', style: TextStyle(fontSize: 11, color: Color(0xFF94A3B8))),
                                         ),
@@ -1170,7 +1170,7 @@ class _StageDetailsDialogState extends State<StageDetailsDialog> {
                                               IconButton(
                                                 icon: const Icon(Icons.visibility_outlined, size: 18),
                                                 tooltip: 'View Profile',
-                                                color: const Color(0xFF4F46E5),
+                                                color: Theme.of(context).colorScheme.primary,
                                                 onPressed: () => _openCandidateDrawer(candId),
                                               ),
                                               PopupMenuButton<String>(
@@ -1245,15 +1245,15 @@ class _StageDetailsDialogState extends State<StageDetailsDialog> {
                                                           ],
                                                         ),
                                                       ),
-                                                    const PopupMenuItem(
+                                                    PopupMenuItem(
                                                       value: 'stepper',
                                                       child: Row(
                                                         children: [
-                                                          Icon(Icons.tune_rounded, size: 15, color: Color(0xFF4F46E5)),
+                                                          Icon(Icons.tune_rounded, size: 15, color: Theme.of(context).colorScheme.primary),
                                                           SizedBox(width: 8),
                                                           Text(
                                                             'Pipeline Stepper...',
-                                                            style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: Color(0xFF4F46E5)),
+                                                            style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: Theme.of(context).colorScheme.primary),
                                                           ),
                                                         ],
                                                       ),
@@ -1376,12 +1376,12 @@ class _StageDetailsDialogState extends State<StageDetailsDialog> {
                         Container(
                           padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                           decoration: BoxDecoration(
-                            color: const Color(0xFF4F46E5).withValues(alpha: 0.08),
+                            color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.08),
                             borderRadius: BorderRadius.circular(6),
                           ),
                           child: Text(
                             '$currentPage of $totalPages',
-                            style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 12, color: Color(0xFF4F46E5)),
+                            style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12, color: Theme.of(context).colorScheme.primary),
                           ),
                         ),
                         IconButton(

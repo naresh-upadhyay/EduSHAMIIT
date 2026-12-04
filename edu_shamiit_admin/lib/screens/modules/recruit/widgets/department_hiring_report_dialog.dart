@@ -37,8 +37,8 @@ class _DepartmentHiringReportDialogState extends State<DepartmentHiringReportDia
   }
 
   Color _getDepartmentColor(int index) {
-    const colors = [
-      Color(0xFF4F46E5),
+    final colors = [
+      Theme.of(context).colorScheme.primary,
       Color(0xFF8B5CF6),
       Color(0xFF0284C7),
       Color(0xFFF59E0B),
@@ -189,10 +189,10 @@ class _DepartmentHiringReportDialogState extends State<DepartmentHiringReportDia
                       Container(
                         padding: const EdgeInsets.all(10),
                         decoration: BoxDecoration(
-                          color: const Color(0xFF4F46E5).withValues(alpha: 0.1),
+                          color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.1),
                           borderRadius: BorderRadius.circular(10),
                         ),
-                        child: const Icon(Icons.corporate_fare_rounded, color: Color(0xFF4F46E5), size: 24),
+                        child: Icon(Icons.corporate_fare_rounded, color: Theme.of(context).colorScheme.primary, size: 24),
                       ),
                       const SizedBox(width: 14),
                       Expanded(
@@ -228,7 +228,7 @@ class _DepartmentHiringReportDialogState extends State<DepartmentHiringReportDia
                       icon: const Icon(Icons.download_rounded, size: 16),
                       label: const Text('Export CSV'),
                       style: OutlinedButton.styleFrom(
-                        foregroundColor: const Color(0xFF4F46E5),
+                        foregroundColor: Theme.of(context).colorScheme.primary,
                         side: const BorderSide(color: Color(0xFFCBD5E1)),
                         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
                         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
@@ -256,7 +256,7 @@ class _DepartmentHiringReportDialogState extends State<DepartmentHiringReportDia
                     value: '${deptList.length}',
                     subtext: 'Active institutional units',
                     icon: Icons.account_tree_outlined,
-                    color: const Color(0xFF4F46E5),
+                    color: Theme.of(context).colorScheme.primary,
                     isDark: isDark,
                   ),
                 ),
@@ -322,7 +322,7 @@ class _DepartmentHiringReportDialogState extends State<DepartmentHiringReportDia
                         ),
                         focusedBorder: OutlineInputBorder(
                           borderRadius: BorderRadius.circular(8),
-                          borderSide: const BorderSide(color: Color(0xFF4F46E5), width: 1.5),
+                          borderSide: BorderSide(color: Theme.of(context).colorScheme.primary, width: 1.5),
                         ),
                       ),
                     ),
@@ -395,7 +395,7 @@ class _DepartmentHiringReportDialogState extends State<DepartmentHiringReportDia
                           statusColor = const Color(0xFFD97706);
                           statusBg = const Color(0xFFFEF3C7);
                         } else {
-                          statusColor = const Color(0xFF4F46E5);
+                          statusColor = Theme.of(context).colorScheme.primary;
                           statusBg = const Color(0xFFEEF2FF);
                         }
 
@@ -538,7 +538,7 @@ class _DepartmentHiringReportDialogState extends State<DepartmentHiringReportDia
                                       );
                                     },
                                     style: TextButton.styleFrom(
-                                      foregroundColor: const Color(0xFF4F46E5),
+                                      foregroundColor: Theme.of(context).colorScheme.primary,
                                       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
                                       minimumSize: const Size(0, 28),
                                     ),

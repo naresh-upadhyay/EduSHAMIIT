@@ -12,6 +12,7 @@ class BoardRightSidebar extends StatelessWidget {
     String? parentId,
   })? onCreateItem;
   final Function(String filter)? onSelectFilter;
+  final bool canCreate;
 
   const BoardRightSidebar({
     super.key,
@@ -19,6 +20,7 @@ class BoardRightSidebar extends StatelessWidget {
     required this.onQuickAction,
     this.onCreateItem,
     this.onSelectFilter,
+    this.canCreate = true,
   });
 
   @override
@@ -52,81 +54,83 @@ class BoardRightSidebar extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         mainAxisSize: MainAxisSize.min,
         children: [
-          // 1. Quick Actions
-          Text(
-            'Quick Actions',
-            style: TextStyle(
-              fontSize: 13.5,
-              fontWeight: FontWeight.w700,
-              color: isDark ? Colors.white : const Color(0xFF0F172A),
+          if (canCreate) ...[
+            // 1. Quick Actions
+            Text(
+              'Quick Actions',
+              style: TextStyle(
+                fontSize: 13.5,
+                fontWeight: FontWeight.w700,
+                color: isDark ? Colors.white : const Color(0xFF0F172A),
+              ),
             ),
-          ),
-          const SizedBox(height: 12),
-          GridView.count(
-            crossAxisCount: 2,
-            shrinkWrap: true,
-            physics: const NeverScrollableScrollPhysics(),
-            mainAxisSpacing: 10,
-            crossAxisSpacing: 10,
-            childAspectRatio: 1.35,
-            children: [
-              _buildQuickActionButton(
-                context,
-                icon: Icons.assignment_outlined,
-                label: 'New Task',
-                color: const Color(0xFF3B82F6),
-                onTap: () {
-                  if (onCreateItem != null) {
-                    onCreateItem!(type: 'TASK');
-                  } else {
-                    onQuickAction('TASK');
-                  }
-                },
-              ),
-              _buildQuickActionButton(
-                context,
-                icon: Icons.auto_stories_outlined,
-                label: 'New Story',
-                color: const Color(0xFF8B5CF6),
-                onTap: () {
-                  if (onCreateItem != null) {
-                    onCreateItem!(type: 'STORY');
-                  } else {
-                    onQuickAction('STORY');
-                  }
-                },
-              ),
-              _buildQuickActionButton(
-                context,
-                icon: Icons.bug_report_outlined,
-                label: 'Report Bug',
-                color: const Color(0xFFEF4444),
-                onTap: () {
-                  if (onCreateItem != null) {
-                    onCreateItem!(type: 'BUG');
-                  } else {
-                    onQuickAction('BUG');
-                  }
-                },
-              ),
-              _buildQuickActionButton(
-                context,
-                icon: Icons.military_tech_outlined,
-                label: 'New Epic',
-                color: const Color(0xFF2563EB),
-                onTap: () {
-                  if (onCreateItem != null) {
-                    onCreateItem!(type: 'EPIC');
-                  } else {
-                    onQuickAction('EPIC');
-                  }
-                },
-              ),
-            ],
-          ),
-          const SizedBox(height: 22),
-          Divider(color: isDark ? const Color(0xFF1F293D) : const Color(0xFFE2E8F0), height: 1),
-          const SizedBox(height: 18),
+            const SizedBox(height: 12),
+            GridView.count(
+              crossAxisCount: 2,
+              shrinkWrap: true,
+              physics: const NeverScrollableScrollPhysics(),
+              mainAxisSpacing: 10,
+              crossAxisSpacing: 10,
+              childAspectRatio: 1.35,
+              children: [
+                _buildQuickActionButton(
+                  context,
+                  icon: Icons.assignment_outlined,
+                  label: 'New Task',
+                  color: const Color(0xFF3B82F6),
+                  onTap: () {
+                    if (onCreateItem != null) {
+                      onCreateItem!(type: 'TASK');
+                    } else {
+                      onQuickAction('TASK');
+                    }
+                  },
+                ),
+                _buildQuickActionButton(
+                  context,
+                  icon: Icons.auto_stories_outlined,
+                  label: 'New Story',
+                  color: const Color(0xFF8B5CF6),
+                  onTap: () {
+                    if (onCreateItem != null) {
+                      onCreateItem!(type: 'STORY');
+                    } else {
+                      onQuickAction('STORY');
+                    }
+                  },
+                ),
+                _buildQuickActionButton(
+                  context,
+                  icon: Icons.bug_report_outlined,
+                  label: 'Report Bug',
+                  color: const Color(0xFFEF4444),
+                  onTap: () {
+                    if (onCreateItem != null) {
+                      onCreateItem!(type: 'BUG');
+                    } else {
+                      onQuickAction('BUG');
+                    }
+                  },
+                ),
+                _buildQuickActionButton(
+                  context,
+                  icon: Icons.military_tech_outlined,
+                  label: 'New Epic',
+                  color: Theme.of(context).colorScheme.primary,
+                  onTap: () {
+                    if (onCreateItem != null) {
+                      onCreateItem!(type: 'EPIC');
+                    } else {
+                      onQuickAction('EPIC');
+                    }
+                  },
+                ),
+              ],
+            ),
+            const SizedBox(height: 22),
+            Divider(color: isDark ? const Color(0xFF1F293D) : const Color(0xFFE2E8F0), height: 1),
+            const SizedBox(height: 18),
+          ],
 
           // 2. My Work Summary
           Text(

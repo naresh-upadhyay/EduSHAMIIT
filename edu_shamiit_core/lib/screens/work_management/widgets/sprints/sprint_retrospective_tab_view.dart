@@ -86,7 +86,7 @@ class _SprintRetrospectiveTabViewState extends ConsumerState<SprintRetrospective
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   if (retroState.isLoading)
-                    const LinearProgressIndicator(minHeight: 2, color: Color(0xFF2563EB)),
+                    LinearProgressIndicator(minHeight: 2, color: Theme.of(context).colorScheme.primary),
                   // 1. Retrospective Session Header Card
                   _buildSessionHeaderCard(safeWs, isDark),
                   const SizedBox(height: 12),
@@ -160,12 +160,12 @@ class _SprintRetrospectiveTabViewState extends ConsumerState<SprintRetrospective
                 width: 36,
                 height: 36,
                 decoration: BoxDecoration(
-                  color: const Color(0xFF2563EB).withValues(alpha: 0.1),
+                  color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.1),
                   shape: BoxShape.circle,
                 ),
-                child: const Icon(
+                child: Icon(
                   Icons.gps_fixed_rounded,
-                  color: Color(0xFF2563EB),
+                  color: Theme.of(context).colorScheme.primary,
                   size: 20,
                 ),
               ),
@@ -193,7 +193,7 @@ class _SprintRetrospectiveTabViewState extends ConsumerState<SprintRetrospective
                           decoration: BoxDecoration(
                             color: isCompleted
                                 ? const Color(0xFF10B981).withValues(alpha: 0.12)
-                                : const Color(0xFF2563EB).withValues(alpha: 0.12),
+                                : Theme.of(context).colorScheme.primary.withValues(alpha: 0.12),
                             borderRadius: BorderRadius.circular(12),
                           ),
                           child: Text(
@@ -201,7 +201,7 @@ class _SprintRetrospectiveTabViewState extends ConsumerState<SprintRetrospective
                             style: TextStyle(
                               fontSize: 11,
                               fontWeight: FontWeight.w700,
-                              color: isCompleted ? const Color(0xFF10B981) : const Color(0xFF2563EB),
+                              color: isCompleted ? Color(0xFF10B981) : Theme.of(context).colorScheme.primary,
                             ),
                           ),
                         ),
@@ -232,8 +232,8 @@ class _SprintRetrospectiveTabViewState extends ConsumerState<SprintRetrospective
                         style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600),
                       ),
                       style: OutlinedButton.styleFrom(
-                        foregroundColor: const Color(0xFF2563EB),
-                        side: const BorderSide(color: Color(0xFF2563EB)),
+                        foregroundColor: Theme.of(context).colorScheme.primary,
+                        side: BorderSide(color: Theme.of(context).colorScheme.primary),
                         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
                         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
                       ),
@@ -274,7 +274,7 @@ class _SprintRetrospectiveTabViewState extends ConsumerState<SprintRetrospective
                         style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600),
                       ),
                       style: OutlinedButton.styleFrom(
-                        foregroundColor: const Color(0xFF2563EB),
+                        foregroundColor: Theme.of(context).colorScheme.primary,
                         side: const BorderSide(color: Color(0xFFCBD5E1)),
                         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
                         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
@@ -307,22 +307,22 @@ class _SprintRetrospectiveTabViewState extends ConsumerState<SprintRetrospective
                     icon: Icon(Icons.more_vert_rounded, size: 18, color: isDark ? Colors.white70 : const Color(0xFF64748B)),
                     onSelected: (val) => _handleHeaderMenuAction(val, ws),
                     itemBuilder: (ctx) => [
-                      const PopupMenuItem(
+                      PopupMenuItem(
                         value: 'START_NEW',
                         child: Row(
                           children: [
-                            Icon(Icons.fiber_new_rounded, size: 15, color: Color(0xFF2563EB)),
+                            Icon(Icons.fiber_new_rounded, size: 15, color: Theme.of(context).colorScheme.primary),
                             SizedBox(width: 8),
                             Text('Start New Session Cycle'),
                           ],
                         ),
                       ),
                       if (isCompleted)
-                        const PopupMenuItem(
+                        PopupMenuItem(
                           value: 'REOPEN',
                           child: Row(
                             children: [
-                              Icon(Icons.replay_rounded, size: 15, color: Color(0xFF2563EB)),
+                              Icon(Icons.replay_rounded, size: 15, color: Theme.of(context).colorScheme.primary),
                               SizedBox(width: 8),
                               Text('Reopen Retrospective'),
                             ],
@@ -457,7 +457,7 @@ class _SprintRetrospectiveTabViewState extends ConsumerState<SprintRetrospective
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Icon(icon, size: 15, color: const Color(0xFF2563EB)),
+            Icon(icon, size: 15, color: Theme.of(context).colorScheme.primary),
             const SizedBox(width: 6),
             Expanded(child: column),
           ],
@@ -469,7 +469,7 @@ class _SprintRetrospectiveTabViewState extends ConsumerState<SprintRetrospective
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Icon(icon, size: 15, color: const Color(0xFF2563EB)),
+        Icon(icon, size: 15, color: Theme.of(context).colorScheme.primary),
         const SizedBox(width: 6),
         column,
       ],
@@ -654,7 +654,7 @@ class _SprintRetrospectiveTabViewState extends ConsumerState<SprintRetrospective
               ),
 
               // Category Pills
-              _buildCategoryScopePill('All ($totalCards)', 'ALL', activeCat, const Color(0xFF2563EB), isDark),
+              _buildCategoryScopePill('All ($totalCards)', 'ALL', activeCat, Theme.of(context).colorScheme.primary, isDark),
               _buildCategoryScopePill('Went Well (${ws.wentWell.entries.length})', 'WENT_WELL', activeCat, const Color(0xFF10B981), isDark),
               _buildCategoryScopePill('Didn\'t Go Well (${ws.didNotGoWell.entries.length})', 'DID_NOT_GO_WELL', activeCat, const Color(0xFFEF4444), isDark),
               _buildCategoryScopePill('Improve (${ws.shouldImprove.entries.length})', 'TO_IMPROVE', activeCat, const Color(0xFF3B82F6), isDark),
@@ -732,7 +732,7 @@ class _SprintRetrospectiveTabViewState extends ConsumerState<SprintRetrospective
                 decoration: BoxDecoration(
                   border: Border(
                     bottom: BorderSide(
-                      color: isSelected ? const Color(0xFF2563EB) : Colors.transparent,
+                      color: isSelected ? Theme.of(context).colorScheme.primary : Colors.transparent,
                       width: 2.5,
                     ),
                   ),
@@ -743,7 +743,7 @@ class _SprintRetrospectiveTabViewState extends ConsumerState<SprintRetrospective
                     fontSize: 12.5,
                     fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
                     color: isSelected
-                        ? const Color(0xFF2563EB)
+                        ? Theme.of(context).colorScheme.primary
                         : (isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B)),
                   ),
                 ),
@@ -1028,15 +1028,15 @@ class _SprintRetrospectiveTabViewState extends ConsumerState<SprintRetrospective
                               Icon(
                                 isExpanded ? Icons.keyboard_arrow_up_rounded : Icons.keyboard_arrow_down_rounded,
                                 size: 15,
-                                color: const Color(0xFF2563EB),
+                                color: Theme.of(context).colorScheme.primary,
                               ),
                               const SizedBox(width: 4),
                               Text(
                                 isExpanded ? 'Show Less' : 'View All (${filteredEntries.length})',
-                                style: const TextStyle(
+                                style: TextStyle(
                                   fontSize: 11.5,
                                   fontWeight: FontWeight.w600,
-                                  color: Color(0xFF2563EB),
+                                  color: Theme.of(context).colorScheme.primary,
                                 ),
                               ),
                             ],
@@ -1155,12 +1155,12 @@ class _SprintRetrospectiveTabViewState extends ConsumerState<SprintRetrospective
         }
       },
       itemBuilder: (ctx) => [
-        const PopupMenuItem(
+        PopupMenuItem(
           value: 'edit',
           height: 36,
           child: Row(
             children: [
-              Icon(Icons.edit_outlined, size: 15, color: Color(0xFF2563EB)),
+              Icon(Icons.edit_outlined, size: 15, color: Theme.of(context).colorScheme.primary),
               SizedBox(width: 8),
               Text('Edit Card', style: TextStyle(fontSize: 12)),
             ],
@@ -1261,15 +1261,15 @@ class _SprintRetrospectiveTabViewState extends ConsumerState<SprintRetrospective
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
               decoration: BoxDecoration(
-                color: const Color(0xFF2563EB).withValues(alpha: 0.08),
+                color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.08),
                 borderRadius: BorderRadius.circular(4),
               ),
               child: Text(
                 entry.teamName!,
-                style: const TextStyle(
+                style: TextStyle(
                   fontSize: 9.5,
                   fontWeight: FontWeight.w600,
-                  color: Color(0xFF2563EB),
+                  color: Theme.of(context).colorScheme.primary,
                 ),
               ),
             ),
@@ -1302,12 +1302,12 @@ class _SprintRetrospectiveTabViewState extends ConsumerState<SprintRetrospective
                     padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
                     decoration: BoxDecoration(
                       color: hasVoted
-                          ? const Color(0xFF2563EB).withValues(alpha: 0.18)
+                          ? Theme.of(context).colorScheme.primary.withValues(alpha: 0.18)
                           : (isDark ? const Color(0xFF1E293B) : const Color(0xFFF1F5F9)),
                       borderRadius: BorderRadius.circular(8),
                       border: Border.all(
                         color: hasVoted
-                            ? const Color(0xFF2563EB)
+                            ? Theme.of(context).colorScheme.primary
                             : (isDark ? const Color(0xFF334155) : const Color(0xFFCBD5E1)),
                         width: hasVoted ? 1.5 : 1.0,
                       ),
@@ -1319,7 +1319,7 @@ class _SprintRetrospectiveTabViewState extends ConsumerState<SprintRetrospective
                           hasVoted ? Icons.thumb_up_alt_rounded : Icons.thumb_up_alt_outlined,
                           size: 14,
                           color: hasVoted
-                              ? const Color(0xFF2563EB)
+                              ? Theme.of(context).colorScheme.primary
                               : (isDark ? Colors.white70 : const Color(0xFF64748B)),
                         ),
                         const SizedBox(width: 5),
@@ -1329,7 +1329,7 @@ class _SprintRetrospectiveTabViewState extends ConsumerState<SprintRetrospective
                             fontSize: 11.5,
                             fontWeight: hasVoted ? FontWeight.w700 : FontWeight.w600,
                             color: hasVoted
-                                ? const Color(0xFF2563EB)
+                                ? Theme.of(context).colorScheme.primary
                                 : (isDark ? Colors.white70 : const Color(0xFF64748B)),
                           ),
                         ),
@@ -1404,9 +1404,9 @@ class _SprintRetrospectiveTabViewState extends ConsumerState<SprintRetrospective
           return AlertDialog(
             backgroundColor: isDark ? const Color(0xFF13182C) : Colors.white,
             shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-            title: const Row(
+            title: Row(
               children: [
-                Icon(Icons.edit_note_rounded, size: 20, color: Color(0xFF2563EB)),
+                Icon(Icons.edit_note_rounded, size: 20, color: Theme.of(context).colorScheme.primary),
                 SizedBox(width: 8),
                 Text('Edit Retrospective Card', style: TextStyle(fontSize: 15, fontWeight: FontWeight.bold)),
               ],
@@ -1489,7 +1489,7 @@ class _SprintRetrospectiveTabViewState extends ConsumerState<SprintRetrospective
                   }
                 },
                 style: ElevatedButton.styleFrom(
-                  backgroundColor: const Color(0xFF2563EB),
+                  backgroundColor: Theme.of(context).colorScheme.primary,
                   foregroundColor: Colors.white,
                 ),
                 child: const Text('Save Changes'),
@@ -1740,7 +1740,7 @@ class _SprintRetrospectiveTabViewState extends ConsumerState<SprintRetrospective
                                   setDialogState(() => isSubmitting = false);
                                 },
                           style: ElevatedButton.styleFrom(
-                            backgroundColor: const Color(0xFF2563EB),
+                            backgroundColor: Theme.of(context).colorScheme.primary,
                             foregroundColor: Colors.white,
                             padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
                           ),
@@ -1810,7 +1810,7 @@ class _SprintRetrospectiveTabViewState extends ConsumerState<SprintRetrospective
             padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
             child: Row(
               children: [
-                const Icon(Icons.assignment_outlined, size: 17, color: Color(0xFF2563EB)),
+                Icon(Icons.assignment_outlined, size: 17, color: Theme.of(context).colorScheme.primary),
                 const SizedBox(width: 7),
                 Expanded(
                   child: Row(
@@ -1831,7 +1831,7 @@ class _SprintRetrospectiveTabViewState extends ConsumerState<SprintRetrospective
                         Container(
                           padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2.5),
                           decoration: BoxDecoration(
-                            color: const Color(0xFF2563EB).withValues(alpha: 0.12),
+                            color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.12),
                             borderRadius: BorderRadius.circular(12),
                           ),
                           child: Row(
@@ -1839,16 +1839,16 @@ class _SprintRetrospectiveTabViewState extends ConsumerState<SprintRetrospective
                             children: [
                               Text(
                                 '${selectedIds.length} selected',
-                                style: const TextStyle(
+                                style: TextStyle(
                                   fontSize: 11,
                                   fontWeight: FontWeight.w600,
-                                  color: Color(0xFF2563EB),
+                                  color: Theme.of(context).colorScheme.primary,
                                 ),
                               ),
                               const SizedBox(width: 4),
                               InkWell(
                                 onTap: () => ref.read(workSprintRetroProvider.notifier).toggleAllActionSelection(false),
-                                child: const Icon(Icons.close_rounded, size: 13, color: Color(0xFF2563EB)),
+                                child: Icon(Icons.close_rounded, size: 13, color: Theme.of(context).colorScheme.primary),
                               ),
                             ],
                           ),
@@ -1866,7 +1866,7 @@ class _SprintRetrospectiveTabViewState extends ConsumerState<SprintRetrospective
                       icon: const Icon(Icons.add_rounded, size: 14, color: Colors.white),
                       label: const Text('Add Action Item', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: Colors.white)),
                       style: ElevatedButton.styleFrom(
-                        backgroundColor: const Color(0xFF2563EB),
+                        backgroundColor: Theme.of(context).colorScheme.primary,
                         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
                         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
                       ),
@@ -1879,8 +1879,8 @@ class _SprintRetrospectiveTabViewState extends ConsumerState<SprintRetrospective
                         style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w600),
                       ),
                       style: OutlinedButton.styleFrom(
-                        foregroundColor: selectedIds.isNotEmpty ? const Color(0xFF2563EB) : (isDark ? Colors.white70 : const Color(0xFF334155)),
-                        side: BorderSide(color: selectedIds.isNotEmpty ? const Color(0xFF2563EB) : const Color(0xFFCBD5E1)),
+                        foregroundColor: selectedIds.isNotEmpty ? Theme.of(context).colorScheme.primary : (isDark ? Colors.white70 : Color(0xFF334155)),
+                        side: BorderSide(color: selectedIds.isNotEmpty ? Theme.of(context).colorScheme.primary : Color(0xFFCBD5E1)),
                         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
                         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
                       ),
@@ -1955,10 +1955,10 @@ class _SprintRetrospectiveTabViewState extends ConsumerState<SprintRetrospective
                         onTap: () => ref.read(workSprintRetroProvider.notifier).openActionDrawer(item),
                         child: Text(
                           item.itemKey,
-                          style: const TextStyle(
+                          style: TextStyle(
                             fontSize: 11.5,
                             fontWeight: FontWeight.w700,
-                            color: Color(0xFF2563EB),
+                            color: Theme.of(context).colorScheme.primary,
                           ),
                         ),
                       ),
@@ -2019,7 +2019,7 @@ class _SprintRetrospectiveTabViewState extends ConsumerState<SprintRetrospective
                                 Icon(
                                   item.linkedWorkItemId == null ? Icons.add_task_rounded : Icons.link_rounded,
                                   size: 14,
-                                  color: const Color(0xFF2563EB),
+                                  color: Theme.of(context).colorScheme.primary,
                                 ),
                                 const SizedBox(width: 8),
                                 Text(item.linkedWorkItemId == null ? 'Link / Convert to Work Item' : 'Change / Unlink Work Item'),
@@ -2110,14 +2110,14 @@ class _SprintRetrospectiveTabViewState extends ConsumerState<SprintRetrospective
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
-        const Icon(Icons.link_rounded, size: 13, color: Color(0xFF2563EB)),
+        Icon(Icons.link_rounded, size: 13, color: Theme.of(context).colorScheme.primary),
         const SizedBox(width: 4),
         Text(
           key,
-          style: const TextStyle(
+          style: TextStyle(
             fontSize: 11,
             fontWeight: FontWeight.w700,
-            color: Color(0xFF2563EB),
+            color: Theme.of(context).colorScheme.primary,
           ),
         ),
       ],
@@ -2165,7 +2165,7 @@ class _SprintRetrospectiveTabViewState extends ConsumerState<SprintRetrospective
         children: [
           Row(
             children: [
-              const Icon(Icons.track_changes_rounded, size: 16, color: Color(0xFF2563EB)),
+              Icon(Icons.track_changes_rounded, size: 16, color: Theme.of(context).colorScheme.primary),
               const SizedBox(width: 7),
               Expanded(
                 child: Text(
@@ -2247,7 +2247,7 @@ class _SprintRetrospectiveTabViewState extends ConsumerState<SprintRetrospective
         children: [
           Row(
             children: [
-              const Icon(Icons.article_outlined, size: 16, color: Color(0xFF2563EB)),
+              Icon(Icons.article_outlined, size: 16, color: Theme.of(context).colorScheme.primary),
               const SizedBox(width: 7),
               Expanded(
                 child: Text(
@@ -2297,7 +2297,7 @@ class _SprintRetrospectiveTabViewState extends ConsumerState<SprintRetrospective
         children: [
           Row(
             children: [
-              const Icon(Icons.people_alt_outlined, size: 16, color: Color(0xFF2563EB)),
+              Icon(Icons.people_alt_outlined, size: 16, color: Theme.of(context).colorScheme.primary),
               const SizedBox(width: 7),
               Expanded(
                 child: Text(
@@ -2381,7 +2381,7 @@ class _SprintRetrospectiveTabViewState extends ConsumerState<SprintRetrospective
         children: [
           Row(
             children: [
-              const Icon(Icons.history_rounded, size: 16, color: Color(0xFF2563EB)),
+              Icon(Icons.history_rounded, size: 16, color: Theme.of(context).colorScheme.primary),
               const SizedBox(width: 7),
               Expanded(
                 child: Text(
@@ -2396,9 +2396,9 @@ class _SprintRetrospectiveTabViewState extends ConsumerState<SprintRetrospective
               ),
               InkWell(
                 onTap: () => ref.read(workSprintRetroProvider.notifier).setActiveTab('History'),
-                child: const Text(
+                child: Text(
                   'View All',
-                  style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: Color(0xFF2563EB)),
+                  style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: Theme.of(context).colorScheme.primary),
                 ),
               ),
             ],
@@ -2473,7 +2473,7 @@ class _SprintRetrospectiveTabViewState extends ConsumerState<SprintRetrospective
         children: [
           Row(
             children: [
-              const Icon(Icons.menu_book_rounded, color: Color(0xFF2563EB), size: 18),
+              Icon(Icons.menu_book_rounded, color: Theme.of(context).colorScheme.primary, size: 18),
               const SizedBox(width: 8),
               Expanded(
                 child: Text(
@@ -2500,7 +2500,7 @@ class _SprintRetrospectiveTabViewState extends ConsumerState<SprintRetrospective
                 },
                 icon: const Icon(Icons.save_rounded, size: 14, color: Colors.white),
                 label: const Text('Save Notes & Summary', style: TextStyle(fontSize: 11.5, color: Colors.white)),
-                style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF2563EB)),
+                style: ElevatedButton.styleFrom(backgroundColor: Theme.of(context).colorScheme.primary),
               ),
             ],
           ),
@@ -2560,7 +2560,7 @@ class _SprintRetrospectiveTabViewState extends ConsumerState<SprintRetrospective
         children: [
           Row(
             children: [
-              const Icon(Icons.reviews_rounded, color: Color(0xFF2563EB), size: 18),
+              Icon(Icons.reviews_rounded, color: Theme.of(context).colorScheme.primary, size: 18),
               const SizedBox(width: 8),
               Expanded(
                 child: Text(
@@ -2573,7 +2573,7 @@ class _SprintRetrospectiveTabViewState extends ConsumerState<SprintRetrospective
                 onPressed: () => _openSubmitFeedbackDialog(),
                 icon: const Icon(Icons.rate_review_rounded, size: 14, color: Colors.white),
                 label: const Text('Submit Feedback', style: TextStyle(fontSize: 11.5, color: Colors.white)),
-                style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF2563EB)),
+                style: ElevatedButton.styleFrom(backgroundColor: Theme.of(context).colorScheme.primary),
               ),
             ],
           ),
@@ -2585,7 +2585,7 @@ class _SprintRetrospectiveTabViewState extends ConsumerState<SprintRetrospective
             runSpacing: 8,
             children: [
               _buildFeedbackChip('Average Rating', '${stats.avgRating} / 5.0', Icons.star_rounded, const Color(0xFFF59E0B)),
-              _buildFeedbackChip('Total Feedback', '${stats.totalFeedback}', Icons.forum_rounded, const Color(0xFF2563EB)),
+              _buildFeedbackChip('Total Feedback', '${stats.totalFeedback}', Icons.forum_rounded, Theme.of(context).colorScheme.primary),
               _buildFeedbackChip('Team Sentiment', '${stats.sentimentPct}% Positive', Icons.sentiment_satisfied_alt_rounded, const Color(0xFF10B981)),
             ],
           ),
@@ -2621,7 +2621,7 @@ class _SprintRetrospectiveTabViewState extends ConsumerState<SprintRetrospective
                   borderRadius: BorderRadius.circular(10),
                   border: Border.all(
                     color: isOwner
-                        ? const Color(0xFF2563EB).withValues(alpha: 0.35)
+                        ? Theme.of(context).colorScheme.primary.withValues(alpha: 0.35)
                         : (isDark ? const Color(0xFF1F293D) : const Color(0xFFE2E8F0)),
                   ),
                 ),
@@ -2633,12 +2633,12 @@ class _SprintRetrospectiveTabViewState extends ConsumerState<SprintRetrospective
                         Container(
                           padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                           decoration: BoxDecoration(
-                            color: const Color(0xFF2563EB).withValues(alpha: 0.1),
+                            color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.1),
                             borderRadius: BorderRadius.circular(6),
                           ),
                           child: Text(
                             f.category,
-                            style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: Color(0xFF2563EB)),
+                            style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: Theme.of(context).colorScheme.primary),
                           ),
                         ),
                         const SizedBox(width: 8),
@@ -2694,7 +2694,7 @@ class _SprintRetrospectiveTabViewState extends ConsumerState<SprintRetrospective
                           const SizedBox(width: 8),
                           IconButton(
                             tooltip: 'Edit your feedback',
-                            icon: const Icon(Icons.edit_outlined, size: 15, color: Color(0xFF2563EB)),
+                            icon: Icon(Icons.edit_outlined, size: 15, color: Theme.of(context).colorScheme.primary),
                             visualDensity: VisualDensity.compact,
                             padding: EdgeInsets.zero,
                             constraints: const BoxConstraints(minWidth: 28, minHeight: 28),
@@ -2796,7 +2796,7 @@ class _SprintRetrospectiveTabViewState extends ConsumerState<SprintRetrospective
         children: [
           Row(
             children: [
-              const Icon(Icons.history_rounded, size: 18, color: Color(0xFF2563EB)),
+              Icon(Icons.history_rounded, size: 18, color: Theme.of(context).colorScheme.primary),
               const SizedBox(width: 8),
               Text(
                 'Retrospective Audit Trail & History',
@@ -2806,12 +2806,12 @@ class _SprintRetrospectiveTabViewState extends ConsumerState<SprintRetrospective
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
                 decoration: BoxDecoration(
-                  color: const Color(0xFF2563EB).withValues(alpha: 0.1),
+                  color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.1),
                   borderRadius: BorderRadius.circular(12),
                 ),
                 child: Text(
                   '${displayedHistory.length} of ${sortedHistory.length} events',
-                  style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Color(0xFF2563EB)),
+                  style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Theme.of(context).colorScheme.primary),
                 ),
               ),
             ],
@@ -2850,7 +2850,7 @@ class _SprintRetrospectiveTabViewState extends ConsumerState<SprintRetrospective
 
                 if (mLower.contains('action item')) {
                   milestoneIcon = Icons.task_alt_rounded;
-                  milestoneColor = const Color(0xFF2563EB);
+                  milestoneColor = Theme.of(context).colorScheme.primary;
                 } else if (isFeedbackMilestone) {
                   milestoneIcon = Icons.rate_review_rounded;
                   milestoneColor = const Color(0xFFF59E0B);
@@ -2973,7 +2973,7 @@ class _SprintRetrospectiveTabViewState extends ConsumerState<SprintRetrospective
                           style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
                         ),
                         style: ElevatedButton.styleFrom(
-                          backgroundColor: const Color(0xFF2563EB),
+                          backgroundColor: Theme.of(context).colorScheme.primary,
                           foregroundColor: Colors.white,
                           padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 10),
                           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
@@ -3106,7 +3106,7 @@ class _SprintRetrospectiveTabViewState extends ConsumerState<SprintRetrospective
                     nav.pop();
                   }
                 },
-                style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF2563EB)),
+                style: ElevatedButton.styleFrom(backgroundColor: Theme.of(context).colorScheme.primary),
                 child: const Text('Add Entry', style: TextStyle(color: Colors.white)),
               ),
             ],
@@ -3289,7 +3289,7 @@ class _SprintRetrospectiveTabViewState extends ConsumerState<SprintRetrospective
                   nav.pop();
                 }
               },
-              style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF2563EB)),
+              style: ElevatedButton.styleFrom(backgroundColor: Theme.of(context).colorScheme.primary),
               child: const Text('Add Action Item', style: TextStyle(color: Colors.white)),
             ),
           ],
@@ -3392,12 +3392,12 @@ class _SprintRetrospectiveTabViewState extends ConsumerState<SprintRetrospective
                             padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
                             decoration: BoxDecoration(
                               color: currentHasVoted
-                                  ? const Color(0xFF2563EB).withValues(alpha: 0.12)
+                                  ? Theme.of(context).colorScheme.primary.withValues(alpha: 0.12)
                                   : (isDark ? const Color(0xFF1E293B) : const Color(0xFFF1F5F9)),
                               borderRadius: BorderRadius.circular(8),
                               border: Border.all(
                                 color: currentHasVoted
-                                    ? const Color(0xFF2563EB)
+                                    ? Theme.of(context).colorScheme.primary
                                     : (isDark ? const Color(0xFF334155) : const Color(0xFFCBD5E1)),
                               ),
                             ),
@@ -3407,7 +3407,7 @@ class _SprintRetrospectiveTabViewState extends ConsumerState<SprintRetrospective
                                 Icon(
                                   currentHasVoted ? Icons.thumb_up_alt_rounded : Icons.thumb_up_alt_outlined,
                                   size: 14,
-                                  color: currentHasVoted ? const Color(0xFF2563EB) : (isDark ? Colors.white70 : const Color(0xFF64748B)),
+                                  color: currentHasVoted ? Theme.of(context).colorScheme.primary : (isDark ? Colors.white70 : Color(0xFF64748B)),
                                 ),
                                 const SizedBox(width: 5),
                                 Text(
@@ -3415,7 +3415,7 @@ class _SprintRetrospectiveTabViewState extends ConsumerState<SprintRetrospective
                                   style: TextStyle(
                                     fontSize: 12,
                                     fontWeight: currentHasVoted ? FontWeight.w700 : FontWeight.w600,
-                                    color: currentHasVoted ? const Color(0xFF2563EB) : (isDark ? Colors.white70 : const Color(0xFF64748B)),
+                                    color: currentHasVoted ? Theme.of(context).colorScheme.primary : (isDark ? Colors.white70 : Color(0xFF64748B)),
                                   ),
                                 ),
                               ],
@@ -3517,7 +3517,7 @@ class _SprintRetrospectiveTabViewState extends ConsumerState<SprintRetrospective
                                       }
                                     },
                                     style: ElevatedButton.styleFrom(
-                                      backgroundColor: const Color(0xFF2563EB),
+                                      backgroundColor: Theme.of(context).colorScheme.primary,
                                       foregroundColor: Colors.white,
                                     ),
                                     child: const Text('Save Changes'),
@@ -3609,9 +3609,9 @@ class _SprintRetrospectiveTabViewState extends ConsumerState<SprintRetrospective
                             Container(
                               padding: const EdgeInsets.all(12),
                               decoration: BoxDecoration(
-                                color: const Color(0xFF2563EB).withValues(alpha: 0.08),
+                                color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.08),
                                 borderRadius: BorderRadius.circular(10),
-                                border: Border.all(color: const Color(0xFF2563EB).withValues(alpha: 0.3)),
+                                border: Border.all(color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.3)),
                               ),
                               child: Row(
                                 children: [
@@ -3619,13 +3619,13 @@ class _SprintRetrospectiveTabViewState extends ConsumerState<SprintRetrospective
                                     width: 34,
                                     height: 34,
                                     decoration: BoxDecoration(
-                                      color: const Color(0xFF2563EB).withValues(alpha: 0.15),
+                                      color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.15),
                                       shape: BoxShape.circle,
                                     ),
-                                    child: const Icon(Icons.assignment_turned_in_outlined, size: 18, color: Color(0xFF2563EB)),
+                                    child: Icon(Icons.assignment_turned_in_outlined, size: 18, color: Theme.of(context).colorScheme.primary),
                                   ),
                                   const SizedBox(width: 10),
-                                  const Expanded(
+                                  Expanded(
                                     child: Column(
                                       crossAxisAlignment: CrossAxisAlignment.start,
                                       children: [
@@ -3634,7 +3634,7 @@ class _SprintRetrospectiveTabViewState extends ConsumerState<SprintRetrospective
                                           style: TextStyle(
                                             fontSize: 12.5,
                                             fontWeight: FontWeight.w700,
-                                            color: Color(0xFF2563EB),
+                                            color: Theme.of(context).colorScheme.primary,
                                           ),
                                         ),
                                         Text(
@@ -3654,7 +3654,7 @@ class _SprintRetrospectiveTabViewState extends ConsumerState<SprintRetrospective
                                       );
                                     },
                                     style: ElevatedButton.styleFrom(
-                                      backgroundColor: const Color(0xFF2563EB),
+                                      backgroundColor: Theme.of(context).colorScheme.primary,
                                       foregroundColor: Colors.white,
                                       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
                                     ),
@@ -3668,7 +3668,7 @@ class _SprintRetrospectiveTabViewState extends ConsumerState<SprintRetrospective
                             // 6. Discussion Thread
                             Row(
                               children: [
-                                const Icon(Icons.chat_bubble_outline_rounded, size: 15, color: Color(0xFF2563EB)),
+                                Icon(Icons.chat_bubble_outline_rounded, size: 15, color: Theme.of(context).colorScheme.primary),
                                 const SizedBox(width: 6),
                                 Text(
                                   'Discussion & Perspectives',
@@ -3811,7 +3811,7 @@ class _SprintRetrospectiveTabViewState extends ConsumerState<SprintRetrospective
                                           setDialogState(() => isPostingComment = false);
                                         },
                                   style: ElevatedButton.styleFrom(
-                                    backgroundColor: const Color(0xFF2563EB),
+                                    backgroundColor: Theme.of(context).colorScheme.primary,
                                     foregroundColor: Colors.white,
                                     padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
                                   ),
@@ -3844,7 +3844,7 @@ class _SprintRetrospectiveTabViewState extends ConsumerState<SprintRetrospective
                         ElevatedButton(
                           onPressed: () => Navigator.pop(ctx),
                           style: ElevatedButton.styleFrom(
-                            backgroundColor: const Color(0xFF2563EB),
+                            backgroundColor: Theme.of(context).colorScheme.primary,
                             foregroundColor: Colors.white,
                             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
                           ),
@@ -3998,7 +3998,7 @@ class _SprintRetrospectiveTabViewState extends ConsumerState<SprintRetrospective
                 );
                 nav.pop();
               },
-              style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF2563EB)),
+              style: ElevatedButton.styleFrom(backgroundColor: Theme.of(context).colorScheme.primary),
               child: const Text('Apply Update', style: TextStyle(color: Colors.white)),
             ),
           ],
@@ -4051,9 +4051,9 @@ class _SprintRetrospectiveTabViewState extends ConsumerState<SprintRetrospective
         builder: (context, setDialogState) => AlertDialog(
           backgroundColor: isDark ? const Color(0xFF13182C) : Colors.white,
           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-          title: const Row(
+          title: Row(
             children: [
-              Icon(Icons.edit_note_rounded, color: Color(0xFF2563EB), size: 22),
+              Icon(Icons.edit_note_rounded, color: Theme.of(context).colorScheme.primary, size: 22),
               SizedBox(width: 8),
               Text('Edit Retrospective Session', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
             ],
@@ -4200,14 +4200,14 @@ class _SprintRetrospectiveTabViewState extends ConsumerState<SprintRetrospective
                   ScaffoldMessenger.of(context).showSnackBar(
                     SnackBar(
                       content: Text(success ? 'Retrospective session updated successfully!' : 'Failed to update session'),
-                      backgroundColor: success ? const Color(0xFF2563EB) : const Color(0xFFEF4444),
+                      backgroundColor: success ? Theme.of(context).colorScheme.primary : Color(0xFFEF4444),
                     ),
                   );
                 }
               },
               icon: const Icon(Icons.save_rounded, size: 15, color: Colors.white),
               label: const Text('Save Changes', style: TextStyle(color: Colors.white)),
-              style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF2563EB)),
+              style: ElevatedButton.styleFrom(backgroundColor: Theme.of(context).colorScheme.primary),
             ),
           ],
         ),
@@ -4290,9 +4290,9 @@ class _SprintRetrospectiveTabViewState extends ConsumerState<SprintRetrospective
       builder: (ctx) => AlertDialog(
         backgroundColor: isDark ? const Color(0xFF13182C) : Colors.white,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-        title: const Row(
+        title: Row(
           children: [
-            Icon(Icons.replay_rounded, color: Color(0xFF2563EB), size: 20),
+            Icon(Icons.replay_rounded, color: Theme.of(context).colorScheme.primary, size: 20),
             SizedBox(width: 8),
             Text('Reopen Retrospective Session?', style: TextStyle(fontSize: 15, fontWeight: FontWeight.bold)),
           ],
@@ -4316,14 +4316,14 @@ class _SprintRetrospectiveTabViewState extends ConsumerState<SprintRetrospective
                 ScaffoldMessenger.of(context).showSnackBar(
                   SnackBar(
                     content: Text(success ? 'Retrospective reopened successfully! Status is now IN_PROGRESS.' : 'Failed to reopen retrospective'),
-                    backgroundColor: success ? const Color(0xFF2563EB) : const Color(0xFFEF4444),
+                    backgroundColor: success ? Theme.of(context).colorScheme.primary : Color(0xFFEF4444),
                   ),
                 );
               }
             },
             icon: const Icon(Icons.lock_open_rounded, size: 15, color: Colors.white),
             label: const Text('Confirm Reopen', style: TextStyle(color: Colors.white)),
-            style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF2563EB)),
+            style: ElevatedButton.styleFrom(backgroundColor: Theme.of(context).colorScheme.primary),
           ),
         ],
       ),
@@ -4344,9 +4344,9 @@ class _SprintRetrospectiveTabViewState extends ConsumerState<SprintRetrospective
         builder: (context, setDialogState) => AlertDialog(
           backgroundColor: isDark ? const Color(0xFF13182C) : Colors.white,
           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-          title: const Row(
+          title: Row(
             children: [
-              Icon(Icons.fiber_new_rounded, color: Color(0xFF2563EB), size: 22),
+              Icon(Icons.fiber_new_rounded, color: Theme.of(context).colorScheme.primary, size: 22),
               SizedBox(width: 8),
               Text('Start New Retrospective Session', style: TextStyle(fontSize: 15, fontWeight: FontWeight.bold)),
             ],
@@ -4446,14 +4446,14 @@ class _SprintRetrospectiveTabViewState extends ConsumerState<SprintRetrospective
                   ScaffoldMessenger.of(context).showSnackBar(
                     SnackBar(
                       content: Text(success ? 'New retrospective session started successfully!' : 'Failed to start session'),
-                      backgroundColor: success ? const Color(0xFF2563EB) : const Color(0xFFEF4444),
+                      backgroundColor: success ? Theme.of(context).colorScheme.primary : Color(0xFFEF4444),
                     ),
                   );
                 }
               },
               icon: const Icon(Icons.play_arrow_rounded, size: 16, color: Colors.white),
               label: const Text('Start Session', style: TextStyle(color: Colors.white)),
-              style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF2563EB)),
+              style: ElevatedButton.styleFrom(backgroundColor: Theme.of(context).colorScheme.primary),
             ),
           ],
         ),
@@ -4533,9 +4533,9 @@ class _SprintRetrospectiveTabViewState extends ConsumerState<SprintRetrospective
         builder: (context, setDialogState) => AlertDialog(
           backgroundColor: isDark ? const Color(0xFF13182C) : Colors.white,
           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-          title: const Row(
+          title: Row(
             children: [
-              Icon(Icons.person_add_rounded, color: Color(0xFF2563EB), size: 20),
+              Icon(Icons.person_add_rounded, color: Theme.of(context).colorScheme.primary, size: 20),
               SizedBox(width: 8),
               Text('Invite / Add Member to Team', style: TextStyle(fontSize: 15, fontWeight: FontWeight.bold)),
             ],
@@ -4611,7 +4611,7 @@ class _SprintRetrospectiveTabViewState extends ConsumerState<SprintRetrospective
                     },
               icon: const Icon(Icons.person_add_alt_1_rounded, size: 15, color: Colors.white),
               label: const Text('Add to Team', style: TextStyle(color: Colors.white)),
-              style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF2563EB)),
+              style: ElevatedButton.styleFrom(backgroundColor: Theme.of(context).colorScheme.primary),
             ),
           ],
         ),
@@ -4693,7 +4693,7 @@ class _SprintRetrospectiveTabViewState extends ConsumerState<SprintRetrospective
                 );
                 nav.pop();
               },
-              style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF2563EB)),
+              style: ElevatedButton.styleFrom(backgroundColor: Theme.of(context).colorScheme.primary),
               child: const Text('Submit Feedback', style: TextStyle(color: Colors.white)),
             ),
           ],
@@ -4809,7 +4809,7 @@ class _SprintRetrospectiveTabViewState extends ConsumerState<SprintRetrospective
                         );
                       }
                     },
-              style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF2563EB)),
+              style: ElevatedButton.styleFrom(backgroundColor: Theme.of(context).colorScheme.primary),
               child: Text(isSaving ? 'Saving...' : 'Save Changes', style: const TextStyle(color: Colors.white)),
             ),
           ],
@@ -4961,10 +4961,10 @@ class _SprintRetrospectiveTabViewState extends ConsumerState<SprintRetrospective
     final initial = name.isNotEmpty ? name[0].toUpperCase() : 'U';
     return CircleAvatar(
       radius: radius,
-      backgroundColor: const Color(0xFF2563EB).withValues(alpha: 0.2),
+      backgroundColor: Theme.of(context).colorScheme.primary.withValues(alpha: 0.2),
       child: Text(
         initial,
-        style: TextStyle(fontSize: radius * 0.9, fontWeight: FontWeight.bold, color: const Color(0xFF2563EB)),
+        style: TextStyle(fontSize: radius * 0.9, fontWeight: FontWeight.bold, color: Theme.of(context).colorScheme.primary),
       ),
     );
   }
@@ -5332,12 +5332,12 @@ class _RetroActionItemDetailDrawerState extends ConsumerState<_RetroActionItemDe
                 Container(
                   padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                   decoration: BoxDecoration(
-                    color: const Color(0xFF2563EB).withValues(alpha: 0.1),
+                    color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.1),
                     borderRadius: BorderRadius.circular(6),
                   ),
                   child: Text(
                     widget.item.itemKey,
-                    style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: Color(0xFF2563EB)),
+                    style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: Theme.of(context).colorScheme.primary),
                   ),
                 ),
                 const Spacer(),
@@ -5432,7 +5432,7 @@ class _RetroActionItemDetailDrawerState extends ConsumerState<_RetroActionItemDe
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
                       const Text('Progress', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600, color: Color(0xFF64748B))),
-                      Text('$_progress%', style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.bold, color: Color(0xFF2563EB))),
+                      Text('$_progress%', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.bold, color: Theme.of(context).colorScheme.primary)),
                     ],
                   ),
                   Slider(
@@ -5472,11 +5472,11 @@ class _RetroActionItemDetailDrawerState extends ConsumerState<_RetroActionItemDe
                         if (widget.item.linkedWorkItemKey != null) ...[
                           Row(
                             children: [
-                              const Icon(Icons.link_rounded, size: 15, color: Color(0xFF2563EB)),
+                              Icon(Icons.link_rounded, size: 15, color: Theme.of(context).colorScheme.primary),
                               const SizedBox(width: 6),
                               Text(
                                 widget.item.linkedWorkItemKey!,
-                                style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13, color: Color(0xFF2563EB)),
+                                style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13, color: Theme.of(context).colorScheme.primary),
                               ),
                               const SizedBox(width: 8),
                               Container(
@@ -5495,8 +5495,8 @@ class _RetroActionItemDetailDrawerState extends ConsumerState<_RetroActionItemDe
                             icon: const Icon(Icons.swap_horiz_rounded, size: 14),
                             label: const Text('Change Linked Work Item', style: TextStyle(fontSize: 11.5)),
                             style: OutlinedButton.styleFrom(
-                              foregroundColor: const Color(0xFF2563EB),
-                              side: const BorderSide(color: Color(0xFF2563EB)),
+                              foregroundColor: Theme.of(context).colorScheme.primary,
+                              side: BorderSide(color: Theme.of(context).colorScheme.primary),
                               padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
                             ),
                           ),
@@ -5513,7 +5513,7 @@ class _RetroActionItemDetailDrawerState extends ConsumerState<_RetroActionItemDe
                               style: const TextStyle(fontSize: 11.5, color: Colors.white, fontWeight: FontWeight.w600),
                             ),
                             style: ElevatedButton.styleFrom(
-                              backgroundColor: const Color(0xFF2563EB),
+                              backgroundColor: Theme.of(context).colorScheme.primary,
                               padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
                             ),
                           ),
@@ -5536,7 +5536,7 @@ class _RetroActionItemDetailDrawerState extends ConsumerState<_RetroActionItemDe
                 const SizedBox(width: 8),
                 ElevatedButton(
                   onPressed: _isSaving ? null : _handleSave,
-                  style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF2563EB)),
+                  style: ElevatedButton.styleFrom(backgroundColor: Theme.of(context).colorScheme.primary),
                   child: Text(_isSaving ? 'Saving...' : 'Save Changes', style: const TextStyle(color: Colors.white)),
                 ),
               ],
@@ -5740,7 +5740,7 @@ class _LinkOrConvertWorkItemDialogState extends ConsumerState<_LinkOrConvertWork
       case 'EPIC':
         return const Color(0xFF8B5CF6);
       default:
-        return const Color(0xFF6366F1); // TASK
+        return Theme.of(context).colorScheme.primary; // TASK
     }
   }
 
@@ -5765,10 +5765,10 @@ class _LinkOrConvertWorkItemDialogState extends ConsumerState<_LinkOrConvertWork
                 Container(
                   padding: const EdgeInsets.all(8),
                   decoration: BoxDecoration(
-                    color: const Color(0xFF2563EB).withValues(alpha: 0.12),
+                    color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.12),
                     shape: BoxShape.circle,
                   ),
-                  child: const Icon(Icons.hub_rounded, size: 20, color: Color(0xFF2563EB)),
+                  child: Icon(Icons.hub_rounded, size: 20, color: Theme.of(context).colorScheme.primary),
                 ),
                 const SizedBox(width: 12),
                 Expanded(
@@ -5822,7 +5822,7 @@ class _LinkOrConvertWorkItemDialogState extends ConsumerState<_LinkOrConvertWork
                         padding: const EdgeInsets.symmetric(vertical: 8),
                         decoration: BoxDecoration(
                           color: _tabIndex == 0
-                              ? const Color(0xFF2563EB)
+                              ? Theme.of(context).colorScheme.primary
                               : Colors.transparent,
                           borderRadius: BorderRadius.circular(8),
                         ),
@@ -5858,7 +5858,7 @@ class _LinkOrConvertWorkItemDialogState extends ConsumerState<_LinkOrConvertWork
                         padding: const EdgeInsets.symmetric(vertical: 8),
                         decoration: BoxDecoration(
                           color: _tabIndex == 1
-                              ? const Color(0xFF2563EB)
+                              ? Theme.of(context).colorScheme.primary
                               : Colors.transparent,
                           borderRadius: BorderRadius.circular(8),
                         ),
@@ -5948,7 +5948,7 @@ class _LinkOrConvertWorkItemDialogState extends ConsumerState<_LinkOrConvertWork
                             : const Icon(Icons.link_rounded, size: 15, color: Colors.white),
                         label: Text(_isSubmitting ? 'Linking...' : 'Link to Selected Item', style: const TextStyle(color: Colors.white)),
                         style: ElevatedButton.styleFrom(
-                          backgroundColor: const Color(0xFF2563EB),
+                          backgroundColor: Theme.of(context).colorScheme.primary,
                           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
                           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
                         ),
@@ -5961,7 +5961,7 @@ class _LinkOrConvertWorkItemDialogState extends ConsumerState<_LinkOrConvertWork
                             : const Icon(Icons.add_task_rounded, size: 15, color: Colors.white),
                         label: Text(_isSubmitting ? 'Creating...' : 'Create & Link Real Item', style: const TextStyle(color: Colors.white)),
                         style: ElevatedButton.styleFrom(
-                          backgroundColor: const Color(0xFF2563EB),
+                          backgroundColor: Theme.of(context).colorScheme.primary,
                           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
                           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
                         ),
@@ -6023,7 +6023,7 @@ class _LinkOrConvertWorkItemDialogState extends ConsumerState<_LinkOrConvertWork
                 child: ChoiceChip(
                   label: Text(t, style: TextStyle(fontSize: 11, fontWeight: isSel ? FontWeight.bold : FontWeight.w500, color: isSel ? Colors.white : (isDark ? const Color(0xFF94A3B8) : const Color(0xFF475569)))),
                   selected: isSel,
-                  selectedColor: const Color(0xFF2563EB),
+                  selectedColor: Theme.of(context).colorScheme.primary,
                   backgroundColor: isDark ? const Color(0xFF0B0F19) : const Color(0xFFF1F5F9),
                   shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(6)),
                   padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 0),
@@ -6074,12 +6074,12 @@ class _LinkOrConvertWorkItemDialogState extends ConsumerState<_LinkOrConvertWork
                               padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
                               decoration: BoxDecoration(
                                 color: isSelected
-                                    ? const Color(0xFF2563EB).withValues(alpha: 0.12)
+                                    ? Theme.of(context).colorScheme.primary.withValues(alpha: 0.12)
                                     : (isDark ? const Color(0xFF13182C) : Colors.white),
                                 borderRadius: BorderRadius.circular(8),
                                 border: Border.all(
                                   color: isSelected
-                                      ? const Color(0xFF2563EB)
+                                      ? Theme.of(context).colorScheme.primary
                                       : (isDark ? const Color(0xFF1F293D) : const Color(0xFFE2E8F0)),
                                   width: isSelected ? 1.5 : 1,
                                 ),
@@ -6095,7 +6095,7 @@ class _LinkOrConvertWorkItemDialogState extends ConsumerState<_LinkOrConvertWork
                                         _selectedWorkItemKey = w.itemNumber;
                                       });
                                     },
-                                    activeColor: const Color(0xFF2563EB),
+                                    activeColor: Theme.of(context).colorScheme.primary,
                                     materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
                                     visualDensity: VisualDensity.compact,
                                   ),

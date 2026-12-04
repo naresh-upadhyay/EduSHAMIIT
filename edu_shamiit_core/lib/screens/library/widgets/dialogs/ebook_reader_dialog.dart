@@ -282,11 +282,11 @@ class _EbookReaderDialogState extends ConsumerState<EbookReaderDialog> {
                             padding: const EdgeInsets.symmetric(
                                 horizontal: 8, vertical: 2),
                             decoration: BoxDecoration(
-                              color: const Color(0xFF6366F1)
+                              color: Theme.of(context).colorScheme.primary
                                   .withValues(alpha: 0.15),
                               borderRadius: BorderRadius.circular(6),
                               border: Border.all(
-                                  color: const Color(0xFF6366F1)
+                                  color: Theme.of(context).colorScheme.primary
                                       .withValues(alpha: 0.3)),
                             ),
                             child: DropdownButtonHideUnderline(
@@ -584,7 +584,7 @@ class _EbookReaderDialogState extends ConsumerState<EbookReaderDialog> {
       avatar: Icon(icon,
           size: 13, color: isSelected ? Colors.white : const Color(0xFF818CF8)),
       selected: isSelected,
-      selectedColor: const Color(0xFF6366F1),
+      selectedColor: Theme.of(context).colorScheme.primary,
       labelStyle: TextStyle(
           color: isSelected ? Colors.white : Colors.white70,
           fontWeight: FontWeight.w600),

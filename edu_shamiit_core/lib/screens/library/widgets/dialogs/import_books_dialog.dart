@@ -139,8 +139,8 @@ The Alchemist,Paulo Coelho,Fiction,978-8172234984,2005,6,Rack B,Shelf 1,275.00,H
               ),
               child: Row(
                 children: [
-                  const Icon(Icons.upload_file_rounded,
-                      color: Color(0xFF6366F1), size: 22),
+                  Icon(Icons.upload_file_rounded,
+                      color: Theme.of(context).colorScheme.primary, size: 22),
                   const SizedBox(width: 10),
                   const Text(
                     'Import Books Catalogue (CSV / XLSX)',
@@ -223,7 +223,7 @@ The Alchemist,Paulo Coelho,Fiction,978-8172234984,2005,6,Rack B,Shelf 1,275.00,H
                               size: 16),
                       label: const Text('Validate & Preview'),
                       style: ElevatedButton.styleFrom(
-                        backgroundColor: const Color(0xFF6366F1),
+                        backgroundColor: Theme.of(context).colorScheme.primary,
                         foregroundColor: Colors.white,
                       ),
                       onPressed: _isValidating ? null : _validateData,
@@ -264,7 +264,7 @@ The Alchemist,Paulo Coelho,Fiction,978-8172234984,2005,6,Rack B,Shelf 1,275.00,H
           backgroundColor: isDone
               ? const Color(0xFF10B981)
               : (isActive
-                  ? const Color(0xFF6366F1)
+                  ? Theme.of(context).colorScheme.primary
                   : (isDark
                       ? const Color(0xFF334155)
                       : const Color(0xFFCBD5E1))),
@@ -352,7 +352,7 @@ The Alchemist,Paulo Coelho,Fiction,978-8172234984,2005,6,Rack B,Shelf 1,275.00,H
               _buildMetricChip(
                   'Total Records',
                   '${summary['total_processed'] ?? 0}',
-                  const Color(0xFF6366F1),
+                  Theme.of(context).colorScheme.primary,
                   isDark),
               const SizedBox(width: 8),
               _buildMetricChip(

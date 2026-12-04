@@ -84,7 +84,7 @@ class _OnboardingActivityLogDialogState extends State<OnboardingActivityLogDialo
   Color _getActionColor(String? action) {
     switch (action?.toLowerCase()) {
       case 'started':
-        return const Color(0xFF6366F1);
+        return Theme.of(context).colorScheme.primary;
       case 'stage changed':
         return const Color(0xFF0EA5E9);
       case 'document verified':
@@ -129,10 +129,10 @@ class _OnboardingActivityLogDialogState extends State<OnboardingActivityLogDialo
                       Container(
                         padding: const EdgeInsets.all(10),
                         decoration: BoxDecoration(
-                          color: const Color(0xFF4F46E5).withValues(alpha: 0.1),
+                          color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.1),
                           borderRadius: BorderRadius.circular(10),
                         ),
-                        child: const Icon(Icons.history_rounded, color: Color(0xFF4F46E5), size: 24),
+                        child: Icon(Icons.history_rounded, color: Theme.of(context).colorScheme.primary, size: 24),
                       ),
                       const SizedBox(width: 14),
                       Expanded(
@@ -154,12 +154,12 @@ class _OnboardingActivityLogDialogState extends State<OnboardingActivityLogDialo
                                 Container(
                                   padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                                   decoration: BoxDecoration(
-                                    color: const Color(0xFF4F46E5).withValues(alpha: 0.12),
+                                    color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.12),
                                     borderRadius: BorderRadius.circular(20),
                                   ),
                                   child: Text(
                                     '$totalRecords Events',
-                                    style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: Color(0xFF4F46E5)),
+                                    style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: Theme.of(context).colorScheme.primary),
                                   ),
                                 ),
                               ],
@@ -356,7 +356,7 @@ class _OnboardingActivityLogDialogState extends State<OnboardingActivityLogDialo
                     ),
                     Text(
                       '$currentPage of $totalPages',
-                      style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: Color(0xFF4F46E5)),
+                      style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: Theme.of(context).colorScheme.primary),
                     ),
                     IconButton(
                       icon: const Icon(Icons.chevron_right_rounded),

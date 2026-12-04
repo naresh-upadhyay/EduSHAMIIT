@@ -134,7 +134,7 @@ class _CreateRequestDialogState extends ConsumerState<CreateRequestDialog> {
       case 'png':
       case 'jpg':
       case 'jpeg':
-        return const Color(0xFF2563EB);
+        return Theme.of(context).colorScheme.primary;
       case 'doc':
       case 'docx':
         return const Color(0xFF0284C7);
@@ -445,10 +445,10 @@ class _CreateRequestDialogState extends ConsumerState<CreateRequestDialog> {
                             style: OutlinedButton.styleFrom(
                               foregroundColor: isDark
                                   ? const Color(0xFF60A5FA)
-                                  : const Color(0xFF2563EB),
+                                  : Theme.of(context).colorScheme.primary,
                               side: BorderSide(
                                   color: isDark
-                                      ? const Color(0xFF2563EB)
+                                      ? Theme.of(context).colorScheme.primary
                                           .withValues(alpha: 0.5)
                                       : const Color(0xFFBFDBFE)),
                               padding: const EdgeInsets.symmetric(
@@ -611,7 +611,7 @@ class _CreateRequestDialogState extends ConsumerState<CreateRequestDialog> {
                   ElevatedButton(
                     onPressed: _isSubmitting ? null : _submitRequest,
                     style: ElevatedButton.styleFrom(
-                      backgroundColor: const Color(0xFF6366F1),
+                      backgroundColor: Theme.of(context).colorScheme.primary,
                       padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
                       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
                     ),

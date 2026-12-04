@@ -168,12 +168,12 @@ class _ManageCategoriesDialogState extends State<ManageCategoriesDialog> {
   }
 
   Color _parseColor(String? hex) {
-    if (hex == null || hex.isEmpty) return const Color(0xFF4F46E5);
+    if (hex == null || hex.isEmpty) return Theme.of(context).colorScheme.primary;
     try {
       final clean = hex.replaceAll('#', '');
       return Color(int.parse('FF$clean', radix: 16));
     } catch (_) {
-      return const Color(0xFF4F46E5);
+      return Theme.of(context).colorScheme.primary;
     }
   }
 
@@ -220,10 +220,10 @@ class _ManageCategoriesDialogState extends State<ManageCategoriesDialog> {
                       Container(
                         padding: const EdgeInsets.all(10),
                         decoration: BoxDecoration(
-                          color: const Color(0xFF4F46E5).withValues(alpha: 0.1),
+                          color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.1),
                           borderRadius: BorderRadius.circular(10),
                         ),
-                        child: const Icon(Icons.category_rounded, color: Color(0xFF4F46E5), size: 22),
+                        child: Icon(Icons.category_rounded, color: Theme.of(context).colorScheme.primary, size: 22),
                       ),
                       const SizedBox(width: 14),
                       Expanded(
@@ -474,7 +474,7 @@ class _ManageCategoriesDialogState extends State<ManageCategoriesDialog> {
                                   : const Icon(Icons.add_rounded, size: 18),
                               label: Text(_isCreating ? 'Creating...' : 'Add Category'),
                               style: ElevatedButton.styleFrom(
-                                backgroundColor: const Color(0xFF4F46E5),
+                                backgroundColor: Theme.of(context).colorScheme.primary,
                                 foregroundColor: Colors.white,
                                 padding: const EdgeInsets.symmetric(vertical: 12),
                                 shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),

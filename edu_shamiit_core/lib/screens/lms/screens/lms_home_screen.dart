@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
+import 'package:edu_shamiit_core/utils/nav_helper.dart';
 import 'package:edu_shamiit_core/widgets/dropdowns/dropdowns.dart';
 import '../services/lms_api_service.dart';
 import '../widgets/lms_class_section_tab.dart';
@@ -383,18 +384,19 @@ class _LmsHomeScreenState extends State<LmsHomeScreen> {
                             ),
                         ],
                       ),
-                      Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
-                        decoration: BoxDecoration(color: p.surface, borderRadius: BorderRadius.circular(12), border: Border.all(color: p.border)),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Text(_context['full_name']?.toString() ?? 'Learner', style: TextStyle(color: p.text, fontWeight: FontWeight.w700, fontSize: 13)),
-                            Text('${_context['class_name'] ?? 'Grade VIII'} - ${_context['section_name'] ?? 'A'}', style: TextStyle(color: p.textMuted, fontSize: 11)),
-                          ],
+                      if (_isStaff || !hasAccessibleLeftDrawer(context))
+                        Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+                          decoration: BoxDecoration(color: p.surface, borderRadius: BorderRadius.circular(12), border: Border.all(color: p.border)),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Text(_context['full_name']?.toString() ?? 'Learner', style: TextStyle(color: p.text, fontWeight: FontWeight.w700, fontSize: 13)),
+                              Text('${_context['class_name'] ?? 'Grade VIII'} - ${_context['section_name'] ?? 'A'}', style: TextStyle(color: p.textMuted, fontSize: 11)),
+                            ],
+                          ),
                         ),
-                      ),
                     ],
                   );
 

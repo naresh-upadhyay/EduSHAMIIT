@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:edu_shamiit_core/providers/permission_provider.dart';
 import '../providers/notice_provider.dart';
 
 class NoticeTabsBar extends ConsumerWidget {
@@ -17,6 +18,30 @@ class NoticeTabsBar extends ConsumerWidget {
     this.onTabSelected,
     this.isMessageQueueActive = false,
   });
+
+  List<Map<String, String>> _getDynamicTabs(PermissionState perm, String role) {
+    if (perm.isLoaded) {
+      final allTabs = <Map<String, String>>[
+        {'id': 'all', 'label': 'All Notices', 'key': 'notices.screen.main.tab.all.view'},
+        {'id': 'my', 'label': 'My Notices', 'key': 'notices.screen.main.tab.my.view'},
+        {'id': 'school', 'label': 'School Notices', 'key': 'notices.screen.main.tab.school.view'},
+        {'id': 'department', 'label': 'Department Notices', 'key': 'notices.screen.main.tab.department.view'},
+        {'id': 'drafts', 'label': 'Drafts', 'key': 'notices.screen.main.tab.drafts.view'},
+        {'id': 'scheduled', 'label': 'Scheduled', 'key': 'notices.screen.main.tab.scheduled.view'},
+        {'id': 'pending_approval', 'label': 'Pending Approval', 'key': 'notices.screen.main.tab.pending_approval.view'},
+        {'id': 'expired', 'label': 'Expired', 'key': 'notices.screen.main.tab.expired.view'},
+        if (onOpenMessageQueue != null)
+          {'id': 'message_queue', 'label': 'Message Queue', 'key': 'notices.screen.main.tab.message_queue.view'},
+        {'id': 'archived', 'label': 'Archived', 'key': 'notices.screen.main.tab.archived.view'},
+      ];
+      final hasNoticeTabs = perm.tabs.any((t) => t.startsWith('notices.screen.main.tab.'));
+      if (perm.isSystemRoot) return allTabs;
+      if (hasNoticeTabs) {
+        return allTabs.where((t) => perm.canViewTab(t['key']!)).toList();
+      }
+    }
+    return getTabsForRole(role);
+  }
 
   List<Map<String, String>> getTabsForRole(String role) {
     final r = role.toLowerCase();
@@ -69,8 +94,9 @@ class NoticeTabsBar extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final state = ref.watch(noticeProvider);
+    final perm = ref.watch(permissionProvider);
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final tabs = getTabsForRole(userRole);
+    final tabs = _getDynamicTabs(perm, userRole);
 
     return SingleChildScrollView(
       scrollDirection: Axis.horizontal,
@@ -112,7 +138,7 @@ class NoticeTabsBar extends ConsumerWidget {
                       const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
                   decoration: BoxDecoration(
                     color: isSelected
-                        ? (isDark ? const Color(0xFF4F46E5) : Colors.white)
+                        ? (isDark ? Theme.of(context).colorScheme.primary : Colors.white)
                         : Colors.transparent,
                     borderRadius: BorderRadius.circular(8),
                     boxShadow: isSelected && !isDark
@@ -132,7 +158,7 @@ class NoticeTabsBar extends ConsumerWidget {
                       fontWeight:
                           isSelected ? FontWeight.w700 : FontWeight.w600,
                       color: isSelected
-                          ? (isDark ? Colors.white : const Color(0xFF4F46E5))
+                          ? (isDark ? Colors.white : Theme.of(context).colorScheme.primary)
                           : (isDark
                               ? const Color(0xFF94A3B8)
                               : const Color(0xFF64748B)),

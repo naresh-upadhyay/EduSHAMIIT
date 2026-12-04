@@ -692,7 +692,7 @@ class _WorkBacklogTabViewState extends ConsumerState<WorkBacklogTabView> {
           fillColor: isDark ? const Color(0xFF0B0F19) : const Color(0xFFF8FAFC),
           border: OutlineInputBorder(borderRadius: BorderRadius.circular(8), borderSide: BorderSide(color: borderColor)),
           enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(8), borderSide: BorderSide(color: borderColor)),
-          focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(8), borderSide: const BorderSide(color: Color(0xFF2563EB), width: 1.5)),
+          focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(8), borderSide: BorderSide(color: Theme.of(context).colorScheme.primary, width: 1.5)),
         ),
       ),
     );
@@ -744,12 +744,12 @@ class _WorkBacklogTabViewState extends ConsumerState<WorkBacklogTabView> {
                 padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
                 decoration: BoxDecoration(
                   color: _isFilterBarOpen || _extraFiltersCount > 0
-                      ? const Color(0xFF2563EB)
+                      ? Theme.of(context).colorScheme.primary
                       : (isDark ? const Color(0xFF13182C) : Colors.white),
                   borderRadius: BorderRadius.circular(8),
                   border: Border.all(
                     color: _isFilterBarOpen || _extraFiltersCount > 0
-                        ? const Color(0xFF2563EB)
+                        ? Theme.of(context).colorScheme.primary
                         : (isDark ? const Color(0xFF1F293D) : const Color(0xFFE2E8F0)),
                   ),
                 ),
@@ -784,7 +784,7 @@ class _WorkBacklogTabViewState extends ConsumerState<WorkBacklogTabView> {
                         ),
                         child: Text(
                           '$_extraFiltersCount',
-                          style: const TextStyle(fontSize: 10.5, fontWeight: FontWeight.w800, color: Color(0xFF2563EB)),
+                          style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w800, color: Theme.of(context).colorScheme.primary),
                         ),
                       ),
                     ],
@@ -941,7 +941,7 @@ class _WorkBacklogTabViewState extends ConsumerState<WorkBacklogTabView> {
                 }),
                 isDark: isDark,
                 prefixIcon: Icons.groups_rounded,
-                accentColor: const Color(0xFF6366F1),
+                accentColor: Theme.of(context).colorScheme.primary,
               ),
 
               // 7. Cascaded Class Filter (Visible when Role is Student)
@@ -959,7 +959,7 @@ class _WorkBacklogTabViewState extends ConsumerState<WorkBacklogTabView> {
                   },
                   isDark: isDark,
                   prefixIcon: Icons.school_outlined,
-                  accentColor: const Color(0xFF2563EB),
+                  accentColor: Theme.of(context).colorScheme.primary,
                 ),
 
                 // Cascaded Section Filter (Visible when Class is chosen)
@@ -1189,25 +1189,25 @@ class _WorkBacklogTabViewState extends ConsumerState<WorkBacklogTabView> {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
       decoration: BoxDecoration(
-        color: const Color(0xFF2563EB).withValues(alpha: 0.12),
+        color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.12),
         borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: const Color(0xFF2563EB).withValues(alpha: 0.3)),
+        border: Border.all(color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.3)),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
           Text(
             label,
-            style: const TextStyle(
+            style: TextStyle(
               fontSize: 11,
               fontWeight: FontWeight.w600,
-              color: Color(0xFF2563EB),
+              color: Theme.of(context).colorScheme.primary,
             ),
           ),
           const SizedBox(width: 4),
           InkWell(
             onTap: onRemove,
-            child: const Icon(Icons.close_rounded, size: 13, color: Color(0xFF2563EB)),
+            child: Icon(Icons.close_rounded, size: 13, color: Theme.of(context).colorScheme.primary),
           ),
         ],
       ),
@@ -1277,7 +1277,7 @@ class _WorkBacklogTabViewState extends ConsumerState<WorkBacklogTabView> {
         'Total Backlog Items',
         totalBacklog,
         icon: Icons.layers_outlined,
-        color: const Color(0xFF2563EB),
+        color: Theme.of(context).colorScheme.primary,
         isSelected: _typeFilter == 'All',
         onTap: () => setState(() {
           _typeFilter = 'All';
@@ -1517,15 +1517,15 @@ class _WorkBacklogTabViewState extends ConsumerState<WorkBacklogTabView> {
                     child: Container(
                       padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
                       decoration: BoxDecoration(
-                        color: const Color(0xFF2563EB).withValues(alpha: 0.12),
+                        color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.12),
                         borderRadius: BorderRadius.circular(6),
                       ),
-                      child: const Row(
+                      child: Row(
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          Icon(Icons.add, size: 13, color: Color(0xFF2563EB)),
+                          Icon(Icons.add, size: 13, color: Theme.of(context).colorScheme.primary),
                           SizedBox(width: 2),
-                          Text('New', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: Color(0xFF2563EB))),
+                          Text('New', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: Theme.of(context).colorScheme.primary)),
                         ],
                       ),
                     ),
@@ -1580,7 +1580,7 @@ class _WorkBacklogTabViewState extends ConsumerState<WorkBacklogTabView> {
                       Icon(
                         Icons.military_tech_outlined,
                         size: 15,
-                        color: isSelected ? const Color(0xFF2563EB) : const Color(0xFF8B5CF6),
+                        color: isSelected ? Theme.of(context).colorScheme.primary : Color(0xFF8B5CF6),
                       ),
                       const SizedBox(width: 8),
                       Expanded(
@@ -1595,7 +1595,7 @@ class _WorkBacklogTabViewState extends ConsumerState<WorkBacklogTabView> {
                                 text: '$num ',
                                 style: TextStyle(
                                   fontWeight: FontWeight.w700,
-                                  color: isSelected ? const Color(0xFF2563EB) : (isDark ? Colors.white70 : const Color(0xFF475569)),
+                                  color: isSelected ? Theme.of(context).colorScheme.primary : (isDark ? Colors.white70 : Color(0xFF475569)),
                                 ),
                               ),
                               TextSpan(
@@ -1614,7 +1614,7 @@ class _WorkBacklogTabViewState extends ConsumerState<WorkBacklogTabView> {
                         padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1.5),
                         decoration: BoxDecoration(
                           color: isSelected
-                              ? const Color(0xFF2563EB)
+                              ? Theme.of(context).colorScheme.primary
                               : (isDark ? const Color(0xFF1F293D) : const Color(0xFFF1F5F9)),
                           borderRadius: BorderRadius.circular(10),
                         ),
@@ -1639,7 +1639,7 @@ class _WorkBacklogTabViewState extends ConsumerState<WorkBacklogTabView> {
                               Icons.edit_outlined,
                               size: 13,
                               color: isSelected
-                                  ? const Color(0xFF2563EB)
+                                  ? Theme.of(context).colorScheme.primary
                                   : (isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B)),
                             ),
                           ),
@@ -1651,7 +1651,7 @@ class _WorkBacklogTabViewState extends ConsumerState<WorkBacklogTabView> {
                         icon: Icon(
                           Icons.more_vert,
                           size: 14,
-                          color: isSelected ? const Color(0xFF2563EB) : const Color(0xFF94A3B8),
+                          color: isSelected ? Theme.of(context).colorScheme.primary : Color(0xFF94A3B8),
                         ),
                         color: isDark ? const Color(0xFF13182C) : Colors.white,
                         padding: EdgeInsets.zero,
@@ -1681,11 +1681,11 @@ class _WorkBacklogTabViewState extends ConsumerState<WorkBacklogTabView> {
                               ],
                             ),
                           ),
-                          const PopupMenuItem(
+                          PopupMenuItem(
                             value: 'DRAWER',
                             child: Row(
                               children: [
-                                Icon(Icons.open_in_new_rounded, size: 15, color: Color(0xFF2563EB)),
+                                Icon(Icons.open_in_new_rounded, size: 15, color: Theme.of(context).colorScheme.primary),
                                 SizedBox(width: 8),
                                 Text('View Details in Drawer', style: TextStyle(fontSize: 12.5)),
                               ],
@@ -1737,7 +1737,7 @@ class _WorkBacklogTabViewState extends ConsumerState<WorkBacklogTabView> {
         children: [
           IconButton(
             icon: const Icon(Icons.chevron_right_rounded, size: 20),
-            color: const Color(0xFF2563EB),
+            color: Theme.of(context).colorScheme.primary,
             tooltip: 'Expand Epics',
             onPressed: () => setState(() => _isEpicsSidebarOpen = true),
           ),
@@ -1784,7 +1784,7 @@ class _WorkBacklogTabViewState extends ConsumerState<WorkBacklogTabView> {
               ),
             ),
             const SizedBox(width: 6),
-            const Icon(Icons.keyboard_arrow_down_rounded, size: 18, color: Color(0xFF2563EB)),
+            Icon(Icons.keyboard_arrow_down_rounded, size: 18, color: Theme.of(context).colorScheme.primary),
           ],
         ),
       ),
@@ -1957,10 +1957,10 @@ class _WorkBacklogTabViewState extends ConsumerState<WorkBacklogTabView> {
                           ),
                           child: Text(
                             '$effectiveTotal work items',
-                            style: const TextStyle(
+                            style: TextStyle(
                               fontSize: 11,
                               fontWeight: FontWeight.w600,
-                              color: Color(0xFF2563EB),
+                              color: Theme.of(context).colorScheme.primary,
                             ),
                           ),
                         ),
@@ -2089,7 +2089,7 @@ class _WorkBacklogTabViewState extends ConsumerState<WorkBacklogTabView> {
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
                 decoration: BoxDecoration(
-                  color: const Color(0xFF2563EB),
+                  color: Theme.of(context).colorScheme.primary,
                   borderRadius: BorderRadius.circular(12),
                 ),
                 child: Text(
@@ -2105,16 +2105,16 @@ class _WorkBacklogTabViewState extends ConsumerState<WorkBacklogTabView> {
               const SizedBox(width: 8),
               InkWell(
                 onTap: () => setState(() => _selectedItemIds.clear()),
-                child: const Text(
+                child: Text(
                   'Clear selection',
-                  style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600, color: Color(0xFF2563EB), decoration: TextDecoration.underline),
+                  style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600, color: Theme.of(context).colorScheme.primary, decoration: TextDecoration.underline),
                 ),
               ),
             ],
           ),
           OutlinedButton.icon(
             onPressed: () => _openBulkMoveSprintDialog(_selectedItemIds.toList()),
-            icon: const Icon(Icons.arrow_forward_rounded, size: 14, color: Color(0xFF2563EB)),
+            icon: Icon(Icons.arrow_forward_rounded, size: 14, color: Theme.of(context).colorScheme.primary),
             label: const Text('Move to Sprint', style: TextStyle(fontSize: 11.5, color: Color(0xFF1E3A8A))),
             style: OutlinedButton.styleFrom(
               padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
@@ -2124,7 +2124,7 @@ class _WorkBacklogTabViewState extends ConsumerState<WorkBacklogTabView> {
           ),
           OutlinedButton.icon(
             onPressed: () => _openBulkChangeStatusDialog(_selectedItemIds.toList()),
-            icon: const Icon(Icons.sync_alt_rounded, size: 14, color: Color(0xFF2563EB)),
+            icon: Icon(Icons.sync_alt_rounded, size: 14, color: Theme.of(context).colorScheme.primary),
             label: const Text('Change Status', style: TextStyle(fontSize: 11.5, color: Color(0xFF1E3A8A))),
             style: OutlinedButton.styleFrom(
               padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
@@ -2134,7 +2134,7 @@ class _WorkBacklogTabViewState extends ConsumerState<WorkBacklogTabView> {
           ),
           OutlinedButton.icon(
             onPressed: () => _openBulkChangePriorityDialog(_selectedItemIds.toList()),
-            icon: const Icon(Icons.priority_high_rounded, size: 14, color: Color(0xFF2563EB)),
+            icon: Icon(Icons.priority_high_rounded, size: 14, color: Theme.of(context).colorScheme.primary),
             label: const Text('Change Priority', style: TextStyle(fontSize: 11.5, color: Color(0xFF1E3A8A))),
             style: OutlinedButton.styleFrom(
               padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
@@ -2144,7 +2144,7 @@ class _WorkBacklogTabViewState extends ConsumerState<WorkBacklogTabView> {
           ),
           OutlinedButton.icon(
             onPressed: () => _openBulkAssignDialog(_selectedItemIds.toList()),
-            icon: const Icon(Icons.person_outline_rounded, size: 14, color: Color(0xFF2563EB)),
+            icon: Icon(Icons.person_outline_rounded, size: 14, color: Theme.of(context).colorScheme.primary),
             label: const Text('Assign', style: TextStyle(fontSize: 11.5, color: Color(0xFF1E3A8A))),
             style: OutlinedButton.styleFrom(
               padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
@@ -2154,7 +2154,7 @@ class _WorkBacklogTabViewState extends ConsumerState<WorkBacklogTabView> {
           ),
           OutlinedButton.icon(
             onPressed: () => _openBulkTagTeamDialog(_selectedItemIds.toList()),
-            icon: const Icon(Icons.groups_rounded, size: 14, color: Color(0xFF6366F1)),
+            icon: Icon(Icons.groups_rounded, size: 14, color: Theme.of(context).colorScheme.primary),
             label: const Text('Tag Team', style: TextStyle(fontSize: 11.5, color: Color(0xFF4338CA))),
             style: OutlinedButton.styleFrom(
               padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
@@ -2246,7 +2246,7 @@ class _WorkBacklogTabViewState extends ConsumerState<WorkBacklogTabView> {
                 const SizedBox(width: 14),
                 IconButton(
                   icon: const Icon(Icons.first_page_rounded, size: 18),
-                  color: currentPage > 1 ? const Color(0xFF2563EB) : const Color(0xFFCBD5E1),
+                  color: currentPage > 1 ? Theme.of(context).colorScheme.primary : Color(0xFFCBD5E1),
                   padding: EdgeInsets.zero,
                   constraints: const BoxConstraints(),
                   onPressed: currentPage > 1 ? () => setState(() => _currentPage = 1) : null,
@@ -2254,7 +2254,7 @@ class _WorkBacklogTabViewState extends ConsumerState<WorkBacklogTabView> {
                 const SizedBox(width: 6),
                 IconButton(
                   icon: const Icon(Icons.chevron_left_rounded, size: 18),
-                  color: currentPage > 1 ? const Color(0xFF2563EB) : const Color(0xFFCBD5E1),
+                  color: currentPage > 1 ? Theme.of(context).colorScheme.primary : Color(0xFFCBD5E1),
                   padding: EdgeInsets.zero,
                   constraints: const BoxConstraints(),
                   onPressed: currentPage > 1 ? () => setState(() => _currentPage = currentPage - 1) : null,
@@ -2270,7 +2270,7 @@ class _WorkBacklogTabViewState extends ConsumerState<WorkBacklogTabView> {
                       margin: const EdgeInsets.symmetric(horizontal: 3),
                       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
                       decoration: BoxDecoration(
-                        color: isCurrent ? const Color(0xFF2563EB) : Colors.transparent,
+                        color: isCurrent ? Theme.of(context).colorScheme.primary : Colors.transparent,
                         borderRadius: BorderRadius.circular(4),
                       ),
                       child: Text(
@@ -2289,7 +2289,7 @@ class _WorkBacklogTabViewState extends ConsumerState<WorkBacklogTabView> {
                 const SizedBox(width: 6),
                 IconButton(
                   icon: const Icon(Icons.chevron_right_rounded, size: 18),
-                  color: currentPage < totalPages ? const Color(0xFF2563EB) : const Color(0xFFCBD5E1),
+                  color: currentPage < totalPages ? Theme.of(context).colorScheme.primary : Color(0xFFCBD5E1),
                   padding: EdgeInsets.zero,
                   constraints: const BoxConstraints(),
                   onPressed: currentPage < totalPages ? () => setState(() => _currentPage = currentPage + 1) : null,
@@ -2297,7 +2297,7 @@ class _WorkBacklogTabViewState extends ConsumerState<WorkBacklogTabView> {
                 const SizedBox(width: 6),
                 IconButton(
                   icon: const Icon(Icons.last_page_rounded, size: 18),
-                  color: currentPage < totalPages ? const Color(0xFF2563EB) : const Color(0xFFCBD5E1),
+                  color: currentPage < totalPages ? Theme.of(context).colorScheme.primary : Color(0xFFCBD5E1),
                   padding: EdgeInsets.zero,
                   constraints: const BoxConstraints(),
                   onPressed: currentPage < totalPages ? () => setState(() => _currentPage = totalPages) : null,
@@ -2336,11 +2336,11 @@ class _WorkBacklogTabViewState extends ConsumerState<WorkBacklogTabView> {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     return Container(
       decoration: BoxDecoration(
-        color: const Color(0xFF2563EB),
+        color: Theme.of(context).colorScheme.primary,
         borderRadius: BorderRadius.circular(8),
         boxShadow: [
           BoxShadow(
-            color: const Color(0xFF2563EB).withValues(alpha: 0.28),
+            color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.28),
             blurRadius: 8,
             offset: const Offset(0, 2),
           ),
@@ -2394,7 +2394,7 @@ class _WorkBacklogTabViewState extends ConsumerState<WorkBacklogTabView> {
                 _buildWorkTypePopupItem('STORY', 'User Story', Icons.bookmark_rounded, const Color(0xFF8B5CF6), isDark),
                 _buildWorkTypePopupItem('TASK', 'Task', Icons.check_circle_outline_rounded, const Color(0xFF3B82F6), isDark),
                 _buildWorkTypePopupItem('BUG', 'Bug', Icons.bug_report_rounded, const Color(0xFFEF4444), isDark),
-                _buildWorkTypePopupItem('EPIC', 'Epic', Icons.military_tech_rounded, const Color(0xFF6366F1), isDark),
+                _buildWorkTypePopupItem('EPIC', 'Epic', Icons.military_tech_rounded, Theme.of(context).colorScheme.primary, isDark),
                 _buildWorkTypePopupItem('HOMEWORK', 'Homework', Icons.menu_book_rounded, const Color(0xFF10B981), isDark),
                 _buildWorkTypePopupItem('ASSIGNMENT', 'Assignment', Icons.assignment_rounded, const Color(0xFF14B8A6), isDark),
                 _buildWorkTypePopupItem('IMPROVEMENT', 'Improvement', Icons.trending_up_rounded, const Color(0xFFF59E0B), isDark),
@@ -2460,7 +2460,7 @@ class _WorkBacklogTabViewState extends ConsumerState<WorkBacklogTabView> {
             child: Checkbox(
               value: isAllSelected ? true : (isSomeSelected ? null : false),
               tristate: true,
-              activeColor: const Color(0xFF2563EB),
+              activeColor: Theme.of(context).colorScheme.primary,
               onChanged: (val) {
                 setState(() {
                   if (val == true) {
@@ -2595,7 +2595,7 @@ class _WorkBacklogTabViewState extends ConsumerState<WorkBacklogTabView> {
           width: 22,
           height: 22,
           decoration: BoxDecoration(
-            color: const Color(0xFF2563EB).withValues(alpha: 0.15),
+            color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.15),
             shape: BoxShape.circle,
             border: Border.all(color: const Color(0xFF3B82F6), width: 1.2),
           ),
@@ -2636,7 +2636,7 @@ class _WorkBacklogTabViewState extends ConsumerState<WorkBacklogTabView> {
             width: 20,
             height: 20,
             decoration: BoxDecoration(
-              color: const Color(0xFF2563EB).withValues(alpha: 0.15),
+              color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.15),
               shape: BoxShape.circle,
               border: Border.all(color: const Color(0xFF3B82F6), width: 1.2),
             ),
@@ -2663,7 +2663,7 @@ class _WorkBacklogTabViewState extends ConsumerState<WorkBacklogTabView> {
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1.5),
             decoration: BoxDecoration(
-              color: const Color(0xFF2563EB).withValues(alpha: 0.2),
+              color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.2),
               borderRadius: BorderRadius.circular(8),
               border: Border.all(color: const Color(0xFF3B82F6).withValues(alpha: 0.4), width: 0.8),
             ),
@@ -2716,14 +2716,14 @@ class _WorkBacklogTabViewState extends ConsumerState<WorkBacklogTabView> {
             ],
           ),
         ),
-        const PopupMenuItem(
+        PopupMenuItem(
           value: 'EDIT',
           height: 34,
           child: Row(
             children: [
-              Icon(Icons.edit_outlined, size: 15, color: Color(0xFF2563EB)),
+              Icon(Icons.edit_outlined, size: 15, color: Theme.of(context).colorScheme.primary),
               SizedBox(width: 8),
-              Text('Edit Work Item', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: Color(0xFF2563EB))),
+              Text('Edit Work Item', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: Theme.of(context).colorScheme.primary)),
             ],
           ),
         ),
@@ -2753,7 +2753,7 @@ class _WorkBacklogTabViewState extends ConsumerState<WorkBacklogTabView> {
       return Container(
         height: 280,
         alignment: Alignment.center,
-        child: const CircularProgressIndicator(color: Color(0xFF2563EB)),
+        child: CircularProgressIndicator(color: Theme.of(context).colorScheme.primary),
       );
     }
     if (stories.isEmpty) {
@@ -2779,7 +2779,7 @@ class _WorkBacklogTabViewState extends ConsumerState<WorkBacklogTabView> {
                     icon: const Icon(Icons.filter_alt_off_rounded, size: 14, color: Colors.white),
                     label: const Text('Reset All Filters', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: Colors.white)),
                     style: ElevatedButton.styleFrom(
-                      backgroundColor: const Color(0xFF2563EB),
+                      backgroundColor: Theme.of(context).colorScheme.primary,
                       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(6)),
                       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
                       elevation: 0,
@@ -2790,8 +2790,8 @@ class _WorkBacklogTabViewState extends ConsumerState<WorkBacklogTabView> {
                   icon: const Icon(Icons.add, size: 14),
                   label: Text('Create $defaultType', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
                   style: OutlinedButton.styleFrom(
-                    foregroundColor: const Color(0xFF2563EB),
-                    side: const BorderSide(color: Color(0xFF2563EB)),
+                    foregroundColor: Theme.of(context).colorScheme.primary,
+                    side: BorderSide(color: Theme.of(context).colorScheme.primary),
                     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(6)),
                     padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
                   ),
@@ -2851,14 +2851,14 @@ class _WorkBacklogTabViewState extends ConsumerState<WorkBacklogTabView> {
                         duration: const Duration(milliseconds: 150),
                         decoration: BoxDecoration(
                           color: isStoryTargetHovered
-                              ? const Color(0xFF2563EB).withValues(alpha: isDark ? 0.28 : 0.14)
+                              ? Theme.of(context).colorScheme.primary.withValues(alpha: isDark ? 0.28 : 0.14)
                               : (isActive
                                   ? (isDark ? const Color(0xFF1E3A8A).withValues(alpha: 0.3) : const Color(0xFFEFF6FF))
                                   : (isStorySelected
                                       ? (isDark ? const Color(0xFF1E3A8A).withValues(alpha: 0.18) : const Color(0xFFF0FDF4))
                                       : (isDark ? const Color(0xFF13182C) : Colors.white))),
                           border: isStoryTargetHovered
-                              ? Border.all(color: const Color(0xFF2563EB), width: 1.5)
+                              ? Border.all(color: Theme.of(context).colorScheme.primary, width: 1.5)
                               : null,
                         ),
                         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
@@ -2873,7 +2873,7 @@ class _WorkBacklogTabViewState extends ConsumerState<WorkBacklogTabView> {
                                     ? true
                                     : (someChildrenSelected && !allChildrenSelected ? null : (allChildrenSelected ? true : false)),
                                 tristate: true,
-                                activeColor: const Color(0xFF2563EB),
+                                activeColor: Theme.of(context).colorScheme.primary,
                                 onChanged: (val) {
                                   setState(() {
                                     if (val == true) {
@@ -2947,7 +2947,7 @@ class _WorkBacklogTabViewState extends ConsumerState<WorkBacklogTabView> {
                                     Container(
                                       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
                                       decoration: BoxDecoration(
-                                        color: const Color(0xFF2563EB),
+                                        color: Theme.of(context).colorScheme.primary,
                                         borderRadius: BorderRadius.circular(4),
                                       ),
                                       child: Row(
@@ -3083,14 +3083,14 @@ class _WorkBacklogTabViewState extends ConsumerState<WorkBacklogTabView> {
                           duration: const Duration(milliseconds: 150),
                           decoration: BoxDecoration(
                             color: isHoveredTarget
-                                ? const Color(0xFF2563EB).withValues(alpha: isDark ? 0.28 : 0.14)
+                                ? Theme.of(context).colorScheme.primary.withValues(alpha: isDark ? 0.28 : 0.14)
                                 : (isChildActive
                                     ? (isDark ? const Color(0xFF1E3A8A).withValues(alpha: 0.2) : const Color(0xFFEFF6FF))
                                     : (isChildSelected
                                         ? (isDark ? const Color(0xFF1E3A8A).withValues(alpha: 0.15) : const Color(0xFFF0FDF4))
                                         : (isDark ? const Color(0xFF0B0F19).withValues(alpha: 0.6) : const Color(0xFFF8FAFC)))),
                             border: isHoveredTarget
-                                ? Border.all(color: const Color(0xFF2563EB), width: 1.5)
+                                ? Border.all(color: Theme.of(context).colorScheme.primary, width: 1.5)
                                 : null,
                           ),
                           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
@@ -3103,7 +3103,7 @@ class _WorkBacklogTabViewState extends ConsumerState<WorkBacklogTabView> {
                                 height: 24,
                                 child: Checkbox(
                                   value: isChildSelected,
-                                  activeColor: const Color(0xFF2563EB),
+                                  activeColor: Theme.of(context).colorScheme.primary,
                                   onChanged: (val) {
                                     setState(() {
                                       if (val == true) {
@@ -3138,10 +3138,10 @@ class _WorkBacklogTabViewState extends ConsumerState<WorkBacklogTabView> {
                                 width: 65,
                                 child: Text(
                                   child.itemNumber,
-                                  style: const TextStyle(
+                                  style: TextStyle(
                                     fontSize: 12,
                                     fontWeight: FontWeight.w600,
-                                    color: Color(0xFF2563EB),
+                                    color: Theme.of(context).colorScheme.primary,
                                   ),
                                 ),
                               ),
@@ -3167,7 +3167,7 @@ class _WorkBacklogTabViewState extends ConsumerState<WorkBacklogTabView> {
                                       Container(
                                         padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
                                         decoration: BoxDecoration(
-                                          color: const Color(0xFF2563EB),
+                                          color: Theme.of(context).colorScheme.primary,
                                           borderRadius: BorderRadius.circular(4),
                                         ),
                                         child: Row(
@@ -3308,10 +3308,10 @@ class _WorkBacklogTabViewState extends ConsumerState<WorkBacklogTabView> {
                               decoration: BoxDecoration(
                                 color: isDark ? const Color(0xFF1E3A8A) : Colors.white,
                                 borderRadius: BorderRadius.circular(8),
-                                border: Border.all(color: const Color(0xFF2563EB), width: 1.5),
+                                border: Border.all(color: Theme.of(context).colorScheme.primary, width: 1.5),
                                 boxShadow: [
                                   BoxShadow(
-                                    color: const Color(0xFF2563EB).withValues(alpha: 0.3),
+                                    color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.3),
                                     blurRadius: 16,
                                     offset: const Offset(0, 4),
                                   ),
@@ -3320,7 +3320,7 @@ class _WorkBacklogTabViewState extends ConsumerState<WorkBacklogTabView> {
                               child: Row(
                                 mainAxisSize: MainAxisSize.min,
                                 children: [
-                                  const Icon(Icons.drag_indicator, size: 16, color: Color(0xFF2563EB)),
+                                  Icon(Icons.drag_indicator, size: 16, color: Theme.of(context).colorScheme.primary),
                                   const SizedBox(width: 8),
                                   Container(
                                     padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
@@ -3330,10 +3330,10 @@ class _WorkBacklogTabViewState extends ConsumerState<WorkBacklogTabView> {
                                     ),
                                     child: Text(
                                       child.itemNumber,
-                                      style: const TextStyle(
+                                      style: TextStyle(
                                         fontSize: 11,
                                         fontWeight: FontWeight.w700,
-                                        color: Color(0xFF2563EB),
+                                        color: Theme.of(context).colorScheme.primary,
                                       ),
                                     ),
                                   ),
@@ -3395,17 +3395,17 @@ class _WorkBacklogTabViewState extends ConsumerState<WorkBacklogTabView> {
                             margin: const EdgeInsets.only(left: 44, top: 4, bottom: 4, right: 14),
                             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
                             decoration: BoxDecoration(
-                              color: const Color(0xFF2563EB).withValues(alpha: 0.15),
+                              color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.15),
                               borderRadius: BorderRadius.circular(6),
-                              border: Border.all(color: const Color(0xFF2563EB), width: 1.5),
+                              border: Border.all(color: Theme.of(context).colorScheme.primary, width: 1.5),
                             ),
                             child: Row(
                               children: [
-                                const Icon(Icons.add_task_rounded, size: 16, color: Color(0xFF2563EB)),
+                                Icon(Icons.add_task_rounded, size: 16, color: Theme.of(context).colorScheme.primary),
                                 const SizedBox(width: 8),
                                 Text(
                                   'Drop to tag task to ${story.itemNumber}',
-                                  style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: Color(0xFF2563EB)),
+                                  style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: Theme.of(context).colorScheme.primary),
                                 ),
                               ],
                             ),
@@ -3425,11 +3425,11 @@ class _WorkBacklogTabViewState extends ConsumerState<WorkBacklogTabView> {
                               child: Row(
                                 mainAxisSize: MainAxisSize.min,
                                 children: [
-                                  const Icon(Icons.add_rounded, size: 14, color: Color(0xFF2563EB)),
+                                  Icon(Icons.add_rounded, size: 14, color: Theme.of(context).colorScheme.primary),
                                   const SizedBox(width: 4),
                                   Text(
                                     'Add Task to ${story.itemNumber}',
-                                    style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600, color: Color(0xFF2563EB)),
+                                    style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600, color: Theme.of(context).colorScheme.primary),
                                   ),
                                 ],
                               ),
@@ -3471,7 +3471,7 @@ class _WorkBacklogTabViewState extends ConsumerState<WorkBacklogTabView> {
           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
           title: Row(
             children: [
-              const Icon(Icons.checklist_rounded, color: Color(0xFF2563EB), size: 22),
+              Icon(Icons.checklist_rounded, color: Theme.of(context).colorScheme.primary, size: 22),
               const SizedBox(width: 8),
               Text('Bulk Actions (${targetIds.length} items)', style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
             ],
@@ -3483,7 +3483,7 @@ class _WorkBacklogTabViewState extends ConsumerState<WorkBacklogTabView> {
               const Text('Select an operation to apply to all chosen work items:'),
               const SizedBox(height: 16),
               ListTile(
-                leading: const Icon(Icons.arrow_forward_rounded, color: Color(0xFF2563EB)),
+                leading: Icon(Icons.arrow_forward_rounded, color: Theme.of(context).colorScheme.primary),
                 title: const Text('Move to Sprint', style: TextStyle(fontWeight: FontWeight.w600)),
                 subtitle: const Text('Assign selected items to a sprint or return to Product Backlog'),
                 onTap: () {
@@ -3519,7 +3519,7 @@ class _WorkBacklogTabViewState extends ConsumerState<WorkBacklogTabView> {
                 },
               ),
               ListTile(
-                leading: const Icon(Icons.groups_rounded, color: Color(0xFF6366F1)),
+                leading: Icon(Icons.groups_rounded, color: Theme.of(context).colorScheme.primary),
                 title: const Text('Tag to Team', style: TextStyle(fontWeight: FontWeight.w600)),
                 subtitle: const Text('Assign selected work items to an agile sprint team'),
                 onTap: () {
@@ -3587,7 +3587,7 @@ class _WorkBacklogTabViewState extends ConsumerState<WorkBacklogTabView> {
                 TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
                 ElevatedButton(
                   style: ElevatedButton.styleFrom(
-                    backgroundColor: const Color(0xFF2563EB),
+                    backgroundColor: Theme.of(context).colorScheme.primary,
                     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
                   ),
                   onPressed: () async {
@@ -3651,7 +3651,7 @@ class _WorkBacklogTabViewState extends ConsumerState<WorkBacklogTabView> {
                 TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
                 ElevatedButton(
                   style: ElevatedButton.styleFrom(
-                    backgroundColor: const Color(0xFF2563EB),
+                    backgroundColor: Theme.of(context).colorScheme.primary,
                     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
                   ),
                   onPressed: () async {
@@ -3714,7 +3714,7 @@ class _WorkBacklogTabViewState extends ConsumerState<WorkBacklogTabView> {
                 TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
                 ElevatedButton(
                   style: ElevatedButton.styleFrom(
-                    backgroundColor: const Color(0xFF2563EB),
+                    backgroundColor: Theme.of(context).colorScheme.primary,
                     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
                   ),
                   onPressed: () async {
@@ -3838,9 +3838,9 @@ class _WorkBacklogTabViewState extends ConsumerState<WorkBacklogTabView> {
           builder: (context, setDlgState) {
             return AlertDialog(
               shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-              title: const Row(
+              title: Row(
                 children: [
-                  Icon(Icons.swap_vert_rounded, color: Color(0xFF2563EB), size: 22),
+                  Icon(Icons.swap_vert_rounded, color: Theme.of(context).colorScheme.primary, size: 22),
                   SizedBox(width: 8),
                   Text('Reorder Backlog Items', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
                 ],
@@ -3876,7 +3876,7 @@ class _WorkBacklogTabViewState extends ConsumerState<WorkBacklogTabView> {
                               children: [
                                 IconButton(
                                   icon: const Icon(Icons.arrow_upward_rounded, size: 16),
-                                  color: idx > 0 ? const Color(0xFF2563EB) : const Color(0xFFCBD5E1),
+                                  color: idx > 0 ? Theme.of(context).colorScheme.primary : Color(0xFFCBD5E1),
                                   onPressed: idx > 0
                                       ? () {
                                           setDlgState(() {
@@ -3889,7 +3889,7 @@ class _WorkBacklogTabViewState extends ConsumerState<WorkBacklogTabView> {
                                 ),
                                 IconButton(
                                   icon: const Icon(Icons.arrow_downward_rounded, size: 16),
-                                  color: idx < reorderList.length - 1 ? const Color(0xFF2563EB) : const Color(0xFFCBD5E1),
+                                  color: idx < reorderList.length - 1 ? Theme.of(context).colorScheme.primary : Color(0xFFCBD5E1),
                                   onPressed: idx < reorderList.length - 1
                                       ? () {
                                           setDlgState(() {
@@ -3913,7 +3913,7 @@ class _WorkBacklogTabViewState extends ConsumerState<WorkBacklogTabView> {
                 TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
                 ElevatedButton(
                   style: ElevatedButton.styleFrom(
-                    backgroundColor: const Color(0xFF2563EB),
+                    backgroundColor: Theme.of(context).colorScheme.primary,
                     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
                   ),
                   onPressed: () async {

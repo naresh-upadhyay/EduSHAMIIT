@@ -301,7 +301,7 @@ class _HostelManagementScreenState extends ConsumerState<HostelManagementScreen>
                                     ElevatedButton(
                                       onPressed: () => setState(() => _mobileViewSection = 1),
                                       style: ElevatedButton.styleFrom(
-                                        backgroundColor: const Color(0xFF2563EB),
+                                        backgroundColor: Theme.of(context).colorScheme.primary,
                                         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
                                       ),
                                       child: const Text('Go to Rooms List', style: TextStyle(color: Colors.white, fontSize: 12)),
@@ -358,7 +358,7 @@ class _HostelManagementScreenState extends ConsumerState<HostelManagementScreen>
               icon: const Icon(Icons.add, size: 16, color: Colors.white),
               label: const Text('Create First Hostel Building', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w600)),
               style: ElevatedButton.styleFrom(
-                backgroundColor: const Color(0xFF2563EB),
+                backgroundColor: Theme.of(context).colorScheme.primary,
                 padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
                 shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
               ),
@@ -405,7 +405,7 @@ class _HostelManagementScreenState extends ConsumerState<HostelManagementScreen>
                 icon,
                 size: 15,
                 color: isSelected
-                    ? const Color(0xFF2563EB)
+                    ? Theme.of(context).colorScheme.primary
                     : (isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B)),
               ),
               const SizedBox(width: 5),
@@ -418,7 +418,7 @@ class _HostelManagementScreenState extends ConsumerState<HostelManagementScreen>
                     fontSize: 12,
                     fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
                     color: isSelected
-                        ? const Color(0xFF2563EB)
+                        ? Theme.of(context).colorScheme.primary
                         : (isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B)),
                   ),
                 ),
@@ -428,8 +428,8 @@ class _HostelManagementScreenState extends ConsumerState<HostelManagementScreen>
                 Container(
                   width: 6,
                   height: 6,
-                  decoration: const BoxDecoration(
-                    color: Color(0xFF2563EB),
+                  decoration: BoxDecoration(
+                    color: Theme.of(context).colorScheme.primary,
                     shape: BoxShape.circle,
                   ),
                 ),

@@ -78,10 +78,10 @@ class HostelPosReceiptDialog extends StatelessWidget {
                       child: Container(
                         padding: const EdgeInsets.all(8),
                         decoration: BoxDecoration(
-                          color: const Color(0xFF2563EB).withValues(alpha: 0.1),
+                          color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.1),
                           shape: BoxShape.circle,
                         ),
-                        child: const Icon(Icons.school_rounded, color: Color(0xFF2563EB), size: 28),
+                        child: Icon(Icons.school_rounded, color: Theme.of(context).colorScheme.primary, size: 28),
                       ),
                     ),
                     const SizedBox(height: 8),
@@ -286,7 +286,7 @@ class HostelPosReceiptDialog extends StatelessWidget {
                         style: TextStyle(fontWeight: FontWeight.w700),
                       ),
                       style: ElevatedButton.styleFrom(
-                        backgroundColor: const Color(0xFF2563EB),
+                        backgroundColor: Theme.of(context).colorScheme.primary,
                         foregroundColor: Colors.white,
                         padding: const EdgeInsets.symmetric(vertical: 12),
                         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),

@@ -64,7 +64,7 @@ class LmsPalette {
         xpBg: Color(0xFF2E2208),
       );
     }
-    return const LmsPalette(
+    return LmsPalette(
       isDark: false,
       bg: Color(0xFFF4F7FC),
       surface: Color(0xFFFFFFFF),
@@ -72,7 +72,7 @@ class LmsPalette {
       border: Color(0xFFE2E8F0),
       text: Color(0xFF0F172A),
       textMuted: Color(0xFF64748B),
-      primary: Color(0xFF2563EB),
+      primary: Theme.of(context).colorScheme.primary,
       primaryDeep: Color(0xFF1D4ED8),
       accent: Color(0xFF0EA5E9),
       success: Color(0xFF10B981),

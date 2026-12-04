@@ -357,7 +357,7 @@ class _BookingDetailsDrawerState extends ConsumerState<BookingDetailsDrawer> {
               child: ElevatedButton.icon(
                 onPressed: _isLoading ? null : widget.onEdit,
                 style: ElevatedButton.styleFrom(
-                  backgroundColor: const Color(0xFF2563EB),
+                  backgroundColor: Theme.of(context).colorScheme.primary,
                   foregroundColor: Colors.white,
                   padding: const EdgeInsets.symmetric(vertical: 12),
                   elevation: 0,
@@ -511,7 +511,7 @@ class _BookingDetailsDrawerState extends ConsumerState<BookingDetailsDrawer> {
             child: ElevatedButton.icon(
               onPressed: _isLoading ? null : widget.onEdit,
               style: ElevatedButton.styleFrom(
-                backgroundColor: const Color(0xFF2563EB),
+                backgroundColor: Theme.of(context).colorScheme.primary,
                 foregroundColor: Colors.white,
                 padding: const EdgeInsets.symmetric(vertical: 12),
                 elevation: 0,
@@ -587,7 +587,7 @@ class _BookingDetailsDrawerState extends ConsumerState<BookingDetailsDrawer> {
               Container(
                 width: 22,
                 height: 22,
-                decoration: const BoxDecoration(color: Color(0xFF2563EB), shape: BoxShape.circle),
+                decoration: BoxDecoration(color: Theme.of(context).colorScheme.primary, shape: BoxShape.circle),
                 child: const Icon(Icons.check, size: 14, color: Colors.white),
               ),
               const SizedBox(width: 10),

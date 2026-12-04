@@ -216,7 +216,7 @@ class _StaffSalaryDrawerState extends ConsumerState<StaffSalaryDrawer> with Sing
                   },
                 ),
                 IconButton(
-                  icon: const Icon(Icons.receipt_rounded, size: 18, color: Color(0xFF2563EB)),
+                  icon: Icon(Icons.receipt_rounded, size: 18, color: Theme.of(context).colorScheme.primary),
                   tooltip: 'View Latest Payslip',
                   onPressed: payouts.isNotEmpty
                       ? () {
@@ -264,7 +264,7 @@ class _StaffSalaryDrawerState extends ConsumerState<StaffSalaryDrawer> with Sing
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
-                        _buildMetricCard('Gross Monthly CTC', '₹ ${NumberFormat('#,##,###').format(gross.toInt())}', const Color(0xFF2563EB), isDark),
+                        _buildMetricCard('Gross Monthly CTC', '₹ ${NumberFormat('#,##,###').format(gross.toInt())}', Theme.of(context).colorScheme.primary, isDark),
                         const SizedBox(height: 8),
                         _buildMetricCard('Total Statutory Deductions', '- ₹ ${NumberFormat('#,##,###').format(totalDed.toInt())}', const Color(0xFFDC2626), isDark),
                         const SizedBox(height: 8),
@@ -378,7 +378,7 @@ class _StaffSalaryDrawerState extends ConsumerState<StaffSalaryDrawer> with Sing
                                 style: TextStyle(
                                   fontSize: 10,
                                   fontWeight: FontWeight.w700,
-                                  color: advStatus == 'Settled' ? const Color(0xFF16A34A) : const Color(0xFF2563EB),
+                                  color: advStatus == 'Settled' ? Color(0xFF16A34A) : Theme.of(context).colorScheme.primary,
                                 ),
                               ),
                             ),

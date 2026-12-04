@@ -126,7 +126,7 @@ class _DocumentsSubtabViewState extends State<DocumentsSubtabView> {
               icon: const Icon(Icons.upload_file_rounded, size: 14, color: Colors.white),
               label: const Text('Upload Document', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600, color: Colors.white)),
               style: ElevatedButton.styleFrom(
-                backgroundColor: const Color(0xFF2563EB),
+                backgroundColor: Theme.of(context).colorScheme.primary,
                 elevation: 0,
                 padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
                 minimumSize: Size.zero,
@@ -293,12 +293,12 @@ class _DocumentsSubtabViewState extends State<DocumentsSubtabView> {
                                   Container(
                                     padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                                     decoration: BoxDecoration(
-                                      color: const Color(0xFF2563EB).withValues(alpha: 0.1),
+                                      color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.1),
                                       borderRadius: BorderRadius.circular(4),
                                     ),
                                     child: Text(
                                       item.documentType,
-                                      style: const TextStyle(color: Color(0xFF2563EB), fontSize: 10.5, fontWeight: FontWeight.w600),
+                                      style: TextStyle(color: Theme.of(context).colorScheme.primary, fontSize: 10.5, fontWeight: FontWeight.w600),
                                     ),
                                   ),
                                 ),

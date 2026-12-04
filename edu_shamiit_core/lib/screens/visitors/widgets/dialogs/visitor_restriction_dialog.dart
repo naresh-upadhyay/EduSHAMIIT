@@ -649,7 +649,7 @@ class _VisitorRestrictionDialogState extends ConsumerState<VisitorRestrictionDia
                                                         ),
                                                         child: Text(
                                                           '${item.totalVisits} visits',
-                                                          style: const TextStyle(fontSize: 10.5, fontWeight: FontWeight.w600, color: Color(0xFF2563EB)),
+                                                          style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w600, color: Theme.of(context).colorScheme.primary),
                                                         ),
                                                       ),
                                                     ],
@@ -752,7 +752,7 @@ class _VisitorRestrictionDialogState extends ConsumerState<VisitorRestrictionDia
                           ),
                           child: Row(
                             children: [
-                              const Icon(Icons.verified_user_rounded, color: Color(0xFF2563EB), size: 18),
+                              Icon(Icons.verified_user_rounded, color: Theme.of(context).colorScheme.primary, size: 18),
                               const SizedBox(width: 8),
                               Expanded(
                                 child: Text(
@@ -858,7 +858,7 @@ class _VisitorRestrictionDialogState extends ConsumerState<VisitorRestrictionDia
                                       _buildPhotoButton(
                                         icon: Icons.camera_alt_rounded,
                                         label: 'Capture',
-                                        color: const Color(0xFF2563EB),
+                                        color: Theme.of(context).colorScheme.primary,
                                         onTap: _capturePhoto,
                                         isDark: isDark,
                                       ),

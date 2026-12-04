@@ -1,14 +1,14 @@
-import 'package:flutter/foundation.dart' show kIsWeb;
+import 'package:flutter/foundation.dart' show kIsWeb, kReleaseMode;
 import 'app_config_host.dart';
 
 /// Application configuration constants
 class AppConfig {
-  static String contactEmail = 'support@schoolerp.com';
-  static String contactPhone = '+91 98765 43210';
-  static String contactAddress = 'School ERP Solutions Pvt. Ltd., Plot No. 123, Tech Park, Sector 62, Noida, Uttar Pradesh - 201309, India';
+  static String contactEmail = '';
+  static String contactPhone = '';
+  static String contactAddress = '';
   static String liveChatInfo = 'Available in the application';
   static String footerDesc = 'An all-in-one school management system designed to simplify administration, improve communication and enhance overall efficiency.';
-  static String footerCopyright = '© 2025 School ERP. All rights reserved.';
+  static String footerCopyright = '© 2026 EduSHAMIIT. All rights reserved.';
   static List<FooterLink> footerQuickLinks = [
     FooterLink(label: 'Home', url: '/'),
     FooterLink(label: 'Features', url: '/#features'),
@@ -52,19 +52,24 @@ class AppConfig {
     return '127.0.0.1';
   }
 
-  /// Returns true when running on GitHub Pages or any production domain
+  /// Returns true when running in release mode on native, or on any production web domain
   static bool get _isProduction {
-    if (!kIsWeb) return false;
+    const envApi = String.fromEnvironment('API_BASE_URL');
+    if (envApi.isNotEmpty) return true;
+    if (!kIsWeb) return kReleaseMode;
     final host = _host;
-    // GitHub Pages, custom domains, or any non-localhost host
     return host != 'localhost' && host != '127.0.0.1' && !host.contains('192.168.');
   }
 
   // ─── Production Cloud URLs ───────────────────────────────────────────────
-  static const String _productionApiUrl =
-      'https://eduapi.shamiit.com';
-  static const String _productionSupabaseUrl =
-      'https://eduapi.shamiit.com';
+  static const String _productionApiUrl = String.fromEnvironment(
+    'API_BASE_URL',
+    defaultValue: 'https://eduapi.shamiit.com',
+  );
+  static const String _productionSupabaseUrl = String.fromEnvironment(
+    'SUPABASE_URL',
+    defaultValue: 'https://eduapi.shamiit.com',
+  );
 
   // ─── API Configuration ───────────────────────────────────────────────────
   /// Base URL for the backend API

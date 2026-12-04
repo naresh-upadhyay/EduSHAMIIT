@@ -46,10 +46,10 @@ class MaintenanceDetailsDrawer extends StatelessWidget {
                 Container(
                   padding: const EdgeInsets.all(6),
                   decoration: BoxDecoration(
-                    color: const Color(0xFF2563EB).withValues(alpha: 0.15),
+                    color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.15),
                     borderRadius: BorderRadius.circular(6),
                   ),
-                  child: const Icon(Icons.build_rounded, size: 18, color: Color(0xFF2563EB)),
+                  child: Icon(Icons.build_rounded, size: 18, color: Theme.of(context).colorScheme.primary),
                 ),
                 const SizedBox(width: 10),
                 Expanded(
@@ -58,10 +58,10 @@ class MaintenanceDetailsDrawer extends StatelessWidget {
                     children: [
                       Text(
                         request.requestCode,
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontSize: 15,
                           fontWeight: FontWeight.w700,
-                          color: Color(0xFF2563EB),
+                          color: Theme.of(context).colorScheme.primary,
                         ),
                       ),
                       Text(
@@ -197,7 +197,7 @@ class MaintenanceDetailsDrawer extends StatelessWidget {
                         icon: const Icon(Icons.sync_rounded, size: 16, color: Colors.white),
                         label: const Text('Update Status', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w600)),
                         style: ElevatedButton.styleFrom(
-                          backgroundColor: const Color(0xFF2563EB),
+                          backgroundColor: Theme.of(context).colorScheme.primary,
                           padding: const EdgeInsets.symmetric(vertical: 12),
                           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(6)),
                         ),
@@ -207,10 +207,10 @@ class MaintenanceDetailsDrawer extends StatelessWidget {
                     Expanded(
                       child: OutlinedButton.icon(
                         onPressed: onAssign,
-                        icon: const Icon(Icons.person_outline, size: 16, color: Color(0xFF2563EB)),
-                        label: const Text('Assign', style: TextStyle(color: Color(0xFF2563EB), fontWeight: FontWeight.w600)),
+                        icon: Icon(Icons.person_outline, size: 16, color: Theme.of(context).colorScheme.primary),
+                        label: Text('Assign', style: TextStyle(color: Theme.of(context).colorScheme.primary, fontWeight: FontWeight.w600)),
                         style: OutlinedButton.styleFrom(
-                          side: const BorderSide(color: Color(0xFF2563EB)),
+                          side: BorderSide(color: Theme.of(context).colorScheme.primary),
                           padding: const EdgeInsets.symmetric(vertical: 12),
                           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(6)),
                         ),

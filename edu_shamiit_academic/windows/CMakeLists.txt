@@ -1,10 +1,10 @@
 # Project-level configuration.
 cmake_minimum_required(VERSION 3.14)
-project(edu_shamiit_ai LANGUAGES CXX)
+project(edu_shamiit_academic LANGUAGES CXX)
 
 # The name of the executable created for the application. Change this to change
 # the on-disk name of your application.
-set(BINARY_NAME "edu_shamiit_ai")
+set(BINARY_NAME "edu_shamiit_academic")
 
 # Explicitly opt in to modern CMake behaviors to avoid warnings with recent
 # versions of CMake.

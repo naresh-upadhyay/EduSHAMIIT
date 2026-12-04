@@ -161,7 +161,7 @@ class _BookFilterBarState extends ConsumerState<BookFilterBar> {
                     Icons.tune_rounded,
                     size: 16,
                     color: hasActiveAdvancedFilters
-                        ? const Color(0xFF6366F1)
+                        ? Theme.of(context).colorScheme.primary
                         : (isDark ? Colors.white : const Color(0xFF334155)),
                   ),
                   label: Text(
@@ -172,7 +172,7 @@ class _BookFilterBarState extends ConsumerState<BookFilterBar> {
                           ? FontWeight.w700
                           : FontWeight.w500,
                       color: hasActiveAdvancedFilters
-                          ? const Color(0xFF6366F1)
+                          ? Theme.of(context).colorScheme.primary
                           : (isDark ? Colors.white : const Color(0xFF334155)),
                     ),
                   ),
@@ -180,11 +180,11 @@ class _BookFilterBarState extends ConsumerState<BookFilterBar> {
                     foregroundColor:
                         isDark ? Colors.white : const Color(0xFF334155),
                     backgroundColor: hasActiveAdvancedFilters
-                        ? const Color(0xFF6366F1).withValues(alpha: 0.08)
+                        ? Theme.of(context).colorScheme.primary.withValues(alpha: 0.08)
                         : (isDark ? const Color(0xFF1E293B) : Colors.white),
                     side: BorderSide(
                       color: hasActiveAdvancedFilters
-                          ? const Color(0xFF6366F1)
+                          ? Theme.of(context).colorScheme.primary
                           : (isDark
                               ? const Color(0xFF334155)
                               : const Color(0xFFE2E8F0)),

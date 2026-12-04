@@ -111,7 +111,7 @@ class _DeviceFilterDialogState extends State<DeviceFilterDialog> {
                 Expanded(
                   child: Row(
                     children: [
-                      const Icon(Icons.filter_list_rounded, color: Color(0xFF2563EB), size: 20),
+                      Icon(Icons.filter_list_rounded, color: Theme.of(context).colorScheme.primary, size: 20),
                       const SizedBox(width: 8),
                       Flexible(
                         child: Text(
@@ -212,7 +212,7 @@ class _DeviceFilterDialogState extends State<DeviceFilterDialog> {
                     Navigator.of(context).pop();
                   },
                   style: ElevatedButton.styleFrom(
-                    backgroundColor: const Color(0xFF2563EB),
+                    backgroundColor: Theme.of(context).colorScheme.primary,
                     foregroundColor: Colors.white,
                     padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 10),
                   ),

@@ -70,25 +70,20 @@ class EduShamiitAdminApp extends ConsumerWidget {
       });
     };
 
-    Color? customPrimary;
-    if (systemConfig != null) {
-      try {
-        final hex = systemConfig.primaryColor.replaceAll('#', '');
-        customPrimary = Color(int.parse('FF$hex', radix: 16));
-      } catch (_) {}
+    final userAppearance = ref.watch(userAppearanceProvider);
+
+    Color? customPrimary = parseHexColor(userAppearance.primaryColorHex);
+    if (customPrimary == null && systemConfig != null) {
+      customPrimary = parseHexColor(systemConfig.primaryColor);
     }
 
-    ThemeMode themeMode = ThemeMode.dark;
-    if (systemConfig != null) {
-      if (systemConfig.theme == "Light") {
-        themeMode = ThemeMode.light;
-      } else if (systemConfig.theme == "Dark") {
-        themeMode = ThemeMode.dark;
-      } else if (systemConfig.theme == "System Mode" ||
-          systemConfig.theme == "System") {
-        themeMode = ThemeMode.system;
-      }
-    }
+    final fallbackThemeMode = systemConfig != null
+        ? resolveThemeMode(systemConfig.theme, fallback: ThemeMode.dark)
+        : ThemeMode.dark;
+    final themeMode = resolveThemeMode(
+      userAppearance.themeMode,
+      fallback: fallbackThemeMode,
+    );
 
     return MaterialApp.router(
       title: systemConfig?.systemTitle ?? 'EduSHAMIIT Admin Suite',
@@ -101,12 +96,14 @@ class EduShamiitAdminApp extends ConsumerWidget {
           brightness: Brightness.dark, primaryColor: customPrimary),
       routerConfig: router,
       builder: (context, child) {
-        return CallNotificationOverlay(
-          child: LiveChatRingOverlay(
-            onOpenConversation: (convId) {
-              rootNavigatorKey.currentContext?.go('/admin/live-chat?tab=0&conv=$convId');
-            },
-            child: child ?? const SizedBox.shrink(),
+        return DesktopViewportScale(
+          child: CallNotificationOverlay(
+            child: LiveChatRingOverlay(
+              onOpenConversation: (convId) {
+                rootNavigatorKey.currentContext?.go('/admin/live-chat?tab=0&conv=$convId');
+              },
+              child: child ?? const SizedBox.shrink(),
+            ),
           ),
         );
       },

@@ -194,7 +194,7 @@ class _AllSprintsGridViewState extends ConsumerState<AllSprintsGridView> {
             value: planned.toString(),
             subtitle: 'Upcoming roadmap',
             icon: Icons.schedule_rounded,
-            color: const Color(0xFF6366F1),
+            color: Theme.of(context).colorScheme.primary,
             isDark: isDark,
           ),
           _buildKpiCard(
@@ -327,7 +327,7 @@ class _AllSprintsGridViewState extends ConsumerState<AllSprintsGridView> {
               fillColor: isDark ? const Color(0xFF0B0F19) : const Color(0xFFF8FAFC),
               border: OutlineInputBorder(borderRadius: BorderRadius.circular(8), borderSide: BorderSide(color: borderColor)),
               enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(8), borderSide: BorderSide(color: borderColor)),
-              focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(8), borderSide: const BorderSide(color: Color(0xFF2563EB))),
+              focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(8), borderSide: BorderSide(color: Theme.of(context).colorScheme.primary)),
             ),
           ),
         );
@@ -358,11 +358,11 @@ class _AllSprintsGridViewState extends ConsumerState<AllSprintsGridView> {
             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
             decoration: BoxDecoration(
               color: _isMoreFiltersOpen || _extraFiltersCount > 0
-                  ? const Color(0xFF2563EB)
+                  ? Theme.of(context).colorScheme.primary
                   : (isDark ? const Color(0xFF0F172A) : const Color(0xFFF8FAFC)),
               borderRadius: BorderRadius.circular(8),
               border: Border.all(
-                color: _isMoreFiltersOpen || _extraFiltersCount > 0 ? const Color(0xFF2563EB) : borderColor,
+                color: _isMoreFiltersOpen || _extraFiltersCount > 0 ? Theme.of(context).colorScheme.primary : borderColor,
               ),
             ),
             child: Row(
@@ -389,7 +389,7 @@ class _AllSprintsGridViewState extends ConsumerState<AllSprintsGridView> {
                     decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(10)),
                     child: Text(
                       '$_extraFiltersCount',
-                      style: const TextStyle(fontSize: 10.5, fontWeight: FontWeight.w800, color: Color(0xFF2563EB)),
+                      style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w800, color: Theme.of(context).colorScheme.primary),
                     ),
                   ),
                 ],
@@ -433,7 +433,7 @@ class _AllSprintsGridViewState extends ConsumerState<AllSprintsGridView> {
           icon: const Icon(Icons.add_rounded, size: 16),
           label: const Text('Create Sprint', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700)),
           style: ElevatedButton.styleFrom(
-            backgroundColor: const Color(0xFF2563EB),
+            backgroundColor: Theme.of(context).colorScheme.primary,
             foregroundColor: Colors.white,
             padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
             shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
@@ -644,7 +644,7 @@ class _AllSprintsGridViewState extends ConsumerState<AllSprintsGridView> {
                 style: TextStyle(
                   fontSize: 11,
                   fontWeight: FontWeight.w700,
-                  color: isSelected ? const Color(0xFF2563EB) : const Color(0xFF64748B),
+                  color: isSelected ? Theme.of(context).colorScheme.primary : Color(0xFF64748B),
                 ),
               ),
             ),
@@ -653,7 +653,7 @@ class _AllSprintsGridViewState extends ConsumerState<AllSprintsGridView> {
               Icon(
                 _sortAsc ? Icons.arrow_upward_rounded : Icons.arrow_downward_rounded,
                 size: 13,
-                color: const Color(0xFF2563EB),
+                color: Theme.of(context).colorScheme.primary,
               ),
             ],
           ],
@@ -838,7 +838,7 @@ class _AllSprintsGridViewState extends ConsumerState<AllSprintsGridView> {
                         style: TextStyle(
                           fontSize: 11,
                           fontWeight: FontWeight.w700,
-                          color: progressPct >= 100 ? const Color(0xFF10B981) : const Color(0xFF2563EB),
+                          color: progressPct >= 100 ? Color(0xFF10B981) : Theme.of(context).colorScheme.primary,
                         ),
                       ),
                     ],
@@ -851,7 +851,7 @@ class _AllSprintsGridViewState extends ConsumerState<AllSprintsGridView> {
                       minHeight: 5,
                       backgroundColor: isDark ? const Color(0xFF1F293D) : const Color(0xFFE2E8F0),
                       valueColor: AlwaysStoppedAnimation<Color>(
-                        progressPct >= 100 ? const Color(0xFF10B981) : const Color(0xFF2563EB),
+                        progressPct >= 100 ? Color(0xFF10B981) : Theme.of(context).colorScheme.primary,
                       ),
                     ),
                   ),
@@ -970,7 +970,7 @@ class _AllSprintsGridViewState extends ConsumerState<AllSprintsGridView> {
                     padding: const EdgeInsets.all(5),
                     constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
                     splashRadius: 18,
-                    icon: const Icon(Icons.open_in_new_rounded, size: 16, color: Color(0xFF2563EB)),
+                    icon: Icon(Icons.open_in_new_rounded, size: 16, color: Theme.of(context).colorScheme.primary),
                     onPressed: () {
                       ref.read(allSprintsProvider.notifier).selectSprint(sprint.id);
                       if (widget.onOpenInBoard != null) {
@@ -1045,7 +1045,7 @@ class _AllSprintsGridViewState extends ConsumerState<AllSprintsGridView> {
     return Container(
       padding: const EdgeInsets.all(40),
       alignment: Alignment.center,
-      child: const CircularProgressIndicator(color: Color(0xFF2563EB)),
+      child: CircularProgressIndicator(color: Theme.of(context).colorScheme.primary),
     );
   }
 
@@ -1091,7 +1091,7 @@ class _AllSprintsGridViewState extends ConsumerState<AllSprintsGridView> {
             },
             icon: const Icon(Icons.add_rounded, size: 16),
             label: const Text('Create New Sprint'),
-            style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF2563EB), foregroundColor: Colors.white),
+            style: ElevatedButton.styleFrom(backgroundColor: Theme.of(context).colorScheme.primary, foregroundColor: Colors.white),
           ),
         ],
       ),

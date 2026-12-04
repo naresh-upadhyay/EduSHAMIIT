@@ -680,12 +680,12 @@ class _DeviceImportExportSubviewState extends State<DeviceImportExportSubview> {
         Container(
           padding: const EdgeInsets.all(8),
           decoration: BoxDecoration(
-            color: const Color(0xFF2563EB).withValues(alpha: 0.1),
+            color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.1),
             borderRadius: BorderRadius.circular(8),
           ),
-          child: const Icon(
+          child: Icon(
             Icons.import_export_rounded,
-            color: Color(0xFF2563EB),
+            color: Theme.of(context).colorScheme.primary,
             size: 24,
           ),
         ),
@@ -755,8 +755,8 @@ class _DeviceImportExportSubviewState extends State<DeviceImportExportSubview> {
             title: 'Exports',
             value: '$_kpiExports (${_kpiExportsPct.toStringAsFixed(1)}%)',
             icon: Icons.arrow_upward_rounded,
-            iconColor: const Color(0xFF2563EB),
-            iconBg: const Color(0xFF2563EB).withValues(alpha: 0.1),
+            iconColor: Theme.of(context).colorScheme.primary,
+            iconBg: Theme.of(context).colorScheme.primary.withValues(alpha: 0.1),
             isDark: isDark,
           ),
           _buildKpiCard(
@@ -895,12 +895,12 @@ class _DeviceImportExportSubviewState extends State<DeviceImportExportSubview> {
                 padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
                 decoration: BoxDecoration(
                   color: isSelected
-                      ? const Color(0xFF2563EB)
+                      ? Theme.of(context).colorScheme.primary
                       : (isDark ? const Color(0xFF1E293B) : Colors.white),
                   borderRadius: BorderRadius.circular(8),
                   border: Border.all(
                     color: isSelected
-                        ? const Color(0xFF2563EB)
+                        ? Theme.of(context).colorScheme.primary
                         : (isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0)),
                   ),
                 ),
@@ -1022,7 +1022,7 @@ class _DeviceImportExportSubviewState extends State<DeviceImportExportSubview> {
         children: [
           Row(
             children: [
-              const Icon(Icons.pie_chart_outline_rounded, size: 18, color: Color(0xFF2563EB)),
+              Icon(Icons.pie_chart_outline_rounded, size: 18, color: Theme.of(context).colorScheme.primary),
               const SizedBox(width: 8),
               Expanded(
                 child: Text(
@@ -1174,7 +1174,7 @@ class _DeviceImportExportSubviewState extends State<DeviceImportExportSubview> {
         children: [
           Row(
             children: [
-              const Icon(Icons.show_chart_rounded, size: 18, color: Color(0xFF2563EB)),
+              Icon(Icons.show_chart_rounded, size: 18, color: Theme.of(context).colorScheme.primary),
               const SizedBox(width: 8),
               Expanded(
                 child: Text(
@@ -1204,7 +1204,7 @@ class _DeviceImportExportSubviewState extends State<DeviceImportExportSubview> {
           Row(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              Container(width: 8, height: 8, decoration: const BoxDecoration(color: Color(0xFF2563EB), shape: BoxShape.circle)),
+              Container(width: 8, height: 8, decoration: BoxDecoration(color: Theme.of(context).colorScheme.primary, shape: BoxShape.circle)),
               const SizedBox(width: 6),
               Text('Import', style: TextStyle(fontSize: 11.5, color: isDark ? const Color(0xFFCBD5E1) : const Color(0xFF475569))),
               const SizedBox(width: 24),
@@ -1233,7 +1233,7 @@ class _DeviceImportExportSubviewState extends State<DeviceImportExportSubview> {
         children: [
           Row(
             children: [
-              const Icon(Icons.bolt_rounded, size: 18, color: Color(0xFF2563EB)),
+              Icon(Icons.bolt_rounded, size: 18, color: Theme.of(context).colorScheme.primary),
               const SizedBox(width: 8),
               Expanded(
                 child: Text(
@@ -1320,7 +1320,7 @@ class _DeviceImportExportSubviewState extends State<DeviceImportExportSubview> {
         child: Row(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            Icon(icon, size: 16, color: const Color(0xFF2563EB)),
+            Icon(icon, size: 16, color: Theme.of(context).colorScheme.primary),
             const SizedBox(width: 6),
             Flexible(
               child: Text(
@@ -1390,7 +1390,7 @@ class _DeviceImportExportSubviewState extends State<DeviceImportExportSubview> {
         children: [
           Row(
             children: [
-              const Icon(Icons.checklist_rounded, size: 18, color: Color(0xFF2563EB)),
+              Icon(Icons.checklist_rounded, size: 18, color: Theme.of(context).colorScheme.primary),
               const SizedBox(width: 8),
               Expanded(
                 child: Text(
@@ -1445,16 +1445,16 @@ class _DeviceImportExportSubviewState extends State<DeviceImportExportSubview> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      const Row(
+                      Row(
                         children: [
-                          Icon(Icons.arrow_upward_rounded, size: 14, color: Color(0xFF2563EB)),
+                          Icon(Icons.arrow_upward_rounded, size: 14, color: Theme.of(context).colorScheme.primary),
                           SizedBox(width: 4),
                           Text(
                             'Export',
                             style: TextStyle(
                               fontSize: 12,
                               fontWeight: FontWeight.bold,
-                              color: Color(0xFF2563EB),
+                              color: Theme.of(context).colorScheme.primary,
                             ),
                           ),
                         ],
@@ -1523,7 +1523,7 @@ class _DeviceImportExportSubviewState extends State<DeviceImportExportSubview> {
         children: [
           Row(
             children: [
-              const Icon(Icons.description_outlined, size: 18, color: Color(0xFF2563EB)),
+              Icon(Icons.description_outlined, size: 18, color: Theme.of(context).colorScheme.primary),
               const SizedBox(width: 8),
               Expanded(
                 child: Text(
@@ -1543,7 +1543,7 @@ class _DeviceImportExportSubviewState extends State<DeviceImportExportSubview> {
           const SizedBox(height: 8),
           _buildFormatRow('CSV', const Color(0xFF16A34A), 'CSV (Comma Separated)', isDark),
           const SizedBox(height: 8),
-          _buildFormatRow('JSON', const Color(0xFF2563EB), 'JSON (Structured Data)', isDark),
+          _buildFormatRow('JSON', Theme.of(context).colorScheme.primary, 'JSON (Structured Data)', isDark),
           const SizedBox(height: 8),
           _buildFormatRow('ZIP', const Color(0xFFEA580C), 'ZIP (Bulk with Multiple Files)', isDark),
           const Spacer(),
@@ -1629,7 +1629,7 @@ class _DeviceImportExportSubviewState extends State<DeviceImportExportSubview> {
               Expanded(
                 child: Row(
                   children: [
-                    const Icon(Icons.file_copy_outlined, size: 18, color: Color(0xFF2563EB)),
+                    Icon(Icons.file_copy_outlined, size: 18, color: Theme.of(context).colorScheme.primary),
                     const SizedBox(width: 8),
                     Expanded(
                       child: Text(
@@ -1648,7 +1648,7 @@ class _DeviceImportExportSubviewState extends State<DeviceImportExportSubview> {
               const SizedBox(width: 8),
               InkWell(
                 onTap: () => setState(() => _selectedSubTab = 3),
-                child: const Row(
+                child: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     Text(
@@ -1656,11 +1656,11 @@ class _DeviceImportExportSubviewState extends State<DeviceImportExportSubview> {
                       style: TextStyle(
                         fontSize: 12,
                         fontWeight: FontWeight.w600,
-                        color: Color(0xFF2563EB),
+                        color: Theme.of(context).colorScheme.primary,
                       ),
                     ),
                     SizedBox(width: 2),
-                    Icon(Icons.arrow_forward_rounded, size: 13, color: Color(0xFF2563EB)),
+                    Icon(Icons.arrow_forward_rounded, size: 13, color: Theme.of(context).colorScheme.primary),
                   ],
                 ),
               ),
@@ -1698,8 +1698,8 @@ class _DeviceImportExportSubviewState extends State<DeviceImportExportSubview> {
                     final isImport = t.type == 'Import';
                     final badgeBg = isImport
                         ? const Color(0xFF16A34A).withValues(alpha: 0.12)
-                        : const Color(0xFF2563EB).withValues(alpha: 0.12);
-                    final badgeColor = isImport ? const Color(0xFF16A34A) : const Color(0xFF2563EB);
+                        : Theme.of(context).colorScheme.primary.withValues(alpha: 0.12);
+                    final badgeColor = isImport ? Color(0xFF16A34A) : Theme.of(context).colorScheme.primary;
 
                     return TableRow(
                       children: [
@@ -1742,7 +1742,7 @@ class _DeviceImportExportSubviewState extends State<DeviceImportExportSubview> {
                             children: [
                               InkWell(
                                 onTap: () => _downloadSampleTemplate(t.name),
-                                child: const Icon(Icons.download_rounded, size: 15, color: Color(0xFF2563EB)),
+                                child: Icon(Icons.download_rounded, size: 15, color: Theme.of(context).colorScheme.primary),
                               ),
                               const SizedBox(width: 8),
                               InkWell(
@@ -1831,9 +1831,9 @@ class _DeviceImportExportSubviewState extends State<DeviceImportExportSubview> {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
       decoration: BoxDecoration(
-        color: const Color(0xFF2563EB).withValues(alpha: 0.1),
+        color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.1),
         borderRadius: BorderRadius.circular(8),
-        border: Border.all(color: const Color(0xFF2563EB).withValues(alpha: 0.3)),
+        border: Border.all(color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.3)),
       ),
       child: Wrap(
         alignment: WrapAlignment.spaceBetween,
@@ -1844,11 +1844,11 @@ class _DeviceImportExportSubviewState extends State<DeviceImportExportSubview> {
           Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              const Icon(Icons.check_circle_outline_rounded, color: Color(0xFF2563EB), size: 16),
+              Icon(Icons.check_circle_outline_rounded, color: Theme.of(context).colorScheme.primary, size: 16),
               const SizedBox(width: 8),
               Text(
                 '$count operation${count > 1 ? "s" : ""} selected',
-                style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 12.5, color: Color(0xFF2563EB)),
+                style: TextStyle(fontWeight: FontWeight.w600, fontSize: 12.5, color: Theme.of(context).colorScheme.primary),
               ),
             ],
           ),
@@ -1858,8 +1858,8 @@ class _DeviceImportExportSubviewState extends State<DeviceImportExportSubview> {
             children: [
               OutlinedButton.icon(
                 style: OutlinedButton.styleFrom(
-                  foregroundColor: const Color(0xFF2563EB),
-                  side: const BorderSide(color: Color(0xFF2563EB)),
+                  foregroundColor: Theme.of(context).colorScheme.primary,
+                  side: BorderSide(color: Theme.of(context).colorScheme.primary),
                   padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
                   minimumSize: Size.zero,
                   tapTargetSize: MaterialTapTargetSize.shrinkWrap,
@@ -1915,7 +1915,7 @@ class _DeviceImportExportSubviewState extends State<DeviceImportExportSubview> {
                 ? (_sortAsc ? Icons.arrow_upward_rounded : Icons.arrow_downward_rounded)
                 : Icons.unfold_more_rounded,
             size: 13,
-            color: isSorted ? const Color(0xFF2563EB) : (isDark ? const Color(0xFF64748B) : const Color(0xFF94A3B8)),
+            color: isSorted ? Theme.of(context).colorScheme.primary : (isDark ? Color(0xFF64748B) : Color(0xFF94A3B8)),
           ),
         ],
       ),
@@ -1934,7 +1934,7 @@ class _DeviceImportExportSubviewState extends State<DeviceImportExportSubview> {
         final titleWidget = Row(
           mainAxisSize: isNarrow ? MainAxisSize.max : MainAxisSize.min,
           children: [
-            const Icon(Icons.assignment_outlined, size: 18, color: Color(0xFF2563EB)),
+            Icon(Icons.assignment_outlined, size: 18, color: Theme.of(context).colorScheme.primary),
             const SizedBox(width: 8),
             Flexible(
               child: Text(
@@ -2185,7 +2185,7 @@ class _DeviceImportExportSubviewState extends State<DeviceImportExportSubview> {
                 child: Checkbox(
                   value: isAllSelected ? true : (isSomeSelected ? null : false),
                   tristate: true,
-                  activeColor: const Color(0xFF2563EB),
+                  activeColor: Theme.of(context).colorScheme.primary,
                   onChanged: (val) {
                     setState(() {
                       if (val == true) {
@@ -2216,8 +2216,8 @@ class _DeviceImportExportSubviewState extends State<DeviceImportExportSubview> {
             final isImport = op.type == 'Import';
             final badgeBg = isImport
                 ? const Color(0xFF16A34A).withValues(alpha: 0.12)
-                : const Color(0xFF2563EB).withValues(alpha: 0.12);
-            final badgeColor = isImport ? const Color(0xFF16A34A) : const Color(0xFF2563EB);
+                : Theme.of(context).colorScheme.primary.withValues(alpha: 0.12);
+            final badgeColor = isImport ? Color(0xFF16A34A) : Theme.of(context).colorScheme.primary;
 
             final formatter = NumberFormat('#,###');
 
@@ -2238,7 +2238,7 @@ class _DeviceImportExportSubviewState extends State<DeviceImportExportSubview> {
                     width: 24,
                     child: Checkbox(
                       value: isChecked,
-                      activeColor: const Color(0xFF2563EB),
+                      activeColor: Theme.of(context).colorScheme.primary,
                       onChanged: (val) {
                         setState(() {
                           if (val == true) {
@@ -2275,7 +2275,7 @@ class _DeviceImportExportSubviewState extends State<DeviceImportExportSubview> {
                 DataCell(
                   Text(
                     op.fileName,
-                    style: TextStyle(fontSize: 11, color: isDark ? const Color(0xFF93C5FD) : const Color(0xFF2563EB)),
+                    style: TextStyle(fontSize: 11, color: isDark ? Color(0xFF93C5FD) : Theme.of(context).colorScheme.primary),
                   ),
                 ),
                 DataCell(Text(formatter.format(op.records), style: _rowTextStyle(isDark, bold: true))),
@@ -2317,7 +2317,7 @@ class _DeviceImportExportSubviewState extends State<DeviceImportExportSubview> {
                     children: [
                       IconButton(
                         icon: const Icon(Icons.download_rounded, size: 16),
-                        color: const Color(0xFF2563EB),
+                        color: Theme.of(context).colorScheme.primary,
                         padding: EdgeInsets.zero,
                         constraints: const BoxConstraints(),
                         tooltip: 'Download file',
@@ -2373,7 +2373,7 @@ class _DeviceImportExportSubviewState extends State<DeviceImportExportSubview> {
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         content: Text('Generating batch ZIP archive for $count operations...'),
-        backgroundColor: const Color(0xFF2563EB),
+        backgroundColor: Theme.of(context).colorScheme.primary,
       ),
     );
   }
@@ -2500,7 +2500,7 @@ class _DeviceImportExportSubviewState extends State<DeviceImportExportSubview> {
         children: [
           Row(
             children: [
-              const Icon(Icons.upload_file_rounded, size: 20, color: Color(0xFF2563EB)),
+              Icon(Icons.upload_file_rounded, size: 20, color: Theme.of(context).colorScheme.primary),
               const SizedBox(width: 8),
               Text(
                 'Guided Batch Import Wizard',
@@ -2526,7 +2526,7 @@ class _DeviceImportExportSubviewState extends State<DeviceImportExportSubview> {
               color: isDark ? const Color(0xFF0F172A) : const Color(0xFFF8FAFC),
               borderRadius: BorderRadius.circular(10),
               border: Border.all(
-                color: const Color(0xFF2563EB).withValues(alpha: 0.4),
+                color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.4),
                 style: BorderStyle.solid,
                 width: 1.5,
               ),
@@ -2534,7 +2534,7 @@ class _DeviceImportExportSubviewState extends State<DeviceImportExportSubview> {
             child: Center(
               child: Column(
                 children: [
-                  const Icon(Icons.cloud_upload_outlined, size: 48, color: Color(0xFF2563EB)),
+                  Icon(Icons.cloud_upload_outlined, size: 48, color: Theme.of(context).colorScheme.primary),
                   const SizedBox(height: 12),
                   Text(
                     'Drag & Drop your XLSX or CSV file here, or browse files',
@@ -2558,7 +2558,7 @@ class _DeviceImportExportSubviewState extends State<DeviceImportExportSubview> {
                         icon: const Icon(Icons.file_open_outlined, size: 16),
                         label: const Text('Browse Device File'),
                         style: ElevatedButton.styleFrom(
-                          backgroundColor: const Color(0xFF2563EB),
+                          backgroundColor: Theme.of(context).colorScheme.primary,
                           foregroundColor: Colors.white,
                           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
                         ),
@@ -2569,7 +2569,7 @@ class _DeviceImportExportSubviewState extends State<DeviceImportExportSubview> {
                         icon: const Icon(Icons.download_rounded, size: 16),
                         label: const Text('Download Sample Template'),
                         style: OutlinedButton.styleFrom(
-                          foregroundColor: const Color(0xFF2563EB),
+                          foregroundColor: Theme.of(context).colorScheme.primary,
                           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
                         ),
                       ),
@@ -2642,7 +2642,7 @@ class _DeviceImportExportSubviewState extends State<DeviceImportExportSubview> {
                 padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
                 decoration: BoxDecoration(
                   color: isCurrent
-                      ? const Color(0xFF2563EB)
+                      ? Theme.of(context).colorScheme.primary
                       : (isDone ? const Color(0xFF16A34A) : (isDark ? const Color(0xFF0F172A) : const Color(0xFFF1F5F9))),
                   borderRadius: BorderRadius.circular(6),
                 ),
@@ -2695,7 +2695,7 @@ class _DeviceImportExportSubviewState extends State<DeviceImportExportSubview> {
         children: [
           Row(
             children: [
-              const Icon(Icons.download_rounded, size: 20, color: Color(0xFF2563EB)),
+              Icon(Icons.download_rounded, size: 20, color: Theme.of(context).colorScheme.primary),
               const SizedBox(width: 8),
               Text(
                 'Campus Data Export Studio',
@@ -2735,11 +2735,11 @@ class _DeviceImportExportSubviewState extends State<DeviceImportExportSubview> {
                 label: Text(fmt),
                 selected: isSelected,
                 onSelected: (_) {},
-                selectedColor: const Color(0xFF2563EB).withValues(alpha: 0.15),
+                selectedColor: Theme.of(context).colorScheme.primary.withValues(alpha: 0.15),
                 labelStyle: TextStyle(
                   fontSize: 12,
                   fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
-                  color: isSelected ? const Color(0xFF2563EB) : (isDark ? Colors.white : Colors.black87),
+                  color: isSelected ? Theme.of(context).colorScheme.primary : (isDark ? Colors.white : Colors.black87),
                 ),
               );
             }).toList(),
@@ -2751,7 +2751,7 @@ class _DeviceImportExportSubviewState extends State<DeviceImportExportSubview> {
             icon: const Icon(Icons.file_download, size: 18),
             label: const Text('Generate & Download Export File'),
             style: ElevatedButton.styleFrom(
-              backgroundColor: const Color(0xFF2563EB),
+              backgroundColor: Theme.of(context).colorScheme.primary,
               foregroundColor: Colors.white,
               padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
             ),
@@ -2767,11 +2767,11 @@ class _DeviceImportExportSubviewState extends State<DeviceImportExportSubview> {
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
         color: isSelected
-            ? const Color(0xFF2563EB).withValues(alpha: 0.08)
+            ? Theme.of(context).colorScheme.primary.withValues(alpha: 0.08)
             : (isDark ? const Color(0xFF0F172A) : const Color(0xFFF8FAFC)),
         borderRadius: BorderRadius.circular(8),
         border: Border.all(
-          color: isSelected ? const Color(0xFF2563EB) : (isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0)),
+          color: isSelected ? Theme.of(context).colorScheme.primary : (isDark ? Color(0xFF334155) : Color(0xFFE2E8F0)),
           width: isSelected ? 1.5 : 1,
         ),
       ),
@@ -2780,9 +2780,9 @@ class _DeviceImportExportSubviewState extends State<DeviceImportExportSubview> {
         children: [
           Row(
             children: [
-              Icon(icon, size: 20, color: const Color(0xFF2563EB)),
+              Icon(icon, size: 20, color: Theme.of(context).colorScheme.primary),
               const Spacer(),
-              if (isSelected) const Icon(Icons.check_circle_rounded, size: 18, color: Color(0xFF2563EB)),
+              if (isSelected) Icon(Icons.check_circle_rounded, size: 18, color: Theme.of(context).colorScheme.primary),
             ],
           ),
           const SizedBox(height: 10),
@@ -2829,7 +2829,7 @@ class _DeviceImportExportSubviewState extends State<DeviceImportExportSubview> {
                 },
                 icon: const Icon(Icons.add, size: 16),
                 label: const Text('New Template'),
-                style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF2563EB), foregroundColor: Colors.white),
+                style: ElevatedButton.styleFrom(backgroundColor: Theme.of(context).colorScheme.primary, foregroundColor: Colors.white),
               ),
             ],
           ),
@@ -2853,10 +2853,10 @@ class _DeviceImportExportSubviewState extends State<DeviceImportExportSubview> {
                     Container(
                       padding: const EdgeInsets.all(8),
                       decoration: BoxDecoration(
-                        color: const Color(0xFF2563EB).withValues(alpha: 0.1),
+                        color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.1),
                         borderRadius: BorderRadius.circular(6),
                       ),
-                      child: const Icon(Icons.table_chart_outlined, size: 20, color: Color(0xFF2563EB)),
+                      child: Icon(Icons.table_chart_outlined, size: 20, color: Theme.of(context).colorScheme.primary),
                     ),
                     const SizedBox(width: 12),
                     Expanded(
@@ -2870,7 +2870,7 @@ class _DeviceImportExportSubviewState extends State<DeviceImportExportSubview> {
                               Container(
                                 padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                                 decoration: BoxDecoration(
-                                  color: (t.type == 'Import' ? const Color(0xFF16A34A) : const Color(0xFF2563EB)).withValues(alpha: 0.12),
+                                  color: (t.type == 'Import' ? Color(0xFF16A34A) : Theme.of(context).colorScheme.primary).withValues(alpha: 0.12),
                                   borderRadius: BorderRadius.circular(4),
                                 ),
                                 child: Text(
@@ -2878,7 +2878,7 @@ class _DeviceImportExportSubviewState extends State<DeviceImportExportSubview> {
                                   style: TextStyle(
                                     fontSize: 10,
                                     fontWeight: FontWeight.bold,
-                                    color: t.type == 'Import' ? const Color(0xFF16A34A) : const Color(0xFF2563EB),
+                                    color: t.type == 'Import' ? Color(0xFF16A34A) : Theme.of(context).colorScheme.primary,
                                   ),
                                 ),
                               ),
@@ -2900,7 +2900,7 @@ class _DeviceImportExportSubviewState extends State<DeviceImportExportSubview> {
                           icon: const Icon(Icons.download, size: 14),
                           label: const Text('Download'),
                           style: OutlinedButton.styleFrom(
-                            foregroundColor: const Color(0xFF2563EB),
+                            foregroundColor: Theme.of(context).colorScheme.primary,
                             padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
                           ),
                         ),
@@ -3004,13 +3004,13 @@ class _DeviceImportExportSubviewState extends State<DeviceImportExportSubview> {
           padding: const EdgeInsets.symmetric(vertical: 6),
           child: Text(src, style: TextStyle(fontSize: 11.5, color: isDark ? Colors.white : const Color(0xFF0F172A))),
         ),
-        const Padding(
+        Padding(
           padding: EdgeInsets.symmetric(vertical: 6),
-          child: Icon(Icons.arrow_forward_rounded, size: 14, color: Color(0xFF2563EB)),
+          child: Icon(Icons.arrow_forward_rounded, size: 14, color: Theme.of(context).colorScheme.primary),
         ),
         Padding(
           padding: const EdgeInsets.symmetric(vertical: 6),
-          child: Text(tgt, style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.bold, color: Color(0xFF2563EB))),
+          child: Text(tgt, style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.bold, color: Theme.of(context).colorScheme.primary)),
         ),
         Padding(
           padding: const EdgeInsets.symmetric(vertical: 6),
@@ -3049,7 +3049,7 @@ class _DeviceImportExportSubviewState extends State<DeviceImportExportSubview> {
                 icon: const Icon(Icons.refresh, size: 14),
                 label: const Text('Refresh'),
                 style: ElevatedButton.styleFrom(
-                  backgroundColor: const Color(0xFF2563EB),
+                  backgroundColor: Theme.of(context).colorScheme.primary,
                   foregroundColor: Colors.white,
                   padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
                 ),
@@ -3075,7 +3075,7 @@ class _DeviceImportExportSubviewState extends State<DeviceImportExportSubview> {
                 return DataRow(cells: [
                   DataCell(Text(op.operationId, style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.bold))),
                   DataCell(Text(op.operation, style: _rowTextStyle(isDark))),
-                  DataCell(Text(op.fileName, style: TextStyle(fontSize: 11, color: isDark ? const Color(0xFF93C5FD) : const Color(0xFF2563EB)))),
+                  DataCell(Text(op.fileName, style: TextStyle(fontSize: 11, color: isDark ? Color(0xFF93C5FD) : Theme.of(context).colorScheme.primary))),
                   DataCell(Text('${op.records}', style: _rowTextStyle(isDark, bold: true))),
                   DataCell(Text('${op.success}', style: const TextStyle(fontSize: 11, color: Color(0xFF16A34A), fontWeight: FontWeight.bold))),
                   DataCell(Text('${op.failed}', style: TextStyle(fontSize: 11, color: op.failed > 0 ? const Color(0xFFEF4444) : Colors.grey))),
@@ -3083,7 +3083,7 @@ class _DeviceImportExportSubviewState extends State<DeviceImportExportSubview> {
                   DataCell(Text(op.startedAt, style: _rowTextStyle(isDark))),
                   DataCell(
                     IconButton(
-                      icon: const Icon(Icons.download_rounded, size: 16, color: Color(0xFF2563EB)),
+                      icon: Icon(Icons.download_rounded, size: 16, color: Theme.of(context).colorScheme.primary),
                       onPressed: () => _downloadFile(op),
                     ),
                   ),
@@ -3129,7 +3129,7 @@ class _DeviceImportExportSubviewState extends State<DeviceImportExportSubview> {
                 onPressed: () => _showCreateScheduleDialog(isDark),
                 icon: const Icon(Icons.add_alarm_rounded, size: 16),
                 label: const Text('Add Schedule'),
-                style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF2563EB), foregroundColor: Colors.white),
+                style: ElevatedButton.styleFrom(backgroundColor: Theme.of(context).colorScheme.primary, foregroundColor: Colors.white),
               ),
             ],
           ),
@@ -3153,10 +3153,10 @@ class _DeviceImportExportSubviewState extends State<DeviceImportExportSubview> {
                     Container(
                       padding: const EdgeInsets.all(8),
                       decoration: BoxDecoration(
-                        color: const Color(0xFF2563EB).withValues(alpha: 0.1),
+                        color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.1),
                         borderRadius: BorderRadius.circular(6),
                       ),
-                      child: const Icon(Icons.schedule_rounded, size: 20, color: Color(0xFF2563EB)),
+                      child: Icon(Icons.schedule_rounded, size: 20, color: Theme.of(context).colorScheme.primary),
                     ),
                     const SizedBox(width: 14),
                     Expanded(
@@ -3173,7 +3173,7 @@ class _DeviceImportExportSubviewState extends State<DeviceImportExportSubview> {
                     ),
                     Switch(
                       value: s.isEnabled,
-                      activeThumbColor: const Color(0xFF2563EB),
+                      activeThumbColor: Theme.of(context).colorScheme.primary,
                       onChanged: (val) {
                         setState(() => s.isEnabled = val);
                         ScaffoldMessenger.of(context).showSnackBar(
@@ -3208,7 +3208,7 @@ class _DeviceImportExportSubviewState extends State<DeviceImportExportSubview> {
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         content: Text('Downloading template: $templateName.xlsx...'),
-        backgroundColor: const Color(0xFF2563EB),
+        backgroundColor: Theme.of(context).colorScheme.primary,
       ),
     );
   }
@@ -3301,7 +3301,7 @@ class _DeviceImportExportSubviewState extends State<DeviceImportExportSubview> {
         backgroundColor: isDark ? const Color(0xFF1E293B) : Colors.white,
         title: Row(
           children: [
-            const Icon(Icons.info_outline, color: Color(0xFF2563EB), size: 22),
+            Icon(Icons.info_outline, color: Theme.of(context).colorScheme.primary, size: 22),
             const SizedBox(width: 8),
             Text('Operation Details: ${op.operationId}', style: const TextStyle(fontSize: 15)),
           ],
@@ -3334,7 +3334,7 @@ class _DeviceImportExportSubviewState extends State<DeviceImportExportSubview> {
             },
             icon: const Icon(Icons.download, size: 16),
             label: const Text('Download Dataset'),
-            style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF2563EB), foregroundColor: Colors.white),
+            style: ElevatedButton.styleFrom(backgroundColor: Theme.of(context).colorScheme.primary, foregroundColor: Colors.white),
           ),
         ],
       ),
@@ -3381,7 +3381,7 @@ class _DeviceImportExportSubviewState extends State<DeviceImportExportSubview> {
               children: t.requiredColumns.map((c) {
                 return Chip(
                   label: Text(c, style: const TextStyle(fontSize: 10.5)),
-                  backgroundColor: const Color(0xFF2563EB).withValues(alpha: 0.1),
+                  backgroundColor: Theme.of(context).colorScheme.primary.withValues(alpha: 0.1),
                 );
               }).toList(),
             ),
@@ -3396,7 +3396,7 @@ class _DeviceImportExportSubviewState extends State<DeviceImportExportSubview> {
             },
             icon: const Icon(Icons.download, size: 16),
             label: const Text('Download .xlsx'),
-            style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF2563EB), foregroundColor: Colors.white),
+            style: ElevatedButton.styleFrom(backgroundColor: Theme.of(context).colorScheme.primary, foregroundColor: Colors.white),
           ),
         ],
       ),
@@ -3419,7 +3419,7 @@ class _DeviceImportExportSubviewState extends State<DeviceImportExportSubview> {
             },
             icon: const Icon(Icons.file_download, size: 16),
             label: const Text('Export Now'),
-            style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF2563EB), foregroundColor: Colors.white),
+            style: ElevatedButton.styleFrom(backgroundColor: Theme.of(context).colorScheme.primary, foregroundColor: Colors.white),
           ),
         ],
       ),
@@ -3471,7 +3471,7 @@ class _DeviceImportExportSubviewState extends State<DeviceImportExportSubview> {
                 );
               }
             },
-            style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF2563EB), foregroundColor: Colors.white),
+            style: ElevatedButton.styleFrom(backgroundColor: Theme.of(context).colorScheme.primary, foregroundColor: Colors.white),
             child: const Text('Create Schedule'),
           ),
         ],

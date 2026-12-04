@@ -162,7 +162,7 @@ class _HostelPhotoGalleryDialogState extends ConsumerState<HostelPhotoGalleryDia
                 children: [
                   Row(
                     children: [
-                      const Icon(Icons.photo_library_outlined, size: 20, color: Color(0xFF2563EB)),
+                      Icon(Icons.photo_library_outlined, size: 20, color: Theme.of(context).colorScheme.primary),
                       const SizedBox(width: 8),
                       Text(
                         'Room ${widget.roomNumber} Photos (${_photos.length})',
@@ -187,7 +187,7 @@ class _HostelPhotoGalleryDialogState extends ConsumerState<HostelPhotoGalleryDia
                             : const Icon(Icons.add_photo_alternate_outlined, size: 16),
                         label: Text(_isUploading ? 'Uploading...' : 'Upload Photo'),
                         style: ElevatedButton.styleFrom(
-                          backgroundColor: const Color(0xFF2563EB),
+                          backgroundColor: Theme.of(context).colorScheme.primary,
                           foregroundColor: Colors.white,
                           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
                         ),
@@ -244,7 +244,7 @@ class _HostelPhotoGalleryDialogState extends ConsumerState<HostelPhotoGalleryDia
                                 icon: const Icon(Icons.cloud_upload_outlined, size: 16),
                                 label: const Text('Upload First Photo'),
                                 style: ElevatedButton.styleFrom(
-                                  backgroundColor: const Color(0xFF2563EB),
+                                  backgroundColor: Theme.of(context).colorScheme.primary,
                                   foregroundColor: Colors.white,
                                 ),
                               ),
@@ -363,7 +363,7 @@ class _HostelPhotoGalleryDialogState extends ConsumerState<HostelPhotoGalleryDia
                           decoration: BoxDecoration(
                             borderRadius: BorderRadius.circular(6),
                             border: Border.all(
-                              color: isSelected ? const Color(0xFF2563EB) : Colors.transparent,
+                              color: isSelected ? Theme.of(context).colorScheme.primary : Colors.transparent,
                               width: 2.5,
                             ),
                           ),

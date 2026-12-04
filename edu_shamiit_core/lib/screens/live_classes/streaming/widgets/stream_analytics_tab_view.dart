@@ -29,7 +29,7 @@ class _StreamAnalyticsTabViewState extends State<StreamAnalyticsTabView> {
           // Stat Metrics
           Row(
             children: [
-              _buildMetricCard('Total Broadcasts', '${analytics?.totalBroadcasts ?? 12}', Icons.sensors, const Color(0xFF2563EB), const Color(0xFFEFF6FF)),
+              _buildMetricCard('Total Broadcasts', '${analytics?.totalBroadcasts ?? 12}', Icons.sensors, Theme.of(context).colorScheme.primary, Color(0xFFEFF6FF)),
               const SizedBox(width: 14),
               _buildMetricCard('Total Watch Time', '${analytics?.totalWatchHours ?? 482.5} hrs', Icons.access_time, const Color(0xFF16A34A), const Color(0xFFDCFCE7)),
               const SizedBox(width: 14),
@@ -51,9 +51,9 @@ class _StreamAnalyticsTabViewState extends State<StreamAnalyticsTabView> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Row(
+                Row(
                   children: [
-                    Icon(Icons.pie_chart, color: Color(0xFF2563EB), size: 20),
+                    Icon(Icons.pie_chart, color: Theme.of(context).colorScheme.primary, size: 20),
                     SizedBox(width: 8),
                     Text('Audience Distribution by Platform', style: TextStyle(fontSize: 14, fontWeight: FontWeight.bold)),
                   ],
@@ -64,7 +64,7 @@ class _StreamAnalyticsTabViewState extends State<StreamAnalyticsTabView> {
                 const SizedBox(height: 12),
                 _buildPlatformBar('Facebook Live', 24, '4,430 views', const Color(0xFF1877F2), Icons.facebook),
                 const SizedBox(height: 12),
-                _buildPlatformBar('EduSHAMIIT Portal & Custom RTMP', 18, '3,320 views', const Color(0xFF4F46E5), Icons.link),
+                _buildPlatformBar('EduSHAMIIT Portal & Custom RTMP', 18, '3,320 views', Theme.of(context).colorScheme.primary, Icons.link),
               ],
             ),
           ),

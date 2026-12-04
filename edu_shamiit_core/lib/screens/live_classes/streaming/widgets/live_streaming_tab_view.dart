@@ -160,9 +160,9 @@ class LiveStreamingTabView extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               // Header
-              const Row(
+              Row(
                 children: [
-                  Icon(Icons.sensors, color: Color(0xFF2563EB), size: 18),
+                  Icon(Icons.sensors, color: Theme.of(context).colorScheme.primary, size: 18),
                   SizedBox(width: 8),
                   Text(
                     'Stream Setup',
@@ -418,8 +418,8 @@ class LiveStreamingTabView extends StatelessWidget {
                       );
                     }
                   },
-                  icon: const Icon(Icons.sensors, size: 14, color: Color(0xFF2563EB)),
-                  label: const Text('Go Live', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: Color(0xFF2563EB))),
+                  icon: Icon(Icons.sensors, size: 14, color: Theme.of(context).colorScheme.primary),
+                  label: Text('Go Live', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: Theme.of(context).colorScheme.primary)),
                   style: OutlinedButton.styleFrom(
                     padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
                     side: const BorderSide(color: Color(0xFF93C5FD)),
@@ -434,12 +434,12 @@ class LiveStreamingTabView extends StatelessWidget {
                     final ok = await provider.endAndSaveBroadcast();
                     if (context.mounted && ok) {
                       ScaffoldMessenger.of(context).showSnackBar(
-                        const SnackBar(content: Text('Stream ended and saved to Recordings catalog!'), backgroundColor: Color(0xFF2563EB)),
+                        SnackBar(content: Text('Stream ended and saved to Recordings catalog!'), backgroundColor: Theme.of(context).colorScheme.primary),
                       );
                     }
                   },
-                  icon: const Icon(Icons.save_alt, size: 14, color: Color(0xFF2563EB)),
-                  label: const Text('End & Save', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: Color(0xFF2563EB))),
+                  icon: Icon(Icons.save_alt, size: 14, color: Theme.of(context).colorScheme.primary),
+                  label: Text('End & Save', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: Theme.of(context).colorScheme.primary)),
                   style: OutlinedButton.styleFrom(
                     padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
                     side: const BorderSide(color: Color(0xFF93C5FD)),
@@ -479,9 +479,9 @@ class LiveStreamingTabView extends StatelessWidget {
           Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const Row(
+              Row(
                 children: [
-                  Icon(Icons.layers, color: Color(0xFF2563EB), size: 18),
+                  Icon(Icons.layers, color: Theme.of(context).colorScheme.primary, size: 18),
                   SizedBox(width: 8),
                   Expanded(
                     child: Text(
@@ -510,7 +510,7 @@ class LiveStreamingTabView extends StatelessWidget {
                         height: 20,
                         child: Checkbox(
                           value: d.isActive,
-                          activeColor: const Color(0xFF2563EB),
+                          activeColor: Theme.of(context).colorScheme.primary,
                           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(4)),
                           onChanged: (val) {
                             if (val != null) {
@@ -590,8 +590,8 @@ class LiveStreamingTabView extends StatelessWidget {
                     builder: (ctx) => AddDestinationDialog(provider: provider),
                   );
                 },
-                icon: const Icon(Icons.add, size: 14, color: Color(0xFF2563EB)),
-                label: const Text('Add Platform', style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: Color(0xFF2563EB))),
+                icon: Icon(Icons.add, size: 14, color: Theme.of(context).colorScheme.primary),
+                label: Text('Add Platform', style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: Theme.of(context).colorScheme.primary)),
                 style: OutlinedButton.styleFrom(
                   padding: const EdgeInsets.symmetric(vertical: 10),
                   side: const BorderSide(color: Color(0xFF93C5FD)),
@@ -948,10 +948,10 @@ class LiveStreamingTabView extends StatelessWidget {
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              const Expanded(
+              Expanded(
                 child: Row(
                   children: [
-                    Icon(Icons.event_note, color: Color(0xFF2563EB), size: 18),
+                    Icon(Icons.event_note, color: Theme.of(context).colorScheme.primary, size: 18),
                     SizedBox(width: 8),
                     Expanded(
                       child: Text(
@@ -970,17 +970,17 @@ class LiveStreamingTabView extends StatelessWidget {
               const SizedBox(width: 8),
               InkWell(
                 onTap: () => provider.setTabIndex(1),
-                child: const Row(
+                child: Row(
                   children: [
                     Text(
                       'View All',
                       style: TextStyle(
                         fontSize: 11,
                         fontWeight: FontWeight.bold,
-                        color: Color(0xFF2563EB),
+                        color: Theme.of(context).colorScheme.primary,
                       ),
                     ),
-                    Icon(Icons.arrow_forward, size: 13, color: Color(0xFF2563EB)),
+                    Icon(Icons.arrow_forward, size: 13, color: Theme.of(context).colorScheme.primary),
                   ],
                 ),
               ),
@@ -1045,9 +1045,9 @@ class LiveStreamingTabView extends StatelessWidget {
                             color: const Color(0xFFEFF6FF),
                             borderRadius: BorderRadius.circular(12),
                           ),
-                          child: const Text(
+                          child: Text(
                             'Scheduled',
-                            style: TextStyle(color: Color(0xFF2563EB), fontSize: 10, fontWeight: FontWeight.bold),
+                            style: TextStyle(color: Theme.of(context).colorScheme.primary, fontSize: 10, fontWeight: FontWeight.bold),
                           ),
                         ),
                         const Spacer(),
@@ -1073,7 +1073,7 @@ class LiveStreamingTabView extends StatelessWidget {
         title: 'Create Scheduled Broadcast',
         subtitle: 'Plan and configure a future live stream.',
         icon: Icons.video_call,
-        color: const Color(0xFF2563EB),
+        color: Theme.of(context).colorScheme.primary,
         onTap: () {
           showDialog(
             context: context,

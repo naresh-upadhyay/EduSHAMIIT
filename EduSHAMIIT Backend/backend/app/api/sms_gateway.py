@@ -586,15 +586,21 @@ async def assign_sim_phone_number(payload: AssignSimPhoneRequest, request: Reque
 # ============================================================================
 @router.post("/device/register")
 async def register_device(payload: DeviceRegisterRequest, request: Request):
-    school_id = payload.school_id or await resolve_school_id(request, x_device_id=payload.device_id)
+    from app.middleware.auth import get_current_user, resolve_school_id as _auth_resolve_school_id
+    user = await get_current_user(request)
+    if str(user.get("role") or "").lower() not in ("admin", "super_admin", "director", "principal", "support"):
+        raise HTTPException(status_code=403, detail="Admin privileges required to register SMS gateway device")
+    school_id = _auth_resolve_school_id(user, explicit_school_id=payload.school_id)
     raw_token = f"sms_{secrets.token_urlsafe(32)}"
     token_hash = hashlib.sha256(raw_token.encode()).hexdigest()
 
     existing = await exec_sql(
-        "SELECT id, status FROM public.sms_gateway_devices WHERE device_id = %s LIMIT 1",
+        "SELECT id, status, school_id FROM public.sms_gateway_devices WHERE device_id = %s LIMIT 1",
         (payload.device_id,),
     )
     if existing:
+        if str(existing[0].get("school_id") or "") != str(school_id):
+            raise HTTPException(status_code=403, detail="Device ID is already registered to another institute")
         await exec_sql(
             """
             UPDATE public.sms_gateway_devices
@@ -611,7 +617,7 @@ async def register_device(payload: DeviceRegisterRequest, request: Request):
                 last_sync_at = NOW(),
                 metadata = COALESCE(metadata, '{}'::jsonb) || %s::jsonb,
                 updated_at = NOW()
-            WHERE device_id = %s
+            WHERE device_id = %s AND school_id = %s::uuid
             """,
             (
                 school_id,
@@ -623,6 +629,7 @@ async def register_device(payload: DeviceRegisterRequest, request: Request):
                 token_hash,
                 json.dumps(payload.metadata or {}),
                 payload.device_id,
+                school_id,
             ),
             fetch=False,
         )
@@ -678,8 +685,12 @@ async def register_device(payload: DeviceRegisterRequest, request: Request):
 
 @router.post("/device/token/renew")
 async def renew_device_token(request: Request, device_id: Optional[str] = None):
+    from app.middleware.auth import get_current_user, resolve_school_id as _auth_resolve_school_id
+    user = await get_current_user(request)
+    if str(user.get("role") or "").lower() not in ("admin", "super_admin", "director", "principal", "support"):
+        raise HTTPException(status_code=403, detail="Admin privileges required")
     did = resolve_device_id(request, device_id)
-    school_id = await resolve_school_id(request, x_device_id=did)
+    school_id = _auth_resolve_school_id(user)
     raw_token = f"sms_{secrets.token_urlsafe(32)}"
     token_hash = hashlib.sha256(raw_token.encode()).hexdigest()
 
@@ -687,13 +698,13 @@ async def renew_device_token(request: Request, device_id: Optional[str] = None):
         """
         UPDATE public.sms_gateway_devices
         SET device_token_hash = %s, token_issued_at = NOW(), updated_at = NOW()
-        WHERE device_id = %s
+        WHERE device_id = %s AND school_id = %s::uuid
         RETURNING device_id, school_id
         """,
-        (token_hash, did),
+        (token_hash, did, school_id),
     )
     if not rows:
-        raise HTTPException(status_code=404, detail="Device not registered")
+        raise HTTPException(status_code=404, detail="Device not registered in your institute")
 
     return {
         "success": True,
@@ -705,12 +716,16 @@ async def renew_device_token(request: Request, device_id: Optional[str] = None):
 
 @router.post("/device/emergency-disable")
 async def emergency_disable_gateway(request: Request, disabled: bool = True, device_id: Optional[str] = None):
+    from app.middleware.auth import get_current_user, resolve_school_id as _auth_resolve_school_id
+    user = await get_current_user(request)
+    if str(user.get("role") or "").lower() not in ("admin", "super_admin", "director", "principal", "support"):
+        raise HTTPException(status_code=403, detail="Admin privileges required")
     did = resolve_device_id(request, device_id)
-    school_id = await resolve_school_id(request, x_device_id=did)
+    school_id = _auth_resolve_school_id(user)
     new_status = "EMERGENCY_DISABLED" if disabled else "ACTIVE"
     await exec_sql(
-        "UPDATE public.sms_gateway_devices SET status = %s, updated_at = NOW() WHERE device_id = %s",
-        (new_status, did),
+        "UPDATE public.sms_gateway_devices SET status = %s, updated_at = NOW() WHERE device_id = %s AND school_id = %s::uuid",
+        (new_status, did, school_id),
         fetch=False,
     )
     await exec_sql(

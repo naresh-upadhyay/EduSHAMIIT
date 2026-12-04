@@ -76,10 +76,10 @@ class _LearningPathsDialogState extends State<LearningPathsDialog> {
                     Container(
                       padding: const EdgeInsets.all(10),
                       decoration: BoxDecoration(
-                        color: const Color(0xFF4F46E5).withValues(alpha: 0.12),
+                        color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.12),
                         borderRadius: BorderRadius.circular(10),
                       ),
-                      child: const Icon(Icons.alt_route_rounded, color: Color(0xFF4F46E5), size: 24),
+                      child: Icon(Icons.alt_route_rounded, color: Theme.of(context).colorScheme.primary, size: 24),
                     ),
                     const SizedBox(width: 14),
                     Column(

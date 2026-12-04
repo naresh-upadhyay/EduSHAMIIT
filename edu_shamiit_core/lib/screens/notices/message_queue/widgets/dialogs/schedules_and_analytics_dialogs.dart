@@ -209,7 +209,7 @@ class _CostAnalyticsDialogState extends State<CostAnalyticsDialog> {
                             spacing: 12,
                             runSpacing: 12,
                             children: [
-                              _statCard('Total Messages', '${sum['total_messages'] ?? 0}', const Color(0xFF4F46E5), isDark),
+                              _statCard('Total Messages', '${sum['total_messages'] ?? 0}', Theme.of(context).colorScheme.primary, isDark),
                               _statCard('Delivered', '${sum['successful_deliveries'] ?? 0}', const Color(0xFF10B981), isDark),
                               _statCard('Failed / DLQ', '${sum['failed_deliveries'] ?? 0}', const Color(0xFFEF4444), isDark),
                               _statCard('Retried', '${sum['retried_messages'] ?? 0}', const Color(0xFFF59E0B), isDark),

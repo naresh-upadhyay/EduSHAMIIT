@@ -130,12 +130,12 @@ class BoardBottomWidgets extends StatelessWidget {
               const SizedBox(width: 8),
               InkWell(
                 onTap: onViewAllActivity,
-                child: const Text(
+                child: Text(
                   'View All',
                   style: TextStyle(
                     fontSize: 12.5,
                     fontWeight: FontWeight.w600,
-                    color: Color(0xFF2563EB),
+                    color: Theme.of(context).colorScheme.primary,
                   ),
                 ),
               ),
@@ -166,7 +166,7 @@ class BoardBottomWidgets extends StatelessWidget {
                         ? Icon(
                             isSystem ? Icons.computer_outlined : Icons.person_outline,
                             size: 14,
-                            color: isSystem ? const Color(0xFF4F46E5) : const Color(0xFF64748B),
+                            color: isSystem ? Theme.of(context).colorScheme.primary : Color(0xFF64748B),
                           )
                         : null,
                   ),

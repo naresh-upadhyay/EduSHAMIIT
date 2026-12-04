@@ -38,12 +38,12 @@ class StudentFeeHeaderBar extends ConsumerWidget {
                     color: isDark ? const Color(0xFF334155) : const Color(0xFFEFF6FF),
                     borderRadius: BorderRadius.circular(10),
                     border: Border.all(
-                      color: const Color(0xFF2563EB).withValues(alpha: 0.3),
+                      color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.3),
                     ),
                   ),
-                  child: const Icon(
+                  child: Icon(
                     Icons.school_rounded,
-                    color: Color(0xFF2563EB),
+                    color: Theme.of(context).colorScheme.primary,
                     size: 24,
                   ),
                 ),

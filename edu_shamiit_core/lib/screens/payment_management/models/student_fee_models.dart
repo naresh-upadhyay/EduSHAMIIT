@@ -245,6 +245,9 @@ class StudentFeePaymentItem {
   final String? rollNumber;
   final String? className;
   final String? invoiceNumber;
+  final String? invoiceId;
+  final String? statusRemarks;
+  final String? recordedByRole;
 
   StudentFeePaymentItem({
     required this.id,
@@ -260,6 +263,9 @@ class StudentFeePaymentItem {
     this.rollNumber,
     this.className,
     this.invoiceNumber,
+    this.invoiceId,
+    this.statusRemarks,
+    this.recordedByRole,
   });
 
   String get amountPaidFormatted => formatIndianCurrency(amountPaid);
@@ -279,6 +285,9 @@ class StudentFeePaymentItem {
       rollNumber: json['roll_number']?.toString(),
       className: json['class_name']?.toString(),
       invoiceNumber: json['invoice_number']?.toString(),
+      invoiceId: json['invoice_id']?.toString(),
+      statusRemarks: json['status_remarks']?.toString(),
+      recordedByRole: json['recorded_by_role']?.toString(),
     );
   }
 }

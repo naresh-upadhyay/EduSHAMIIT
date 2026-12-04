@@ -242,7 +242,7 @@ class HostelStudentFeeTable extends ConsumerWidget {
                                             // View / 360 Drawer Button
                                             IconButton(
                                               icon: const Icon(Icons.remove_red_eye_outlined, size: 18),
-                                              color: const Color(0xFF2563EB),
+                                              color: Theme.of(context).colorScheme.primary,
                                               tooltip: 'View 360° Profile',
                                               onPressed: () => notifier.openFeeDrawer(s.studentId),
                                             ),
@@ -281,11 +281,11 @@ class HostelStudentFeeTable extends ConsumerWidget {
                                                 }
                                               },
                                               itemBuilder: (context) => [
-                                                const PopupMenuItem(
+                                                PopupMenuItem(
                                                   value: 'invoice',
                                                   child: Row(
                                                     children: [
-                                                      Icon(Icons.receipt_long_rounded, size: 16, color: Color(0xFF2563EB)),
+                                                      Icon(Icons.receipt_long_rounded, size: 16, color: Theme.of(context).colorScheme.primary),
                                                       SizedBox(width: 8),
                                                       Text('Generate Invoice', style: TextStyle(fontSize: 12.5)),
                                                     ],
@@ -508,7 +508,7 @@ class HostelStudentFeeTable extends ConsumerWidget {
             Icon(
               isCurrent ? (isAsc ? Icons.arrow_upward_rounded : Icons.arrow_downward_rounded) : Icons.unfold_more_rounded,
               size: 14,
-              color: isCurrent ? const Color(0xFF2563EB) : const Color(0xFF94A3B8),
+              color: isCurrent ? Theme.of(context).colorScheme.primary : Color(0xFF94A3B8),
             ),
           ],
         ),
@@ -634,7 +634,7 @@ class HostelStudentFeeTable extends ConsumerWidget {
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
             decoration: BoxDecoration(
-              color: const Color(0xFF2563EB),
+              color: Theme.of(context).colorScheme.primary,
               borderRadius: BorderRadius.circular(12),
             ),
             child: Text(
@@ -655,7 +655,7 @@ class HostelStudentFeeTable extends ConsumerWidget {
             icon: const Icon(Icons.send_rounded, size: 14),
             label: const Text('Send Reminders', style: TextStyle(fontSize: 12)),
             style: ElevatedButton.styleFrom(
-              backgroundColor: const Color(0xFF2563EB),
+              backgroundColor: Theme.of(context).colorScheme.primary,
               foregroundColor: Colors.white,
               padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
               elevation: 0,
@@ -718,10 +718,10 @@ class HostelStudentFeeTable extends ConsumerWidget {
                     Container(
                       padding: const EdgeInsets.all(8),
                       decoration: BoxDecoration(
-                        color: const Color(0xFF2563EB).withValues(alpha: 0.1),
+                        color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.1),
                         borderRadius: BorderRadius.circular(8),
                       ),
-                      child: const Icon(Icons.account_balance_wallet_rounded, color: Color(0xFF2563EB), size: 20),
+                      child: Icon(Icons.account_balance_wallet_rounded, color: Theme.of(context).colorScheme.primary, size: 20),
                     ),
                     const SizedBox(width: 12),
                     Column(
@@ -748,7 +748,7 @@ class HostelStudentFeeTable extends ConsumerWidget {
                   icon: const Icon(Icons.add_rounded, size: 16),
                   label: const Text('Create Fee Structure', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 13)),
                   style: ElevatedButton.styleFrom(
-                    backgroundColor: const Color(0xFF2563EB),
+                    backgroundColor: Theme.of(context).colorScheme.primary,
                     foregroundColor: Colors.white,
                     padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
                     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
@@ -813,7 +813,7 @@ class HostelStudentFeeTable extends ConsumerWidget {
                                         style: TextStyle(
                                           fontSize: 12,
                                           fontWeight: FontWeight.w600,
-                                          color: isDark ? const Color(0xFF93C5FD) : const Color(0xFF2563EB),
+                                          color: isDark ? Color(0xFF93C5FD) : Theme.of(context).colorScheme.primary,
                                         ),
                                       ),
                                     ),
@@ -853,12 +853,12 @@ class HostelStudentFeeTable extends ConsumerWidget {
                                     Container(
                                       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                                       decoration: BoxDecoration(
-                                        color: const Color(0xFF6366F1).withValues(alpha: 0.1),
+                                        color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.1),
                                         borderRadius: BorderRadius.circular(6),
                                       ),
                                       child: Text(
                                         p.billingCycle,
-                                        style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600, color: Color(0xFF6366F1)),
+                                        style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600, color: Theme.of(context).colorScheme.primary),
                                       ),
                                     ),
                                   ),
@@ -908,7 +908,7 @@ class HostelStudentFeeTable extends ConsumerWidget {
                                   DataCell(
                                     IconButton(
                                       icon: const Icon(Icons.info_outline_rounded, size: 18),
-                                      color: const Color(0xFF2563EB),
+                                      color: Theme.of(context).colorScheme.primary,
                                       tooltip: 'View Plan Details',
                                       onPressed: () => _showPlanDetailsModal(context, p, isDark),
                                     ),
@@ -949,7 +949,7 @@ class HostelStudentFeeTable extends ConsumerWidget {
         backgroundColor: isDark ? const Color(0xFF1E293B) : Colors.white,
         title: Row(
           children: [
-            const Icon(Icons.account_balance_wallet_rounded, color: Color(0xFF2563EB), size: 22),
+            Icon(Icons.account_balance_wallet_rounded, color: Theme.of(context).colorScheme.primary, size: 22),
             const SizedBox(width: 8),
             Expanded(child: Text(plan.name, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700))),
           ],
@@ -1024,10 +1024,10 @@ class HostelStudentFeeTable extends ConsumerWidget {
                     Container(
                       padding: const EdgeInsets.all(8),
                       decoration: BoxDecoration(
-                        color: const Color(0xFF6366F1).withValues(alpha: 0.1),
+                        color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.1),
                         borderRadius: BorderRadius.circular(8),
                       ),
-                      child: const Icon(Icons.receipt_long_rounded, color: Color(0xFF6366F1), size: 20),
+                      child: Icon(Icons.receipt_long_rounded, color: Theme.of(context).colorScheme.primary, size: 20),
                     ),
                     const SizedBox(width: 12),
                     Column(
@@ -1061,7 +1061,7 @@ class HostelStudentFeeTable extends ConsumerWidget {
                   },
                   icon: const Icon(Icons.add, size: 16, color: Colors.white),
                   label: const Text('Generate Invoice', style: TextStyle(color: Colors.white)),
-                  style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF6366F1)),
+                  style: ElevatedButton.styleFrom(backgroundColor: Theme.of(context).colorScheme.primary),
                 ),
               ],
             ),
@@ -1094,7 +1094,7 @@ class HostelStudentFeeTable extends ConsumerWidget {
                             final isPaid = inv.status.toUpperCase() == 'PAID';
                             return DataRow(
                               cells: [
-                                DataCell(Text(inv.invoiceNumber, style: const TextStyle(fontWeight: FontWeight.w600, color: Color(0xFF2563EB)))),
+                                DataCell(Text(inv.invoiceNumber, style: TextStyle(fontWeight: FontWeight.w600, color: Theme.of(context).colorScheme.primary))),
                                 DataCell(Text(inv.studentName ?? 'Student')),
                                 DataCell(Text(inv.billingPeriod)),
                                 DataCell(Text('₹ ${inv.netAmount.toInt()}')),
@@ -1242,7 +1242,7 @@ class HostelStudentFeeTable extends ConsumerWidget {
                           rows: payments.map((pmt) {
                             return DataRow(
                               cells: [
-                                DataCell(Text(pmt.receiptNumber, style: const TextStyle(fontWeight: FontWeight.w600, color: Color(0xFF2563EB)))),
+                                DataCell(Text(pmt.receiptNumber, style: TextStyle(fontWeight: FontWeight.w600, color: Theme.of(context).colorScheme.primary))),
                                 DataCell(Text(pmt.studentName ?? 'Student')),
                                 DataCell(Text(pmt.amountFormatted, style: const TextStyle(fontWeight: FontWeight.w700, color: Color(0xFF16A34A)))),
                                 DataCell(Text(pmt.paymentMethod)),
@@ -1753,7 +1753,7 @@ class _CreateFeeStructureDialogState extends State<_CreateFeeStructureDialog> {
                     ElevatedButton(
                       onPressed: _isSubmitting ? null : _submit,
                       style: ElevatedButton.styleFrom(
-                        backgroundColor: const Color(0xFF2563EB),
+                        backgroundColor: Theme.of(context).colorScheme.primary,
                         foregroundColor: Colors.white,
                       ),
                       child: _isSubmitting

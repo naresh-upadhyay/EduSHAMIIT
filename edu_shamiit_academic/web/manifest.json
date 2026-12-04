@@ -1,6 +1,6 @@
 {
-    "name": "edu_shamiit_ai",
-    "short_name": "edu_shamiit_ai",
+    "name": "edu_shamiit_academic",
+    "short_name": "edu_shamiit_academic",
     "start_url": ".",
     "display": "standalone",
     "background_color": "#0175C2",

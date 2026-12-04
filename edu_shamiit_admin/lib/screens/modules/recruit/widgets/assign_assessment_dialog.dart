@@ -160,10 +160,10 @@ class _AssignAssessmentDialogState extends State<AssignAssessmentDialog> {
                   Container(
                     padding: const EdgeInsets.all(10),
                     decoration: BoxDecoration(
-                      color: const Color(0xFF6366F1).withValues(alpha: 0.12),
+                      color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.12),
                       borderRadius: BorderRadius.circular(10),
                     ),
-                    child: const Icon(Icons.assignment_turned_in_rounded, color: Color(0xFF6366F1), size: 24),
+                    child: Icon(Icons.assignment_turned_in_rounded, color: Theme.of(context).colorScheme.primary, size: 24),
                   ),
                   const SizedBox(width: 14),
                   Expanded(
@@ -311,13 +311,13 @@ class _AssignAssessmentDialogState extends State<AssignAssessmentDialog> {
                       // Send Email Switch Card
                       Material(
                         color: _sendEmail
-                            ? const Color(0xFF6366F1).withValues(alpha: 0.08)
+                            ? Theme.of(context).colorScheme.primary.withValues(alpha: 0.08)
                             : Colors.grey.withValues(alpha: 0.08),
                         shape: RoundedRectangleBorder(
                           borderRadius: BorderRadius.circular(10),
                           side: BorderSide(
                             color: _sendEmail
-                                ? const Color(0xFF6366F1).withValues(alpha: 0.3)
+                                ? Theme.of(context).colorScheme.primary.withValues(alpha: 0.3)
                                 : Colors.grey.withValues(alpha: 0.3),
                           ),
                         ),
@@ -332,7 +332,7 @@ class _AssignAssessmentDialogState extends State<AssignAssessmentDialog> {
                             style: TextStyle(fontSize: 11, color: isDark ? Colors.grey[400] : const Color(0xFF64748B)),
                           ),
                           value: _sendEmail,
-                          activeTrackColor: const Color(0xFF6366F1),
+                          activeTrackColor: Theme.of(context).colorScheme.primary,
                           onChanged: (val) => setState(() => _sendEmail = val),
                         ),
                       ),
@@ -365,7 +365,7 @@ class _AssignAssessmentDialogState extends State<AssignAssessmentDialog> {
                         : const Icon(Icons.send_rounded, size: 16),
                     label: Text(_isSubmitting ? 'Assigning...' : 'Assign Assessment'),
                     style: ElevatedButton.styleFrom(
-                      backgroundColor: const Color(0xFF6366F1),
+                      backgroundColor: Theme.of(context).colorScheme.primary,
                       foregroundColor: Colors.white,
                       padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
                     ),

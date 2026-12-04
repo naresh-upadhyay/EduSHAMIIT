@@ -199,10 +199,10 @@ class _ImportLookupValuesDialogState extends ConsumerState<ImportLookupValuesDia
                     Container(
                       padding: const EdgeInsets.all(12),
                       decoration: BoxDecoration(
-                        color: const Color(0xFF6366F1).withValues(alpha: 0.08),
+                        color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.08),
                         borderRadius: BorderRadius.circular(10),
                         border: Border.all(
-                          color: const Color(0xFF6366F1).withValues(alpha: 0.25),
+                          color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.25),
                         ),
                       ),
                       child: Row(
@@ -210,10 +210,10 @@ class _ImportLookupValuesDialogState extends ConsumerState<ImportLookupValuesDia
                           Container(
                             padding: const EdgeInsets.all(8),
                             decoration: BoxDecoration(
-                              color: const Color(0xFF6366F1).withValues(alpha: 0.15),
+                              color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.15),
                               borderRadius: BorderRadius.circular(8),
                             ),
-                            child: const Icon(Icons.description_outlined, size: 20, color: Color(0xFF6366F1)),
+                            child: Icon(Icons.description_outlined, size: 20, color: Theme.of(context).colorScheme.primary),
                           ),
                           const SizedBox(width: 12),
                           Expanded(
@@ -248,8 +248,8 @@ class _ImportLookupValuesDialogState extends ConsumerState<ImportLookupValuesDia
                               style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700),
                             ),
                             style: OutlinedButton.styleFrom(
-                              foregroundColor: const Color(0xFF6366F1),
-                              side: const BorderSide(color: Color(0xFF6366F1)),
+                              foregroundColor: Theme.of(context).colorScheme.primary,
+                              side: BorderSide(color: Theme.of(context).colorScheme.primary),
                               padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
                               shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
                             ),

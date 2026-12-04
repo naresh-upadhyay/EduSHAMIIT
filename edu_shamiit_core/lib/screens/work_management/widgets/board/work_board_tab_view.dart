@@ -2,6 +2,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../providers/auth_provider.dart';
+import '../../../../providers/role_provider.dart';
 import '../../models/work_models.dart';
 import '../../providers/work_management_provider.dart';
 import '../../utils/work_sprint_date_helper.dart';
@@ -246,6 +247,8 @@ class WorkBoardTabViewState extends ConsumerState<WorkBoardTabView> {
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
+    final authRole = ref.watch(authProvider).role;
+    final isRestricted = authRole == UserRole.student || authRole == UserRole.parent;
     final boardData = ref.watch(workBoardProvider);
     final overviewData = ref.watch(workOverviewProvider);
     final allSprintsState = ref.watch(allSprintsProvider);
@@ -288,6 +291,7 @@ class WorkBoardTabViewState extends ConsumerState<WorkBoardTabView> {
                     // Right Sidebar (Quick Actions, My Work, Overall Progress)
                     BoardRightSidebar(
                       overviewData: overviewData,
+                      canCreate: !isRestricted,
                       onQuickAction: widget.onQuickAction,
                       onCreateItem: _handleCreateItem,
                       onSelectFilter: (filter) {
@@ -313,6 +317,7 @@ class WorkBoardTabViewState extends ConsumerState<WorkBoardTabView> {
                     const SizedBox(height: 20),
                     BoardRightSidebar(
                       overviewData: overviewData,
+                      canCreate: !isRestricted,
                       onQuickAction: widget.onQuickAction,
                       onCreateItem: _handleCreateItem,
                       onSelectFilter: (filter) {
@@ -354,9 +359,9 @@ class WorkBoardTabViewState extends ConsumerState<WorkBoardTabView> {
       context: context,
       builder: (ctx) => AlertDialog(
         backgroundColor: isDark ? const Color(0xFF13182C) : Colors.white,
-        title: const Row(
+        title: Row(
           children: [
-            Icon(Icons.history_rounded, color: Color(0xFF2563EB)),
+            Icon(Icons.history_rounded, color: Theme.of(context).colorScheme.primary),
             SizedBox(width: 8),
             Text('Recent Activity & Audit Trail', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
           ],
@@ -435,7 +440,7 @@ class WorkBoardTabViewState extends ConsumerState<WorkBoardTabView> {
           ),
           focusedBorder: OutlineInputBorder(
             borderRadius: BorderRadius.circular(8),
-            borderSide: const BorderSide(color: Color(0xFF2563EB), width: 1.5),
+            borderSide: BorderSide(color: Theme.of(context).colorScheme.primary, width: 1.5),
           ),
         ),
       ),
@@ -528,16 +533,16 @@ class WorkBoardTabViewState extends ConsumerState<WorkBoardTabView> {
                 padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
                 decoration: BoxDecoration(
                   color: _isFilterBarOpen || _extraFiltersCount > 0
-                      ? const Color(0xFF2563EB)
+                      ? Theme.of(context).colorScheme.primary
                       : (isDark ? const Color(0xFF13182C) : Colors.white),
                   borderRadius: BorderRadius.circular(8),
                   border: Border.all(
                     color: _isFilterBarOpen || _extraFiltersCount > 0
-                        ? const Color(0xFF2563EB)
+                        ? Theme.of(context).colorScheme.primary
                         : (isDark ? const Color(0xFF1F293D) : const Color(0xFFE2E8F0)),
                   ),
                   boxShadow: _isFilterBarOpen
-                      ? [BoxShadow(color: const Color(0xFF2563EB).withValues(alpha: 0.25), blurRadius: 6, offset: const Offset(0, 2))]
+                      ? [BoxShadow(color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.25), blurRadius: 6, offset: Offset(0, 2))]
                       : null,
                 ),
                 child: Row(
@@ -571,10 +576,10 @@ class WorkBoardTabViewState extends ConsumerState<WorkBoardTabView> {
                         ),
                         child: Text(
                           '$_extraFiltersCount',
-                          style: const TextStyle(
+                          style: TextStyle(
                             fontSize: 10.5,
                             fontWeight: FontWeight.w800,
-                            color: Color(0xFF2563EB),
+                            color: Theme.of(context).colorScheme.primary,
                           ),
                         ),
                       ),
@@ -712,7 +717,7 @@ class WorkBoardTabViewState extends ConsumerState<WorkBoardTabView> {
                 onChanged: (v) => setState(() => _teamFilter = v ?? 'All'),
                 isDark: isDark,
                 prefixIcon: Icons.groups_rounded,
-                accentColor: const Color(0xFF6366F1),
+                accentColor: Theme.of(context).colorScheme.primary,
               ),
 
               // 6. Cascaded Class Filter (Visible when Role is Student)
@@ -729,7 +734,7 @@ class WorkBoardTabViewState extends ConsumerState<WorkBoardTabView> {
                   },
                   isDark: isDark,
                   prefixIcon: Icons.school_outlined,
-                  accentColor: const Color(0xFF2563EB),
+                  accentColor: Theme.of(context).colorScheme.primary,
                 ),
 
                 // Cascaded Section Filter (Visible when Class is chosen)
@@ -914,21 +919,21 @@ class WorkBoardTabViewState extends ConsumerState<WorkBoardTabView> {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
       decoration: BoxDecoration(
-        color: const Color(0xFF2563EB).withValues(alpha: 0.15),
+        color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.15),
         borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: const Color(0xFF2563EB).withValues(alpha: 0.35)),
+        border: Border.all(color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.35)),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
           Text(
             label,
-            style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: Color(0xFF2563EB)),
+            style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: Theme.of(context).colorScheme.primary),
           ),
           const SizedBox(width: 4),
           InkWell(
             onTap: onRemove,
-            child: const Icon(Icons.close_rounded, size: 13, color: Color(0xFF2563EB)),
+            child: Icon(Icons.close_rounded, size: 13, color: Theme.of(context).colorScheme.primary),
           ),
         ],
       ),
@@ -1098,12 +1103,12 @@ class WorkBoardTabViewState extends ConsumerState<WorkBoardTabView> {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         if (boardData.isLoading) ...[
-          const ClipRRect(
+          ClipRRect(
             borderRadius: BorderRadius.all(Radius.circular(2)),
             child: LinearProgressIndicator(
               minHeight: 2.5,
               backgroundColor: Colors.transparent,
-              valueColor: AlwaysStoppedAnimation<Color>(Color(0xFF2563EB)),
+              valueColor: AlwaysStoppedAnimation<Color>(Theme.of(context).colorScheme.primary),
             ),
           ),
           const SizedBox(height: 6),
@@ -1353,7 +1358,7 @@ class WorkBoardTabViewState extends ConsumerState<WorkBoardTabView> {
             borderRadius: BorderRadius.circular(12),
             border: Border.all(
               color: isHovered
-                  ? const Color(0xFF2563EB)
+                  ? Theme.of(context).colorScheme.primary
                   : (isDark ? const Color(0xFF1F293D) : const Color(0xFFE2E8F0)),
               width: isHovered ? 2.0 : 1.0,
             ),
@@ -1422,15 +1427,15 @@ class WorkBoardTabViewState extends ConsumerState<WorkBoardTabView> {
                                 child: Container(
                                   padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1.5),
                                   decoration: BoxDecoration(
-                                    color: const Color(0xFF2563EB).withValues(alpha: 0.12),
+                                    color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.12),
                                     borderRadius: BorderRadius.circular(4),
                                   ),
                                   child: Text(
                                     '${visibleItems.length}/${filteredItems.length}',
-                                    style: const TextStyle(
+                                    style: TextStyle(
                                       fontSize: 11,
                                       fontWeight: FontWeight.w700,
-                                      color: Color(0xFF2563EB),
+                                      color: Theme.of(context).colorScheme.primary,
                                     ),
                                   ),
                                 ),
@@ -1450,55 +1455,57 @@ class WorkBoardTabViewState extends ConsumerState<WorkBoardTabView> {
                       ),
                     ),
                     const SizedBox(width: 6),
-                    InkWell(
-                      onTap: () {
-                        String? targetType;
-                        String? targetStatus;
-                        String? targetPriority;
+                    if (ref.watch(authProvider).role != UserRole.student &&
+                        ref.watch(authProvider).role != UserRole.parent)
+                      InkWell(
+                        onTap: () {
+                          String? targetType;
+                          String? targetStatus;
+                          String? targetPriority;
 
-                        if (_selectedGroupBy == 'Work Type') {
-                          targetType = status.toUpperCase();
-                          targetStatus = 'NEW';
-                          targetPriority = _priorityFilter != 'All' ? _priorityFilter : null;
-                        } else if (_selectedGroupBy == 'Priority') {
-                          targetType = _typeFilter != 'All' ? _typeFilter : 'TASK';
-                          targetPriority = status.toUpperCase();
-                          targetStatus = 'NEW';
-                        } else {
-                          // Default: Group by Status
-                          targetType = _typeFilter != 'All' ? _typeFilter : 'TASK';
-                          targetStatus = status.toUpperCase();
-                          targetPriority = _priorityFilter != 'All' ? _priorityFilter : null;
-                        }
+                          if (_selectedGroupBy == 'Work Type') {
+                            targetType = status.toUpperCase();
+                            targetStatus = 'NEW';
+                            targetPriority = _priorityFilter != 'All' ? _priorityFilter : null;
+                          } else if (_selectedGroupBy == 'Priority') {
+                            targetType = _typeFilter != 'All' ? _typeFilter : 'TASK';
+                            targetPriority = status.toUpperCase();
+                            targetStatus = 'NEW';
+                          } else {
+                            // Default: Group by Status
+                            targetType = _typeFilter != 'All' ? _typeFilter : 'TASK';
+                            targetStatus = status.toUpperCase();
+                            targetPriority = _priorityFilter != 'All' ? _priorityFilter : null;
+                          }
 
-                        _handleCreateItem(
-                          type: targetType,
-                          status: targetStatus,
-                          priority: targetPriority,
-                          category: _categoryFilter != 'All' ? _categoryFilter : null,
-                          sprintId: _getEffectiveSprintId(),
-                        );
-                      },
-                      borderRadius: BorderRadius.circular(4),
-                      child: Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 2),
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Icon(Icons.add, size: 13, color: isDark ? const Color(0xFF60A5FA) : const Color(0xFF2563EB)),
-                            const SizedBox(width: 2),
-                            Text(
-                              'Add',
-                              style: TextStyle(
-                                fontSize: 11,
-                                fontWeight: FontWeight.w600,
-                                color: isDark ? const Color(0xFF60A5FA) : const Color(0xFF2563EB),
+                          _handleCreateItem(
+                            type: targetType,
+                            status: targetStatus,
+                            priority: targetPriority,
+                            category: _categoryFilter != 'All' ? _categoryFilter : null,
+                            sprintId: _getEffectiveSprintId(),
+                          );
+                        },
+                        borderRadius: BorderRadius.circular(4),
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 2),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Icon(Icons.add, size: 13, color: isDark ? Color(0xFF60A5FA) : Theme.of(context).colorScheme.primary),
+                              const SizedBox(width: 2),
+                              Text(
+                                'Add',
+                                style: TextStyle(
+                                  fontSize: 11,
+                                  fontWeight: FontWeight.w600,
+                                  color: isDark ? Color(0xFF60A5FA) : Theme.of(context).colorScheme.primary,
+                                ),
                               ),
-                            ),
-                          ],
+                            ],
+                          ),
                         ),
                       ),
-                    ),
                   ],
                 ),
               ),
@@ -1519,12 +1526,12 @@ class WorkBoardTabViewState extends ConsumerState<WorkBoardTabView> {
                           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 28),
                           decoration: BoxDecoration(
                             color: isHovered
-                                ? const Color(0xFF2563EB).withValues(alpha: 0.15)
+                                ? Theme.of(context).colorScheme.primary.withValues(alpha: 0.15)
                                 : Colors.transparent,
                             borderRadius: BorderRadius.circular(10),
                             border: Border.all(
                               color: isHovered
-                                  ? const Color(0xFF2563EB)
+                                  ? Theme.of(context).colorScheme.primary
                                   : (isDark ? const Color(0xFF1F293D) : const Color(0xFFCBD5E1)),
                               width: 1.5,
                             ),
@@ -1549,58 +1556,61 @@ class WorkBoardTabViewState extends ConsumerState<WorkBoardTabView> {
                                   color: isHovered ? const Color(0xFF60A5FA) : (isDark ? const Color(0xFF64748B) : const Color(0xFF94A3B8)),
                                 ),
                               ),
-                              const SizedBox(height: 10),
-                              InkWell(
-                                onTap: () {
-                                  String? targetType;
-                                  String? targetStatus;
-                                  String? targetPriority;
+                              if (ref.watch(authProvider).role != UserRole.student &&
+                                  ref.watch(authProvider).role != UserRole.parent) ...[
+                                const SizedBox(height: 10),
+                                InkWell(
+                                  onTap: () {
+                                    String? targetType;
+                                    String? targetStatus;
+                                    String? targetPriority;
 
-                                  if (_selectedGroupBy == 'Work Type') {
-                                    targetType = status.toUpperCase();
-                                    targetStatus = 'NEW';
-                                    targetPriority = _priorityFilter != 'All' ? _priorityFilter : null;
-                                  } else if (_selectedGroupBy == 'Priority') {
-                                    targetType = _typeFilter != 'All' ? _typeFilter : 'TASK';
-                                    targetPriority = status.toUpperCase();
-                                    targetStatus = 'NEW';
-                                  } else {
-                                    targetType = _typeFilter != 'All' ? _typeFilter : 'TASK';
-                                    targetStatus = status.toUpperCase();
-                                    targetPriority = _priorityFilter != 'All' ? _priorityFilter : null;
-                                  }
+                                    if (_selectedGroupBy == 'Work Type') {
+                                      targetType = status.toUpperCase();
+                                      targetStatus = 'NEW';
+                                      targetPriority = _priorityFilter != 'All' ? _priorityFilter : null;
+                                    } else if (_selectedGroupBy == 'Priority') {
+                                      targetType = _typeFilter != 'All' ? _typeFilter : 'TASK';
+                                      targetPriority = status.toUpperCase();
+                                      targetStatus = 'NEW';
+                                    } else {
+                                      targetType = _typeFilter != 'All' ? _typeFilter : 'TASK';
+                                      targetStatus = status.toUpperCase();
+                                      targetPriority = _priorityFilter != 'All' ? _priorityFilter : null;
+                                    }
 
-                                  _handleCreateItem(
-                                    type: targetType,
-                                    status: targetStatus,
-                                    priority: targetPriority,
-                                    category: _categoryFilter != 'All' ? _categoryFilter : null,
-                                    sprintId: _getEffectiveSprintId(),
-                                  );
-                                },
-                                borderRadius: BorderRadius.circular(6),
-                                child: Container(
-                                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-                                  decoration: BoxDecoration(
-                                    color: const Color(0xFF2563EB).withValues(alpha: 0.12),
-                                    borderRadius: BorderRadius.circular(6),
-                                  ),
-                                  child: Row(
-                                    mainAxisSize: MainAxisSize.min,
-                                    children: [
-                                      const Icon(Icons.add_rounded, size: 14, color: Color(0xFF2563EB)),
-                                      const SizedBox(width: 4),
-                                      Flexible(
-                                        child: Text(
-                                          'Create $title',
-                                          style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600, color: Color(0xFF2563EB)),
-                                          overflow: TextOverflow.ellipsis,
+                                    _handleCreateItem(
+                                      type: targetType,
+                                      status: targetStatus,
+                                      priority: targetPriority,
+                                      category: _categoryFilter != 'All' ? _categoryFilter : null,
+                                      sprintId: _getEffectiveSprintId(),
+                                    );
+                                  },
+                                  borderRadius: BorderRadius.circular(6),
+                                  child: Container(
+                                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                                    decoration: BoxDecoration(
+                                      color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.12),
+                                      borderRadius: BorderRadius.circular(6),
+                                    ),
+                                    child: Row(
+                                      mainAxisSize: MainAxisSize.min,
+                                      children: [
+                                        Icon(Icons.add_rounded, size: 14, color: Theme.of(context).colorScheme.primary),
+                                        const SizedBox(width: 4),
+                                        Flexible(
+                                          child: Text(
+                                            'Create $title',
+                                            style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600, color: Theme.of(context).colorScheme.primary),
+                                            overflow: TextOverflow.ellipsis,
+                                          ),
                                         ),
-                                      ),
-                                    ],
+                                      ],
+                                    ),
                                   ),
                                 ),
-                              ),
+                              ],
                             ],
                           ),
                         ),
@@ -1662,10 +1672,10 @@ class WorkBoardTabViewState extends ConsumerState<WorkBoardTabView> {
                                   child: Container(
                                     padding: const EdgeInsets.symmetric(vertical: 9, horizontal: 10),
                                     decoration: BoxDecoration(
-                                      color: const Color(0xFF2563EB).withValues(alpha: isDark ? 0.2 : 0.08),
+                                      color: Theme.of(context).colorScheme.primary.withValues(alpha: isDark ? 0.2 : 0.08),
                                       borderRadius: BorderRadius.circular(8),
                                       border: Border.all(
-                                        color: const Color(0xFF2563EB).withValues(alpha: isDark ? 0.45 : 0.25),
+                                        color: Theme.of(context).colorScheme.primary.withValues(alpha: isDark ? 0.45 : 0.25),
                                       ),
                                     ),
                                     child: Row(
@@ -1675,10 +1685,10 @@ class WorkBoardTabViewState extends ConsumerState<WorkBoardTabView> {
                                         const SizedBox(width: 6),
                                         Text(
                                           'Load $nextBatch More ($remaining left)',
-                                          style: const TextStyle(
+                                          style: TextStyle(
                                             fontSize: 11.5,
                                             fontWeight: FontWeight.w700,
-                                            color: Color(0xFF2563EB),
+                                            color: Theme.of(context).colorScheme.primary,
                                           ),
                                         ),
                                       ],
@@ -1696,7 +1706,7 @@ class WorkBoardTabViewState extends ConsumerState<WorkBoardTabView> {
                             padding: const EdgeInsets.symmetric(vertical: 14),
                             decoration: BoxDecoration(
                               color: isHovered
-                                  ? const Color(0xFF2563EB).withValues(alpha: 0.15)
+                                  ? Theme.of(context).colorScheme.primary.withValues(alpha: 0.15)
                                   : Colors.transparent,
                               borderRadius: BorderRadius.circular(8),
                               border: isHovered

@@ -124,11 +124,11 @@ class _AssignClassTeacherDialogState extends State<AssignClassTeacherDialog> {
                   Container(
                     padding: const EdgeInsets.all(8),
                     decoration: BoxDecoration(
-                      color: const Color(0xFF4F46E5).withValues(alpha: 0.1),
+                      color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.1),
                       borderRadius: BorderRadius.circular(8),
                     ),
-                    child: const Icon(Icons.person_pin_rounded,
-                        color: Color(0xFF4F46E5), size: 22),
+                    child: Icon(Icons.person_pin_rounded,
+                        color: Theme.of(context).colorScheme.primary, size: 22),
                   ),
                   const SizedBox(width: 14),
                   Expanded(
@@ -316,14 +316,14 @@ class _AssignClassTeacherDialogState extends State<AssignClassTeacherDialog> {
                                 decoration: BoxDecoration(
                                   color: isSelected
                                       ? (isDark
-                                          ? const Color(0xFF4F46E5)
+                                          ? Theme.of(context).colorScheme.primary
                                               .withValues(alpha: 0.2)
                                           : const Color(0xFFEEF2FF))
                                       : Colors.transparent,
                                   borderRadius: BorderRadius.circular(8),
                                   border: Border.all(
                                     color: isSelected
-                                        ? const Color(0xFF4F46E5)
+                                        ? Theme.of(context).colorScheme.primary
                                         : Colors.transparent,
                                     width: 1.5,
                                   ),
@@ -332,7 +332,7 @@ class _AssignClassTeacherDialogState extends State<AssignClassTeacherDialog> {
                                   children: [
                                     CircleAvatar(
                                       radius: 20,
-                                      backgroundColor: const Color(0xFF4F46E5)
+                                      backgroundColor: Theme.of(context).colorScheme.primary
                                           .withValues(alpha: 0.15),
                                       backgroundImage: t.avatarUrl != null
                                           ? NetworkImage(t.avatarUrl!)
@@ -342,8 +342,8 @@ class _AssignClassTeacherDialogState extends State<AssignClassTeacherDialog> {
                                               t.fullName.isNotEmpty
                                                   ? t.fullName[0].toUpperCase()
                                                   : 'T',
-                                              style: const TextStyle(
-                                                color: Color(0xFF4F46E5),
+                                              style: TextStyle(
+                                                color: Theme.of(context).colorScheme.primary,
                                                 fontWeight: FontWeight.w700,
                                                 fontSize: 14,
                                               ),
@@ -415,7 +415,7 @@ class _AssignClassTeacherDialogState extends State<AssignClassTeacherDialog> {
                                     Radio<String?>(
                                       value: t.id,
                                       groupValue: _selectedTeacherId,
-                                      activeColor: const Color(0xFF4F46E5),
+                                      activeColor: Theme.of(context).colorScheme.primary,
                                       onChanged: (val) {
                                         setState(() {
                                           _selectedTeacherId = val;
@@ -458,7 +458,7 @@ class _AssignClassTeacherDialogState extends State<AssignClassTeacherDialog> {
                       fontSize: 13,
                       fontWeight: FontWeight.w600,
                       color: _selectedTeacherId != null
-                          ? const Color(0xFF4F46E5)
+                          ? Theme.of(context).colorScheme.primary
                           : (isDark
                               ? const Color(0xFF94A3B8)
                               : const Color(0xFF64748B)),
@@ -492,7 +492,7 @@ class _AssignClassTeacherDialogState extends State<AssignClassTeacherDialog> {
                       ElevatedButton(
                         onPressed: _isSaving ? null : _submit,
                         style: ElevatedButton.styleFrom(
-                          backgroundColor: const Color(0xFF4F46E5),
+                          backgroundColor: Theme.of(context).colorScheme.primary,
                           foregroundColor: Colors.white,
                           elevation: 0,
                           padding: const EdgeInsets.symmetric(

@@ -28,7 +28,7 @@ class HostelFeeKPICards extends ConsumerWidget {
           value: kpis.totalBilledFormatted,
           subtitle: 'Current Academic Year',
           icon: Icons.receipt_long_rounded,
-          iconColor: const Color(0xFF2563EB),
+          iconColor: Theme.of(context).colorScheme.primary,
           isSelected: isAllSelected,
           tooltip: 'All hostel invoices billed',
           onTap: () {

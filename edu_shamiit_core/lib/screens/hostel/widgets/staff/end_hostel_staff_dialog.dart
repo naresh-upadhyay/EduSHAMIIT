@@ -78,10 +78,10 @@ class _EndHostelStaffDialogState extends ConsumerState<EndHostelStaffDialog> {
                   borderRadius: BorderRadius.circular(8),
                   border: Border.all(color: const Color(0xFFBFDBFE)),
                 ),
-                child: const Row(
+                child: Row(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Icon(Icons.info_outline_rounded, size: 18, color: Color(0xFF2563EB)),
+                    Icon(Icons.info_outline_rounded, size: 18, color: Theme.of(context).colorScheme.primary),
                     SizedBox(width: 10),
                     Expanded(
                       child: Text(

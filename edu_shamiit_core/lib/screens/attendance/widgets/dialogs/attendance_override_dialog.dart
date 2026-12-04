@@ -142,7 +142,7 @@ class _AttendanceOverrideDialogState extends State<AttendanceOverrideDialog> {
                   child: Row(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      const Icon(Icons.info_outline_rounded, color: Color(0xFF2563EB), size: 18),
+                      Icon(Icons.info_outline_rounded, color: Theme.of(context).colorScheme.primary, size: 18),
                       const SizedBox(width: 10),
                       Expanded(
                         child: Text(
@@ -175,10 +175,10 @@ class _AttendanceOverrideDialogState extends State<AttendanceOverrideDialog> {
                       children: [
                         CircleAvatar(
                           radius: 16,
-                          backgroundColor: const Color(0xFF4F46E5).withValues(alpha: 0.15),
+                          backgroundColor: Theme.of(context).colorScheme.primary.withValues(alpha: 0.15),
                           child: Text(
                             widget.student!.rollNumber.isNotEmpty ? widget.student!.rollNumber : '#',
-                            style: const TextStyle(color: Color(0xFF4F46E5), fontWeight: FontWeight.bold, fontSize: 12),
+                            style: TextStyle(color: Theme.of(context).colorScheme.primary, fontWeight: FontWeight.bold, fontSize: 12),
                           ),
                         ),
                         const SizedBox(width: 12),
@@ -243,10 +243,10 @@ class _AttendanceOverrideDialogState extends State<AttendanceOverrideDialog> {
                         Container(
                           padding: const EdgeInsets.all(8),
                           decoration: BoxDecoration(
-                            color: const Color(0xFF4F46E5).withValues(alpha: 0.15),
+                            color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.15),
                             borderRadius: BorderRadius.circular(8),
                           ),
-                          child: const Icon(Icons.groups_rounded, color: Color(0xFF4F46E5), size: 18),
+                          child: Icon(Icons.groups_rounded, color: Theme.of(context).colorScheme.primary, size: 18),
                         ),
                         const SizedBox(width: 12),
                         Expanded(
@@ -343,7 +343,7 @@ class _AttendanceOverrideDialogState extends State<AttendanceOverrideDialog> {
                           borderRadius: BorderRadius.circular(6),
                           border: Border.all(
                             color: _reasonController.text == reason
-                                ? const Color(0xFF6366F1)
+                                ? Theme.of(context).colorScheme.primary
                                 : (isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0)),
                           ),
                         ),
@@ -353,7 +353,7 @@ class _AttendanceOverrideDialogState extends State<AttendanceOverrideDialog> {
                             fontSize: 10.5,
                             fontWeight: FontWeight.w500,
                             color: _reasonController.text == reason
-                                ? const Color(0xFF6366F1)
+                                ? Theme.of(context).colorScheme.primary
                                 : (isDark ? const Color(0xFFCBD5E1) : const Color(0xFF475569)),
                           ),
                         ),
@@ -394,7 +394,7 @@ class _AttendanceOverrideDialogState extends State<AttendanceOverrideDialog> {
                       icon: const Icon(Icons.lock_open_rounded, size: 16),
                       label: const Text('Confirm Override & Unlock', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 12)),
                       style: ElevatedButton.styleFrom(
-                        backgroundColor: const Color(0xFF4F46E5),
+                        backgroundColor: Theme.of(context).colorScheme.primary,
                         foregroundColor: Colors.white,
                         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
                         padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 11),

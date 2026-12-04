@@ -289,12 +289,12 @@ class _QuestionBankScreenState extends ConsumerState<QuestionBankScreen> {
             // Main Content Area
             Expanded(
               child: _isLoading && _questions.isEmpty
-                  ? const Center(
-                      child: CircularProgressIndicator(color: Color(0xFF2563EB)),
+                  ? Center(
+                      child: CircularProgressIndicator(color: Theme.of(context).colorScheme.primary),
                     )
                   : RefreshIndicator(
                       onRefresh: _fetchQuestions,
-                      color: const Color(0xFF2563EB),
+                      color: Theme.of(context).colorScheme.primary,
                       child: SingleChildScrollView(
                         physics: const AlwaysScrollableScrollPhysics(),
                         padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
@@ -379,9 +379,9 @@ class _QuestionBankScreenState extends ConsumerState<QuestionBankScreen> {
               borderRadius: BorderRadius.circular(10),
               border: Border.all(color: const Color(0xFFBFDBFE)),
             ),
-            child: const Icon(
+            child: Icon(
               Icons.quiz_rounded,
-              color: Color(0xFF2563EB),
+              color: Theme.of(context).colorScheme.primary,
               size: 22,
             ),
           ),
@@ -415,13 +415,13 @@ class _QuestionBankScreenState extends ConsumerState<QuestionBankScreen> {
 
           // Right: Action Buttons (Import, Export, + Add Question)
           OutlinedButton.icon(
-            icon: const Icon(Icons.file_upload_outlined, size: 16, color: Color(0xFF2563EB)),
+            icon: Icon(Icons.file_upload_outlined, size: 16, color: Theme.of(context).colorScheme.primary),
             label: Text(
               'Import Questions',
               style: _font(
                 fontSize: 13,
                 fontWeight: FontWeight.w600,
-                color: const Color(0xFF2563EB),
+                color: Theme.of(context).colorScheme.primary,
               ),
             ),
             style: OutlinedButton.styleFrom(
@@ -435,13 +435,13 @@ class _QuestionBankScreenState extends ConsumerState<QuestionBankScreen> {
           const SizedBox(width: 10),
 
           OutlinedButton.icon(
-            icon: const Icon(Icons.file_download_outlined, size: 16, color: Color(0xFF2563EB)),
+            icon: Icon(Icons.file_download_outlined, size: 16, color: Theme.of(context).colorScheme.primary),
             label: Text(
               'Export',
               style: _font(
                 fontSize: 13,
                 fontWeight: FontWeight.w600,
-                color: const Color(0xFF2563EB),
+                color: Theme.of(context).colorScheme.primary,
               ),
             ),
             style: OutlinedButton.styleFrom(
@@ -484,7 +484,7 @@ class _QuestionBankScreenState extends ConsumerState<QuestionBankScreen> {
                 value: 'new',
                 child: Row(
                   children: [
-                    const Icon(Icons.add_circle_outline, size: 18, color: Color(0xFF2563EB)),
+                    Icon(Icons.add_circle_outline, size: 18, color: Theme.of(context).colorScheme.primary),
                     const SizedBox(width: 10),
                     Text(
                       'Create New Question',
@@ -523,11 +523,11 @@ class _QuestionBankScreenState extends ConsumerState<QuestionBankScreen> {
             child: Container(
               padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
               decoration: BoxDecoration(
-                color: const Color(0xFF2563EB),
+                color: Theme.of(context).colorScheme.primary,
                 borderRadius: BorderRadius.circular(8),
                 boxShadow: [
                   BoxShadow(
-                    color: const Color(0xFF2563EB).withValues(alpha: 0.25),
+                    color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.25),
                     offset: const Offset(0, 3),
                     blurRadius: 6,
                   ),
@@ -576,7 +576,7 @@ class _QuestionBankScreenState extends ConsumerState<QuestionBankScreen> {
             value: total.toString(),
             trend: '↑ 12%',
             icon: Icons.help_outline_rounded,
-            iconColor: const Color(0xFF2563EB),
+            iconColor: Theme.of(context).colorScheme.primary,
             bgTint: const Color(0xFFEFF6FF),
             isSelected: _selectedTab == 'all',
             isDark: isDark,
@@ -680,7 +680,7 @@ class _QuestionBankScreenState extends ConsumerState<QuestionBankScreen> {
           borderRadius: BorderRadius.circular(12),
           border: Border.all(
             color: isSelected
-                ? const Color(0xFF2563EB)
+                ? Theme.of(context).colorScheme.primary
                 : isDark
                     ? const Color(0xFF334155)
                     : const Color(0xFFE2E8F0),
@@ -835,14 +835,14 @@ class _QuestionBankScreenState extends ConsumerState<QuestionBankScreen> {
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
         decoration: BoxDecoration(
           color: isSelected
-              ? const Color(0xFF2563EB)
+              ? Theme.of(context).colorScheme.primary
               : isDark
                   ? const Color(0xFF1E293B)
                   : Colors.white,
           borderRadius: BorderRadius.circular(8),
           border: Border.all(
             color: isSelected
-                ? const Color(0xFF2563EB)
+                ? Theme.of(context).colorScheme.primary
                 : isDark
                     ? const Color(0xFF334155)
                     : const Color(0xFFE2E8F0),
@@ -1065,7 +1065,7 @@ class _QuestionBankScreenState extends ConsumerState<QuestionBankScreen> {
               ),
             ),
             style: ElevatedButton.styleFrom(
-              backgroundColor: const Color(0xFF2563EB),
+              backgroundColor: Theme.of(context).colorScheme.primary,
               elevation: 0,
               padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
               shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
@@ -1194,7 +1194,7 @@ class _QuestionBankScreenState extends ConsumerState<QuestionBankScreen> {
                     style: _font(
                       fontSize: 12,
                       fontWeight: FontWeight.w700,
-                      color: const Color(0xFF2563EB),
+                      color: Theme.of(context).colorScheme.primary,
                     ),
                   ),
                   TextButton.icon(
@@ -1215,15 +1215,15 @@ class _QuestionBankScreenState extends ConsumerState<QuestionBankScreen> {
                       PopupMenuItem(value: 'medium', child: Text('Medium')),
                       PopupMenuItem(value: 'hard', child: Text('Hard')),
                     ],
-                    child: const Padding(
+                    child: Padding(
                       padding: EdgeInsets.symmetric(horizontal: 8, vertical: 6),
                       child: Row(
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          Icon(Icons.tune, size: 15, color: Color(0xFF2563EB)),
+                          Icon(Icons.tune, size: 15, color: Theme.of(context).colorScheme.primary),
                           SizedBox(width: 4),
-                          Text('Set Difficulty', style: TextStyle(fontSize: 12, color: Color(0xFF2563EB), fontWeight: FontWeight.w500)),
-                          Icon(Icons.arrow_drop_down, size: 16, color: Color(0xFF2563EB)),
+                          Text('Set Difficulty', style: TextStyle(fontSize: 12, color: Theme.of(context).colorScheme.primary, fontWeight: FontWeight.w500)),
+                          Icon(Icons.arrow_drop_down, size: 16, color: Theme.of(context).colorScheme.primary),
                         ],
                       ),
                     ),
@@ -1264,7 +1264,7 @@ class _QuestionBankScreenState extends ConsumerState<QuestionBankScreen> {
                   child: Checkbox(
                     value: _questions.isNotEmpty &&
                         _selectedQuestionIds.length == _questions.length,
-                    activeColor: const Color(0xFF2563EB),
+                    activeColor: Theme.of(context).colorScheme.primary,
                     materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
                     onChanged: (val) {
                       setState(() {
@@ -1314,7 +1314,7 @@ class _QuestionBankScreenState extends ConsumerState<QuestionBankScreen> {
                   const SizedBox(height: 8),
                   TextButton(
                     onPressed: _resetFilters,
-                    child: Text('Reset Filters', style: _font(color: const Color(0xFF2563EB))),
+                    child: Text('Reset Filters', style: _font(color: Theme.of(context).colorScheme.primary)),
                   ),
                 ],
               ),
@@ -1354,7 +1354,7 @@ class _QuestionBankScreenState extends ConsumerState<QuestionBankScreen> {
                           width: 28,
                           child: Checkbox(
                             value: isSelected,
-                            activeColor: const Color(0xFF2563EB),
+                            activeColor: Theme.of(context).colorScheme.primary,
                             materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
                             onChanged: (val) {
                               setState(() {
@@ -1470,9 +1470,9 @@ class _QuestionBankScreenState extends ConsumerState<QuestionBankScreen> {
                             children: [
                               InkWell(
                                 onTap: () => setState(() => _activePreviewItem = q),
-                                child: const Padding(
+                                child: Padding(
                                   padding: EdgeInsets.all(4),
-                                  child: Icon(Icons.visibility_outlined, size: 17, color: Color(0xFF2563EB)),
+                                  child: Icon(Icons.visibility_outlined, size: 17, color: Theme.of(context).colorScheme.primary),
                                 ),
                               ),
                               const SizedBox(width: 2),
@@ -1537,7 +1537,7 @@ class _QuestionBankScreenState extends ConsumerState<QuestionBankScreen> {
               style: _font(
                 fontSize: 12,
                 fontWeight: FontWeight.w700,
-                color: isActive ? const Color(0xFF2563EB) : const Color(0xFF64748B),
+                color: isActive ? Theme.of(context).colorScheme.primary : Color(0xFF64748B),
                 letterSpacing: 0.2,
               ),
             ),
@@ -1548,7 +1548,7 @@ class _QuestionBankScreenState extends ConsumerState<QuestionBankScreen> {
                 ? (_sortOrder == 'asc' ? Icons.arrow_upward_rounded : Icons.arrow_downward_rounded)
                 : Icons.unfold_more_rounded,
             size: 13,
-            color: isActive ? const Color(0xFF2563EB) : const Color(0xFF94A3B8),
+            color: isActive ? Theme.of(context).colorScheme.primary : Color(0xFF94A3B8),
           ),
         ],
       ),
@@ -1563,11 +1563,11 @@ class _QuestionBankScreenState extends ConsumerState<QuestionBankScreen> {
 
     if (t.contains('multi') || t == 'multi_select') {
       bg = const Color(0xFFEEF2FF);
-      text = const Color(0xFF4F46E5);
+      text = Theme.of(context).colorScheme.primary;
       label = 'Multi-Select';
     } else if (t.contains('mcq') || t.contains('single') || t.contains('choice')) {
       bg = const Color(0xFFEFF6FF);
-      text = const Color(0xFF2563EB);
+      text = Theme.of(context).colorScheme.primary;
       label = 'MCQ';
     } else if (t.contains('short')) {
       bg = const Color(0xFFFEF3C7);
@@ -1823,10 +1823,10 @@ class _QuestionBankScreenState extends ConsumerState<QuestionBankScreen> {
         height: 28,
         alignment: Alignment.center,
         decoration: BoxDecoration(
-          color: isCurrent ? const Color(0xFF2563EB) : Colors.transparent,
+          color: isCurrent ? Theme.of(context).colorScheme.primary : Colors.transparent,
           borderRadius: BorderRadius.circular(6),
           border: Border.all(
-            color: isCurrent ? const Color(0xFF2563EB) : const Color(0xFFE2E8F0),
+            color: isCurrent ? Theme.of(context).colorScheme.primary : Color(0xFFE2E8F0),
           ),
         ),
         child: Text(
@@ -2010,7 +2010,7 @@ class _QuestionBankScreenState extends ConsumerState<QuestionBankScreen> {
                           borderRadius: BorderRadius.circular(8),
                           border: Border.all(
                             color: isCorrect
-                                ? const Color(0xFF2563EB)
+                                ? Theme.of(context).colorScheme.primary
                                 : isDark
                                     ? const Color(0xFF334155)
                                     : const Color(0xFFE2E8F0),
@@ -2023,7 +2023,7 @@ class _QuestionBankScreenState extends ConsumerState<QuestionBankScreen> {
                                   ? (isCorrect ? Icons.check_box_rounded : Icons.check_box_outline_blank_rounded)
                                   : (isCorrect ? Icons.radio_button_checked_rounded : Icons.radio_button_off_rounded),
                               size: 16,
-                              color: isCorrect ? const Color(0xFF2563EB) : const Color(0xFF94A3B8),
+                              color: isCorrect ? Theme.of(context).colorScheme.primary : Color(0xFF94A3B8),
                             ),
                             const SizedBox(width: 10),
                             Text(
@@ -2031,7 +2031,7 @@ class _QuestionBankScreenState extends ConsumerState<QuestionBankScreen> {
                               style: _font(
                                 fontSize: 13,
                                 fontWeight: FontWeight.w700,
-                                color: isCorrect ? const Color(0xFF2563EB) : const Color(0xFF334155),
+                                color: isCorrect ? Theme.of(context).colorScheme.primary : Color(0xFF334155),
                               ),
                             ),
                             Expanded(
@@ -2058,11 +2058,11 @@ class _QuestionBankScreenState extends ConsumerState<QuestionBankScreen> {
                     decoration: BoxDecoration(
                       color: const Color(0xFFEFF6FF),
                       borderRadius: BorderRadius.circular(8),
-                      border: Border.all(color: const Color(0xFF2563EB).withValues(alpha: 0.3)),
+                      border: Border.all(color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.3)),
                     ),
                     child: Row(
                       children: [
-                        const Icon(Icons.check_circle_rounded, size: 16, color: Color(0xFF2563EB)),
+                        Icon(Icons.check_circle_rounded, size: 16, color: Theme.of(context).colorScheme.primary),
                         const SizedBox(width: 8),
                         Text(
                           'Correct Answer: ',
@@ -2199,16 +2199,16 @@ class _QuestionBankScreenState extends ConsumerState<QuestionBankScreen> {
                   children: [
                     Expanded(
                       child: OutlinedButton.icon(
-                        icon: const Icon(Icons.edit_outlined, size: 15, color: Color(0xFF2563EB)),
+                        icon: Icon(Icons.edit_outlined, size: 15, color: Theme.of(context).colorScheme.primary),
                         label: Text(
                           'Edit Question',
-                          style: _font(fontSize: 12, fontWeight: FontWeight.w600, color: const Color(0xFF2563EB)),
+                          style: _font(fontSize: 12, fontWeight: FontWeight.w600, color: Theme.of(context).colorScheme.primary),
                         ),
                         style: OutlinedButton.styleFrom(
                           side: BorderSide(color: isDark ? const Color(0xFF3B82F6).withValues(alpha: 0.5) : const Color(0xFFBFDBFE)),
                           padding: const EdgeInsets.symmetric(vertical: 10),
                           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-                          backgroundColor: isDark ? const Color(0xFF2563EB).withValues(alpha: 0.15) : const Color(0xFFEFF6FF),
+                          backgroundColor: isDark ? Theme.of(context).colorScheme.primary.withValues(alpha: 0.15) : Color(0xFFEFF6FF),
                         ),
                         onPressed: () => _showAddEditQuestionDialog(question: item),
                       ),
@@ -2238,10 +2238,10 @@ class _QuestionBankScreenState extends ConsumerState<QuestionBankScreen> {
                   children: [
                     Expanded(
                       child: OutlinedButton.icon(
-                        icon: const Icon(Icons.add, size: 15, color: Color(0xFF2563EB)),
+                        icon: Icon(Icons.add, size: 15, color: Theme.of(context).colorScheme.primary),
                         label: Text(
                           'Add to Paper',
-                          style: _font(fontSize: 12, fontWeight: FontWeight.w600, color: const Color(0xFF2563EB)),
+                          style: _font(fontSize: 12, fontWeight: FontWeight.w600, color: Theme.of(context).colorScheme.primary),
                         ),
                         style: OutlinedButton.styleFrom(
                           side: BorderSide(color: isDark ? const Color(0xFF334155) : const Color(0xFFCBD5E1)),
@@ -2367,10 +2367,10 @@ class _QuestionBankScreenState extends ConsumerState<QuestionBankScreen> {
               Container(
                 padding: const EdgeInsets.all(8),
                 decoration: BoxDecoration(
-                  color: const Color(0xFF2563EB).withValues(alpha: 0.15),
+                  color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.15),
                   borderRadius: BorderRadius.circular(8),
                 ),
-                child: const Icon(Icons.file_download_outlined, color: Color(0xFF2563EB)),
+                child: Icon(Icons.file_download_outlined, color: Theme.of(context).colorScheme.primary),
               ),
               const SizedBox(width: 12),
               Text(
@@ -2490,10 +2490,10 @@ class _QuestionBankScreenState extends ConsumerState<QuestionBankScreen> {
                   Container(
                     padding: const EdgeInsets.all(8),
                     decoration: BoxDecoration(
-                      color: const Color(0xFF2563EB).withValues(alpha: 0.15),
+                      color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.15),
                       borderRadius: BorderRadius.circular(8),
                     ),
-                    child: const Icon(Icons.assignment_add, color: Color(0xFF2563EB)),
+                    child: Icon(Icons.assignment_add, color: Theme.of(context).colorScheme.primary),
                   ),
                   const SizedBox(width: 12),
                   Text('Add Question to Examination Paper', style: _font(fontSize: 16, fontWeight: FontWeight.w700, color: isDark ? Colors.white : const Color(0xFF0F172A))),
@@ -2566,7 +2566,7 @@ class _QuestionBankScreenState extends ConsumerState<QuestionBankScreen> {
                 ),
                 ElevatedButton(
                   style: ElevatedButton.styleFrom(
-                    backgroundColor: const Color(0xFF2563EB),
+                    backgroundColor: Theme.of(context).colorScheme.primary,
                     foregroundColor: Colors.white,
                     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
                   ),
@@ -3257,9 +3257,9 @@ class _QuestionEditorDialogState extends State<QuestionEditorDialog> {
         borderRadius: BorderRadius.circular(8),
         borderSide: BorderSide(color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0)),
       ),
-      focusedBorder: const OutlineInputBorder(
+      focusedBorder: OutlineInputBorder(
         borderRadius: BorderRadius.all(Radius.circular(8)),
-        borderSide: BorderSide(color: Color(0xFF2563EB)),
+        borderSide: BorderSide(color: Theme.of(context).colorScheme.primary),
       ),
     );
   }
@@ -3303,10 +3303,10 @@ class _QuestionEditorDialogState extends State<QuestionEditorDialog> {
                     Container(
                       padding: const EdgeInsets.all(8),
                       decoration: BoxDecoration(
-                        color: const Color(0xFF2563EB).withValues(alpha: 0.15),
+                        color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.15),
                         borderRadius: BorderRadius.circular(8),
                       ),
-                      child: const Icon(Icons.drive_file_rename_outline_rounded, color: Color(0xFF2563EB), size: 20),
+                      child: Icon(Icons.drive_file_rename_outline_rounded, color: Theme.of(context).colorScheme.primary, size: 20),
                     ),
                     const SizedBox(width: 12),
                     Expanded(
@@ -3408,7 +3408,7 @@ class _QuestionEditorDialogState extends State<QuestionEditorDialog> {
                         if (_selectedTabIndex < 3)
                           ElevatedButton(
                             style: ElevatedButton.styleFrom(
-                              backgroundColor: const Color(0xFF2563EB),
+                              backgroundColor: Theme.of(context).colorScheme.primary,
                               padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 10),
                               shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
                             ),
@@ -3425,7 +3425,7 @@ class _QuestionEditorDialogState extends State<QuestionEditorDialog> {
                               style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
                             ),
                             style: ElevatedButton.styleFrom(
-                              backgroundColor: const Color(0xFF2563EB),
+                              backgroundColor: Theme.of(context).colorScheme.primary,
                               padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 10),
                               shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
                             ),
@@ -3451,22 +3451,22 @@ class _QuestionEditorDialogState extends State<QuestionEditorDialog> {
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
         decoration: BoxDecoration(
-          color: isSelected ? const Color(0xFF2563EB).withValues(alpha: 0.15) : Colors.transparent,
+          color: isSelected ? Theme.of(context).colorScheme.primary.withValues(alpha: 0.15) : Colors.transparent,
           borderRadius: BorderRadius.circular(6),
           border: Border.all(
-            color: isSelected ? const Color(0xFF2563EB) : Colors.transparent,
+            color: isSelected ? Theme.of(context).colorScheme.primary : Colors.transparent,
           ),
         ),
         child: Row(
           children: [
-            Icon(icon, size: 15, color: isSelected ? const Color(0xFF2563EB) : (isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B))),
+            Icon(icon, size: 15, color: isSelected ? Theme.of(context).colorScheme.primary : (isDark ? Color(0xFF94A3B8) : Color(0xFF64748B))),
             const SizedBox(width: 6),
             Text(
               label,
               style: _font(
                 fontSize: 12,
                 fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
-                color: isSelected ? const Color(0xFF2563EB) : (isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B)),
+                color: isSelected ? Theme.of(context).colorScheme.primary : (isDark ? Color(0xFF94A3B8) : Color(0xFF64748B)),
               ),
             ),
           ],
@@ -3683,7 +3683,7 @@ class _QuestionEditorDialogState extends State<QuestionEditorDialog> {
         borderRadius: BorderRadius.circular(10),
         border: Border.all(
           color: _normType == 'diagram'
-              ? const Color(0xFF2563EB).withValues(alpha: 0.6)
+              ? Theme.of(context).colorScheme.primary.withValues(alpha: 0.6)
               : (isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0)),
           width: _normType == 'diagram' ? 1.5 : 1,
         ),
@@ -3696,10 +3696,10 @@ class _QuestionEditorDialogState extends State<QuestionEditorDialog> {
               Container(
                 padding: const EdgeInsets.all(6),
                 decoration: BoxDecoration(
-                  color: const Color(0xFF2563EB).withValues(alpha: 0.15),
+                  color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.15),
                   borderRadius: BorderRadius.circular(6),
                 ),
-                child: const Icon(Icons.image_outlined, color: Color(0xFF2563EB), size: 18),
+                child: Icon(Icons.image_outlined, color: Theme.of(context).colorScheme.primary, size: 18),
               ),
               const SizedBox(width: 8),
               Expanded(
@@ -3718,10 +3718,10 @@ class _QuestionEditorDialogState extends State<QuestionEditorDialog> {
                 ),
               ),
               if (_isUploadingImage)
-                const SizedBox(
+                SizedBox(
                   width: 18,
                   height: 18,
-                  child: CircularProgressIndicator(strokeWidth: 2, color: Color(0xFF2563EB)),
+                  child: CircularProgressIndicator(strokeWidth: 2, color: Theme.of(context).colorScheme.primary),
                 ),
             ],
           ),
@@ -3743,11 +3743,11 @@ class _QuestionEditorDialogState extends State<QuestionEditorDialog> {
                 ),
                 child: Column(
                   children: [
-                    const Icon(Icons.cloud_upload_outlined, size: 36, color: Color(0xFF2563EB)),
+                    Icon(Icons.cloud_upload_outlined, size: 36, color: Theme.of(context).colorScheme.primary),
                     const SizedBox(height: 8),
                     Text(
                       'Click to Choose Diagram Image from Device',
-                      style: _font(fontSize: 13, fontWeight: FontWeight.w600, color: const Color(0xFF2563EB)),
+                      style: _font(fontSize: 13, fontWeight: FontWeight.w600, color: Theme.of(context).colorScheme.primary),
                     ),
                     const SizedBox(height: 4),
                     Text(
@@ -3790,7 +3790,7 @@ class _QuestionEditorDialogState extends State<QuestionEditorDialog> {
               decoration: BoxDecoration(
                 color: isDark ? const Color(0xFF1E293B) : Colors.white,
                 borderRadius: BorderRadius.circular(8),
-                border: Border.all(color: const Color(0xFF2563EB).withValues(alpha: 0.3)),
+                border: Border.all(color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.3)),
               ),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -3936,7 +3936,7 @@ class _QuestionEditorDialogState extends State<QuestionEditorDialog> {
             children: [
               Text(
                 'Live Rendered Preview:',
-                style: _font(fontSize: 11, fontWeight: FontWeight.w700, color: const Color(0xFF2563EB)),
+                style: _font(fontSize: 11, fontWeight: FontWeight.w700, color: Theme.of(context).colorScheme.primary),
               ),
               const SizedBox(height: 4),
               Text(
@@ -4031,11 +4031,11 @@ class _QuestionEditorDialogState extends State<QuestionEditorDialog> {
           decoration: BoxDecoration(
             color: const Color(0xFFEFF6FF),
             borderRadius: BorderRadius.circular(8),
-            border: Border.all(color: const Color(0xFF2563EB).withValues(alpha: 0.3)),
+            border: Border.all(color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.3)),
           ),
           child: Row(
             children: [
-              const Icon(Icons.radio_button_checked, size: 16, color: Color(0xFF2563EB)),
+              Icon(Icons.radio_button_checked, size: 16, color: Theme.of(context).colorScheme.primary),
               const SizedBox(width: 8),
               Text(
                 'Selected Correct Answer: ',
@@ -4066,7 +4066,7 @@ class _QuestionEditorDialogState extends State<QuestionEditorDialog> {
                           ? Icons.radio_button_checked_rounded
                           : Icons.radio_button_off_rounded,
                       color: _correctAnswer.toUpperCase() == optLetter
-                          ? const Color(0xFF2563EB)
+                          ? Theme.of(context).colorScheme.primary
                           : (isDark ? const Color(0xFF64748B) : const Color(0xFF94A3B8)),
                       size: 20,
                     ),
@@ -4084,7 +4084,7 @@ class _QuestionEditorDialogState extends State<QuestionEditorDialog> {
                       contentPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
                       border: OutlineInputBorder(borderRadius: BorderRadius.circular(6), borderSide: BorderSide(color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0))),
                       enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(6), borderSide: BorderSide(color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0))),
-                      focusedBorder: const OutlineInputBorder(borderRadius: BorderRadius.all(Radius.circular(6)), borderSide: BorderSide(color: Color(0xFF2563EB))),
+                      focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.all(Radius.circular(6)), borderSide: BorderSide(color: Theme.of(context).colorScheme.primary)),
                     ),
                     validator: (v) => v == null || v.trim().isEmpty ? 'Option cannot be empty' : null,
                   ),
@@ -4161,11 +4161,11 @@ class _QuestionEditorDialogState extends State<QuestionEditorDialog> {
           decoration: BoxDecoration(
             color: const Color(0xFFEEF2FF),
             borderRadius: BorderRadius.circular(8),
-            border: Border.all(color: const Color(0xFF4F46E5).withValues(alpha: 0.3)),
+            border: Border.all(color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.3)),
           ),
           child: Row(
             children: [
-              const Icon(Icons.check_circle_outline, size: 16, color: Color(0xFF4F46E5)),
+              Icon(Icons.check_circle_outline, size: 16, color: Theme.of(context).colorScheme.primary),
               const SizedBox(width: 8),
               Text(
                 'Correct Answer(s): ',
@@ -4214,7 +4214,7 @@ class _QuestionEditorDialogState extends State<QuestionEditorDialog> {
                     padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 6),
                     child: Icon(
                       isChecked ? Icons.check_box_rounded : Icons.check_box_outline_blank_rounded,
-                      color: isChecked ? const Color(0xFF2563EB) : (isDark ? const Color(0xFF64748B) : const Color(0xFF94A3B8)),
+                      color: isChecked ? Theme.of(context).colorScheme.primary : (isDark ? Color(0xFF64748B) : Color(0xFF94A3B8)),
                       size: 22,
                     ),
                   ),
@@ -4231,7 +4231,7 @@ class _QuestionEditorDialogState extends State<QuestionEditorDialog> {
                       contentPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
                       border: OutlineInputBorder(borderRadius: BorderRadius.circular(6), borderSide: BorderSide(color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0))),
                       enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(6), borderSide: BorderSide(color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0))),
-                      focusedBorder: const OutlineInputBorder(borderRadius: BorderRadius.all(Radius.circular(6)), borderSide: BorderSide(color: Color(0xFF2563EB))),
+                      focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.all(Radius.circular(6)), borderSide: BorderSide(color: Theme.of(context).colorScheme.primary)),
                     ),
                     validator: (v) => v == null || v.trim().isEmpty ? 'Option cannot be empty' : null,
                   ),
@@ -4434,11 +4434,11 @@ class _QuestionEditorDialogState extends State<QuestionEditorDialog> {
           decoration: BoxDecoration(
             color: const Color(0xFFEFF6FF),
             borderRadius: BorderRadius.circular(8),
-            border: Border.all(color: const Color(0xFF2563EB).withValues(alpha: 0.3)),
+            border: Border.all(color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.3)),
           ),
           child: Row(
             children: [
-              const Icon(Icons.info_outline, size: 16, color: Color(0xFF2563EB)),
+              Icon(Icons.info_outline, size: 16, color: Theme.of(context).colorScheme.primary),
               const SizedBox(width: 8),
               Expanded(
                 child: Text(
@@ -4780,7 +4780,7 @@ class _QuestionEditorDialogState extends State<QuestionEditorDialog> {
                 borderRadius: BorderRadius.circular(8),
                 border: Border.all(
                   color: isSelected
-                      ? const Color(0xFF2563EB)
+                      ? Theme.of(context).colorScheme.primary
                       : (isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0)),
                   width: isSelected ? 1.5 : 1,
                 ),
@@ -4789,13 +4789,13 @@ class _QuestionEditorDialogState extends State<QuestionEditorDialog> {
                 children: [
                   Icon(
                     isSelected ? Icons.radio_button_checked : Icons.radio_button_unchecked,
-                    color: isSelected ? const Color(0xFF2563EB) : (isDark ? const Color(0xFF64748B) : const Color(0xFF94A3B8)),
+                    color: isSelected ? Theme.of(context).colorScheme.primary : (isDark ? Color(0xFF64748B) : Color(0xFF94A3B8)),
                     size: 18,
                   ),
                   const SizedBox(width: 10),
                   Text(
                     '$code. ',
-                    style: _font(fontSize: 13, fontWeight: FontWeight.w700, color: isSelected ? const Color(0xFF2563EB) : (isDark ? Colors.white : const Color(0xFF0F172A))),
+                    style: _font(fontSize: 13, fontWeight: FontWeight.w700, color: isSelected ? Theme.of(context).colorScheme.primary : (isDark ? Colors.white : Color(0xFF0F172A))),
                   ),
                   Expanded(
                     child: Text(
@@ -5145,8 +5145,8 @@ class _QuestionEditorDialogState extends State<QuestionEditorDialog> {
               label: Text(tag.name),
               selected: isChecked,
               backgroundColor: isDark ? const Color(0xFF0F172A) : const Color(0xFFF1F5F9),
-              selectedColor: isDark ? const Color(0xFF2563EB).withValues(alpha: 0.25) : const Color(0xFFEFF6FF),
-              checkmarkColor: const Color(0xFF2563EB),
+              selectedColor: isDark ? Theme.of(context).colorScheme.primary.withValues(alpha: 0.25) : Color(0xFFEFF6FF),
+              checkmarkColor: Theme.of(context).colorScheme.primary,
               labelStyle: TextStyle(
                 fontSize: 12,
                 color: isDark ? (isChecked ? const Color(0xFF93C5FD) : const Color(0xFFCBD5E1)) : (isChecked ? const Color(0xFF1E40AF) : const Color(0xFF334155)),
@@ -5270,10 +5270,10 @@ class _QuestionImportDialogState extends State<_QuestionImportDialog> {
           Container(
             padding: const EdgeInsets.all(8),
             decoration: BoxDecoration(
-              color: const Color(0xFF2563EB).withValues(alpha: 0.15),
+              color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.15),
               borderRadius: BorderRadius.circular(8),
             ),
-            child: const Icon(Icons.upload_file_outlined, color: Color(0xFF2563EB)),
+            child: Icon(Icons.upload_file_outlined, color: Theme.of(context).colorScheme.primary),
           ),
           const SizedBox(width: 12),
           Text(
@@ -5333,7 +5333,7 @@ class _QuestionImportDialogState extends State<_QuestionImportDialog> {
                 ),
                 child: Column(
                   children: [
-                    const Icon(Icons.cloud_upload_outlined, size: 36, color: Color(0xFF2563EB)),
+                    Icon(Icons.cloud_upload_outlined, size: 36, color: Theme.of(context).colorScheme.primary),
                     const SizedBox(height: 8),
                     Text(
                       _fileName ?? 'Click to select CSV file from your device',
@@ -5368,7 +5368,7 @@ class _QuestionImportDialogState extends State<_QuestionImportDialog> {
         ),
         ElevatedButton(
           style: ElevatedButton.styleFrom(
-            backgroundColor: const Color(0xFF2563EB),
+            backgroundColor: Theme.of(context).colorScheme.primary,
             shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
           ),
           onPressed: (_fileContent == null || _isUploading) ? null : _submitBulkUpload,

@@ -1573,7 +1573,7 @@ class _ProcessStaffPayoutDialogState extends ConsumerState<ProcessStaffPayoutDia
                       ? const Color(0xFF16A34A)
                       : _payoutStatus == 'On Hold'
                           ? const Color(0xFFDC2626)
-                          : const Color(0xFF2563EB),
+                          : Theme.of(context).colorScheme.primary,
                   foregroundColor: Colors.white,
                   padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
                   shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),

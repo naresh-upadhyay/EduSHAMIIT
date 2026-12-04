@@ -47,7 +47,7 @@ class _MaintenancePlansSubviewState extends ConsumerState<MaintenancePlansSubvie
             onPressed: () => Navigator.pop(ctx, true),
             icon: const Icon(Icons.bolt, size: 16, color: Colors.white),
             label: const Text('Generate Work Orders', style: TextStyle(color: Colors.white)),
-            style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF2563EB)),
+            style: ElevatedButton.styleFrom(backgroundColor: Theme.of(context).colorScheme.primary),
           ),
         ],
       ),
@@ -193,7 +193,7 @@ class _MaintenancePlansSubviewState extends ConsumerState<MaintenancePlansSubvie
                             icon: const Icon(Icons.add, size: 15, color: Colors.white),
                             label: const Text('Create Plan', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: Colors.white)),
                             style: ElevatedButton.styleFrom(
-                              backgroundColor: const Color(0xFF2563EB),
+                              backgroundColor: Theme.of(context).colorScheme.primary,
                               elevation: 0,
                               padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
                               shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(6)),
@@ -341,7 +341,7 @@ class _MaintenancePlansSubviewState extends ConsumerState<MaintenancePlansSubvie
                                   DataCell(
                                     Text(
                                       p.planCode,
-                                      style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: Color(0xFF2563EB)),
+                                      style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: Theme.of(context).colorScheme.primary),
                                     ),
                                   ),
                                   DataCell(
@@ -387,7 +387,7 @@ class _MaintenancePlansSubviewState extends ConsumerState<MaintenancePlansSubvie
                                     Row(
                                       mainAxisSize: MainAxisSize.min,
                                       children: [
-                                        Icon(locCount > 1 ? Icons.domain_add : Icons.location_on_outlined, size: 14, color: const Color(0xFF2563EB)),
+                                        Icon(locCount > 1 ? Icons.domain_add : Icons.location_on_outlined, size: 14, color: Theme.of(context).colorScheme.primary),
                                         const SizedBox(width: 4),
                                         Text(
                                           locCount > 1
@@ -413,7 +413,7 @@ class _MaintenancePlansSubviewState extends ConsumerState<MaintenancePlansSubvie
                                               Text(p.vendorPhone!, style: TextStyle(fontSize: 10, color: textMuted)),
                                               if (p.sendVendorEmail) ...[
                                                 const SizedBox(width: 4),
-                                                const Icon(Icons.mark_email_read_outlined, size: 11, color: Color(0xFF2563EB)),
+                                                Icon(Icons.mark_email_read_outlined, size: 11, color: Theme.of(context).colorScheme.primary),
                                               ],
                                             ],
                                           ),
@@ -432,7 +432,7 @@ class _MaintenancePlansSubviewState extends ConsumerState<MaintenancePlansSubvie
                                         style: TextStyle(
                                           fontSize: 10.5,
                                           fontWeight: FontWeight.w700,
-                                          color: isDue ? const Color(0xFFDC2626) : const Color(0xFF2563EB),
+                                          color: isDue ? Color(0xFFDC2626) : Theme.of(context).colorScheme.primary,
                                         ),
                                       ),
                                     ),
@@ -470,7 +470,7 @@ class _MaintenancePlansSubviewState extends ConsumerState<MaintenancePlansSubvie
                                         IconButton(
                                           icon: const Icon(Icons.edit_outlined, size: 16),
                                           tooltip: 'Edit Plan',
-                                          color: const Color(0xFF2563EB),
+                                          color: Theme.of(context).colorScheme.primary,
                                           onPressed: () => _openCreateEditPlan(p),
                                           constraints: const BoxConstraints(),
                                           padding: const EdgeInsets.all(4),

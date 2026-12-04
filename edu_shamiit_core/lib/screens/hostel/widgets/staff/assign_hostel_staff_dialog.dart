@@ -121,7 +121,7 @@ class _AssignHostelStaffDialogState extends ConsumerState<AssignHostelStaffDialo
                       color: const Color(0xFFEFF6FF),
                       borderRadius: BorderRadius.circular(8),
                     ),
-                    child: const Icon(Icons.person_add_alt_1_rounded, color: Color(0xFF2563EB), size: 20),
+                    child: Icon(Icons.person_add_alt_1_rounded, color: Theme.of(context).colorScheme.primary, size: 20),
                   ),
                   const SizedBox(width: 12),
                   const Expanded(
@@ -399,7 +399,7 @@ class _AssignHostelStaffDialogState extends ConsumerState<AssignHostelStaffDialo
                   ElevatedButton(
                     onPressed: _isSubmitting ? null : _submitAssignment,
                     style: ElevatedButton.styleFrom(
-                      backgroundColor: const Color(0xFF2563EB),
+                      backgroundColor: Theme.of(context).colorScheme.primary,
                       foregroundColor: Colors.white,
                       elevation: 0,
                       padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
@@ -429,7 +429,7 @@ class _AssignHostelStaffDialogState extends ConsumerState<AssignHostelStaffDialo
       decoration: BoxDecoration(
         color: isDark ? const Color(0xFF0F172A) : const Color(0xFFF8FAFC),
         borderRadius: BorderRadius.circular(8),
-        border: Border.all(color: const Color(0xFF2563EB)),
+        border: Border.all(color: Theme.of(context).colorScheme.primary),
       ),
       child: Row(
         children: [
@@ -438,7 +438,7 @@ class _AssignHostelStaffDialogState extends ConsumerState<AssignHostelStaffDialo
             backgroundImage: p.avatarUrl != null && p.avatarUrl!.isNotEmpty ? NetworkImage(p.avatarUrl!) : null,
             backgroundColor: const Color(0xFFEFF6FF),
             child: p.avatarUrl == null || p.avatarUrl!.isEmpty
-                ? Text(p.fullName.isNotEmpty ? p.fullName[0] : 'S', style: const TextStyle(color: Color(0xFF2563EB)))
+                ? Text(p.fullName.isNotEmpty ? p.fullName[0] : 'S', style: TextStyle(color: Theme.of(context).colorScheme.primary))
                 : null,
           ),
           const SizedBox(width: 10),

@@ -162,7 +162,7 @@ class _RestrictionUpdateDialogState extends ConsumerState<RestrictionUpdateDialo
                       color: const Color(0xFFEFF6FF),
                       borderRadius: BorderRadius.circular(10),
                     ),
-                    child: const Icon(Icons.edit_note_rounded, color: Color(0xFF2563EB), size: 24),
+                    child: Icon(Icons.edit_note_rounded, color: Theme.of(context).colorScheme.primary, size: 24),
                   ),
                   const SizedBox(width: 14),
                   Expanded(
@@ -269,7 +269,7 @@ class _RestrictionUpdateDialogState extends ConsumerState<RestrictionUpdateDialo
                         border: const OutlineInputBorder(),
                         isDense: true,
                         suffixIcon: IconButton(
-                          icon: const Icon(Icons.calendar_month_rounded, size: 20, color: Color(0xFF2563EB)),
+                          icon: Icon(Icons.calendar_month_rounded, size: 20, color: Theme.of(context).colorScheme.primary),
                           onPressed: () => _pickDate(context),
                         ),
                       ),
@@ -302,7 +302,7 @@ class _RestrictionUpdateDialogState extends ConsumerState<RestrictionUpdateDialo
                               border: const OutlineInputBorder(),
                               isDense: true,
                               suffixIcon: IconButton(
-                                icon: const Icon(Icons.calendar_month_rounded, size: 20, color: Color(0xFF2563EB)),
+                                icon: Icon(Icons.calendar_month_rounded, size: 20, color: Theme.of(context).colorScheme.primary),
                                 onPressed: () => _pickDate(context),
                               ),
                             ),
@@ -340,7 +340,7 @@ class _RestrictionUpdateDialogState extends ConsumerState<RestrictionUpdateDialo
                     ElevatedButton(
                       onPressed: _isSubmitting ? null : _submit,
                       style: ElevatedButton.styleFrom(
-                        backgroundColor: const Color(0xFF2563EB),
+                        backgroundColor: Theme.of(context).colorScheme.primary,
                         foregroundColor: Colors.white,
                         padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
                         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),

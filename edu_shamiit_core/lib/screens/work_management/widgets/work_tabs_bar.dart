@@ -3,11 +3,13 @@ import 'package:flutter/material.dart';
 class WorkTabsBar extends StatelessWidget {
   final int activeTab;
   final Function(int) onTabSelected;
+  final List<String> tabs;
 
   const WorkTabsBar({
     super.key,
     required this.activeTab,
     required this.onTabSelected,
+    this.tabs = tabTitles,
   });
 
   static const List<String> tabTitles = [
@@ -36,7 +38,7 @@ class WorkTabsBar extends StatelessWidget {
       child: SingleChildScrollView(
         scrollDirection: Axis.horizontal,
         child: Row(
-          children: List.generate(tabTitles.length, (index) {
+          children: List.generate(tabs.length, (index) {
             final isSelected = activeTab == index;
             return InkWell(
               onTap: () => onTabSelected(index),
@@ -45,18 +47,18 @@ class WorkTabsBar extends StatelessWidget {
                 decoration: BoxDecoration(
                   border: Border(
                     bottom: BorderSide(
-                      color: isSelected ? const Color(0xFF2563EB) : Colors.transparent,
+                      color: isSelected ? Theme.of(context).colorScheme.primary : Colors.transparent,
                       width: 2.5,
                     ),
                   ),
                 ),
                 child: Text(
-                  tabTitles[index],
+                  tabs[index],
                   style: TextStyle(
                     fontSize: 13.5,
                     fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
                     color: isSelected
-                        ? const Color(0xFF2563EB)
+                        ? Theme.of(context).colorScheme.primary
                         : (isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B)),
                   ),
                 ),

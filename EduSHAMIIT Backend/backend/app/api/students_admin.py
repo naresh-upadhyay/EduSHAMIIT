@@ -34,6 +34,7 @@ from app.middleware.auth import (
     require_student_admin,
 )
 from app.services.supabase_client import get_supabase
+from app.services.db_pool import call_sp
 
 router = APIRouter()
 
@@ -1461,17 +1462,15 @@ async def issue_book(request: dict, user=Depends(require_student_admin), school_
 async def return_book(borrow_id: str, user=Depends(require_student_admin), school_id=Depends(require_school_id)):
     """Mark a book as returned."""
     sb = get_supabase()
-    borrow = (await sb.table("library_borrows").select("book_id").eq("id", borrow_id).maybe_single().aexecute()).data
+    borrow = (await sb.table("library_borrows").select("book_id").eq("id", borrow_id).eq("school_id", school_id).maybe_single().aexecute()).data
+    if not borrow:
+        raise HTTPException(status_code=404, detail="Borrow record not found in your institute")
     await sb.table("library_borrows").update({
         "is_returned": True, "return_date": datetime.now().date().isoformat(),
     }).eq("id", borrow_id).eq("school_id", school_id).aexecute()
-    if borrow:
-        try:
-            book = (await sb.table("library_books").select("available_copies").eq("id", borrow["book_id"]).maybe_single().aexecute()).data
-            if book:
-                await sb.table("library_books").update({"available_copies": book["available_copies"] + 1}).eq("id", borrow["book_id"]).aexecute()
-        except Exception:
-            pass
+    book = (await sb.table("library_books").select("available_copies").eq("id", borrow["book_id"]).eq("school_id", school_id).maybe_single().aexecute()).data
+    if book:
+        await sb.table("library_books").update({"available_copies": (book.get("available_copies") or 0) + 1}).eq("id", borrow["book_id"]).eq("school_id", school_id).aexecute()
     return {"success": True, "message": "Book returned"}
 
 
@@ -1577,40 +1576,65 @@ async def award_achievement(
 async def list_leave_applications(
     status: Optional[str] = None,
     applicant_role: Optional[str] = "student",
+    class_filter: Optional[str] = "ALL",
+    section_filter: Optional[str] = "ALL",
+    search: Optional[str] = "",
+    page: int = 1,
+    page_size: int = 50,
     user=Depends(require_student_admin),
     school_id=Depends(require_school_id),
 ):
-    sb = get_supabase()
-    query = sb.table("leave_applications").select("*, profiles!applicant_id(full_name, class, roll_number)").eq("school_id", school_id)
-    if applicant_role:
-        query = query.eq("applicant_role", applicant_role)
-    if status and status.lower() != "all":
-        query = query.eq("status", status)
-    applications = (await query.order("created_at", ascending=False).aexecute()).data
-    return {"success": True, "school_id": school_id, "data": {"applications": applications}}
+    res = await call_sp(
+        "fn_get_student_leave_dashboard",
+        "%s::UUID, %s, %s, %s, %s, %s, %s::DATE, %s::DATE, %s, %s, %s",
+        (
+            school_id,
+            class_filter or "ALL",
+            section_filter or "ALL",
+            status or "ALL",
+            "ALL",
+            (search or "").strip(),
+            None,
+            None,
+            page,
+            page_size,
+            None,
+        ),
+    )
+    data = (res or {}).get("data") or {}
+    return {
+        "success": True,
+        "school_id": school_id,
+        "data": {
+            "applications": data.get("requests", []),
+            "kpi": data.get("kpi", {}),
+            "total_count": data.get("total_count", 0),
+        },
+    }
 
 
 @router.put("/leave/{leave_id}/approve")
-async def approve_leave(leave_id: str, user=Depends(require_student_admin), school_id=Depends(require_school_id)):
-    sb = get_supabase()
-    await sb.table("leave_applications").update({
-        "status": "approved",
-        "reviewed_by": user["id"],
-        "reviewed_at": datetime.utcnow().isoformat(),
-    }).eq("id", leave_id).eq("school_id", school_id).aexecute()
-    return {"success": True, "message": "Leave approved"}
+async def approve_leave(leave_id: str, request: dict = {}, user=Depends(require_student_admin), school_id=Depends(require_school_id)):
+    res = await call_sp(
+        "fn_process_leave_action",
+        "%s::UUID, %s::UUID, %s, %s::UUID, %s",
+        (school_id, leave_id, "APPROVE", user["id"], (request or {}).get("remarks") or (request or {}).get("reason")),
+    )
+    if not res or not res.get("success"):
+        raise HTTPException(status_code=400, detail=(res or {}).get("message") or "Failed to approve leave")
+    return {"success": True, "message": res.get("message") or "Leave approved", "data": res.get("data")}
 
 
 @router.put("/leave/{leave_id}/reject")
 async def reject_leave(leave_id: str, request: dict = {}, user=Depends(require_student_admin), school_id=Depends(require_school_id)):
-    sb = get_supabase()
-    await sb.table("leave_applications").update({
-        "status": "rejected",
-        "reviewed_by": user["id"],
-        "reviewed_at": datetime.utcnow().isoformat(),
-        "rejection_reason": request.get("reason", ""),
-    }).eq("id", leave_id).eq("school_id", school_id).aexecute()
-    return {"success": True, "message": "Leave rejected"}
+    res = await call_sp(
+        "fn_process_leave_action",
+        "%s::UUID, %s::UUID, %s, %s::UUID, %s",
+        (school_id, leave_id, "REJECT", user["id"], (request or {}).get("reason") or (request or {}).get("remarks") or ""),
+    )
+    if not res or not res.get("success"):
+        raise HTTPException(status_code=400, detail=(res or {}).get("message") or "Failed to reject leave")
+    return {"success": True, "message": res.get("message") or "Leave rejected", "data": res.get("data")}
 
 
 # ===========================================================

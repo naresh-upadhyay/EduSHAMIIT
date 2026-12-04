@@ -108,7 +108,7 @@ class _OnboardingDocumentViewerDialogState extends State<OnboardingDocumentViewe
     try {
       final prefs = await SharedPreferences.getInstance();
       final token = prefs.getString('auth_token');
-      final schoolId = prefs.getString('school_id') ?? '11111111-1111-1111-1111-111111111111';
+      final schoolId = prefs.getString('school_id') ?? '';
 
       final uri = Uri.parse('${AppConfig.apiBaseUrl}/onboarding/documents/$docId/upload');
       final request = http.MultipartRequest('POST', uri);
@@ -268,7 +268,7 @@ class _OnboardingDocumentViewerDialogState extends State<OnboardingDocumentViewe
     try {
       final prefs = await SharedPreferences.getInstance();
       final token = prefs.getString('auth_token');
-      final schoolId = prefs.getString('school_id') ?? '11111111-1111-1111-1111-111111111111';
+      final schoolId = prefs.getString('school_id') ?? '';
 
       final downloadUrl = Uri.parse(
         '${AppConfig.apiBaseUrl}/onboarding/documents/$docId/download?token=$token&school_id=$schoolId',
@@ -356,10 +356,10 @@ class _OnboardingDocumentViewerDialogState extends State<OnboardingDocumentViewe
                   Container(
                     padding: const EdgeInsets.all(10),
                     decoration: BoxDecoration(
-                      color: const Color(0xFF4F46E5).withValues(alpha: 0.1),
+                      color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.1),
                       borderRadius: BorderRadius.circular(10),
                     ),
-                    child: const Icon(Icons.description_outlined, color: Color(0xFF4F46E5), size: 24),
+                    child: Icon(Icons.description_outlined, color: Theme.of(context).colorScheme.primary, size: 24),
                   ),
                   const SizedBox(width: 14),
                   Expanded(
@@ -444,14 +444,14 @@ class _OnboardingDocumentViewerDialogState extends State<OnboardingDocumentViewe
                               Container(
                                 padding: const EdgeInsets.all(12),
                                 decoration: BoxDecoration(
-                                  color: const Color(0xFF4F46E5).withValues(alpha: 0.12),
+                                  color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.12),
                                   shape: BoxShape.circle,
                                 ),
                                 child: Icon(
                                   fileName.toLowerCase().endsWith('.pdf')
                                       ? Icons.picture_as_pdf_outlined
                                       : Icons.insert_drive_file_outlined,
-                                  color: const Color(0xFF4F46E5),
+                                  color: Theme.of(context).colorScheme.primary,
                                   size: 26,
                                 ),
                               ),
@@ -484,7 +484,7 @@ class _OnboardingDocumentViewerDialogState extends State<OnboardingDocumentViewe
                                   icon: const Icon(Icons.open_in_new_rounded, size: 15),
                                   label: const Text('View / Preview'),
                                   style: ElevatedButton.styleFrom(
-                                    backgroundColor: const Color(0xFF4F46E5),
+                                    backgroundColor: Theme.of(context).colorScheme.primary,
                                     foregroundColor: Colors.white,
                                     padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
                                     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
@@ -603,7 +603,7 @@ class _OnboardingDocumentViewerDialogState extends State<OnboardingDocumentViewe
                           color: isDark ? const Color(0xFF0B0E1B) : const Color(0xFFF8FAFC),
                           borderRadius: BorderRadius.circular(10),
                           border: Border.all(
-                            color: _pickedBytes != null ? const Color(0xFF4F46E5) : (isDark ? const Color(0xFF334155) : const Color(0xFFCBD5E1)),
+                            color: _pickedBytes != null ? Theme.of(context).colorScheme.primary : (isDark ? Color(0xFF334155) : Color(0xFFCBD5E1)),
                             width: _pickedBytes != null ? 1.5 : 1.0,
                           ),
                         ),
@@ -612,12 +612,12 @@ class _OnboardingDocumentViewerDialogState extends State<OnboardingDocumentViewe
                             Container(
                               padding: const EdgeInsets.all(12),
                               decoration: BoxDecoration(
-                                color: const Color(0xFF4F46E5).withValues(alpha: 0.1),
+                                color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.1),
                                 shape: BoxShape.circle,
                               ),
                               child: Icon(
                                 _pickedBytes != null ? Icons.check_circle_outline_rounded : Icons.cloud_upload_outlined,
-                                color: const Color(0xFF4F46E5),
+                                color: Theme.of(context).colorScheme.primary,
                                 size: 24,
                               ),
                             ),
@@ -698,7 +698,7 @@ class _OnboardingDocumentViewerDialogState extends State<OnboardingDocumentViewe
                           style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
                         ),
                         style: ElevatedButton.styleFrom(
-                          backgroundColor: const Color(0xFF4F46E5),
+                          backgroundColor: Theme.of(context).colorScheme.primary,
                           foregroundColor: Colors.white,
                           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
                         ),

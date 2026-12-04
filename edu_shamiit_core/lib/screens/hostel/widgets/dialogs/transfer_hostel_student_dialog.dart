@@ -277,7 +277,7 @@ class _TransferHostelStudentDialogState extends ConsumerState<TransferHostelStud
                       color: const Color(0xFFEFF6FF),
                       borderRadius: BorderRadius.circular(8),
                     ),
-                    child: const Icon(Icons.swap_horiz_rounded, color: Color(0xFF2563EB), size: 22),
+                    child: Icon(Icons.swap_horiz_rounded, color: Theme.of(context).colorScheme.primary, size: 22),
                   ),
                   const SizedBox(width: 12),
                   Expanded(
@@ -601,7 +601,7 @@ class _TransferHostelStudentDialogState extends ConsumerState<TransferHostelStud
                     onPressed: _isSubmitting || filteredRooms.isEmpty || _availableBedsInRoom.isEmpty
                         ? null
                         : _submitTransfer,
-                    style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF2563EB)),
+                    style: ElevatedButton.styleFrom(backgroundColor: Theme.of(context).colorScheme.primary),
                     child: Text(
                       _isSubmitting ? 'Transferring...' : 'Confirm Transfer',
                       style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w600),

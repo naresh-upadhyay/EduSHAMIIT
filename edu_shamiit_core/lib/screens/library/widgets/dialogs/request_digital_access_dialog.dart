@@ -83,11 +83,11 @@ class _RequestDigitalAccessDialogState
                     Container(
                       padding: const EdgeInsets.all(10),
                       decoration: BoxDecoration(
-                        color: const Color(0xFF4F46E5).withValues(alpha: 0.1),
+                        color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.1),
                         borderRadius: BorderRadius.circular(10),
                       ),
-                      child: const Icon(Icons.vpn_key,
-                          color: Color(0xFF4F46E5), size: 22),
+                      child: Icon(Icons.vpn_key,
+                          color: Theme.of(context).colorScheme.primary, size: 22),
                     ),
                     const SizedBox(width: 14),
                     Expanded(
@@ -212,7 +212,7 @@ class _RequestDigitalAccessDialogState
                     const SizedBox(width: 12),
                     ElevatedButton.icon(
                       style: ElevatedButton.styleFrom(
-                        backgroundColor: const Color(0xFF4F46E5),
+                        backgroundColor: Theme.of(context).colorScheme.primary,
                         foregroundColor: Colors.white,
                         padding: const EdgeInsets.symmetric(
                             horizontal: 18, vertical: 12),

@@ -72,22 +72,32 @@ def _serialize_datetime(val: Any) -> Any:
 
 
 def check_recruitment_permissions(user: dict, require_admin: bool = False):
-    """Verify role authorization for recruitment module."""
-    role = (user.get("role") or "").lower()
-    allowed_admin_roles = ["super_admin", "admin", "hr", "director", "principal", "school_admin"]
+    """Verify RBAC authorization for recruitment module."""
+    from app.services.rbac_service import has_permission
+
+    if user.get("is_system_root"):
+        return
     if require_admin:
-        if role not in allowed_admin_roles:
-            raise HTTPException(
-                status_code=403,
-                detail="Access denied: Recruitment administration requires HR or Admin role."
-            )
-    else:
-        allowed_roles = allowed_admin_roles + ["interviewer", "teacher", "department_head"]
-        if role not in allowed_roles:
-            raise HTTPException(
-                status_code=403,
-                detail="Access denied: You do not have permission to access Recruitment."
-            )
+        if has_permission(
+            user,
+            "hr_suite.screen.recruitment.create",
+            "hr_suite.screen.recruitment.update",
+            "hr_suite.screen.recruitment.delete",
+            "hr_suite.feature.schedule_interviews",
+            "hr_suite.feature.issue_offers",
+            "hr_suite.feature.hire",
+        ):
+            return
+        raise HTTPException(
+            status_code=403,
+            detail="Access denied: Recruitment administration requires recruitment write/manage permission.",
+        )
+    if has_permission(user, "hr_suite.screen.recruitment.view", "hr_suite.screen.recruitment.read"):
+        return
+    raise HTTPException(
+        status_code=403,
+        detail="Access denied: You do not have permission to access Recruitment.",
+    )
 
 
 # ============================================================================

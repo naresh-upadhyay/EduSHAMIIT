@@ -78,7 +78,7 @@ class StudentAttendanceDrawer extends StatelessWidget {
               children: [
                 Row(
                   children: [
-                    const Icon(Icons.badge_outlined, size: 20, color: Color(0xFF4F46E5)),
+                    Icon(Icons.badge_outlined, size: 20, color: Theme.of(context).colorScheme.primary),
                     const SizedBox(width: 8),
                     Text(
                       'Student Attendance Details',
@@ -131,12 +131,12 @@ class StudentAttendanceDrawer extends StatelessWidget {
                           },
                           child: CircleAvatar(
                             radius: 26,
-                            backgroundColor: const Color(0xFF4F46E5).withValues(alpha: 0.15),
+                            backgroundColor: Theme.of(context).colorScheme.primary.withValues(alpha: 0.15),
                             backgroundImage: student.avatarUrl != null ? NetworkImage(student.avatarUrl!) : null,
                             child: student.avatarUrl == null
                                 ? Text(
                                     student.fullName.isNotEmpty ? student.fullName[0].toUpperCase() : 'S',
-                                    style: const TextStyle(color: Color(0xFF4F46E5), fontWeight: FontWeight.bold, fontSize: 18),
+                                    style: TextStyle(color: Theme.of(context).colorScheme.primary, fontWeight: FontWeight.bold, fontSize: 18),
                                   )
                                 : null,
                           ),
@@ -240,17 +240,17 @@ class StudentAttendanceDrawer extends StatelessWidget {
                           Container(
                             padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
                             decoration: BoxDecoration(
-                              color: const Color(0xFF2563EB).withValues(alpha: 0.12),
+                              color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.12),
                               borderRadius: BorderRadius.circular(6),
                             ),
-                            child: const Row(
+                            child: Row(
                               mainAxisSize: MainAxisSize.min,
                               children: [
-                                Icon(Icons.lock_rounded, size: 12, color: Color(0xFF2563EB)),
+                                Icon(Icons.lock_rounded, size: 12, color: Theme.of(context).colorScheme.primary),
                                 SizedBox(width: 4),
                                 Text(
                                   'Locked',
-                                  style: TextStyle(color: Color(0xFF2563EB), fontSize: 10.5, fontWeight: FontWeight.w700),
+                                  style: TextStyle(color: Theme.of(context).colorScheme.primary, fontSize: 10.5, fontWeight: FontWeight.w700),
                                 ),
                               ],
                             ),
@@ -336,15 +336,15 @@ class StudentAttendanceDrawer extends StatelessWidget {
                         Container(
                           padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2.5),
                           decoration: BoxDecoration(
-                            color: const Color(0xFF6366F1).withValues(alpha: 0.12),
+                            color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.12),
                             borderRadius: BorderRadius.circular(6),
                           ),
                           child: Text(
                             '${student.periodsSummary!.markedPeriods}/${student.periodsSummary!.totalPeriods} Marked',
-                            style: const TextStyle(
+                            style: TextStyle(
                               fontSize: 10.5,
                               fontWeight: FontWeight.w700,
-                              color: Color(0xFF4F46E5),
+                              color: Theme.of(context).colorScheme.primary,
                             ),
                           ),
                         ),

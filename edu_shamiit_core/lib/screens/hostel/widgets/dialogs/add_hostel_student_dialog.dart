@@ -408,7 +408,7 @@ class _AddHostelStudentDialogState extends ConsumerState<AddHostelStudentDialog>
                       color: const Color(0xFFEFF6FF),
                       borderRadius: BorderRadius.circular(8),
                     ),
-                    child: const Icon(Icons.person_add_alt_1_rounded, color: Color(0xFF2563EB), size: 20),
+                    child: Icon(Icons.person_add_alt_1_rounded, color: Theme.of(context).colorScheme.primary, size: 20),
                   ),
                   const SizedBox(width: 12),
                   Expanded(
@@ -533,7 +533,7 @@ class _AddHostelStudentDialogState extends ConsumerState<AddHostelStudentDialog>
                             }
                             setState(() => _currentStep++);
                           },
-                          style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF2563EB)),
+                          style: ElevatedButton.styleFrom(backgroundColor: Theme.of(context).colorScheme.primary),
                           child: const Text('Next Step', style: TextStyle(color: Colors.white)),
                         )
                       else
@@ -585,7 +585,7 @@ class _AddHostelStudentDialogState extends ConsumerState<AddHostelStudentDialog>
               shape: BoxShape.circle,
               color: isDone
                   ? const Color(0xFF16A34A)
-                  : (isActive ? const Color(0xFF2563EB) : const Color(0xFF94A3B8)),
+                  : (isActive ? Theme.of(context).colorScheme.primary : Color(0xFF94A3B8)),
             ),
             child: Center(
               child: isDone
@@ -602,7 +602,7 @@ class _AddHostelStudentDialogState extends ConsumerState<AddHostelStudentDialog>
             style: TextStyle(
               fontSize: 12,
               fontWeight: isActive ? FontWeight.w700 : FontWeight.w500,
-              color: isActive ? const Color(0xFF2563EB) : const Color(0xFF64748B),
+              color: isActive ? Theme.of(context).colorScheme.primary : Color(0xFF64748B),
             ),
           ),
         ],
@@ -690,7 +690,7 @@ class _AddHostelStudentDialogState extends ConsumerState<AddHostelStudentDialog>
             child: Row(
               children: [
                 CircleAvatar(
-                  backgroundColor: const Color(0xFF2563EB),
+                  backgroundColor: Theme.of(context).colorScheme.primary,
                   child: Text(
                     _selectedStudent!.fullName.isNotEmpty ? _selectedStudent!.fullName[0] : 'S',
                     style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
@@ -712,7 +712,7 @@ class _AddHostelStudentDialogState extends ConsumerState<AddHostelStudentDialog>
                     ],
                   ),
                 ),
-                const Icon(Icons.check_circle_rounded, color: Color(0xFF2563EB), size: 24),
+                Icon(Icons.check_circle_rounded, color: Theme.of(context).colorScheme.primary, size: 24),
               ],
             ),
           ),
@@ -730,7 +730,7 @@ class _AddHostelStudentDialogState extends ConsumerState<AddHostelStudentDialog>
                   HostelSmoothSpinner(
                     size: 32,
                     strokeWidth: 2.8,
-                    color: isDark ? const Color(0xFF60A5FA) : const Color(0xFF2563EB),
+                    color: isDark ? Color(0xFF60A5FA) : Theme.of(context).colorScheme.primary,
                   ),
                   const SizedBox(height: 12),
                   Text(
@@ -773,7 +773,7 @@ class _AddHostelStudentDialogState extends ConsumerState<AddHostelStudentDialog>
                 title: Text(item.fullName, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
                 subtitle: Text('Roll: ${item.rollNumber ?? '-'} · Class: ${item.className ?? '-'} · ${item.gender ?? 'Male'}', style: const TextStyle(fontSize: 11)),
                 trailing: isSel
-                    ? const Icon(Icons.radio_button_checked, color: Color(0xFF2563EB))
+                    ? Icon(Icons.radio_button_checked, color: Theme.of(context).colorScheme.primary)
                     : const Icon(Icons.radio_button_off, color: Color(0xFF94A3B8)),
                 onTap: () => _onStudentSelected(item),
               );
@@ -1017,7 +1017,7 @@ class _AddHostelStudentDialogState extends ConsumerState<AddHostelStudentDialog>
                   HostelSmoothSpinner(
                     size: 18,
                     strokeWidth: 2.2,
-                    color: isDark ? const Color(0xFF60A5FA) : const Color(0xFF2563EB),
+                    color: isDark ? Color(0xFF60A5FA) : Theme.of(context).colorScheme.primary,
                   ),
                   const SizedBox(width: 10),
                   Text(

@@ -15,8 +15,8 @@ class _AddCalendarDialogState extends State<AddCalendarDialog> {
   Color? _selectedColor;
   String _selectedType = 'custom';
 
-  final List<Color> _colors = const [
-    Color(0xFF4F46E5),
+  final List<Color> _colors = [
+    const Color(0xFF4F46E5),
     Color(0xFF10B981),
     Color(0xFF3B82F6),
     Color(0xFFF59E0B),

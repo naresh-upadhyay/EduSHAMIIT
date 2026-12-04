@@ -139,10 +139,10 @@ class HostelRightInspector extends ConsumerWidget {
                       ),
                     );
                   },
-                  icon: const Icon(Icons.edit_outlined, size: 14, color: Color(0xFF2563EB)),
-                  label: const Text(
+                  icon: Icon(Icons.edit_outlined, size: 14, color: Theme.of(context).colorScheme.primary),
+                  label: Text(
                     'Edit',
-                    style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600, color: Color(0xFF2563EB)),
+                    style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600, color: Theme.of(context).colorScheme.primary),
                   ),
                   style: TextButton.styleFrom(
                     padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
@@ -376,15 +376,15 @@ class HostelRightInspector extends ConsumerWidget {
                               color: const Color(0xFFEFF6FF),
                               borderRadius: BorderRadius.circular(6),
                             ),
-                            child: const Row(
+                            child: Row(
                               children: [
-                                Icon(Icons.add, size: 14, color: Color(0xFF2563EB)),
+                                Icon(Icons.add, size: 14, color: Theme.of(context).colorScheme.primary),
                                 SizedBox(width: 3),
                                 Text(
                                   'Add Facility',
                                   style: TextStyle(
                                     fontSize: 11.5,
-                                    color: Color(0xFF2563EB),
+                                    color: Theme.of(context).colorScheme.primary,
                                     fontWeight: FontWeight.w600,
                                   ),
                                 ),
@@ -544,7 +544,7 @@ class HostelRightInspector extends ConsumerWidget {
                                     Row(
                                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                                       children: [
-                                        Text(mt.ticketNumber, style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: Color(0xFF2563EB))),
+                                        Text(mt.ticketNumber, style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: Theme.of(context).colorScheme.primary)),
                                         Row(
                                           mainAxisSize: MainAxisSize.min,
                                           children: [
@@ -606,15 +606,15 @@ class HostelRightInspector extends ConsumerWidget {
                                         Container(
                                           width: 7,
                                           height: 7,
-                                          decoration: const BoxDecoration(
-                                            color: Color(0xFF2563EB),
+                                          decoration: BoxDecoration(
+                                            color: Theme.of(context).colorScheme.primary,
                                             shape: BoxShape.circle,
                                           ),
                                         ),
                                         const SizedBox(width: 6),
                                         Text(
                                           ev.eventType.replaceAll('_', ' '),
-                                          style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700, color: Color(0xFF2563EB)),
+                                          style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700, color: Theme.of(context).colorScheme.primary),
                                         ),
                                       ],
                                     ),
@@ -681,7 +681,7 @@ class HostelRightInspector extends ConsumerWidget {
                                 icon: const Icon(Icons.add, size: 15, color: Colors.white),
                                 label: const Text('Add Facility / Asset', style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600, color: Colors.white)),
                                 style: ElevatedButton.styleFrom(
-                                  backgroundColor: const Color(0xFF2563EB),
+                                  backgroundColor: Theme.of(context).colorScheme.primary,
                                   padding: const EdgeInsets.symmetric(vertical: 10),
                                   shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
                                 ),
@@ -719,7 +719,7 @@ class HostelRightInspector extends ConsumerWidget {
                               icon: const Icon(Icons.person_add_alt_1, size: 15, color: Colors.white),
                               label: const Text('Assign Student', style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600, color: Colors.white)),
                               style: ElevatedButton.styleFrom(
-                                backgroundColor: const Color(0xFF2563EB),
+                                backgroundColor: Theme.of(context).colorScheme.primary,
                                 padding: const EdgeInsets.symmetric(vertical: 10),
                                 shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
                               ),
@@ -859,7 +859,7 @@ class HostelRightInspector extends ConsumerWidget {
               icon: const Icon(Icons.add, size: 14),
               label: const Text('Add Facility / Equipment'),
               style: ElevatedButton.styleFrom(
-                backgroundColor: const Color(0xFF2563EB),
+                backgroundColor: Theme.of(context).colorScheme.primary,
                 foregroundColor: Colors.white,
                 padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
                 textStyle: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600),
@@ -978,15 +978,15 @@ class HostelRightInspector extends ConsumerWidget {
                   color: const Color(0xFFEFF6FF),
                   borderRadius: BorderRadius.circular(6),
                 ),
-                child: const Row(
+                child: Row(
                   children: [
-                    Icon(Icons.add, size: 14, color: Color(0xFF2563EB)),
+                    Icon(Icons.add, size: 14, color: Theme.of(context).colorScheme.primary),
                     SizedBox(width: 3),
                     Text(
                       'Add Bed',
                       style: TextStyle(
                         fontSize: 11.5,
-                        color: Color(0xFF2563EB),
+                        color: Theme.of(context).colorScheme.primary,
                         fontWeight: FontWeight.w600,
                       ),
                     ),
@@ -1032,7 +1032,7 @@ class HostelRightInspector extends ConsumerWidget {
                       child: Icon(
                         Icons.single_bed_rounded,
                         size: 18,
-                        color: isOccupied ? const Color(0xFFDC2626) : const Color(0xFF2563EB),
+                        color: isOccupied ? Color(0xFFDC2626) : Theme.of(context).colorScheme.primary,
                       ),
                     ),
                     const SizedBox(width: 10),

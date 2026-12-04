@@ -6,7 +6,7 @@ BEGIN
     -- 1. SMTP Credential (Compound credential string)
     PERFORM public.create_vault_secret_v2(
         'SMTP Credential',
-        'binaftab936@gmail.com:jjbstxbmjcygupzg@smtp.gmail.com:587',
+        'REPLACE_WITH_SMTP_USER:REPLACE_WITH_SMTP_PASSWORD@smtp.gmail.com:587',
         'Gmail SMTP production credentials for email & OTP dispatch',
         'secret/data/email/smtp',
         'Username / Pass',
@@ -19,7 +19,7 @@ BEGIN
     -- 2. Granular SMTP Keys for direct environment & service binding
     PERFORM public.create_vault_secret_v2(
         'SMTP_USER',
-        'binaftab936@gmail.com',
+        'REPLACE_WITH_SMTP_USER',
         'SMTP Sender Account Username',
         'secret/data/email/user',
         'Username / Pass',
@@ -31,7 +31,7 @@ BEGIN
 
     PERFORM public.create_vault_secret_v2(
         'SMTP_PASS',
-        'jjbstxbmjcygupzg',
+        'REPLACE_WITH_SMTP_APP_PASSWORD',
         'SMTP Application Password (16-char Google App Password)',
         'secret/data/email/password',
         'Password',

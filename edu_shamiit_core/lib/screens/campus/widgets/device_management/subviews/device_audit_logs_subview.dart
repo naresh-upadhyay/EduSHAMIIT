@@ -284,9 +284,9 @@ class _DeviceAuditLogsSubviewState extends State<DeviceAuditLogsSubview> {
     }
 
     _distribution = [
-      {'name': 'Device Commands', 'count': 12430, 'percentage': 50.0, 'color': const Color(0xFF2563EB)},
+      {'name': 'Device Commands', 'count': 12430, 'percentage': 50.0, 'color': Theme.of(context).colorScheme.primary},
       {'name': 'Access Changes', 'count': 1820, 'percentage': 7.3, 'color': const Color(0xFFD97706)},
-      {'name': 'Configuration', 'count': 3610, 'percentage': 14.5, 'color': const Color(0xFF4F46E5)},
+      {'name': 'Configuration', 'count': 3610, 'percentage': 14.5, 'color': Theme.of(context).colorScheme.primary},
       {'name': 'System Events', 'count': 5720, 'percentage': 23.0, 'color': const Color(0xFF0284C7)},
       {'name': 'Security Events', 'count': 280, 'percentage': 1.1, 'color': const Color(0xFFDC2626)},
     ];
@@ -306,7 +306,7 @@ class _DeviceAuditLogsSubviewState extends State<DeviceAuditLogsSubview> {
     ];
 
     _topActivities = [
-      {'activity': 'Device ON/OFF', 'count': 4320, 'percentage': 17.4, 'color': const Color(0xFF2563EB)},
+      {'activity': 'Device ON/OFF', 'count': 4320, 'percentage': 17.4, 'color': Theme.of(context).colorScheme.primary},
       {'activity': 'Parameter Change', 'count': 3210, 'percentage': 12.9, 'color': const Color(0xFF0284C7)},
       {'activity': 'Scene / Preset Run', 'count': 1980, 'percentage': 8.0, 'color': const Color(0xFF0D9488)},
       {'activity': 'Schedule Execution', 'count': 1650, 'percentage': 6.6, 'color': const Color(0xFF7C3AED)},
@@ -724,7 +724,7 @@ class _DeviceAuditLogsSubviewState extends State<DeviceAuditLogsSubview> {
           style: TextStyle(
             fontSize: 11,
             fontWeight: FontWeight.w700,
-            color: isActive ? const Color(0xFF2563EB) : null,
+            color: isActive ? Theme.of(context).colorScheme.primary : null,
           ),
         ),
         const SizedBox(width: 3),
@@ -733,7 +733,7 @@ class _DeviceAuditLogsSubviewState extends State<DeviceAuditLogsSubview> {
               ? (_sortOrder == 'asc' ? Icons.arrow_upward_rounded : Icons.arrow_downward_rounded)
               : Icons.unfold_more_rounded,
           size: 13,
-          color: isActive ? const Color(0xFF2563EB) : const Color(0xFF94A3B8),
+          color: isActive ? Theme.of(context).colorScheme.primary : Color(0xFF94A3B8),
         ),
       ],
     );
@@ -842,7 +842,7 @@ class _DeviceAuditLogsSubviewState extends State<DeviceAuditLogsSubview> {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text('Audit log $format exported to local cache.'),
-            backgroundColor: const Color(0xFF2563EB),
+            backgroundColor: Theme.of(context).colorScheme.primary,
           ),
         );
       }
@@ -936,10 +936,10 @@ class _DeviceAuditLogsSubviewState extends State<DeviceAuditLogsSubview> {
             Container(
               padding: const EdgeInsets.all(8),
               decoration: BoxDecoration(
-                color: const Color(0xFF2563EB).withValues(alpha: 0.1),
+                color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.1),
                 borderRadius: BorderRadius.circular(8),
               ),
-              child: const Icon(Icons.history_rounded, size: 22, color: Color(0xFF2563EB)),
+              child: Icon(Icons.history_rounded, size: 22, color: Theme.of(context).colorScheme.primary),
             ),
             const SizedBox(width: 12),
             Expanded(
@@ -983,7 +983,7 @@ class _DeviceAuditLogsSubviewState extends State<DeviceAuditLogsSubview> {
                   Row(children: [
                     Expanded(child: _buildKpiCard('Access Changes', '1,820', '7.3%', Icons.badge_outlined, const Color(0xFFD97706), isDark)),
                     const SizedBox(width: 10),
-                    Expanded(child: _buildKpiCard('Configuration', '3,610', '14.5%', Icons.settings_outlined, const Color(0xFF2563EB), isDark)),
+                    Expanded(child: _buildKpiCard('Configuration', '3,610', '14.5%', Icons.settings_outlined, Theme.of(context).colorScheme.primary, isDark)),
                   ]),
                   const SizedBox(height: 10),
                   Row(children: [
@@ -1005,7 +1005,7 @@ class _DeviceAuditLogsSubviewState extends State<DeviceAuditLogsSubview> {
                   ]),
                   const SizedBox(height: 12),
                   Row(children: [
-                    Expanded(child: _buildKpiCard('Configuration', '3,610', '14.5%', Icons.settings_outlined, const Color(0xFF2563EB), isDark)),
+                    Expanded(child: _buildKpiCard('Configuration', '3,610', '14.5%', Icons.settings_outlined, Theme.of(context).colorScheme.primary, isDark)),
                     const SizedBox(width: 12),
                     Expanded(child: _buildKpiCard('System Events', '5,720', '23.0%', Icons.dns_outlined, const Color(0xFF0D9488), isDark)),
                     const SizedBox(width: 12),
@@ -1023,7 +1023,7 @@ class _DeviceAuditLogsSubviewState extends State<DeviceAuditLogsSubview> {
                 const SizedBox(width: 12),
                 Expanded(child: _buildKpiCard('Access Changes', '1,820', '7.3%', Icons.badge_outlined, const Color(0xFFD97706), isDark)),
                 const SizedBox(width: 12),
-                Expanded(child: _buildKpiCard('Configuration', '3,610', '14.5%', Icons.settings_outlined, const Color(0xFF2563EB), isDark)),
+                Expanded(child: _buildKpiCard('Configuration', '3,610', '14.5%', Icons.settings_outlined, Theme.of(context).colorScheme.primary, isDark)),
                 const SizedBox(width: 12),
                 Expanded(child: _buildKpiCard('System Events', '5,720', '23.0%', Icons.dns_outlined, const Color(0xFF0D9488), isDark)),
                 const SizedBox(width: 12),
@@ -1128,7 +1128,7 @@ class _DeviceAuditLogsSubviewState extends State<DeviceAuditLogsSubview> {
         Container(
           padding: const EdgeInsets.all(10),
           decoration: BoxDecoration(
-            color: const Color(0xFF2563EB),
+            color: Theme.of(context).colorScheme.primary,
             borderRadius: BorderRadius.circular(8),
           ),
           child: const Icon(Icons.description_outlined, color: Colors.white, size: 22),
@@ -1186,12 +1186,12 @@ class _DeviceAuditLogsSubviewState extends State<DeviceAuditLogsSubview> {
                 padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
                 decoration: BoxDecoration(
                   color: isSelected
-                      ? const Color(0xFF2563EB)
+                      ? Theme.of(context).colorScheme.primary
                       : (isDark ? const Color(0xFF0F172A) : const Color(0xFFF1F5F9)),
                   borderRadius: BorderRadius.circular(20),
                   border: Border.all(
                     color: isSelected
-                        ? const Color(0xFF2563EB)
+                        ? Theme.of(context).colorScheme.primary
                         : (isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0)),
                   ),
                 ),
@@ -1274,7 +1274,7 @@ class _DeviceAuditLogsSubviewState extends State<DeviceAuditLogsSubview> {
         children: [
           Row(
             children: [
-              const Icon(Icons.donut_large_rounded, size: 16, color: Color(0xFF2563EB)),
+              Icon(Icons.donut_large_rounded, size: 16, color: Theme.of(context).colorScheme.primary),
               const SizedBox(width: 6),
               Expanded(
                 child: Text(
@@ -1399,7 +1399,7 @@ class _DeviceAuditLogsSubviewState extends State<DeviceAuditLogsSubview> {
         children: [
           Row(
             children: [
-              const Icon(Icons.show_chart_rounded, size: 16, color: Color(0xFF2563EB)),
+              Icon(Icons.show_chart_rounded, size: 16, color: Theme.of(context).colorScheme.primary),
               const SizedBox(width: 6),
               Expanded(
                 child: Text(
@@ -1438,7 +1438,7 @@ class _DeviceAuditLogsSubviewState extends State<DeviceAuditLogsSubview> {
         children: [
           Row(
             children: [
-              const Icon(Icons.format_list_bulleted_rounded, size: 16, color: Color(0xFF2563EB)),
+              Icon(Icons.format_list_bulleted_rounded, size: 16, color: Theme.of(context).colorScheme.primary),
               const SizedBox(width: 6),
               Expanded(
                 child: Text(
@@ -1549,7 +1549,7 @@ class _DeviceAuditLogsSubviewState extends State<DeviceAuditLogsSubview> {
                     icon: const Icon(Icons.filter_alt_outlined, size: 16),
                     label: const Text('Apply Filter'),
                     style: ElevatedButton.styleFrom(
-                      backgroundColor: const Color(0xFF2563EB),
+                      backgroundColor: Theme.of(context).colorScheme.primary,
                       foregroundColor: Colors.white,
                       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
                       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(6)),
@@ -1585,7 +1585,7 @@ class _DeviceAuditLogsSubviewState extends State<DeviceAuditLogsSubview> {
                 icon: const Icon(Icons.filter_alt_outlined, size: 16),
                 label: const Text('Apply Filter'),
                 style: ElevatedButton.styleFrom(
-                  backgroundColor: const Color(0xFF2563EB),
+                  backgroundColor: Theme.of(context).colorScheme.primary,
                   foregroundColor: Colors.white,
                   padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
                   shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(6)),
@@ -1674,7 +1674,7 @@ class _DeviceAuditLogsSubviewState extends State<DeviceAuditLogsSubview> {
               ),
             ),
             const SizedBox(width: 4),
-            const Icon(Icons.calendar_today_outlined, size: 13, color: Color(0xFF2563EB)),
+            Icon(Icons.calendar_today_outlined, size: 13, color: Theme.of(context).colorScheme.primary),
           ],
         ),
       ),
@@ -1699,7 +1699,7 @@ class _DeviceAuditLogsSubviewState extends State<DeviceAuditLogsSubview> {
             Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                const Icon(Icons.table_chart_outlined, size: 18, color: Color(0xFF2563EB)),
+                Icon(Icons.table_chart_outlined, size: 18, color: Theme.of(context).colorScheme.primary),
                 const SizedBox(width: 8),
                 Flexible(
                   child: Text(
@@ -1749,7 +1749,7 @@ class _DeviceAuditLogsSubviewState extends State<DeviceAuditLogsSubview> {
                     child: Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        const Icon(Icons.download_rounded, size: 14, color: Color(0xFF2563EB)),
+                        Icon(Icons.download_rounded, size: 14, color: Theme.of(context).colorScheme.primary),
                         const SizedBox(width: 4),
                         Text('Export', style: TextStyle(fontSize: 11, color: isDark ? Colors.white : const Color(0xFF0F172A))),
                         const Icon(Icons.arrow_drop_down, size: 14),
@@ -1768,7 +1768,7 @@ class _DeviceAuditLogsSubviewState extends State<DeviceAuditLogsSubview> {
                   icon: const Icon(Icons.visibility_outlined, size: 14),
                   label: const Text('View Details', style: TextStyle(fontSize: 11)),
                   style: ElevatedButton.styleFrom(
-                    backgroundColor: const Color(0xFF2563EB),
+                    backgroundColor: Theme.of(context).colorScheme.primary,
                     foregroundColor: Colors.white,
                     padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
                     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(6)),
@@ -1781,7 +1781,7 @@ class _DeviceAuditLogsSubviewState extends State<DeviceAuditLogsSubview> {
         const SizedBox(height: 12),
 
         if (_isLoading)
-          const LinearProgressIndicator(minHeight: 2, color: Color(0xFF2563EB)),
+          LinearProgressIndicator(minHeight: 2, color: Theme.of(context).colorScheme.primary),
 
         if (_selectedEntryIds.isNotEmpty) ...[
           Container(
@@ -1799,7 +1799,7 @@ class _DeviceAuditLogsSubviewState extends State<DeviceAuditLogsSubview> {
               children: [
                 Text(
                   '${_selectedEntryIds.length} log(s) selected',
-                  style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: Color(0xFF2563EB)),
+                  style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: Theme.of(context).colorScheme.primary),
                 ),
                 ElevatedButton.icon(
                   onPressed: () {
@@ -1820,7 +1820,7 @@ class _DeviceAuditLogsSubviewState extends State<DeviceAuditLogsSubview> {
                   icon: const Icon(Icons.download_rounded, size: 14),
                   label: const Text('Export Selected CSV', style: TextStyle(fontSize: 11)),
                   style: ElevatedButton.styleFrom(
-                    backgroundColor: const Color(0xFF2563EB),
+                    backgroundColor: Theme.of(context).colorScheme.primary,
                     foregroundColor: Colors.white,
                     padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
                   ),
@@ -1917,10 +1917,10 @@ class _DeviceAuditLogsSubviewState extends State<DeviceAuditLogsSubview> {
                         children: [
                           CircleAvatar(
                             radius: 11,
-                            backgroundColor: const Color(0xFF2563EB).withValues(alpha: 0.15),
+                            backgroundColor: Theme.of(context).colorScheme.primary.withValues(alpha: 0.15),
                             child: Text(
                               entry.user.isNotEmpty ? entry.user[0] : 'U',
-                              style: const TextStyle(fontSize: 10, fontWeight: FontWeight.w700, color: Color(0xFF2563EB)),
+                              style: TextStyle(fontSize: 10, fontWeight: FontWeight.w700, color: Theme.of(context).colorScheme.primary),
                             ),
                           ),
                           const SizedBox(width: 6),
@@ -1953,7 +1953,7 @@ class _DeviceAuditLogsSubviewState extends State<DeviceAuditLogsSubview> {
                       Row(
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          Icon(_getTargetIcon(entry.targetType), size: 14, color: const Color(0xFF2563EB)),
+                          Icon(_getTargetIcon(entry.targetType), size: 14, color: Theme.of(context).colorScheme.primary),
                           const SizedBox(width: 6),
                           Text(
                             entry.target,
@@ -1991,7 +1991,7 @@ class _DeviceAuditLogsSubviewState extends State<DeviceAuditLogsSubview> {
                           IconButton(
                             icon: const Icon(Icons.info_outline_rounded, size: 16),
                             tooltip: 'Inspect Log Event',
-                            color: const Color(0xFF2563EB),
+                            color: Theme.of(context).colorScheme.primary,
                             onPressed: () {
                               setState(() => _inspectedEntry = entry);
                               _showInspectModal(entry, isDark);
@@ -2102,8 +2102,8 @@ class _DeviceAuditLogsSubviewState extends State<DeviceAuditLogsSubview> {
     Color fg = const Color(0xFF475569);
 
     if (source == 'Web') {
-      bg = const Color(0xFF2563EB).withValues(alpha: 0.1);
-      fg = const Color(0xFF2563EB);
+      bg = Theme.of(context).colorScheme.primary.withValues(alpha: 0.1);
+      fg = Theme.of(context).colorScheme.primary;
     } else if (source == 'Mobile') {
       bg = const Color(0xFF0D9488).withValues(alpha: 0.1);
       fg = const Color(0xFF0D9488);
@@ -2239,7 +2239,7 @@ class _DeviceAuditLogsSubviewState extends State<DeviceAuditLogsSubview> {
               padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
               child: Row(
                 children: [
-                  Icon(icon, size: 20, color: const Color(0xFF2563EB)),
+                  Icon(icon, size: 20, color: Theme.of(context).colorScheme.primary),
                   const SizedBox(width: 10),
                   Expanded(
                     child: Column(
@@ -2545,7 +2545,7 @@ class _DeviceAuditLogsSubviewState extends State<DeviceAuditLogsSubview> {
               icon: const Icon(Icons.picture_as_pdf, size: 14),
               label: const Text('Generate New PDF Report', style: TextStyle(fontSize: 11)),
               style: ElevatedButton.styleFrom(
-                backgroundColor: const Color(0xFF2563EB),
+                backgroundColor: Theme.of(context).colorScheme.primary,
                 foregroundColor: Colors.white,
                 padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
               ),
@@ -2571,7 +2571,7 @@ class _DeviceAuditLogsSubviewState extends State<DeviceAuditLogsSubview> {
               return DataRow(cells: [
                 DataCell(Text(r.reportTitle, style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w600))),
                 DataCell(Text(r.reportType, style: const TextStyle(fontSize: 11))),
-                DataCell(Text(r.format, style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: Color(0xFF2563EB)))),
+                DataCell(Text(r.format, style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: Theme.of(context).colorScheme.primary))),
                 DataCell(Text(NumberFormat('#,###').format(r.recordsCount), style: const TextStyle(fontSize: 11))),
                 DataCell(Text(r.fileSize, style: const TextStyle(fontSize: 11, color: Color(0xFF64748B)))),
                 DataCell(_buildResultBadge(r.status)),
@@ -2628,7 +2628,7 @@ class _DeviceAuditLogsSubviewState extends State<DeviceAuditLogsSubview> {
                 DataCell(Text('${p.retentionDays} Days', style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w700))),
                 DataCell(Icon(p.autoArchive ? Icons.check_circle : Icons.cancel, size: 14, color: p.autoArchive ? const Color(0xFF10B981) : const Color(0xFF64748B))),
                 DataCell(Text(p.archiveStorage, style: const TextStyle(fontSize: 11, color: Color(0xFF64748B)))),
-                DataCell(Icon(p.isImmutable ? Icons.lock : Icons.lock_open, size: 14, color: p.isImmutable ? const Color(0xFF2563EB) : const Color(0xFF64748B))),
+                DataCell(Icon(p.isImmutable ? Icons.lock : Icons.lock_open, size: 14, color: p.isImmutable ? Theme.of(context).colorScheme.primary : Color(0xFF64748B))),
               ]);
             }).toList(),
           ),
@@ -2647,7 +2647,7 @@ class _DeviceAuditLogsSubviewState extends State<DeviceAuditLogsSubview> {
       builder: (ctx) => AlertDialog(
         title: Row(
           children: [
-            const Icon(Icons.shield_outlined, color: Color(0xFF2563EB)),
+            Icon(Icons.shield_outlined, color: Theme.of(context).colorScheme.primary),
             const SizedBox(width: 8),
             Text('Audit Event: ${entry.eventId}', style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800)),
           ],

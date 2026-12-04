@@ -193,7 +193,7 @@ class _AuditLogScreenState extends State<AuditLogScreen> {
             child: Text(
               label,
               style: TextStyle(
-                color: isActive ? const Color(0xFF6366F1) : _textSecondary,
+                color: isActive ? Theme.of(context).colorScheme.primary : _textSecondary,
                 fontSize: 11,
                 fontWeight: FontWeight.bold,
               ),
@@ -206,7 +206,7 @@ class _AuditLogScreenState extends State<AuditLogScreen> {
                 ? (_sortAscending ? Icons.arrow_upward_rounded : Icons.arrow_downward_rounded)
                 : Icons.unfold_more_rounded,
             size: 11,
-            color: isActive ? const Color(0xFF6366F1) : _textFaded,
+            color: isActive ? Theme.of(context).colorScheme.primary : _textFaded,
           ),
         ],
       ),
@@ -260,7 +260,7 @@ class _AuditLogScreenState extends State<AuditLogScreen> {
         return Theme(
           data: ThemeData.dark().copyWith(
             colorScheme: ColorScheme.dark(
-              primary: const Color(0xFF6366F1),
+              primary: Theme.of(context).colorScheme.primary,
               onPrimary: Colors.white,
               surface: _cardBg,
               onSurface: Colors.white,
@@ -489,7 +489,7 @@ class _AuditLogScreenState extends State<AuditLogScreen> {
         change: _stats['total_events']?['change']?.toString() ?? '18.6',
         isIncrease: _stats['total_events']?['is_increase'] ?? true,
         icon: Icons.article_outlined,
-        color: const Color(0xFF4F46E5),
+        color: Theme.of(context).colorScheme.primary,
       ),
       _buildStatCard(
         title: 'Critical Events',
@@ -854,7 +854,7 @@ class _AuditLogScreenState extends State<AuditLogScreen> {
             height: 24,
             child: Checkbox(
               value: allSelected,
-              activeColor: const Color(0xFF6366F1),
+              activeColor: Theme.of(context).colorScheme.primary,
               checkColor: Colors.white,
               onChanged: (val) {
                 setState(() {
@@ -957,7 +957,7 @@ class _AuditLogScreenState extends State<AuditLogScreen> {
               height: 24,
               child: Checkbox(
                 value: isLogChecked,
-                activeColor: const Color(0xFF6366F1),
+                activeColor: Theme.of(context).colorScheme.primary,
                 checkColor: Colors.white,
                 onChanged: (val) {
                   setState(() {
@@ -986,10 +986,10 @@ class _AuditLogScreenState extends State<AuditLogScreen> {
                 children: [
                   CircleAvatar(
                     radius: 12,
-                    backgroundColor: const Color(0xFF6366F1).withValues(alpha: 0.15),
+                    backgroundColor: Theme.of(context).colorScheme.primary.withValues(alpha: 0.15),
                     child: Text(
                       (log['user_name'] ?? 'U')[0].toUpperCase(),
-                      style: const TextStyle(color: Color(0xFF6366F1), fontSize: 9, fontWeight: FontWeight.bold),
+                      style: TextStyle(color: Theme.of(context).colorScheme.primary, fontSize: 9, fontWeight: FontWeight.bold),
                     ),
                   ),
                   const SizedBox(width: 8),

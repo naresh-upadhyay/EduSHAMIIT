@@ -1,11 +1,14 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:edu_shamiit_core/config/app_config.dart';
 import 'package:edu_shamiit_core/providers/auth_provider.dart';
 import 'package:edu_shamiit_core/services/api_service.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:latlong2/latlong.dart';
 import 'package:http/http.dart' as http;
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:web_socket_channel/web_socket_channel.dart';
 import 'dart:convert';
 import 'dart:async';
 import 'dart:math' as math;
@@ -87,6 +90,15 @@ class _DriverDashboardScreenState extends ConsumerState<DriverDashboardScreen>
   // Bulk selection maps
   final Map<String, bool> _selectedStudents = {};
 
+  // Two-way Student/Admin Live Sync + Assigned Routes
+  List<Map<String, dynamic>> _assignedDriverRoutes = [];
+  WebSocketChannel? _wsChannel;
+  StreamSubscription? _wsSubscription;
+  Timer? _wsReconnectTimer;
+  Timer? _liveStatePollTimer;
+  String? _wsConnectedRouteId;
+  bool _isRefreshingLiveContext = false;
+
   // ─── DASHBOARD STATE ───────────────────────────────────────────────────
 
   @override
@@ -119,6 +131,12 @@ class _DriverDashboardScreenState extends ConsumerState<DriverDashboardScreen>
     _gpsPositionSubscription?.cancel();
     _searchDebounce?.cancel();
     _telemetryTimer?.cancel();
+    _wsReconnectTimer?.cancel();
+    _liveStatePollTimer?.cancel();
+    _wsSubscription?.cancel();
+    try {
+      _wsChannel?.sink.close();
+    } catch (_) {}
     _studentTabController.dispose();
     _searchController.dispose();
     for (final c in _stopEtaControllers.values) {
@@ -187,7 +205,12 @@ class _DriverDashboardScreenState extends ConsumerState<DriverDashboardScreen>
 
     // 1. Fetch driver routes
     try {
-      await ApiService().get('/transport/driver/routes', useCache: false);
+      final routesRes = await ApiService().get('/transport/driver/routes', useCache: false);
+      if (routesRes['success'] == true && routesRes['data'] is List) {
+        final allRoutes = (routesRes['data'] as List).whereType<Map<String, dynamic>>().toList();
+        final assigned = allRoutes.where((r) => r['is_assigned'] == true).toList();
+        _assignedDriverRoutes = assigned.isNotEmpty ? assigned : allRoutes;
+      }
     } catch (e) {
       debugPrint("[DRIVER_DASH] Routes fetch failed: $e");
     }
@@ -361,7 +384,7 @@ class _DriverDashboardScreenState extends ConsumerState<DriverDashboardScreen>
 
           if (_activeTrip != null) {
             final tripStatus = (_activeTrip!['status'] as String?)?.toLowerCase() ?? 'scheduled';
-            final bool allStopsCompleted = stopsFromDb.isNotEmpty && stopsFromDb.every((s) => s['status'] == 'completed');
+            final bool allStopsCompleted = stopsFromDb.isNotEmpty && stopsFromDb.every((s) => s['status'] == 'completed' || s['status'] == 'skipped');
             final bool isTripDone = (tripStatus == 'completed') || allStopsCompleted;
 
             _isTripActive = (tripStatus == 'in_progress' || tripStatus == 'paused') && !isTripDone;
@@ -430,6 +453,10 @@ class _DriverDashboardScreenState extends ConsumerState<DriverDashboardScreen>
         });
 
         _loadOSRMRouteForStops();
+        if (_selectedRouteId != null && _selectedRouteId!.isNotEmpty) {
+          _connectWebSocketIfNeeded(_selectedRouteId!);
+        }
+        _startLiveContextPolling();
         if (_isTripActive && !_isTripPaused) {
           _startTelemetryBroadcasting();
         }
@@ -437,6 +464,132 @@ class _DriverDashboardScreenState extends ConsumerState<DriverDashboardScreen>
     } catch (e, st) {
       debugPrint("[DRIVER_DASH] Error loading trip state: $e");
       debugPrint("[DRIVER_DASH] Stack: $st");
+    }
+  }
+
+  Future<Uri?> _buildTransportWebSocketUri(String routeId) async {
+    if (routeId.isEmpty) return null;
+    final prefs = await SharedPreferences.getInstance();
+    final token = prefs.getString('auth_token') ?? '';
+    final schoolId = prefs.getString('selected_school_id') ??
+        prefs.getString('school_id') ??
+        '';
+    final baseUri = Uri.parse(AppConfig.apiBaseUrl);
+    final wsScheme = baseUri.scheme == 'https' ? 'wss' : 'ws';
+    final params = <String, String>{
+      if (token.isNotEmpty) 'token': token,
+      if (schoolId.isNotEmpty) 'school_id': schoolId,
+    };
+    return Uri(
+      scheme: wsScheme,
+      host: baseUri.host,
+      port: baseUri.hasPort ? baseUri.port : null,
+      path: '${baseUri.path}/ws/transport/$routeId',
+      queryParameters: params.isEmpty ? null : params,
+    );
+  }
+
+  Future<void> _connectWebSocketIfNeeded(String routeId) async {
+    if (routeId.isEmpty) return;
+    if (_wsConnectedRouteId == routeId && _wsChannel != null) return;
+
+    _wsReconnectTimer?.cancel();
+    await _wsSubscription?.cancel();
+    try {
+      await _wsChannel?.sink.close();
+    } catch (_) {}
+
+    final uri = await _buildTransportWebSocketUri(routeId);
+    if (uri == null || !mounted) return;
+
+    try {
+      final channel = WebSocketChannel.connect(uri);
+      _wsChannel = channel;
+      _wsConnectedRouteId = routeId;
+
+      _wsSubscription = channel.stream.listen(
+        (raw) {
+          try {
+            final msg = jsonDecode(raw.toString());
+            if (msg is! Map<String, dynamic>) return;
+            final evt = (msg['event'] ?? '').toString();
+            if (evt == 'student_availability_updated' ||
+                evt == 'change_request_reviewed' ||
+                evt == 'route_change_reviewed' ||
+                evt == 'student_status_updated' ||
+                evt == 'stop_skipped' ||
+                evt == 'stop_completed' ||
+                evt == 'trip_completed' ||
+                evt == 'trip_ended' ||
+                evt == 'trip_started') {
+              _refreshLiveStudentAndStopContext();
+            }
+          } catch (_) {}
+        },
+        onError: (_) => _scheduleWsReconnect(routeId),
+        onDone: () => _scheduleWsReconnect(routeId),
+      );
+    } catch (_) {
+      _scheduleWsReconnect(routeId);
+    }
+  }
+
+  void _scheduleWsReconnect(String routeId) {
+    _wsConnectedRouteId = null;
+    _wsReconnectTimer?.cancel();
+    _wsReconnectTimer = Timer(const Duration(seconds: 6), () {
+      if (mounted && _selectedRouteId == routeId) {
+        _connectWebSocketIfNeeded(routeId);
+      }
+    });
+  }
+
+  void _startLiveContextPolling() {
+    _liveStatePollTimer?.cancel();
+    _liveStatePollTimer = Timer.periodic(const Duration(seconds: 15), (_) {
+      if (mounted && _activeTrip != null && _activeTrip!['id'] != null) {
+        _refreshLiveStudentAndStopContext();
+      }
+    });
+  }
+
+  Future<void> _refreshLiveStudentAndStopContext() async {
+    final tripId = _activeTrip?['id']?.toString();
+    if (tripId == null || tripId.isEmpty || _isRefreshingLiveContext) return;
+    _isRefreshingLiveContext = true;
+    try {
+      final stateRes = await ApiService()
+          .get('/transport/driver/trips/$tripId/state', useCache: false);
+      if (!mounted) return;
+      if (stateRes['success'] == true && stateRes['data'] != null) {
+        final data = stateRes['data'];
+        final stopsFromDb = data['stops'] as List<dynamic>? ?? [];
+        final studentsFromDb = data['students'] as List<dynamic>? ?? [];
+        final tripData = data['trip'] as Map<String, dynamic>?;
+        setState(() {
+          _tripState = data;
+          if (tripData != null) _activeTrip = tripData;
+          if (stopsFromDb.isNotEmpty) {
+            _stops = stopsFromDb.map((s) => Map<String, dynamic>.from(s)).toList();
+          }
+          _students = studentsFromDb.map((s) => Map<String, dynamic>.from(s)).toList();
+          if (_stops.isNotEmpty && _students.isNotEmpty) {
+            for (int i = 0; i < _students.length; i++) {
+              final st = _students[i];
+              final bool hasValidStop = _stops.any((sp) => sp['id'] == st['stop_id']);
+              if (!hasValidStop) {
+                st['stop_id'] = _stops[i % _stops.length]['id'];
+              }
+            }
+          }
+          _syncCurrentStopIndex();
+          _syncSelectedMap();
+        });
+      }
+    } catch (e) {
+      debugPrint("[DRIVER_DASH] Live context refresh notice: $e");
+    } finally {
+      _isRefreshingLiveContext = false;
     }
   }
 
@@ -592,12 +745,24 @@ class _DriverDashboardScreenState extends ConsumerState<DriverDashboardScreen>
     }
   }
 
+  bool _isStopDone(Map<String, dynamic> s) =>
+      s['status'] == 'completed' || s['status'] == 'skipped';
+
+  bool _isStudentPickable(dynamic s) {
+    final status = (s['status'] ?? 'yet_to_pick').toString();
+    final onLeave = s['on_leave'] == true;
+    final avail = (s['availability_status'] ?? 'going').toString();
+    return status == 'yet_to_pick' && !onLeave && avail != 'not_travelling';
+  }
+
   void _syncSelectedMap() {
     _selectedStudents.clear();
     if (_stops.isEmpty) return;
     final currentStudents = _getStudentsAtSelectedStop();
     for (var s in currentStudents) {
-      _selectedStudents[s['id']] = true;
+      if (_isStudentPickable(s)) {
+        _selectedStudents[s['id']] = true;
+      }
     }
   }
 
@@ -2437,6 +2602,9 @@ class _DriverDashboardScreenState extends ConsumerState<DriverDashboardScreen>
                     itemCount: stopStudents.length,
                     itemBuilder: (context, idx) {
                       final s = stopStudents[idx];
+                      final onLeave = s['on_leave'] == true;
+                      final notTrav = !onLeave && (s['availability_status'] == 'not_travelling' || s['status'] == 'absent');
+                      final canToggle = !onLeave && !notTrav;
                       return ListTile(
                         leading: _buildUserAvatar(
                             s['avatar_url'], s['full_name'] ?? "",
@@ -2445,31 +2613,43 @@ class _DriverDashboardScreenState extends ConsumerState<DriverDashboardScreen>
                             style: const TextStyle(
                                 fontSize: 12, fontWeight: FontWeight.bold)),
                         subtitle: Text(
-                            "Class ${s['class_name'] ?? ''}  •  Status: ${s['status']}",
-                            style: const TextStyle(fontSize: 10)),
-                        trailing: TextButton(
-                          onPressed: () async {
-                            final newStatus = s['status'] == 'picked' ? 'yet_to_pick' : 'picked';
-                            setState(() {
-                              s['status'] = newStatus;
-                              _syncSelectedMap();
-                            });
-                            Navigator.pop(context);
-                            await _batchSyncStopAndStudents(
-                              stopId: stop['id']?.toString(),
-                              students: [
-                                {
-                                  'student_id': s['id'],
-                                  'status': newStatus,
-                                  'stop_id': s['stop_id'] ?? stop['id'],
-                                }
-                              ],
-                              currentStopIndex: _currentStopIndex,
-                            );
-                          },
-                          child: Text(
-                              s['status'] == 'picked' ? "On Board" : "Pick"),
-                        ),
+                            onLeave
+                                ? "Class ${s['class_name'] ?? ''}  •  On Leave (Skip)"
+                                : notTrav
+                                    ? "Class ${s['class_name'] ?? ''}  •  Not Travelling"
+                                    : "Class ${s['class_name'] ?? ''}  •  Status: ${s['status']}",
+                            style: TextStyle(
+                                fontSize: 10,
+                                color: onLeave
+                                    ? const Color(0xFFB45309)
+                                    : notTrav
+                                        ? const Color(0xFFC2410C)
+                                        : null)),
+                        trailing: canToggle
+                            ? TextButton(
+                                onPressed: () async {
+                                  final newStatus = s['status'] == 'picked' ? 'yet_to_pick' : 'picked';
+                                  setState(() {
+                                    s['status'] = newStatus;
+                                    _syncSelectedMap();
+                                  });
+                                  Navigator.pop(context);
+                                  await _batchSyncStopAndStudents(
+                                    stopId: stop['id']?.toString(),
+                                    students: [
+                                      {
+                                        'student_id': s['id'],
+                                        'status': newStatus,
+                                        'stop_id': s['stop_id'] ?? stop['id'],
+                                      }
+                                    ],
+                                    currentStopIndex: _currentStopIndex,
+                                  );
+                                },
+                                child: Text(
+                                    s['status'] == 'picked' ? "On Board" : "Pick"),
+                              )
+                            : const Text("Skip", style: TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: Color(0xFFD97706))),
                       );
                     },
                   ),
@@ -2600,7 +2780,7 @@ class _DriverDashboardScreenState extends ConsumerState<DriverDashboardScreen>
       });
       debugPrint("[DRIVER_DASH] Unified Atomic batch_sync SUCCESS");
 
-      final bool allStopsCompleted = _stops.isNotEmpty && _stops.every((s) => s['status'] == 'completed');
+      final bool allStopsCompleted = _stops.isNotEmpty && _stops.every(_isStopDone);
       if (allStopsCompleted || res['trip_status'] == 'completed') {
         if (mounted) {
           setState(() {
@@ -2615,6 +2795,272 @@ class _DriverDashboardScreenState extends ConsumerState<DriverDashboardScreen>
     } catch (e) {
       debugPrint("[DRIVER_DASH] Batch sync notice: $e");
     }
+  }
+
+  Future<void> _skipStopAtIndex(int index) async {
+    if (index < 0 || index >= _stops.length) return;
+    final stop = _stops[index];
+    final stopId = stop['id']?.toString();
+    if (stopId == null || stopId.isEmpty) return;
+
+    final trip = await _ensureActiveTrip();
+    if (trip == null) return;
+
+    try {
+      final res = await ApiService().post('/transport/driver/trips/${trip['id']}/action', {
+        'action': 'skip_stop',
+        'payload': {'stop_id': stopId},
+      });
+      if (!mounted) return;
+      setState(() {
+        _stops[index]['status'] = 'skipped';
+        _syncCurrentStopIndex();
+        _syncSelectedMap();
+        if (_stops.isNotEmpty && _stops.every(_isStopDone)) {
+          _isTripActive = false;
+          _isTripPaused = false;
+          if (_activeTrip != null) _activeTrip!['status'] = 'completed';
+        }
+      });
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            res['trip_status'] == 'completed'
+                ? 'Skipped ${stop['stop_name']}. All stops finished!'
+                : 'Skipped ${stop['stop_name']} (all students absent / on leave).',
+          ),
+          backgroundColor: const Color(0xFFD97706),
+        ),
+      );
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Failed to skip stop: $e'), backgroundColor: Colors.red),
+        );
+      }
+    }
+  }
+
+  Future<void> _showRoutePickerDialog() async {
+    if (_assignedDriverRoutes.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('No assigned routes found for this driver.'),
+          backgroundColor: Colors.orange,
+        ),
+      );
+      return;
+    }
+
+    await showDialog(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Row(
+          children: [
+            Icon(Icons.directions_bus_rounded, color: Color(0xFF4F46E5)),
+            SizedBox(width: 8),
+            Text('Select Assigned Route', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+          ],
+        ),
+        content: SizedBox(
+          width: 360,
+          child: ListView.separated(
+            shrinkWrap: true,
+            itemCount: _assignedDriverRoutes.length,
+            separatorBuilder: (_, __) => const SizedBox(height: 8),
+            itemBuilder: (_, idx) {
+              final r = _assignedDriverRoutes[idx];
+              final rName = (r['route_name'] ?? 'Route').toString();
+              final rCode = (r['route_code'] ?? '').toString();
+              final bus = (r['bus_number'] ?? r['registration_no'] ?? 'Assigned Bus').toString();
+              final shift = (r['shift'] ?? '').toString();
+              return ListTile(
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(10),
+                  side: const BorderSide(color: Color(0xFFE2E8F0)),
+                ),
+                leading: const CircleAvatar(
+                  backgroundColor: Color(0xFFEEF2FF),
+                  child: Icon(Icons.alt_route_rounded, color: Color(0xFF4F46E5), size: 18),
+                ),
+                title: Text(
+                  rCode.isNotEmpty ? '$rName ($rCode)' : rName,
+                  style: const TextStyle(fontSize: 13, fontWeight: FontWeight.bold),
+                ),
+                subtitle: Text('$bus${shift.isNotEmpty ? ' • $shift' : ''}', style: const TextStyle(fontSize: 11)),
+                trailing: ElevatedButton(
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: const Color(0xFF4F46E5),
+                    foregroundColor: Colors.white,
+                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                  ),
+                  onPressed: () {
+                    Navigator.pop(ctx);
+                    _startTrip(routeIdOverride: r['id']?.toString());
+                  },
+                  child: const Text('Start', style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold)),
+                ),
+              );
+            },
+          ),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
+        ],
+      ),
+    );
+  }
+
+  Future<void> _openVerifyBusPassDialog() async {
+    final tokenCtrl = TextEditingController();
+    Map<String, dynamic>? result;
+    String? errorMsg;
+    bool verifying = false;
+
+    await showDialog(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setDialogState) => AlertDialog(
+          title: const Row(
+            children: [
+              Icon(Icons.qr_code_scanner_rounded, color: Color(0xFF4F46E5)),
+              SizedBox(width: 8),
+              Text('Verify Student Bus Pass', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+            ],
+          ),
+          content: SizedBox(
+            width: 380,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                TextField(
+                  controller: tokenCtrl,
+                  maxLines: 3,
+                  decoration: const InputDecoration(
+                    labelText: 'Bus Pass QR Token',
+                    hintText: 'Paste signed QR token from Student Bus Pass...',
+                    border: OutlineInputBorder(),
+                  ),
+                ),
+                const SizedBox(height: 10),
+                if (errorMsg != null)
+                  Container(
+                    padding: const EdgeInsets.all(10),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFFFEF2F2),
+                      borderRadius: BorderRadius.circular(8),
+                      border: Border.all(color: const Color(0xFFFCA5A5)),
+                    ),
+                    child: Text(errorMsg!, style: const TextStyle(color: Color(0xFFB91C1C), fontSize: 12, fontWeight: FontWeight.w600)),
+                  ),
+                if (result != null) ...[
+                  Container(
+                    padding: const EdgeInsets.all(12),
+                    decoration: BoxDecoration(
+                      color: result!['valid'] == true ? const Color(0xFFECFDF5) : const Color(0xFFFEF2F2),
+                      borderRadius: BorderRadius.circular(10),
+                      border: Border.all(
+                        color: result!['valid'] == true ? const Color(0xFF6EE7B7) : const Color(0xFFFCA5A5),
+                      ),
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
+                          children: [
+                            Icon(
+                              result!['valid'] == true ? Icons.verified_rounded : Icons.cancel_rounded,
+                              color: result!['valid'] == true ? const Color(0xFF059669) : const Color(0xFFDC2626),
+                              size: 18,
+                            ),
+                            const SizedBox(width: 6),
+                            Text(
+                              result!['valid'] == true
+                                  ? (result!['route_matches'] == true ? 'VALID PASS • ROUTE MATCH' : 'VALID PASS • DIFFERENT ROUTE')
+                                  : 'INVALID BUS PASS',
+                              style: TextStyle(
+                                fontWeight: FontWeight.bold,
+                                fontSize: 12,
+                                color: result!['valid'] == true ? const Color(0xFF065F46) : const Color(0xFF991B1B),
+                              ),
+                            ),
+                          ],
+                        ),
+                        if (result!['data'] is Map) ...[
+                          const SizedBox(height: 8),
+                          Text(
+                            'Student: ${(result!['data']['student']?['full_name'] ?? 'Student')}',
+                            style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold),
+                          ),
+                          Text(
+                            'Route: ${(result!['data']['route']?['route_name'] ?? '--')} • Stop: ${(result!['data']['my_stop_card']?['pickup_stop_name'] ?? '--')}',
+                            style: const TextStyle(fontSize: 11, color: Color(0xFF475569)),
+                          ),
+                          if (result!['data']['on_leave_today'] == true)
+                            const Padding(
+                              padding: EdgeInsets.only(top: 4),
+                              child: Text('Note: Student has approved leave today', style: TextStyle(fontSize: 11, color: Color(0xFFD97706), fontWeight: FontWeight.bold)),
+                            ),
+                        ] else if (result!['detail'] != null)
+                          Padding(
+                            padding: const EdgeInsets.only(top: 6),
+                            child: Text(result!['detail'].toString(), style: const TextStyle(fontSize: 11)),
+                          ),
+                      ],
+                    ),
+                  ),
+                ],
+              ],
+            ),
+          ),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Close')),
+            ElevatedButton.icon(
+              style: ElevatedButton.styleFrom(
+                backgroundColor: const Color(0xFF4F46E5),
+                foregroundColor: Colors.white,
+              ),
+              onPressed: verifying
+                  ? null
+                  : () async {
+                      final tok = tokenCtrl.text.trim();
+                      if (tok.isEmpty) {
+                        setDialogState(() => errorMsg = 'Please enter a QR token.');
+                        return;
+                      }
+                      setDialogState(() {
+                        verifying = true;
+                        errorMsg = null;
+                        result = null;
+                      });
+                      try {
+                        final res = await ApiService().post('/transport/bus-pass/verify', {
+                          'qr_token': tok,
+                          if (_selectedRouteId != null && _selectedRouteId!.isNotEmpty)
+                            'route_id': _selectedRouteId,
+                        });
+                        setDialogState(() {
+                          verifying = false;
+                          result = res;
+                        });
+                      } catch (e) {
+                        setDialogState(() {
+                          verifying = false;
+                          errorMsg = e.toString();
+                        });
+                      }
+                    },
+              icon: verifying
+                  ? const SizedBox(width: 14, height: 14, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
+                  : const Icon(Icons.verified_user_outlined, size: 16),
+              label: Text(verifying ? 'Verifying...' : 'Verify Pass'),
+            ),
+          ],
+        ),
+      ),
+    );
+    tokenCtrl.dispose();
   }
 
   Future<void> _togglePauseTrip() => _togglePauseResume();
@@ -2643,12 +3089,12 @@ class _DriverDashboardScreenState extends ConsumerState<DriverDashboardScreen>
   }
 
   Future<void> _endTrip() async {
-    final bool hasUncompletedStops = _stops.any((s) => s['status'] != 'completed');
+    final bool hasUncompletedStops = _stops.any((s) => !_isStopDone(s));
     if (hasUncompletedStops) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
-            content: Text("⚠️ Cannot end trip: All route stops must be completed first!"),
+            content: Text("⚠️ Cannot end trip: All route stops must be completed or skipped first!"),
             backgroundColor: Colors.red,
             duration: Duration(seconds: 4),
           ),
@@ -2745,7 +3191,7 @@ class _DriverDashboardScreenState extends ConsumerState<DriverDashboardScreen>
   Future<void> _autoCompletePreviousStoppages(int targetStopIndex) async {
     List<int> uncompletedIndices = [];
     for (int i = 0; i < targetStopIndex; i++) {
-      if (i < _stops.length && _stops[i]['status'] != 'completed') {
+      if (i < _stops.length && !_isStopDone(_stops[i])) {
         uncompletedIndices.add(i);
       }
     }
@@ -2932,7 +3378,7 @@ class _DriverDashboardScreenState extends ConsumerState<DriverDashboardScreen>
 
     try {
       final upcomingStops =
-          _stops.where((s) => s['status'] != 'completed').toList();
+          _stops.where((s) => !_isStopDone(s)).toList();
       if (upcomingStops.length < 2) return;
 
       final coordsStr = upcomingStops
@@ -2951,7 +3397,7 @@ class _DriverDashboardScreenState extends ConsumerState<DriverDashboardScreen>
 
           DateTime baseTime = DateTime.now();
           final completedStops =
-              _stops.where((s) => s['status'] == 'completed').toList();
+              _stops.where(_isStopDone).toList();
           if (completedStops.isNotEmpty) {
             final lastCompleted = completedStops.last;
             final timeStr = lastCompleted['actual_arrival'] ??
@@ -2962,7 +3408,7 @@ class _DriverDashboardScreenState extends ConsumerState<DriverDashboardScreen>
 
           int legIndex = 0;
           for (int i = 0; i < _stops.length; i++) {
-            if (_stops[i]['status'] == 'completed') continue;
+            if (_isStopDone(_stops[i])) continue;
 
             if (legIndex < legs.length) {
               final durationSec = legs[legIndex]['duration'] as num;
@@ -3002,7 +3448,7 @@ class _DriverDashboardScreenState extends ConsumerState<DriverDashboardScreen>
   void _recalculateETAsFallback() {
     DateTime baseTime = DateTime.now();
     final completedStops =
-        _stops.where((s) => s['status'] == 'completed').toList();
+        _stops.where(_isStopDone).toList();
     if (completedStops.isNotEmpty) {
       final lastCompleted = completedStops.last;
       baseTime = _parseTimeOfDay(lastCompleted['actual_arrival'] ??
@@ -3011,7 +3457,7 @@ class _DriverDashboardScreenState extends ConsumerState<DriverDashboardScreen>
     }
 
     for (int i = 0; i < _stops.length; i++) {
-      if (_stops[i]['status'] == 'completed') continue;
+      if (_isStopDone(_stops[i])) continue;
 
       baseTime = baseTime.add(const Duration(minutes: 4));
       final formattedTime = _formatTimeOfDay(baseTime);
@@ -3118,11 +3564,18 @@ class _DriverDashboardScreenState extends ConsumerState<DriverDashboardScreen>
     final selectedStop = _stops[_selectedStopIndexForChecklist];
     final selectedStopId = selectedStop['id'];
 
-    // Only return students that still need to be picked at this stop.
-    // Students already picked/onboarded should NOT appear in "To Pick".
-    return _students
-        .where((s) => s['stop_id'] == selectedStopId && s['status'] == 'yet_to_pick')
-        .toList();
+    // Include students needing pickup as well as students on leave / not travelling so driver sees who to skip.
+    final list = _students.where((s) {
+      if (s['stop_id'] != selectedStopId) return false;
+      final st = (s['status'] ?? 'yet_to_pick').toString();
+      return st == 'yet_to_pick' || st == 'absent' || s['on_leave'] == true || s['availability_status'] == 'not_travelling';
+    }).toList();
+    list.sort((a, b) {
+      final aPick = _isStudentPickable(a) ? 0 : 1;
+      final bPick = _isStudentPickable(b) ? 0 : 1;
+      return aPick.compareTo(bPick);
+    });
+    return list;
   }
 
   int _getOnBoardCount() {
@@ -3149,11 +3602,11 @@ class _DriverDashboardScreenState extends ConsumerState<DriverDashboardScreen>
     return Scaffold(
       backgroundColor: const Color(0xFFF8FAFC),
       body: _isInitialLoading
-          ? const Center(
+          ? Center(
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  CircularProgressIndicator(color: Color(0xFF4F46E5)),
+                  CircularProgressIndicator(color: Theme.of(context).colorScheme.primary),
                   SizedBox(height: 16),
                   Text("Loading trip data...",
                       style: TextStyle(color: Color(0xFF64748B), fontSize: 14)),
@@ -3355,12 +3808,16 @@ class _DriverDashboardScreenState extends ConsumerState<DriverDashboardScreen>
           children: [
             const Icon(Icons.hourglass_empty_rounded, size: 14, color: Color(0xFFF59E0B)),
             const SizedBox(width: 6),
-            const Text(
-              "No Scheduled Route • Waiting",
-              style: TextStyle(
-                fontSize: 11,
-                fontWeight: FontWeight.w700,
-                color: Color(0xFF475569),
+            const Flexible(
+              child: Text(
+                "No Scheduled Route • Waiting",
+                overflow: TextOverflow.ellipsis,
+                maxLines: 1,
+                style: TextStyle(
+                  fontSize: 11,
+                  fontWeight: FontWeight.w700,
+                  color: Color(0xFF475569),
+                ),
               ),
             ),
             const SizedBox(width: 8),
@@ -3387,6 +3844,31 @@ class _DriverDashboardScreenState extends ConsumerState<DriverDashboardScreen>
                 ],
               ),
             ),
+            if (_assignedDriverRoutes.isNotEmpty) ...[
+              const SizedBox(width: 6),
+              InkWell(
+                onTap: _showRoutePickerDialog,
+                borderRadius: BorderRadius.circular(8),
+                child: Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFF4F46E5),
+                    borderRadius: BorderRadius.circular(8),
+                  ),
+                  child: const Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(Icons.play_arrow_rounded, size: 11, color: Colors.white),
+                      SizedBox(width: 2),
+                      Text(
+                        "Start Route",
+                        style: TextStyle(fontSize: 9.5, fontWeight: FontWeight.w800, color: Colors.white),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ],
           ],
         ),
       );
@@ -3402,7 +3884,7 @@ class _DriverDashboardScreenState extends ConsumerState<DriverDashboardScreen>
     Color statusColor = const Color(0xFF6366F1);
     Color statusBg = const Color(0xFFEEF2FF);
 
-    final bool isCompleted = _stops.isNotEmpty && _stops.every((s) => s['status'] == 'completed');
+    final bool isCompleted = _stops.isNotEmpty && _stops.every(_isStopDone);
 
     if (isCompleted) {
       statusText = "Completed";
@@ -3553,7 +4035,7 @@ class _DriverDashboardScreenState extends ConsumerState<DriverDashboardScreen>
       final String busVal = _registrationNo.isNotEmpty ? _registrationNo : (hasRoute ? "Assigned Bus" : "No Bus Assigned");
       final String busSub = hasRoute ? (_selectedRoute?['vehicle_type'] ?? "School Bus") : "Waiting for Schedule";
       final String startVal = _startTime.isNotEmpty ? _startTime : "--:--";
-      final bool isCompleted = (_activeTrip?['status'] == 'completed') || (_stops.isNotEmpty && _stops.every((s) => s['status'] == 'completed'));
+      final bool isCompleted = (_activeTrip?['status'] == 'completed') || (_stops.isNotEmpty && _stops.every(_isStopDone));
       final String startSub = isCompleted ? "Completed" : (hasRoute ? (_isTripActive ? "In Progress" : "Scheduled") : "No Schedule");
       final String locVal = _stops.isNotEmpty ? _currentLocationName : "Waiting";
       final String locSub = isCompleted ? "Completed" : (_isTripActive ? "Live" : "Standby");
@@ -3740,6 +4222,56 @@ class _DriverDashboardScreenState extends ConsumerState<DriverDashboardScreen>
                     boxShadow: const [BoxShadow(color: Colors.black38, blurRadius: 3)],
                   ),
                 ),
+              ],
+            ),
+          ),
+        ),
+      );
+    }
+
+    // Live Student Pin Markers (students sharing location while waiting at stop)
+    for (final st in _students) {
+      if (st['share_location'] != true) continue;
+      if (st['on_leave'] == true || st['availability_status'] == 'not_travelling') continue;
+      final slat = double.tryParse(st['student_latitude']?.toString() ?? '');
+      final slng = double.tryParse(st['student_longitude']?.toString() ?? '');
+      if (slat == null || slng == null || (slat == 0.0 && slng == 0.0)) continue;
+      final sName = (st['full_name'] ?? 'Student').toString();
+      final sNote = (st['availability_note'] ?? '').toString();
+      markers.add(
+        Marker(
+          point: LatLng(slat, slng),
+          width: 140,
+          height: 52,
+          child: GestureDetector(
+            onTap: () {
+              ScaffoldMessenger.of(context).showSnackBar(
+                SnackBar(
+                  content: Text(
+                    '$sName • Waiting At Stop${sNote.isNotEmpty ? " ($sNote)" : ""}',
+                  ),
+                  backgroundColor: const Color(0xFF059669),
+                ),
+              );
+            },
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFF059669),
+                    borderRadius: BorderRadius.circular(8),
+                    boxShadow: const [BoxShadow(color: Colors.black26, blurRadius: 4)],
+                  ),
+                  child: Text(
+                    '$sName • At Stop',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(color: Colors.white, fontSize: 9, fontWeight: FontWeight.bold),
+                  ),
+                ),
+                const Icon(Icons.person_pin_circle_rounded, color: Color(0xFF10B981), size: 26),
               ],
             ),
           ),
@@ -4764,10 +5296,18 @@ class _DriverDashboardScreenState extends ConsumerState<DriverDashboardScreen>
                   "Mark All Dropped",
                   "At Current Stop",
                   () => _markAllStudentsStatusAtCurrentStop('dropped')),
+              _buildQuickActionBtn(
+                  Icons.qr_code_scanner_rounded,
+                  const Color(0xFF4F46E5),
+                  "Verify Bus Pass",
+                  "Check QR Token",
+                  _openVerifyBusPassDialog),
               _buildQuickActionBtn(Icons.reorder, Colors.purple,
                   "Reorder Stops", "Drag to Reorder", _reorderStops),
               _buildQuickActionBtn(Icons.share_outlined, Colors.indigo,
                   "Share ETA", "With School", _shareETA),
+              _buildQuickActionBtn(Icons.sync_rounded, const Color(0xFF059669),
+                  "Refresh Sync", "Leaves & Pins", _refreshLiveStudentAndStopContext),
             ],
           )
         ],
@@ -4949,6 +5489,23 @@ class _DriverDashboardScreenState extends ConsumerState<DriverDashboardScreen>
                       color: Color(0xFF64748B),
                     ),
                   ),
+                  if (_assignedDriverRoutes.isNotEmpty) ...[
+                    const SizedBox(height: 14),
+                    ElevatedButton.icon(
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: const Color(0xFF4F46E5),
+                        foregroundColor: Colors.white,
+                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+                      ),
+                      onPressed: _showRoutePickerDialog,
+                      icon: const Icon(Icons.play_arrow_rounded, size: 18),
+                      label: const Text(
+                        "Start Assigned Route",
+                        style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold),
+                      ),
+                    ),
+                  ],
                 ],
               ),
             )
@@ -5080,7 +5637,7 @@ class _DriverDashboardScreenState extends ConsumerState<DriverDashboardScreen>
                           return Container(key: ValueKey(s['id']));
                         }
 
-                        final isCompleted = s['status'] == "completed";
+                        final isCompleted = _isStopDone(s);
 
                         return ReorderableDragStartListener(
                           key: ValueKey(s['id']),
@@ -5134,7 +5691,10 @@ class _DriverDashboardScreenState extends ConsumerState<DriverDashboardScreen>
   }
 
   Widget _buildStopRowContainer(int index, Map<String, dynamic> s) {
+    final isSkipped = s['status'] == "skipped";
     final isCompleted = s['status'] == "completed";
+    final isDone = isCompleted || isSkipped;
+    final isAllAbsent = s['all_students_absent'] == true;
     final isCurrent = index == _currentStopIndex;
     final isSelected = index == _selectedStopIndexForChecklist;
 
@@ -5175,7 +5735,7 @@ class _DriverDashboardScreenState extends ConsumerState<DriverDashboardScreen>
             width: 50,
             child: Row(
               children: [
-                if (!isCompleted && _isTripActive)
+                if (!isDone && _isTripActive)
                   const Icon(Icons.drag_indicator,
                       size: 14, color: Color(0xFF94A3B8))
                 else
@@ -5185,9 +5745,11 @@ class _DriverDashboardScreenState extends ConsumerState<DriverDashboardScreen>
                   radius: 8,
                   backgroundColor: isCompleted
                       ? Colors.green.shade50
-                      : isCurrent
-                          ? const Color(0xFFF3E8FF)
-                          : const Color(0xFFF1F5F9),
+                      : isSkipped
+                          ? Colors.amber.shade50
+                          : isCurrent
+                              ? const Color(0xFFF3E8FF)
+                              : const Color(0xFFF1F5F9),
                   child: Text(
                     index == 0
                         ? "S"
@@ -5199,9 +5761,11 @@ class _DriverDashboardScreenState extends ConsumerState<DriverDashboardScreen>
                       fontWeight: FontWeight.bold,
                       color: isCompleted
                           ? Colors.green
-                          : isCurrent
-                              ? Colors.purple
-                              : const Color(0xFF64748B),
+                          : isSkipped
+                              ? Colors.amber.shade800
+                              : isCurrent
+                                  ? Colors.purple
+                                  : const Color(0xFF64748B),
                     ),
                   ),
                 ),
@@ -5220,9 +5784,12 @@ class _DriverDashboardScreenState extends ConsumerState<DriverDashboardScreen>
                   style: TextStyle(
                     fontSize: 12,
                     fontWeight: isCurrent ? FontWeight.bold : FontWeight.w600,
-                    color: isCurrent
-                        ? const Color(0xFF6B21A8)
-                        : const Color(0xFF1E293B),
+                    color: isSkipped
+                        ? const Color(0xFF94A3B8)
+                        : isCurrent
+                            ? const Color(0xFF6B21A8)
+                            : const Color(0xFF1E293B),
+                    decoration: isSkipped ? TextDecoration.lineThrough : null,
                   ),
                 ),
                 Text(
@@ -5233,6 +5800,20 @@ class _DriverDashboardScreenState extends ConsumerState<DriverDashboardScreen>
                           : "Pickup Point",
                   style: const TextStyle(fontSize: 9, color: Color(0xFF94A3B8)),
                 ),
+                if (!isDone && isAllAbsent)
+                  Container(
+                    margin: const EdgeInsets.only(top: 3),
+                    padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFFFEF3C7),
+                      borderRadius: BorderRadius.circular(4),
+                      border: Border.all(color: const Color(0xFFFCD34D)),
+                    ),
+                    child: const Text(
+                      "All Absent • Can Skip",
+                      style: TextStyle(fontSize: 8.5, fontWeight: FontWeight.w800, color: Color(0xFFB45309)),
+                    ),
+                  ),
               ],
             ),
           ),
@@ -5276,34 +5857,48 @@ class _DriverDashboardScreenState extends ConsumerState<DriverDashboardScreen>
               decoration: BoxDecoration(
                 color: isCompleted
                     ? const Color(0xFFDCFCE7)
-                    : isCurrent
-                        ? const Color(0xFFF3E8FF)
-                        : const Color(0xFFF1F5F9),
+                    : isSkipped
+                        ? const Color(0xFFFEF3C7)
+                        : isCurrent
+                            ? const Color(0xFFF3E8FF)
+                            : const Color(0xFFF1F5F9),
                 borderRadius: BorderRadius.circular(4),
               ),
               child: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   Icon(
-                    isCompleted ? Icons.check_circle : Icons.access_time,
+                    isCompleted
+                        ? Icons.check_circle
+                        : isSkipped
+                            ? Icons.fast_forward_rounded
+                            : Icons.access_time,
                     size: 10,
                     color: isCompleted
                         ? Colors.green
-                        : isCurrent
-                            ? Colors.purple
-                            : const Color(0xFF64748B),
+                        : isSkipped
+                            ? const Color(0xFFD97706)
+                            : isCurrent
+                                ? Colors.purple
+                                : const Color(0xFF64748B),
                   ),
                   const SizedBox(width: 4),
                   Text(
-                    isCompleted ? "Completed" : "Upcoming",
+                    isCompleted
+                        ? "Completed"
+                        : isSkipped
+                            ? "Skipped"
+                            : "Upcoming",
                     style: TextStyle(
                       fontSize: 9,
                       fontWeight: FontWeight.bold,
                       color: isCompleted
                           ? Colors.green
-                          : isCurrent
-                              ? Colors.purple
-                              : const Color(0xFF64748B),
+                          : isSkipped
+                              ? const Color(0xFFB45309)
+                              : isCurrent
+                                  ? Colors.purple
+                                  : const Color(0xFF64748B),
                     ),
                   ),
                 ],
@@ -5311,14 +5906,28 @@ class _DriverDashboardScreenState extends ConsumerState<DriverDashboardScreen>
             ),
           ),
 
-          // Expand Action
+          // Expand Action / Quick Skip
           SizedBox(
             width: 80,
-            child: Icon(
-                index == _expandedStopIndex
-                    ? Icons.keyboard_arrow_up
-                    : Icons.keyboard_arrow_down,
-                size: 16),
+            child: (!isDone && isAllAbsent)
+                ? TextButton(
+                    onPressed: () => _skipStopAtIndex(index),
+                    style: TextButton.styleFrom(
+                      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                      minimumSize: Size.zero,
+                      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                      backgroundColor: const Color(0xFFFEF3C7),
+                    ),
+                    child: const Text(
+                      "Skip Stop",
+                      style: TextStyle(fontSize: 9, fontWeight: FontWeight.w800, color: Color(0xFFB45309)),
+                    ),
+                  )
+                : Icon(
+                    index == _expandedStopIndex
+                        ? Icons.keyboard_arrow_up
+                        : Icons.keyboard_arrow_down,
+                    size: 16),
           ),
         ],
       ),
@@ -5331,7 +5940,8 @@ class _DriverDashboardScreenState extends ConsumerState<DriverDashboardScreen>
       stopKey,
       () => TextEditingController(text: s['estimated_arrival'] ?? "07:00 AM"),
     );
-    final isCompleted = s['status'] == "completed";
+    final isSkipped = s['status'] == "skipped";
+    final isCompleted = s['status'] == "completed" || isSkipped;
 
     return Container(
       color: const Color(0xFFFAF5FF),
@@ -5434,17 +6044,20 @@ class _DriverDashboardScreenState extends ConsumerState<DriverDashboardScreen>
                       ),
                     ],
                   )
-                : const Column(
+                : Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text("ETA Update Locked",
+                      Text(isSkipped ? "Stop Skipped" : "ETA Update Locked",
                           style: TextStyle(
                               fontSize: 9,
-                              color: Colors.green,
+                              color: isSkipped ? const Color(0xFFD97706) : Colors.green,
                               fontWeight: FontWeight.bold)),
-                      SizedBox(height: 4),
-                      Text("This stop has already been completed.",
-                          style: TextStyle(fontSize: 9, color: Colors.grey)),
+                      const SizedBox(height: 4),
+                      Text(
+                          isSkipped
+                              ? "This stop was skipped."
+                              : "This stop has already been completed.",
+                          style: const TextStyle(fontSize: 9, color: Colors.grey)),
                     ],
                   ),
           ),
@@ -5474,20 +6087,29 @@ class _DriverDashboardScreenState extends ConsumerState<DriverDashboardScreen>
                           Colors.indigo,
                           "Complete Stop",
                           () => _completeStopAtIndex(index)),
+                      const SizedBox(height: 6),
+                      _buildMiniActionBtn(
+                          Icons.fast_forward_rounded,
+                          const Color(0xFFD97706),
+                          "Skip Stop",
+                          () => _skipStopAtIndex(index)),
                     ],
                   )
-                : const Column(
+                : Column(
                     mainAxisAlignment: MainAxisAlignment.center,
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text("Actions Locked",
+                      Text(isSkipped ? "Stop Skipped" : "Actions Locked",
                           style: TextStyle(
                               fontSize: 9,
-                              color: Colors.green,
+                              color: isSkipped ? const Color(0xFFD97706) : Colors.green,
                               fontWeight: FontWeight.bold)),
-                      SizedBox(height: 4),
-                      Text("Stoppage tasks completed.",
-                          style: TextStyle(fontSize: 9, color: Colors.grey)),
+                      const SizedBox(height: 4),
+                      Text(
+                          isSkipped
+                              ? "Skipped (students absent)."
+                              : "Stoppage tasks completed.",
+                          style: const TextStyle(fontSize: 9, color: Colors.grey)),
                     ],
                   ),
           ),
@@ -5552,8 +6174,9 @@ class _DriverDashboardScreenState extends ConsumerState<DriverDashboardScreen>
                 s['stop_id'] == selectedStopId))
         .toList();
 
+    final pickableStudents = currentStudents.where(_isStudentPickable).toList();
     final bool isStopCompleted =
-        _stops[_selectedStopIndexForChecklist]['status'] == 'completed';
+        _isStopDone(_stops[_selectedStopIndexForChecklist]);
     int selectedCount = _selectedStudents.values.where((v) => v).length;
 
     return Container(
@@ -5618,7 +6241,7 @@ class _DriverDashboardScreenState extends ConsumerState<DriverDashboardScreen>
               Column(
                 crossAxisAlignment: CrossAxisAlignment.end,
                 children: [
-                  Text("To Pick: ${currentStudents.length}",
+                  Text("To Pick: ${pickableStudents.length}",
                       style: const TextStyle(
                           fontSize: 11,
                           fontWeight: FontWeight.bold,
@@ -5641,7 +6264,7 @@ class _DriverDashboardScreenState extends ConsumerState<DriverDashboardScreen>
                 const TextStyle(fontWeight: FontWeight.bold, fontSize: 11),
             indicatorColor: const Color(0xFF4F46E5),
             tabs: [
-              Tab(text: "To Pick (${currentStudents.length})"),
+              Tab(text: "To Pick (${pickableStudents.length})"),
               Tab(text: "On Board (${onBoard.length})"),
               Tab(text: "Dropped (${dropped.length})"),
             ],
@@ -5677,7 +6300,7 @@ class _DriverDashboardScreenState extends ConsumerState<DriverDashboardScreen>
                   SizedBox(width: 8),
                   Expanded(
                     child: Text(
-                      "This stoppage is completed. Student boarding and drop-off are locked.",
+                      "This stoppage is completed or skipped. Boarding is locked.",
                       style: TextStyle(
                           color: Colors.amber,
                           fontSize: 10,
@@ -5785,18 +6408,20 @@ class _DriverDashboardScreenState extends ConsumerState<DriverDashboardScreen>
               style: TextStyle(fontSize: 11, color: Color(0xFF64748B))));
     }
 
+    final pickableInTab = isToPick ? students.where(_isStudentPickable).toList() : students;
+
     return Column(
       children: [
-        if (isSelectable)
+        if (isSelectable && pickableInTab.isNotEmpty)
           Row(
             children: [
               Checkbox(
                 value: _selectedStudents.values.where((v) => v).length ==
-                        students.length &&
-                    students.isNotEmpty,
+                        pickableInTab.length &&
+                    pickableInTab.isNotEmpty,
                 onChanged: (val) {
                   setState(() {
-                    for (var s in students) {
+                    for (var s in pickableInTab) {
                       _selectedStudents[s['id']] = val ?? false;
                     }
                   });
@@ -5819,17 +6444,33 @@ class _DriverDashboardScreenState extends ConsumerState<DriverDashboardScreen>
               final id = s['id']!;
               final stopIndex =
                   _stops.indexWhere((st) => st['id'] == s['stop_id']);
+              final onLeave = s['on_leave'] == true;
+              final avail = (s['availability_status'] ?? 'going').toString();
+              final isNotTravelling = !onLeave && (avail == 'not_travelling' || s['status'] == 'absent');
+              final isAtStop = !onLeave && !isNotTravelling && avail == 'at_stop';
+              final hasLivePin = isAtStop && s['share_location'] == true;
+              final canCheck = isSelectable && (!isToPick || _isStudentPickable(s));
 
               return Container(
                 decoration: BoxDecoration(
-                  color: const Color(0xFFF8FAFC),
+                  color: onLeave
+                      ? const Color(0xFFFFFBEB)
+                      : isNotTravelling
+                          ? const Color(0xFFFFF7ED)
+                          : const Color(0xFFF8FAFC),
                   borderRadius: BorderRadius.circular(8),
-                  border: Border.all(color: const Color(0xFFF1F5F9)),
+                  border: Border.all(
+                    color: onLeave
+                        ? const Color(0xFFFDE68A)
+                        : isNotTravelling
+                            ? const Color(0xFFFED7AA)
+                            : const Color(0xFFF1F5F9),
+                  ),
                 ),
                 padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
                 child: Row(
                   children: [
-                    if (isSelectable)
+                    if (canCheck)
                       Checkbox(
                         value: _selectedStudents[id] ?? false,
                         onChanged: (val) {
@@ -5838,6 +6479,11 @@ class _DriverDashboardScreenState extends ConsumerState<DriverDashboardScreen>
                           });
                         },
                         activeColor: const Color(0xFF4F46E5),
+                      )
+                    else if (isSelectable)
+                      const Padding(
+                        padding: EdgeInsets.symmetric(horizontal: 10),
+                        child: Icon(Icons.block_rounded, size: 16, color: Color(0xFFD97706)),
                       ),
                     const SizedBox(width: 4),
                     _buildUserAvatar(s['avatar_url'], s['full_name'] ?? "",
@@ -5859,7 +6505,46 @@ class _DriverDashboardScreenState extends ConsumerState<DriverDashboardScreen>
                                   overflow: TextOverflow.ellipsis,
                                 ),
                               ),
-                              if (stopIndex >= 0)
+                              if (onLeave)
+                                Container(
+                                  padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                                  decoration: BoxDecoration(
+                                    color: const Color(0xFFFEF3C7),
+                                    borderRadius: BorderRadius.circular(4),
+                                    border: Border.all(color: const Color(0xFFF59E0B)),
+                                  ),
+                                  child: const Text(
+                                    "On Leave • Skip",
+                                    style: TextStyle(color: Color(0xFFB45309), fontSize: 8.5, fontWeight: FontWeight.w800),
+                                  ),
+                                )
+                              else if (isNotTravelling)
+                                Container(
+                                  padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                                  decoration: BoxDecoration(
+                                    color: const Color(0xFFFFEDD5),
+                                    borderRadius: BorderRadius.circular(4),
+                                    border: Border.all(color: const Color(0xFFFB923C)),
+                                  ),
+                                  child: const Text(
+                                    "Not Travelling",
+                                    style: TextStyle(color: Color(0xFFC2410C), fontSize: 8.5, fontWeight: FontWeight.w800),
+                                  ),
+                                )
+                              else if (isAtStop)
+                                Container(
+                                  padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                                  decoration: BoxDecoration(
+                                    color: const Color(0xFFD1FAE5),
+                                    borderRadius: BorderRadius.circular(4),
+                                    border: Border.all(color: const Color(0xFF10B981)),
+                                  ),
+                                  child: Text(
+                                    hasLivePin ? "At Stop • Live Pin" : "At Stop",
+                                    style: const TextStyle(color: Color(0xFF065F46), fontSize: 8.5, fontWeight: FontWeight.w800),
+                                  ),
+                                )
+                              else if (stopIndex >= 0)
                                 Container(
                                   padding: const EdgeInsets.symmetric(
                                       horizontal: 6, vertical: 2),
@@ -5881,13 +6566,21 @@ class _DriverDashboardScreenState extends ConsumerState<DriverDashboardScreen>
                           ),
                           const SizedBox(height: 2),
                           Text(
-                            stopIndex >= 0
-                                ? "${_stops[stopIndex]['stop_name'] ?? ''} • Class ${s['class_name'] ?? ''}"
-                                : "Class ${s['class_name'] ?? ''} • Roll ${s['roll_number'] ?? ''}",
+                            onLeave && (s['leave_reason'] ?? '').toString().isNotEmpty
+                                ? "Leave: ${s['leave_reason']}"
+                                : (stopIndex >= 0
+                                    ? "${_stops[stopIndex]['stop_name'] ?? ''} • Class ${s['class_name'] ?? ''}"
+                                    : "Class ${s['class_name'] ?? ''} • Roll ${s['roll_number'] ?? ''}"),
                             style: const TextStyle(
                                 color: Color(0xFF64748B), fontSize: 9),
                             overflow: TextOverflow.ellipsis,
                           ),
+                          if ((s['availability_note'] ?? '').toString().isNotEmpty)
+                            Text(
+                              "Note: ${s['availability_note']}",
+                              style: const TextStyle(color: Color(0xFF059669), fontSize: 9, fontWeight: FontWeight.w600),
+                              overflow: TextOverflow.ellipsis,
+                            ),
                           Text(s['phone'] ?? "",
                               style: const TextStyle(
                                   color: Color(0xFF94A3B8), fontSize: 9)),
@@ -5967,7 +6660,7 @@ class _DriverDashboardScreenState extends ConsumerState<DriverDashboardScreen>
 
   bool _shouldShowStop(int index) {
     if (_activeStopTab == 0) return true;
-    final isCompleted = _stops[index]['status'] == 'completed';
+    final isCompleted = _isStopDone(_stops[index]);
     if (_activeStopTab == 1) return !isCompleted;
     if (_activeStopTab == 2) return isCompleted;
     return true;
@@ -6108,7 +6801,7 @@ class _DriverDashboardScreenState extends ConsumerState<DriverDashboardScreen>
             return statusRow;
           }
 
-          final bool isCompleted = _stops.isNotEmpty && _stops.every((s) => s['status'] == 'completed');
+          final bool isCompleted = _stops.isNotEmpty && _stops.every(_isStopDone);
           final bool hasSched = (_isTripActive || _activeTrip != null || _selectedRoute != null);
 
           final String startBtnText = isCompleted

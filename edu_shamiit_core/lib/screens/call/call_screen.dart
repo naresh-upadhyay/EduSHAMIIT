@@ -351,18 +351,18 @@ class _CallScreenState extends State<CallScreen> with TickerProviderStateMixin {
                 height: 130,
                 decoration: BoxDecoration(
                   shape: BoxShape.circle,
-                  gradient: const RadialGradient(
-                    colors: [Color(0xFF4F46E5), Color(0xFF1E1B4B)],
+                  gradient: RadialGradient(
+                    colors: [Theme.of(context).colorScheme.primary, Color(0xFF1E1B4B)],
                   ),
                   boxShadow: [
                     BoxShadow(
-                      color: const Color(0xFF4F46E5).withValues(alpha: 0.5),
+                      color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.5),
                       blurRadius: 36,
                       spreadRadius: 8,
                     ),
                   ],
                   border: Border.all(
-                    color: const Color(0xFF6366F1).withValues(alpha: 0.8),
+                    color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.8),
                     width: 3.5,
                   ),
                 ),

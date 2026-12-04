@@ -243,12 +243,12 @@ class _AssignExamScreenState extends ConsumerState<AssignExamScreen> {
                         minimumSize: Size.zero,
                         tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                       ),
-                      child: const Text(
+                      child: Text(
                         'Select All',
                         style: TextStyle(
                           fontSize: 12,
                           fontWeight: FontWeight.bold,
-                          color: Color(0xFF6366F1),
+                          color: Theme.of(context).colorScheme.primary,
                         ),
                       ),
                     ),
@@ -318,13 +318,13 @@ class _AssignExamScreenState extends ConsumerState<AssignExamScreen> {
               ),
               focusedBorder: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(12),
-                borderSide: const BorderSide(color: Color(0xFF6366F1)),
+                borderSide: BorderSide(color: Theme.of(context).colorScheme.primary),
               ),
             ),
           ),
           const SizedBox(height: 14),
           if (_isFetchingStudents)
-            const Padding(
+            Padding(
               padding: EdgeInsets.symmetric(vertical: 24),
               child: Center(
                 child: SizedBox(
@@ -333,7 +333,7 @@ class _AssignExamScreenState extends ConsumerState<AssignExamScreen> {
                   child: CircularProgressIndicator(
                     strokeWidth: 2.5,
                     valueColor:
-                        AlwaysStoppedAnimation<Color>(Color(0xFF6366F1)),
+                        AlwaysStoppedAnimation<Color>(Theme.of(context).colorScheme.primary),
                   ),
                 ),
               ),
@@ -438,12 +438,12 @@ class _AssignExamScreenState extends ConsumerState<AssignExamScreen> {
                             horizontal: 12, vertical: 6),
                         decoration: BoxDecoration(
                           color: isSelected
-                              ? const Color(0xFF6366F1)
+                              ? Theme.of(context).colorScheme.primary
                               : Colors.white,
                           borderRadius: BorderRadius.circular(20),
                           border: Border.all(
                             color: isSelected
-                                ? const Color(0xFF6366F1)
+                                ? Theme.of(context).colorScheme.primary
                                 : const Color(0xFFE2E8F0),
                           ),
                         ),
@@ -462,7 +462,7 @@ class _AssignExamScreenState extends ConsumerState<AssignExamScreen> {
                                 fontWeight: FontWeight.w800,
                                 color: isSelected
                                     ? Colors.white
-                                    : const Color(0xFF6366F1),
+                                    : Theme.of(context).colorScheme.primary,
                               ),
                             ),
                           ],
@@ -715,7 +715,7 @@ class _AssignExamScreenState extends ConsumerState<AssignExamScreen> {
             color: Colors.white,
           ),
         ),
-        backgroundColor: const Color(0xFF6366F1),
+        backgroundColor: Theme.of(context).colorScheme.primary,
         elevation: 0,
         leading: IconButton(
           icon: const Icon(Icons.arrow_back, color: Colors.white),
@@ -724,9 +724,9 @@ class _AssignExamScreenState extends ConsumerState<AssignExamScreen> {
       ),
       body: SafeArea(
         child: _isLoading
-            ? const Center(
+            ? Center(
                 child: CircularProgressIndicator(
-                  valueColor: AlwaysStoppedAnimation<Color>(Color(0xFF6366F1)),
+                  valueColor: AlwaysStoppedAnimation<Color>(Theme.of(context).colorScheme.primary),
                 ),
               )
             : Stack(
@@ -821,17 +821,17 @@ class _AssignExamScreenState extends ConsumerState<AssignExamScreen> {
                                               }
                                             },
                                             selectedColor:
-                                                const Color(0xFF6366F1)
+                                                Theme.of(context).colorScheme.primary
                                                     .withValues(alpha: 0.18),
                                             checkmarkColor:
-                                                const Color(0xFF6366F1),
+                                                Theme.of(context).colorScheme.primary,
                                             backgroundColor: Colors.white,
                                             shape: RoundedRectangleBorder(
                                               borderRadius:
                                                   BorderRadius.circular(10),
                                               side: BorderSide(
                                                 color: isSelected
-                                                    ? const Color(0xFF6366F1)
+                                                    ? Theme.of(context).colorScheme.primary
                                                     : const Color(0xFFCBD5E1),
                                               ),
                                             ),
@@ -929,7 +929,7 @@ class _AssignExamScreenState extends ConsumerState<AssignExamScreen> {
                                             color: Color(0xFF64748B)),
                                       ),
                                       value: _requirePassword,
-                                      activeThumbColor: const Color(0xFF6366F1),
+                                      activeThumbColor: Theme.of(context).colorScheme.primary,
                                       onChanged: (v) =>
                                           setState(() => _requirePassword = v),
                                     ),
@@ -1063,7 +1063,7 @@ class _AssignExamScreenState extends ConsumerState<AssignExamScreen> {
                                       ),
                                       value: 'Immediate',
                                       groupValue: _visibilityMode,
-                                      activeColor: const Color(0xFF6366F1),
+                                      activeColor: Theme.of(context).colorScheme.primary,
                                       onChanged: (v) =>
                                           setState(() => _visibilityMode = v!),
                                     ),
@@ -1086,7 +1086,7 @@ class _AssignExamScreenState extends ConsumerState<AssignExamScreen> {
                                       ),
                                       value: 'Scheduled',
                                       groupValue: _visibilityMode,
-                                      activeColor: const Color(0xFF6366F1),
+                                      activeColor: Theme.of(context).colorScheme.primary,
                                       onChanged: (v) =>
                                           setState(() => _visibilityMode = v!),
                                     ),
@@ -1151,7 +1151,7 @@ class _AssignExamScreenState extends ConsumerState<AssignExamScreen> {
                           child: ElevatedButton(
                             onPressed: _confirmAssignment,
                             style: ElevatedButton.styleFrom(
-                              backgroundColor: const Color(0xFF6366F1),
+                              backgroundColor: Theme.of(context).colorScheme.primary,
                               foregroundColor: Colors.white,
                               padding: const EdgeInsets.symmetric(vertical: 16),
                               shape: RoundedRectangleBorder(
@@ -1172,7 +1172,7 @@ class _AssignExamScreenState extends ConsumerState<AssignExamScreen> {
                   if (_isSaving)
                     Container(
                       color: Colors.black.withValues(alpha: 0.4),
-                      child: const Center(
+                      child: Center(
                         child: Card(
                           margin: EdgeInsets.symmetric(horizontal: 40),
                           child: Padding(
@@ -1183,7 +1183,7 @@ class _AssignExamScreenState extends ConsumerState<AssignExamScreen> {
                               children: [
                                 CircularProgressIndicator(
                                   valueColor: AlwaysStoppedAnimation<Color>(
-                                      Color(0xFF6366F1)),
+                                      Theme.of(context).colorScheme.primary),
                                 ),
                                 SizedBox(width: 20),
                                 Text(
@@ -1232,15 +1232,15 @@ class _AssignExamScreenState extends ConsumerState<AssignExamScreen> {
     return Container(
       padding: const EdgeInsets.all(20),
       decoration: BoxDecoration(
-        gradient: const LinearGradient(
-          colors: [Color(0xFF4F46E5), Color(0xFF6366F1)],
+        gradient: LinearGradient(
+          colors: [Theme.of(context).colorScheme.primary, Theme.of(context).colorScheme.primary],
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
         ),
         borderRadius: BorderRadius.circular(24),
         boxShadow: [
           BoxShadow(
-            color: const Color(0xFF6366F1).withValues(alpha: 0.35),
+            color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.35),
             blurRadius: 15,
             offset: const Offset(0, 8),
           ),

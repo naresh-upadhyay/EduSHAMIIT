@@ -89,10 +89,10 @@ class _AdvancedGroupControlDialogState extends State<AdvancedGroupControlDialog>
                   Container(
                     padding: const EdgeInsets.all(10),
                     decoration: BoxDecoration(
-                      color: const Color(0xFF2563EB).withValues(alpha: 0.1),
+                      color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.1),
                       borderRadius: BorderRadius.circular(10),
                     ),
-                    child: const Icon(Icons.tune, color: Color(0xFF2563EB), size: 22),
+                    child: Icon(Icons.tune, color: Theme.of(context).colorScheme.primary, size: 22),
                   ),
                   const SizedBox(width: 14),
                   Expanded(
@@ -123,9 +123,9 @@ class _AdvancedGroupControlDialogState extends State<AdvancedGroupControlDialog>
             // Tab bar for Universal Controls vs Device Type Subsets
             TabBar(
               controller: _tabController,
-              labelColor: const Color(0xFF2563EB),
+              labelColor: Theme.of(context).colorScheme.primary,
               unselectedLabelColor: const Color(0xFF64748B),
-              indicatorColor: const Color(0xFF2563EB),
+              indicatorColor: Theme.of(context).colorScheme.primary,
               tabs: const [
                 Tab(text: 'Universal Controls'),
                 Tab(text: 'Device Type Subsets'),
@@ -174,7 +174,7 @@ class _AdvancedGroupControlDialogState extends State<AdvancedGroupControlDialog>
                   ElevatedButton(
                     onPressed: () => Navigator.of(context).pop(),
                     style: ElevatedButton.styleFrom(
-                      backgroundColor: const Color(0xFF2563EB),
+                      backgroundColor: Theme.of(context).colorScheme.primary,
                       foregroundColor: Colors.white,
                       padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 10),
                       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
@@ -370,14 +370,14 @@ class _AdvancedGroupControlDialogState extends State<AdvancedGroupControlDialog>
               title: 'Access Control Security State',
               subtitle: 'Campus security gate and door lock status',
               icon: Icons.lock_outline,
-              iconColor: const Color(0xFF2563EB),
+              iconColor: Theme.of(context).colorScheme.primary,
               valueDisplay: _doorLockState,
               borderColor: borderColor,
               child: Row(
                 mainAxisAlignment: MainAxisAlignment.spaceEvenly,
                 children: ['Locked', 'Unlocked', 'Emergency Open'].map((st) {
                   final isSel = _doorLockState == st;
-                  final col = st == 'Locked' ? const Color(0xFF2563EB) : st == 'Unlocked' ? const Color(0xFF16A34A) : const Color(0xFFDC2626);
+                  final col = st == 'Locked' ? Theme.of(context).colorScheme.primary : st == 'Unlocked' ? Color(0xFF16A34A) : Color(0xFFDC2626);
                   return ChoiceChip(
                     label: Text(st, style: TextStyle(fontSize: 11, color: isSel ? Colors.white : null)),
                     selected: isSel,
@@ -451,10 +451,10 @@ class _AdvancedGroupControlDialogState extends State<AdvancedGroupControlDialog>
                   Container(
                     padding: const EdgeInsets.all(8),
                     decoration: BoxDecoration(
-                      color: const Color(0xFF2563EB).withValues(alpha: 0.1),
+                      color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.1),
                       borderRadius: BorderRadius.circular(8),
                     ),
-                    child: const Icon(Icons.device_hub, color: Color(0xFF2563EB), size: 18),
+                    child: Icon(Icons.device_hub, color: Theme.of(context).colorScheme.primary, size: 18),
                   ),
                   const SizedBox(width: 10),
                   Expanded(

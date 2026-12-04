@@ -278,18 +278,18 @@ class _RecentTransactionsTabState extends ConsumerState<RecentTransactionsTab> {
                 onPressed: () {
                   ref.read(inventoryProvider.notifier).loadMovements();
                 },
-                icon: const Icon(Icons.filter_alt_outlined, size: 16, color: Color(0xFF2563EB)),
-                label: const Text(
+                icon: Icon(Icons.filter_alt_outlined, size: 16, color: Theme.of(context).colorScheme.primary),
+                label: Text(
                   'Filter',
                   style: TextStyle(
                     fontSize: 12.5,
                     fontWeight: FontWeight.w600,
-                    color: Color(0xFF2563EB),
+                    color: Theme.of(context).colorScheme.primary,
                     fontFamily: 'Inter',
                   ),
                 ),
                 style: OutlinedButton.styleFrom(
-                  side: const BorderSide(color: Color(0xFF2563EB)),
+                  side: BorderSide(color: Theme.of(context).colorScheme.primary),
                   minimumSize: const Size(0, 38),
                   padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
                   shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
@@ -346,7 +346,7 @@ class _RecentTransactionsTabState extends ConsumerState<RecentTransactionsTab> {
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
         decoration: BoxDecoration(
-          color: isSelected ? const Color(0xFF2563EB) : Colors.transparent,
+          color: isSelected ? Theme.of(context).colorScheme.primary : Colors.transparent,
           borderRadius: BorderRadius.circular(7),
         ),
         child: Row(
@@ -566,7 +566,7 @@ class _RecentTransactionsTabState extends ConsumerState<RecentTransactionsTab> {
                         mainAxisSize: MainAxisSize.min,
                         children: [
                           IconButton(
-                            icon: const Icon(Icons.remove_red_eye_outlined, size: 17, color: Color(0xFF2563EB)),
+                            icon: Icon(Icons.remove_red_eye_outlined, size: 17, color: Theme.of(context).colorScheme.primary),
                             onPressed: () => widget.onViewTransaction?.call(tx),
                             tooltip: 'View Details',
                             padding: const EdgeInsets.all(4),
@@ -620,14 +620,14 @@ class _RecentTransactionsTabState extends ConsumerState<RecentTransactionsTab> {
         break;
       case 'SALE':
         bg = const Color(0xFFEFF6FF);
-        fg = const Color(0xFF2563EB);
+        fg = Theme.of(context).colorScheme.primary;
         icon = Icons.shopping_bag_outlined;
         label = 'Sale';
         break;
       case 'STOCK_IN':
       case 'STOCK IN':
         bg = const Color(0xFFEFF6FF);
-        fg = const Color(0xFF2563EB);
+        fg = Theme.of(context).colorScheme.primary;
         icon = Icons.inventory_2_outlined;
         label = 'Stock In';
         break;
@@ -728,7 +728,7 @@ class _RecentTransactionsTabState extends ConsumerState<RecentTransactionsTab> {
             x: i,
             barRods: [
               BarChartRodData(toY: p, color: const Color(0xFF10B981), width: 9, borderRadius: BorderRadius.circular(3)),
-              BarChartRodData(toY: sl, color: const Color(0xFF2563EB), width: 9, borderRadius: BorderRadius.circular(3)),
+              BarChartRodData(toY: sl, color: Theme.of(context).colorScheme.primary, width: 9, borderRadius: BorderRadius.circular(3)),
               BarChartRodData(toY: si, color: const Color(0xFF8B5CF6), width: 9, borderRadius: BorderRadius.circular(3)),
               BarChartRodData(toY: so, color: const Color(0xFFEA580C), width: 9, borderRadius: BorderRadius.circular(3)),
             ],
@@ -767,7 +767,7 @@ class _RecentTransactionsTabState extends ConsumerState<RecentTransactionsTab> {
         if (lower.contains('purch')) {
           col = const Color(0xFF10B981);
         } else if (lower.contains('sale')) {
-          col = const Color(0xFF2563EB);
+          col = Theme.of(context).colorScheme.primary;
         } else if (lower.contains('in')) {
           col = const Color(0xFF8B5CF6);
         } else if (lower.contains('out')) {
@@ -795,7 +795,7 @@ class _RecentTransactionsTabState extends ConsumerState<RecentTransactionsTab> {
     } else {
       pieSections.addAll([
         PieChartSectionData(value: 40, color: const Color(0xFF10B981), radius: 24, showTitle: false),
-        PieChartSectionData(value: 30, color: const Color(0xFF2563EB), radius: 24, showTitle: false),
+        PieChartSectionData(value: 30, color: Theme.of(context).colorScheme.primary, radius: 24, showTitle: false),
         PieChartSectionData(value: 20, color: const Color(0xFF8B5CF6), radius: 24, showTitle: false),
         PieChartSectionData(value: 10, color: const Color(0xFFEA580C), radius: 24, showTitle: false),
       ]);
@@ -829,7 +829,7 @@ class _RecentTransactionsTabState extends ConsumerState<RecentTransactionsTab> {
                   value: totalTx > 0 ? '$totalTx' : '0',
                   subtitle: 'Permanent Audit Trail',
                   icon: Icons.history_edu_rounded,
-                  iconColor: const Color(0xFF2563EB),
+                  iconColor: Theme.of(context).colorScheme.primary,
                   isDark: isDark,
                 ),
               ),
@@ -909,7 +909,7 @@ class _RecentTransactionsTabState extends ConsumerState<RecentTransactionsTab> {
                             spacing: 10,
                             children: [
                               _buildLegendItem(const Color(0xFF10B981), 'Purchase', isDark),
-                              _buildLegendItem(const Color(0xFF2563EB), 'Sale', isDark),
+                              _buildLegendItem(Theme.of(context).colorScheme.primary, 'Sale', isDark),
                               _buildLegendItem(const Color(0xFF8B5CF6), 'Stock In', isDark),
                               _buildLegendItem(const Color(0xFFEA580C), 'Stock Out', isDark),
                             ],
@@ -1095,7 +1095,7 @@ class _RecentTransactionsTabState extends ConsumerState<RecentTransactionsTab> {
                           if (lower.contains('purch')) {
                             col = const Color(0xFF10B981);
                           } else if (lower.contains('sale')) {
-                            col = const Color(0xFF2563EB);
+                            col = Theme.of(context).colorScheme.primary;
                           } else if (lower.contains('in')) {
                             col = const Color(0xFF8B5CF6);
                           } else if (lower.contains('out')) {
@@ -1181,15 +1181,15 @@ class _RecentTransactionsTabState extends ConsumerState<RecentTransactionsTab> {
                     Container(
                       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
                       decoration: BoxDecoration(
-                        color: const Color(0xFF2563EB).withValues(alpha: 0.1),
+                        color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.1),
                         borderRadius: BorderRadius.circular(8),
                       ),
-                      child: const Text(
+                      child: Text(
                         'Top 5 Velocity',
                         style: TextStyle(
                           fontSize: 11,
                           fontWeight: FontWeight.w600,
-                          color: Color(0xFF2563EB),
+                          color: Theme.of(context).colorScheme.primary,
                           fontFamily: 'Inter',
                         ),
                       ),
@@ -1235,10 +1235,10 @@ class _RecentTransactionsTabState extends ConsumerState<RecentTransactionsTab> {
                                 Container(
                                   padding: const EdgeInsets.all(6),
                                   decoration: BoxDecoration(
-                                    color: const Color(0xFF2563EB).withValues(alpha: 0.12),
+                                    color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.12),
                                     borderRadius: BorderRadius.circular(6),
                                   ),
-                                  child: const Icon(Icons.inventory_2_rounded, size: 14, color: Color(0xFF2563EB)),
+                                  child: Icon(Icons.inventory_2_rounded, size: 14, color: Theme.of(context).colorScheme.primary),
                                 ),
                                 const SizedBox(width: 8),
                                 Expanded(
@@ -1271,10 +1271,10 @@ class _RecentTransactionsTabState extends ConsumerState<RecentTransactionsTab> {
                               children: [
                                 Text(
                                   '$count Events',
-                                  style: const TextStyle(
+                                  style: TextStyle(
                                     fontSize: 11,
                                     fontWeight: FontWeight.w600,
-                                    color: Color(0xFF2563EB),
+                                    color: Theme.of(context).colorScheme.primary,
                                     fontFamily: 'Inter',
                                   ),
                                 ),
@@ -1514,11 +1514,11 @@ class _RecentTransactionsTabState extends ConsumerState<RecentTransactionsTab> {
             height: 30,
             margin: const EdgeInsets.symmetric(horizontal: 2),
             decoration: BoxDecoration(
-              color: isCurrent ? const Color(0xFF2563EB) : Colors.transparent,
+              color: isCurrent ? Theme.of(context).colorScheme.primary : Colors.transparent,
               borderRadius: BorderRadius.circular(6),
               border: Border.all(
                 color: isCurrent
-                    ? const Color(0xFF2563EB)
+                    ? Theme.of(context).colorScheme.primary
                     : (isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0)),
               ),
             ),
@@ -1658,7 +1658,7 @@ class _RecentTransactionsTabState extends ConsumerState<RecentTransactionsTab> {
                     runSpacing: 6,
                     children: [
                       _buildLegendItem(const Color(0xFF10B981), 'Purchase', isDark),
-                      _buildLegendItem(const Color(0xFF2563EB), 'Sale', isDark),
+                      _buildLegendItem(Theme.of(context).colorScheme.primary, 'Sale', isDark),
                       _buildLegendItem(const Color(0xFF8B5CF6), 'Stock In', isDark),
                       _buildLegendItem(const Color(0xFFEA580C), 'Stock Out', isDark),
                     ],
@@ -1769,19 +1769,19 @@ class _RecentTransactionsTabState extends ConsumerState<RecentTransactionsTab> {
                   ),
                   InkWell(
                     onTap: widget.onViewAllTransactions,
-                    child: const Row(
+                    child: Row(
                       children: [
                         Text(
                           'View All',
                           style: TextStyle(
                             fontSize: 12,
                             fontWeight: FontWeight.w600,
-                            color: Color(0xFF2563EB),
+                            color: Theme.of(context).colorScheme.primary,
                             fontFamily: 'Inter',
                           ),
                         ),
                         SizedBox(width: 4),
-                        Icon(Icons.arrow_forward_rounded, size: 14, color: Color(0xFF2563EB)),
+                        Icon(Icons.arrow_forward_rounded, size: 14, color: Theme.of(context).colorScheme.primary),
                       ],
                     ),
                   ),
@@ -1821,7 +1821,7 @@ class _RecentTransactionsTabState extends ConsumerState<RecentTransactionsTab> {
               else ...[
                 _buildSideActivityRow(
                   icon: Icons.inventory_2_outlined,
-                  color: const Color(0xFF2563EB),
+                  color: Theme.of(context).colorScheme.primary,
                   bg: const Color(0xFFEFF6FF),
                   title: 'No recent movements recorded',
                   time: 'Live Ledger Active',
@@ -1863,7 +1863,7 @@ class _RecentTransactionsTabState extends ConsumerState<RecentTransactionsTab> {
       x: x,
       barRods: [
         BarChartRodData(toY: y1, color: const Color(0xFF10B981), width: width, borderRadius: BorderRadius.circular(2)),
-        BarChartRodData(toY: y2, color: const Color(0xFF2563EB), width: width, borderRadius: BorderRadius.circular(2)),
+        BarChartRodData(toY: y2, color: Theme.of(context).colorScheme.primary, width: width, borderRadius: BorderRadius.circular(2)),
         BarChartRodData(toY: y3, color: const Color(0xFF8B5CF6), width: width, borderRadius: BorderRadius.circular(2)),
         BarChartRodData(toY: y4, color: const Color(0xFFEA580C), width: width, borderRadius: BorderRadius.circular(2)),
       ],

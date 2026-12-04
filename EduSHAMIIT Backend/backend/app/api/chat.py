@@ -117,7 +117,7 @@ async def chat_message(
 
 
 @router.get("/download/{file_name}")
-async def download_file(file_name: str):
+async def download_file(file_name: str, user=Depends(get_current_user)):
     """Download a generated document."""
     import os
     from fastapi.responses import FileResponse
@@ -171,7 +171,7 @@ async def download_file(file_name: str):
 
 
 @router.get("/media/{file_name}")
-async def get_chat_media(file_name: str):
+async def get_chat_media(file_name: str, user=Depends(get_current_user)):
     """Serve locally generated images and diagrams with direct browser caching and zero CORS restrictions."""
     media_dirs = [
         os.path.abspath(os.path.join(os.getcwd(), "assets", "generated_images")),
@@ -212,11 +212,25 @@ async def get_chat_media(file_name: str):
 
 
 @router.get("/image-proxy")
-async def image_proxy(url: str, filename: Optional[str] = None):
-    """Proxy image requests to bypass CORS with robust model fallback retries."""
+async def image_proxy(url: str, filename: Optional[str] = None, user=Depends(get_current_user)):
+    """Proxy image requests to bypass CORS with SSRF protection."""
     import httpx
     import urllib.parse
+    import ipaddress
     from fastapi.responses import Response
+
+    parsed_check = urllib.parse.urlparse(url)
+    if parsed_check.scheme not in ("https", "http") or not parsed_check.hostname:
+        raise HTTPException(status_code=400, detail="Invalid URL")
+    host_lower = parsed_check.hostname.lower()
+    if host_lower in ("localhost", "127.0.0.1", "0.0.0.0", "::1") or host_lower.endswith(".local") or host_lower.endswith(".internal"):
+        raise HTTPException(status_code=403, detail="Access to internal hosts is forbidden")
+    try:
+        ip_obj = ipaddress.ip_address(host_lower)
+        if ip_obj.is_private or ip_obj.is_loopback or ip_obj.is_link_local or ip_obj.is_reserved:
+            raise HTTPException(status_code=403, detail="Access to private/internal IP ranges is forbidden")
+    except ValueError:
+        pass
     
     headers = {
         "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36",

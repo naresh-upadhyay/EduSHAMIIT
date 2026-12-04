@@ -1534,3 +1534,1196 @@ class StudentSubject {
     };
   }
 }
+
+// =============================================================================
+// ENTERPRISE STUDENT / GUARDIAN SCHOOL BUS & TRANSPORT MODELS
+// =============================================================================
+
+double? _tDouble(dynamic v) => v == null ? null : double.tryParse(v.toString());
+int? _tInt(dynamic v) => v == null ? null : num.tryParse(v.toString())?.toInt();
+bool _tBool(dynamic v, [bool fallback = false]) {
+  if (v is bool) return v;
+  if (v is num) return v != 0;
+  if (v is String) {
+    final l = v.toLowerCase().trim();
+    if (l == 'true' || l == '1' || l == 'yes') return true;
+    if (l == 'false' || l == '0' || l == 'no') return false;
+  }
+  return fallback;
+}
+
+DateTime? _tDate(dynamic v) =>
+    v == null || v.toString().trim().isEmpty ? null : DateTime.tryParse(v.toString());
+
+class WardSummary {
+  final String id;
+  final String fullName;
+  final String className;
+  final String rollNumber;
+  final String? avatarUrl;
+
+  WardSummary({
+    required this.id,
+    required this.fullName,
+    this.className = '',
+    this.rollNumber = '',
+    this.avatarUrl,
+  });
+
+  factory WardSummary.fromJson(Map<String, dynamic> json) => WardSummary(
+        id: (json['id'] ?? '').toString(),
+        fullName: (json['full_name'] ?? 'Student').toString(),
+        className: (json['class_name'] ?? '').toString(),
+        rollNumber: (json['roll_number'] ?? '').toString(),
+        avatarUrl: json['avatar_url']?.toString(),
+      );
+}
+
+class TransportGpsState {
+  final double? latitude;
+  final double? longitude;
+  final double speed;
+  final double heading;
+  final DateTime? lastUpdated;
+  final int? ageSeconds;
+  final bool isStale;
+  final String gpsStatus;
+  final String? warningMessage;
+
+  TransportGpsState({
+    this.latitude,
+    this.longitude,
+    this.speed = 0,
+    this.heading = 0,
+    this.lastUpdated,
+    this.ageSeconds,
+    this.isStale = true,
+    this.gpsStatus = 'unavailable',
+    this.warningMessage,
+  });
+
+  bool get hasCoordinates => latitude != null && longitude != null;
+  bool get isLive => !isStale && (gpsStatus == 'live' || gpsStatus == 'paused');
+
+  factory TransportGpsState.fromJson(Map<String, dynamic> json) => TransportGpsState(
+        latitude: _tDouble(json['latitude']),
+        longitude: _tDouble(json['longitude']),
+        speed: _tDouble(json['speed']) ?? 0.0,
+        heading: _tDouble(json['heading']) ?? 0.0,
+        lastUpdated: _tDate(json['last_updated']),
+        ageSeconds: _tInt(json['age_seconds']),
+        isStale: _tBool(json['is_stale'], true),
+        gpsStatus: (json['gps_status'] ?? 'unavailable').toString(),
+        warningMessage: json['warning_message']?.toString(),
+      );
+}
+
+class TransportCalculatedStatus {
+  final String code;
+  final String label;
+  final String sublabel;
+  final String tone;
+
+  TransportCalculatedStatus({
+    this.code = 'trip_not_started',
+    this.label = 'Trip not started yet',
+    this.sublabel = '',
+    this.tone = 'neutral',
+  });
+
+  factory TransportCalculatedStatus.fromJson(Map<String, dynamic> json) =>
+      TransportCalculatedStatus(
+        code: (json['code'] ?? 'trip_not_started').toString(),
+        label: (json['label'] ?? 'Trip not started yet').toString(),
+        sublabel: (json['sublabel'] ?? '').toString(),
+        tone: (json['tone'] ?? 'neutral').toString(),
+      );
+}
+
+class TransportEtaInfo {
+  final int? etaMyStopMinutes;
+  final int? etaSchoolMinutes;
+  final String nextStopName;
+  final int? nextStopEtaMinutes;
+  final double? distanceToMyStopKm;
+  final double? distanceToSchoolKm;
+  final String schoolEtaClock;
+  final DateTime? lastUpdated;
+
+  TransportEtaInfo({
+    this.etaMyStopMinutes,
+    this.etaSchoolMinutes,
+    this.nextStopName = '',
+    this.nextStopEtaMinutes,
+    this.distanceToMyStopKm,
+    this.distanceToSchoolKm,
+    this.schoolEtaClock = '',
+    this.lastUpdated,
+  });
+
+  factory TransportEtaInfo.fromJson(Map<String, dynamic> json) => TransportEtaInfo(
+        etaMyStopMinutes: _tInt(json['eta_my_stop_minutes']),
+        etaSchoolMinutes: _tInt(json['eta_school_minutes']),
+        nextStopName: (json['next_stop_name'] ?? '').toString(),
+        nextStopEtaMinutes: _tInt(json['next_stop_eta_minutes']),
+        distanceToMyStopKm: _tDouble(json['distance_to_my_stop_km']),
+        distanceToSchoolKm: _tDouble(json['distance_to_school_km']),
+        schoolEtaClock: (json['school_eta_clock'] ?? '').toString(),
+        lastUpdated: _tDate(json['last_updated']),
+      );
+}
+
+class TransportTimelineStep {
+  final String key;
+  final String label;
+  final String time;
+  final bool completed;
+  final bool active;
+
+  TransportTimelineStep({
+    required this.key,
+    required this.label,
+    required this.time,
+    this.completed = false,
+    this.active = false,
+  });
+
+  factory TransportTimelineStep.fromJson(Map<String, dynamic> json) =>
+      TransportTimelineStep(
+        key: (json['key'] ?? '').toString(),
+        label: (json['label'] ?? '').toString(),
+        time: (json['time'] ?? '--').toString(),
+        completed: _tBool(json['completed']),
+        active: _tBool(json['active']),
+      );
+}
+
+class TransportStopItem {
+  final String id;
+  final String stopName;
+  final String stopCode;
+  final int stopOrder;
+  final int sequence;
+  final String stopType;
+  final String landmark;
+  final String? scheduledTime;
+  final String? scheduledTimeRaw;
+  final DateTime? actualArrival;
+  final String status;
+  final bool isCompleted;
+  final bool isSkipped;
+  final bool isMyStop;
+  final bool isMyPickupStop;
+  final bool isMyDropStop;
+  final double? latitude;
+  final double? longitude;
+  final double? distanceKm;
+  final int? etaMinutes;
+
+  TransportStopItem({
+    required this.id,
+    required this.stopName,
+    this.stopCode = '',
+    this.stopOrder = 0,
+    this.sequence = 0,
+    this.stopType = 'Pickup & Drop',
+    this.landmark = '',
+    this.scheduledTime,
+    this.scheduledTimeRaw,
+    this.actualArrival,
+    this.status = 'pending',
+    this.isCompleted = false,
+    this.isSkipped = false,
+    this.isMyStop = false,
+    this.isMyPickupStop = false,
+    this.isMyDropStop = false,
+    this.latitude,
+    this.longitude,
+    this.distanceKm,
+    this.etaMinutes,
+  });
+
+  factory TransportStopItem.fromJson(Map<String, dynamic> json) => TransportStopItem(
+        id: (json['id'] ?? '').toString(),
+        stopName: (json['stop_name'] ?? '').toString(),
+        stopCode: (json['stop_code'] ?? '').toString(),
+        stopOrder: _tInt(json['stop_order']) ?? 0,
+        sequence: _tInt(json['sequence']) ?? (_tInt(json['stop_order']) ?? 0),
+        stopType: (json['stop_type'] ?? 'Pickup & Drop').toString(),
+        landmark: (json['landmark'] ?? '').toString(),
+        scheduledTime: json['scheduled_time']?.toString(),
+        scheduledTimeRaw: json['scheduled_time_raw']?.toString(),
+        actualArrival: _tDate(json['actual_arrival']),
+        status: (json['status'] ?? 'pending').toString(),
+        isCompleted: _tBool(json['is_completed']),
+        isSkipped: _tBool(json['is_skipped']),
+        isMyStop: _tBool(json['is_my_stop']),
+        isMyPickupStop: _tBool(json['is_my_pickup_stop']),
+        isMyDropStop: _tBool(json['is_my_drop_stop']),
+        latitude: _tDouble(json['latitude']),
+        longitude: _tDouble(json['longitude']),
+        distanceKm: _tDouble(json['distance_km']),
+        etaMinutes: _tInt(json['eta_minutes']),
+      );
+}
+
+class StudentAvailabilityState {
+  final String status; // going | at_stop | not_travelling
+  final String note;
+  final bool shareLocation;
+  final double? latitude;
+  final double? longitude;
+  final DateTime? locationUpdatedAt;
+
+  StudentAvailabilityState({
+    this.status = 'going',
+    this.note = '',
+    this.shareLocation = false,
+    this.latitude,
+    this.longitude,
+    this.locationUpdatedAt,
+  });
+
+  factory StudentAvailabilityState.fromJson(Map<String, dynamic> json) =>
+      StudentAvailabilityState(
+        status: (json['status'] ?? 'going').toString(),
+        note: (json['note'] ?? '').toString(),
+        shareLocation: _tBool(json['share_location']),
+        latitude: _tDouble(json['latitude']),
+        longitude: _tDouble(json['longitude']),
+        locationUpdatedAt: _tDate(json['location_updated_at']),
+      );
+}
+
+class StudentStopCard {
+  final String pickupStopId;
+  final String pickupStopName;
+  final String pickupTime;
+  final String dropStopId;
+  final String dropStopName;
+  final String dropTime;
+  final String landmark;
+  final double? latitude;
+  final double? longitude;
+
+  StudentStopCard({
+    this.pickupStopId = '',
+    this.pickupStopName = '',
+    this.pickupTime = '--',
+    this.dropStopId = '',
+    this.dropStopName = '',
+    this.dropTime = '--',
+    this.landmark = '',
+    this.latitude,
+    this.longitude,
+  });
+
+  factory StudentStopCard.fromJson(Map<String, dynamic> json) => StudentStopCard(
+        pickupStopId: (json['pickup_stop_id'] ?? '').toString(),
+        pickupStopName: (json['pickup_stop_name'] ?? '').toString(),
+        pickupTime: (json['pickup_time'] ?? '--').toString(),
+        dropStopId: (json['drop_stop_id'] ?? '').toString(),
+        dropStopName: (json['drop_stop_name'] ?? '').toString(),
+        dropTime: (json['drop_time'] ?? '--').toString(),
+        landmark: (json['landmark'] ?? '').toString(),
+        latitude: _tDouble(json['latitude']),
+        longitude: _tDouble(json['longitude']),
+      );
+}
+
+class EmergencyContactItem {
+  final String id;
+  final String title;
+  final String roleName;
+  final String phoneNumber;
+  final bool isPrimary;
+  final String iconType;
+
+  EmergencyContactItem({
+    required this.id,
+    required this.title,
+    this.roleName = '',
+    required this.phoneNumber,
+    this.isPrimary = false,
+    this.iconType = 'phone',
+  });
+
+  factory EmergencyContactItem.fromJson(Map<String, dynamic> json) =>
+      EmergencyContactItem(
+        id: (json['id'] ?? '').toString(),
+        title: (json['title'] ?? '').toString(),
+        roleName: (json['role_name'] ?? '').toString(),
+        phoneNumber: (json['phone_number'] ?? '').toString(),
+        isPrimary: _tBool(json['is_primary']),
+        iconType: (json['icon_type'] ?? 'phone').toString(),
+      );
+}
+
+class TransportDriverInfo {
+  final String id;
+  final String name;
+  final String phone;
+  final String licenseNo;
+  final int experienceYears;
+  final String? photoUrl;
+  final String status;
+  final bool canContact;
+
+  TransportDriverInfo({
+    required this.id,
+    this.name = '',
+    this.phone = '',
+    this.licenseNo = '',
+    this.experienceYears = 0,
+    this.photoUrl,
+    this.status = 'active',
+    this.canContact = false,
+  });
+
+  factory TransportDriverInfo.fromJson(Map<String, dynamic> json) =>
+      TransportDriverInfo(
+        id: (json['id'] ?? '').toString(),
+        name: (json['name'] ?? '').toString(),
+        phone: (json['phone'] ?? '').toString(),
+        licenseNo: (json['license_no'] ?? '').toString(),
+        experienceYears: _tInt(json['experience_years']) ?? 0,
+        photoUrl: json['photo_url']?.toString(),
+        status: (json['status'] ?? 'active').toString(),
+        canContact: _tBool(json['can_contact'], (json['phone'] ?? '').toString().trim().isNotEmpty),
+      );
+}
+
+class TransportVehicleInfo {
+  final String id;
+  final String busNumber;
+  final String registrationNo;
+  final String vehicleType;
+  final String makeModel;
+  final int seatingCapacity;
+  final String fuelType;
+  final String color;
+  final String permitNo;
+  final String pucNo;
+  final String liveStatus;
+  final double speed;
+  final double heading;
+
+  TransportVehicleInfo({
+    required this.id,
+    this.busNumber = '',
+    this.registrationNo = '',
+    this.vehicleType = 'Bus',
+    this.makeModel = '',
+    this.seatingCapacity = 40,
+    this.fuelType = '',
+    this.color = '',
+    this.permitNo = '',
+    this.pucNo = '',
+    this.liveStatus = 'offline',
+    this.speed = 0,
+    this.heading = 0,
+  });
+
+  factory TransportVehicleInfo.fromJson(Map<String, dynamic> json) =>
+      TransportVehicleInfo(
+        id: (json['id'] ?? '').toString(),
+        busNumber: (json['bus_number'] ?? '').toString(),
+        registrationNo: (json['registration_no'] ?? '').toString(),
+        vehicleType: (json['vehicle_type'] ?? 'Bus').toString(),
+        makeModel: (json['make_model'] ?? '').toString(),
+        seatingCapacity: _tInt(json['seating_capacity']) ?? 40,
+        fuelType: (json['fuel_type'] ?? '').toString(),
+        color: (json['color'] ?? '').toString(),
+        permitNo: (json['permit_no'] ?? '').toString(),
+        pucNo: (json['puc_no'] ?? '').toString(),
+        liveStatus: (json['live_status'] ?? 'offline').toString(),
+        speed: _tDouble(json['speed']) ?? 0,
+        heading: _tDouble(json['heading']) ?? 0,
+      );
+}
+
+class TransportActiveTripInfo {
+  final String id;
+  final String status;
+  final String tripType;
+  final DateTime? scheduledStart;
+  final DateTime? actualStart;
+  final DateTime? actualEnd;
+  final int delayMinutes;
+  final double busPositionRatio;
+  final int currentStopIndex;
+  final int elapsedSeconds;
+
+  TransportActiveTripInfo({
+    required this.id,
+    this.status = 'scheduled',
+    this.tripType = 'pickup',
+    this.scheduledStart,
+    this.actualStart,
+    this.actualEnd,
+    this.delayMinutes = 0,
+    this.busPositionRatio = 0,
+    this.currentStopIndex = 0,
+    this.elapsedSeconds = 0,
+  });
+
+  factory TransportActiveTripInfo.fromJson(Map<String, dynamic> json) =>
+      TransportActiveTripInfo(
+        id: (json['id'] ?? '').toString(),
+        status: (json['status'] ?? 'scheduled').toString(),
+        tripType: (json['trip_type'] ?? 'pickup').toString(),
+        scheduledStart: _tDate(json['scheduled_start']),
+        actualStart: _tDate(json['actual_start']),
+        actualEnd: _tDate(json['actual_end']),
+        delayMinutes: _tInt(json['delay_minutes']) ?? 0,
+        busPositionRatio: _tDouble(json['bus_position_ratio']) ?? 0.0,
+        currentStopIndex: _tInt(json['current_stop_index']) ?? 0,
+        elapsedSeconds: _tInt(json['elapsed_seconds']) ?? 0,
+      );
+}
+
+class TransportRouteSummary {
+  final String id;
+  final String routeCode;
+  final String routeName;
+  final String routeType;
+  final double distanceKm;
+  final int estimatedDurationMins;
+  final String startTime;
+  final String endTime;
+  final String liveStatus;
+  final String nextStop;
+  final String nextStopEta;
+  final int delayMinutes;
+  final String assistantName;
+  final String assistantPhone;
+  final int totalStops;
+  final int completedStops;
+
+  TransportRouteSummary({
+    required this.id,
+    this.routeCode = '',
+    this.routeName = '',
+    this.routeType = 'Pickup & Drop',
+    this.distanceKm = 0,
+    this.estimatedDurationMins = 0,
+    this.startTime = '',
+    this.endTime = '',
+    this.liveStatus = 'offline',
+    this.nextStop = '',
+    this.nextStopEta = '',
+    this.delayMinutes = 0,
+    this.assistantName = '',
+    this.assistantPhone = '',
+    this.totalStops = 0,
+    this.completedStops = 0,
+  });
+
+  factory TransportRouteSummary.fromJson(Map<String, dynamic> json) =>
+      TransportRouteSummary(
+        id: (json['id'] ?? '').toString(),
+        routeCode: (json['route_code'] ?? '').toString(),
+        routeName: (json['route_name'] ?? '').toString(),
+        routeType: (json['route_type'] ?? 'Pickup & Drop').toString(),
+        distanceKm: _tDouble(json['distance_km']) ?? 0.0,
+        estimatedDurationMins: _tInt(json['estimated_duration_mins']) ?? 0,
+        startTime: (json['start_time'] ?? '').toString(),
+        endTime: (json['end_time'] ?? '').toString(),
+        liveStatus: (json['live_status'] ?? 'offline').toString(),
+        nextStop: (json['next_stop'] ?? '').toString(),
+        nextStopEta: (json['next_stop_eta'] ?? '').toString(),
+        delayMinutes: _tInt(json['delay_minutes']) ?? 0,
+        assistantName: (json['assistant_name'] ?? '').toString(),
+        assistantPhone: (json['assistant_phone'] ?? '').toString(),
+        totalStops: _tInt(json['total_stops']) ?? 0,
+        completedStops: _tInt(json['completed_stops']) ?? 0,
+      );
+}
+
+class TransportAssignmentInfo {
+  final String routeId;
+  final String pickupStopId;
+  final String dropStopId;
+  final String? seatNo;
+  final String status;
+  final bool pickupEnabled;
+  final bool dropEnabled;
+
+  TransportAssignmentInfo({
+    this.routeId = '',
+    this.pickupStopId = '',
+    this.dropStopId = '',
+    this.seatNo,
+    this.status = 'active',
+    this.pickupEnabled = true,
+    this.dropEnabled = true,
+  });
+
+  factory TransportAssignmentInfo.fromJson(Map<String, dynamic> json) =>
+      TransportAssignmentInfo(
+        routeId: (json['route_id'] ?? '').toString(),
+        pickupStopId: (json['pickup_stop_id'] ?? '').toString(),
+        dropStopId: (json['drop_stop_id'] ?? '').toString(),
+        seatNo: json['seat_no']?.toString(),
+        status: (json['status'] ?? 'active').toString(),
+        pickupEnabled: _tBool(json['pickup_enabled'], true),
+        dropEnabled: _tBool(json['drop_enabled'], true),
+      );
+}
+
+class StudentTransportOverview {
+  final bool assigned;
+  final String? message;
+  final String? requesterRole;
+  final List<WardSummary> wards;
+  final WardSummary? student;
+  final TransportAssignmentInfo? assignment;
+  final TransportRouteSummary? route;
+  final TransportVehicleInfo? vehicle;
+  final TransportDriverInfo? driver;
+  final TransportActiveTripInfo? activeTrip;
+  final String tripDirection;
+  final TransportGpsState gps;
+  final TransportCalculatedStatus calculatedStatus;
+  final TransportEtaInfo eta;
+  final List<TransportTimelineStep> timeline;
+  final StudentStopCard? myStopCard;
+  final String studentTripStatus;
+  final bool onLeaveToday;
+  final Map<String, dynamic>? leaveDetails;
+  final StudentAvailabilityState availability;
+  final List<TransportStopItem> stops;
+  final List<Map<String, dynamic>> recentUpdates;
+  final List<EmergencyContactItem> emergencyContacts;
+
+  StudentTransportOverview({
+    required this.assigned,
+    this.message,
+    this.requesterRole,
+    this.wards = const [],
+    this.student,
+    this.assignment,
+    this.route,
+    this.vehicle,
+    this.driver,
+    this.activeTrip,
+    this.tripDirection = 'pickup',
+    TransportGpsState? gps,
+    TransportCalculatedStatus? calculatedStatus,
+    TransportEtaInfo? eta,
+    this.timeline = const [],
+    this.myStopCard,
+    this.studentTripStatus = 'yet_to_pick',
+    this.onLeaveToday = false,
+    this.leaveDetails,
+    StudentAvailabilityState? availability,
+    this.stops = const [],
+    this.recentUpdates = const [],
+    this.emergencyContacts = const [],
+  })  : gps = gps ?? TransportGpsState(),
+        calculatedStatus = calculatedStatus ?? TransportCalculatedStatus(),
+        eta = eta ?? TransportEtaInfo(),
+        availability = availability ?? StudentAvailabilityState();
+
+  factory StudentTransportOverview.fromJson(Map<String, dynamic> json) =>
+      StudentTransportOverview(
+        assigned: _tBool(json['assigned']),
+        message: json['message']?.toString(),
+        requesterRole: json['requester_role']?.toString(),
+        wards: (json['wards'] as List? ?? [])
+            .whereType<Map<String, dynamic>>()
+            .map(WardSummary.fromJson)
+            .toList(),
+        student: json['student'] is Map<String, dynamic>
+            ? WardSummary.fromJson(json['student'])
+            : null,
+        assignment: json['assignment'] is Map<String, dynamic>
+            ? TransportAssignmentInfo.fromJson(json['assignment'])
+            : null,
+        route: json['route'] is Map<String, dynamic>
+            ? TransportRouteSummary.fromJson(json['route'])
+            : null,
+        vehicle: json['vehicle'] is Map<String, dynamic>
+            ? TransportVehicleInfo.fromJson(json['vehicle'])
+            : null,
+        driver: json['driver'] is Map<String, dynamic>
+            ? TransportDriverInfo.fromJson(json['driver'])
+            : null,
+        activeTrip: json['active_trip'] is Map<String, dynamic>
+            ? TransportActiveTripInfo.fromJson(json['active_trip'])
+            : null,
+        tripDirection: (json['trip_direction'] ?? 'pickup').toString(),
+        gps: json['gps'] is Map<String, dynamic>
+            ? TransportGpsState.fromJson(json['gps'])
+            : TransportGpsState(),
+        calculatedStatus: json['calculated_status'] is Map<String, dynamic>
+            ? TransportCalculatedStatus.fromJson(json['calculated_status'])
+            : TransportCalculatedStatus(),
+        eta: json['eta'] is Map<String, dynamic>
+            ? TransportEtaInfo.fromJson(json['eta'])
+            : TransportEtaInfo(),
+        timeline: (json['timeline'] as List? ?? [])
+            .whereType<Map<String, dynamic>>()
+            .map(TransportTimelineStep.fromJson)
+            .toList(),
+        myStopCard: json['my_stop_card'] is Map<String, dynamic>
+            ? StudentStopCard.fromJson(json['my_stop_card'])
+            : null,
+        studentTripStatus: (json['student_trip_status'] ?? 'yet_to_pick').toString(),
+        onLeaveToday: _tBool(json['on_leave_today']),
+        leaveDetails: json['leave_details'] is Map<String, dynamic>
+            ? Map<String, dynamic>.from(json['leave_details'])
+            : null,
+        availability: json['availability'] is Map<String, dynamic>
+            ? StudentAvailabilityState.fromJson(json['availability'])
+            : StudentAvailabilityState(),
+        stops: (json['stops'] as List? ?? [])
+            .whereType<Map<String, dynamic>>()
+            .map(TransportStopItem.fromJson)
+            .toList(),
+        recentUpdates: (json['recent_updates'] as List? ?? [])
+            .whereType<Map<String, dynamic>>()
+            .map((e) => Map<String, dynamic>.from(e))
+            .toList(),
+        emergencyContacts: (json['emergency_contacts'] as List? ?? [])
+            .whereType<Map<String, dynamic>>()
+            .map(EmergencyContactItem.fromJson)
+            .toList(),
+      );
+}
+
+class AvailableRouteStopOption {
+  final String id;
+  final String stopName;
+  final int stopOrder;
+  final String stopType;
+  final String? scheduledTime;
+  final double? latitude;
+  final double? longitude;
+
+  AvailableRouteStopOption({
+    required this.id,
+    required this.stopName,
+    this.stopOrder = 0,
+    this.stopType = 'Pickup & Drop',
+    this.scheduledTime,
+    this.latitude,
+    this.longitude,
+  });
+
+  factory AvailableRouteStopOption.fromJson(Map<String, dynamic> json) =>
+      AvailableRouteStopOption(
+        id: (json['id'] ?? '').toString(),
+        stopName: (json['stop_name'] ?? '').toString(),
+        stopOrder: _tInt(json['stop_order']) ?? 0,
+        stopType: (json['stop_type'] ?? 'Pickup & Drop').toString(),
+        scheduledTime: json['scheduled_time']?.toString(),
+        latitude: _tDouble(json['latitude']),
+        longitude: _tDouble(json['longitude']),
+      );
+}
+
+class AvailableRouteOption {
+  final String id;
+  final String routeCode;
+  final String routeName;
+  final String routeType;
+  final double distanceKm;
+  final String busNumber;
+  final String driverName;
+  final List<AvailableRouteStopOption> stops;
+
+  AvailableRouteOption({
+    required this.id,
+    this.routeCode = '',
+    required this.routeName,
+    this.routeType = 'Pickup & Drop',
+    this.distanceKm = 0,
+    this.busNumber = '',
+    this.driverName = '',
+    this.stops = const [],
+  });
+
+  factory AvailableRouteOption.fromJson(Map<String, dynamic> json) =>
+      AvailableRouteOption(
+        id: (json['id'] ?? '').toString(),
+        routeCode: (json['route_code'] ?? '').toString(),
+        routeName: (json['route_name'] ?? '').toString(),
+        routeType: (json['route_type'] ?? 'Pickup & Drop').toString(),
+        distanceKm: _tDouble(json['distance_km']) ?? 0,
+        busNumber: (json['bus_number'] ?? '').toString(),
+        driverName: (json['driver_name'] ?? '').toString(),
+        stops: (json['stops'] as List? ?? [])
+            .whereType<Map<String, dynamic>>()
+            .map(AvailableRouteStopOption.fromJson)
+            .toList(),
+      );
+}
+
+class RouteChangeRequestItem {
+  final String id;
+  final String status;
+  final String effectiveFrom;
+  final String reason;
+  final String notes;
+  final String reviewRemarks;
+  final DateTime? reviewedAt;
+  final DateTime? createdAt;
+  final String currentRouteName;
+  final String currentStopName;
+  final String requestedRouteId;
+  final String requestedRouteName;
+  final String requestedStopId;
+  final String requestedStopName;
+  final String? requestedDropStopId;
+
+  RouteChangeRequestItem({
+    required this.id,
+    required this.status,
+    required this.effectiveFrom,
+    required this.reason,
+    this.notes = '',
+    this.reviewRemarks = '',
+    this.reviewedAt,
+    this.createdAt,
+    this.currentRouteName = '',
+    this.currentStopName = '',
+    this.requestedRouteId = '',
+    this.requestedRouteName = '',
+    this.requestedStopId = '',
+    this.requestedStopName = '',
+    this.requestedDropStopId,
+  });
+
+  factory RouteChangeRequestItem.fromJson(Map<String, dynamic> json) =>
+      RouteChangeRequestItem(
+        id: (json['id'] ?? '').toString(),
+        status: (json['status'] ?? 'submitted').toString(),
+        effectiveFrom: (json['effective_from'] ?? '').toString(),
+        reason: (json['reason'] ?? '').toString(),
+        notes: (json['notes'] ?? '').toString(),
+        reviewRemarks: (json['review_remarks'] ?? '').toString(),
+        reviewedAt: _tDate(json['reviewed_at']),
+        createdAt: _tDate(json['created_at']),
+        currentRouteName: (json['current_route_name'] ?? '').toString(),
+        currentStopName: (json['current_stop_name'] ?? '').toString(),
+        requestedRouteId: (json['requested_route_id'] ?? '').toString(),
+        requestedRouteName: (json['requested_route_name'] ?? '').toString(),
+        requestedStopId: (json['requested_stop_id'] ?? '').toString(),
+        requestedStopName: (json['requested_stop_name'] ?? '').toString(),
+        requestedDropStopId: json['requested_drop_stop_id']?.toString(),
+      );
+}
+
+class StudentTransportRoutesData {
+  final StudentTransportOverview overview;
+  final List<AvailableRouteOption> availableRoutes;
+  final List<RouteChangeRequestItem> changeRequests;
+  final List<WardSummary> wards;
+  final String? requesterRole;
+
+  StudentTransportRoutesData({
+    required this.overview,
+    this.availableRoutes = const [],
+    this.changeRequests = const [],
+    this.wards = const [],
+    this.requesterRole,
+  });
+
+  factory StudentTransportRoutesData.fromJson(Map<String, dynamic> json) =>
+      StudentTransportRoutesData(
+        overview: json['overview'] is Map<String, dynamic>
+            ? StudentTransportOverview.fromJson(json['overview'])
+            : StudentTransportOverview(assigned: false),
+        availableRoutes: (json['available_routes'] as List? ?? [])
+            .whereType<Map<String, dynamic>>()
+            .map(AvailableRouteOption.fromJson)
+            .toList(),
+        changeRequests: (json['change_requests'] as List? ?? [])
+            .whereType<Map<String, dynamic>>()
+            .map(RouteChangeRequestItem.fromJson)
+            .toList(),
+        wards: (json['wards'] as List? ?? [])
+            .whereType<Map<String, dynamic>>()
+            .map(WardSummary.fromJson)
+            .toList(),
+        requesterRole: json['requester_role']?.toString(),
+      );
+}
+
+class TransportScheduleStopTime {
+  final String stopId;
+  final String stopName;
+  final String time;
+  final bool isMyStop;
+  final int stopOrder;
+
+  TransportScheduleStopTime({
+    required this.stopId,
+    required this.stopName,
+    required this.time,
+    this.isMyStop = false,
+    this.stopOrder = 0,
+  });
+
+  factory TransportScheduleStopTime.fromJson(Map<String, dynamic> json) =>
+      TransportScheduleStopTime(
+        stopId: (json['stop_id'] ?? '').toString(),
+        stopName: (json['stop_name'] ?? '').toString(),
+        time: (json['time'] ?? '--').toString(),
+        isMyStop: _tBool(json['is_my_stop']),
+        stopOrder: _tInt(json['stop_order']) ?? 0,
+      );
+}
+
+class TransportScheduleLeg {
+  final bool enabled;
+  final String stopName;
+  final String time;
+  final String direction;
+  final String startTime;
+  final String endTime;
+  final List<TransportScheduleStopTime> stops;
+
+  TransportScheduleLeg({
+    this.enabled = true,
+    this.stopName = '',
+    this.time = '--',
+    this.direction = '',
+    this.startTime = '',
+    this.endTime = '',
+    this.stops = const [],
+  });
+
+  factory TransportScheduleLeg.fromJson(Map<String, dynamic> json) =>
+      TransportScheduleLeg(
+        enabled: _tBool(json['enabled'], true),
+        stopName: (json['stop_name'] ?? '').toString(),
+        time: (json['time'] ?? '--').toString(),
+        direction: (json['direction'] ?? '').toString(),
+        startTime: (json['start_time'] ?? '').toString(),
+        endTime: (json['end_time'] ?? '').toString(),
+        stops: (json['stops'] as List? ?? [])
+            .whereType<Map<String, dynamic>>()
+            .map(TransportScheduleStopTime.fromJson)
+            .toList(),
+      );
+}
+
+class TransportScheduleDay {
+  final String date;
+  final String dayName;
+  final String dayStatus;
+  final String academicLabel;
+  final bool isOperational;
+  final bool onLeave;
+  final String availabilityStatus;
+  final String? holidayTitle;
+  final String? cancellationReason;
+  final bool effectiveRouteChange;
+  final String busNumber;
+  final String driverName;
+  final String routeName;
+  final TransportScheduleLeg? pickupSummary;
+  final TransportScheduleLeg? dropSummary;
+
+  TransportScheduleDay({
+    required this.date,
+    this.dayName = '',
+    this.dayStatus = 'operational',
+    this.academicLabel = 'Operational',
+    this.isOperational = true,
+    this.onLeave = false,
+    this.availabilityStatus = 'going',
+    this.holidayTitle,
+    this.cancellationReason,
+    this.effectiveRouteChange = false,
+    this.busNumber = '',
+    this.driverName = '',
+    this.routeName = '',
+    this.pickupSummary,
+    this.dropSummary,
+  });
+
+  factory TransportScheduleDay.fromJson(Map<String, dynamic> json) =>
+      TransportScheduleDay(
+        date: (json['date'] ?? '').toString(),
+        dayName: (json['day_name'] ?? '').toString(),
+        dayStatus: (json['day_status'] ?? 'operational').toString(),
+        academicLabel: (json['academic_label'] ?? 'Operational').toString(),
+        isOperational: _tBool(json['is_operational'], true),
+        onLeave: _tBool(json['on_leave']),
+        availabilityStatus: (json['availability_status'] ?? 'going').toString(),
+        holidayTitle: json['holiday_title']?.toString(),
+        cancellationReason: json['cancellation_reason']?.toString(),
+        effectiveRouteChange: _tBool(json['effective_route_change']),
+        busNumber: (json['bus_number'] ?? '').toString(),
+        driverName: (json['driver_name'] ?? '').toString(),
+        routeName: (json['route_name'] ?? '').toString(),
+        pickupSummary: json['pickup_summary'] is Map<String, dynamic>
+            ? TransportScheduleLeg.fromJson(json['pickup_summary'])
+            : null,
+        dropSummary: json['drop_summary'] is Map<String, dynamic>
+            ? TransportScheduleLeg.fromJson(json['drop_summary'])
+            : null,
+      );
+}
+
+class StudentTransportScheduleData {
+  final bool assigned;
+  final String routeId;
+  final String routeName;
+  final String notice;
+  final List<TransportScheduleDay> days;
+  final List<WardSummary> wards;
+  final String? requesterRole;
+
+  StudentTransportScheduleData({
+    required this.assigned,
+    this.routeId = '',
+    this.routeName = '',
+    this.notice = '',
+    this.days = const [],
+    this.wards = const [],
+    this.requesterRole,
+  });
+
+  factory StudentTransportScheduleData.fromJson(Map<String, dynamic> json) =>
+      StudentTransportScheduleData(
+        assigned: _tBool(json['assigned']),
+        routeId: (json['route_id'] ?? '').toString(),
+        routeName: (json['route_name'] ?? '').toString(),
+        notice: (json['notice'] ?? '').toString(),
+        days: (json['days'] as List? ?? [])
+            .whereType<Map<String, dynamic>>()
+            .map(TransportScheduleDay.fromJson)
+            .toList(),
+        wards: (json['wards'] as List? ?? [])
+            .whereType<Map<String, dynamic>>()
+            .map(WardSummary.fromJson)
+            .toList(),
+        requesterRole: json['requester_role']?.toString(),
+      );
+}
+
+class TransportAttendantInfo {
+  final String name;
+  final String phone;
+  final bool assigned;
+
+  TransportAttendantInfo({
+    this.name = '',
+    this.phone = '',
+    this.assigned = false,
+  });
+
+  factory TransportAttendantInfo.fromJson(Map<String, dynamic> json) =>
+      TransportAttendantInfo(
+        name: (json['name'] ?? '').toString(),
+        phone: (json['phone'] ?? '').toString(),
+        assigned: _tBool(json['assigned'], (json['name'] ?? '').toString().trim().isNotEmpty),
+      );
+}
+
+class StudentMyBusData {
+  final bool assigned;
+  final String schoolName;
+  final StudentTransportOverview? overview;
+  final TransportVehicleInfo? vehicleDetails;
+  final TransportDriverInfo? driverDetails;
+  final TransportAttendantInfo attendantDetails;
+  final List<WardSummary> wards;
+  final String? requesterRole;
+
+  StudentMyBusData({
+    required this.assigned,
+    this.schoolName = 'EduSHAMIIT',
+    this.overview,
+    this.vehicleDetails,
+    this.driverDetails,
+    TransportAttendantInfo? attendantDetails,
+    this.wards = const [],
+    this.requesterRole,
+  }) : attendantDetails = attendantDetails ?? TransportAttendantInfo();
+
+  factory StudentMyBusData.fromJson(Map<String, dynamic> json) => StudentMyBusData(
+        assigned: _tBool(json['assigned']),
+        schoolName: (json['school_name'] ?? 'EduSHAMIIT').toString(),
+        overview: json['overview'] is Map<String, dynamic>
+            ? StudentTransportOverview.fromJson(json['overview'])
+            : null,
+        vehicleDetails: json['vehicle_details'] is Map<String, dynamic>
+            ? TransportVehicleInfo.fromJson(json['vehicle_details'])
+            : null,
+        driverDetails: json['driver_details'] is Map<String, dynamic>
+            ? TransportDriverInfo.fromJson(json['driver_details'])
+            : null,
+        attendantDetails: json['attendant_details'] is Map<String, dynamic>
+            ? TransportAttendantInfo.fromJson(json['attendant_details'])
+            : TransportAttendantInfo(),
+        wards: (json['wards'] as List? ?? [])
+            .whereType<Map<String, dynamic>>()
+            .map(WardSummary.fromJson)
+            .toList(),
+        requesterRole: json['requester_role']?.toString(),
+      );
+}
+
+class BusPassData {
+  final String passCode;
+  final String qrToken;
+  final DateTime? issuedAt;
+  final DateTime? expiresAt;
+  final String schoolName;
+  final String studentId;
+  final String studentName;
+  final String className;
+  final String rollNumber;
+  final String? avatarUrl;
+  final String routeName;
+  final String routeCode;
+  final String busNumber;
+  final String pickupStopName;
+  final String pickupTime;
+  final String dropStopName;
+  final String dropTime;
+  final String? seatNo;
+  final String status;
+
+  BusPassData({
+    required this.passCode,
+    required this.qrToken,
+    this.issuedAt,
+    this.expiresAt,
+    this.schoolName = 'EduSHAMIIT',
+    required this.studentId,
+    required this.studentName,
+    this.className = '',
+    this.rollNumber = '',
+    this.avatarUrl,
+    this.routeName = '',
+    this.routeCode = '',
+    this.busNumber = '',
+    this.pickupStopName = '',
+    this.pickupTime = '--',
+    this.dropStopName = '',
+    this.dropTime = '--',
+    this.seatNo,
+    this.status = 'active',
+  });
+
+  factory BusPassData.fromJson(Map<String, dynamic> json) => BusPassData(
+        passCode: (json['pass_code'] ?? '').toString(),
+        qrToken: (json['qr_token'] ?? '').toString(),
+        issuedAt: _tDate(json['issued_at']),
+        expiresAt: _tDate(json['expires_at']),
+        schoolName: (json['school_name'] ?? 'EduSHAMIIT').toString(),
+        studentId: (json['student_id'] ?? '').toString(),
+        studentName: (json['student_name'] ?? '').toString(),
+        className: (json['class_name'] ?? '').toString(),
+        rollNumber: (json['roll_number'] ?? '').toString(),
+        avatarUrl: json['avatar_url']?.toString(),
+        routeName: (json['route_name'] ?? '').toString(),
+        routeCode: (json['route_code'] ?? '').toString(),
+        busNumber: (json['bus_number'] ?? '').toString(),
+        pickupStopName: (json['pickup_stop_name'] ?? '').toString(),
+        pickupTime: (json['pickup_time'] ?? '--').toString(),
+        dropStopName: (json['drop_stop_name'] ?? '').toString(),
+        dropTime: (json['drop_time'] ?? '--').toString(),
+        seatNo: json['seat_no']?.toString(),
+        status: (json['status'] ?? 'active').toString(),
+      );
+}
+
+class TransportAlertItem {
+  final String id;
+  final String source;
+  final String title;
+  final String message;
+  final String category;
+  final String severity;
+  final bool isRead;
+  final String deepLinkTab;
+  final DateTime? createdAt;
+
+  TransportAlertItem({
+    required this.id,
+    this.source = 'notification',
+    required this.title,
+    this.message = '',
+    this.category = 'trip_updates',
+    this.severity = 'normal',
+    this.isRead = false,
+    this.deepLinkTab = 'live_tracking',
+    this.createdAt,
+  });
+
+  factory TransportAlertItem.fromJson(Map<String, dynamic> json) =>
+      TransportAlertItem(
+        id: (json['id'] ?? '').toString(),
+        source: (json['source'] ?? 'notification').toString(),
+        title: (json['title'] ?? '').toString(),
+        message: (json['message'] ?? '').toString(),
+        category: (json['category'] ?? 'trip_updates').toString(),
+        severity: (json['severity'] ?? 'normal').toString(),
+        isRead: _tBool(json['is_read']),
+        deepLinkTab: (json['deep_link_tab'] ?? 'live_tracking').toString(),
+        createdAt: _tDate(json['created_at']),
+      );
+}
+
+class TransportAlertPreferences {
+  final bool tripUpdates;
+  final bool delays;
+  final bool routeChanges;
+  final int arrivalReminderMinutes;
+  final bool muteNonCritical;
+  final bool emergencyAlerts;
+
+  TransportAlertPreferences({
+    this.tripUpdates = true,
+    this.delays = true,
+    this.routeChanges = true,
+    this.arrivalReminderMinutes = 10,
+    this.muteNonCritical = false,
+    this.emergencyAlerts = true,
+  });
+
+  factory TransportAlertPreferences.fromJson(Map<String, dynamic> json) =>
+      TransportAlertPreferences(
+        tripUpdates: _tBool(json['trip_updates'], true),
+        delays: _tBool(json['delays'], true),
+        routeChanges: _tBool(json['route_changes'], true),
+        arrivalReminderMinutes: _tInt(json['arrival_reminder_minutes']) ?? 10,
+        muteNonCritical: _tBool(json['mute_non_critical']),
+        emergencyAlerts: true,
+      );
+
+  Map<String, dynamic> toJson() => {
+        'trip_updates': tripUpdates,
+        'delays': delays,
+        'route_changes': routeChanges,
+        'arrival_reminder_minutes': arrivalReminderMinutes,
+        'mute_non_critical': muteNonCritical,
+        'emergency_alerts': true,
+      };
+}
+
+class StudentTransportAlertsData {
+  final int unreadCount;
+  final List<TransportAlertItem> items;
+
+  StudentTransportAlertsData({
+    this.unreadCount = 0,
+    this.items = const [],
+  });
+
+  factory StudentTransportAlertsData.fromJson(Map<String, dynamic> json) =>
+      StudentTransportAlertsData(
+        unreadCount: _tInt(json['unread_count']) ?? 0,
+        items: (json['items'] as List? ?? [])
+            .whereType<Map<String, dynamic>>()
+            .map(TransportAlertItem.fromJson)
+            .toList(),
+      );
+}

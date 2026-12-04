@@ -151,10 +151,10 @@ class _HROverviewScreenState extends ConsumerState<HROverviewScreen> {
             Container(
               padding: const EdgeInsets.all(8),
               decoration: BoxDecoration(
-                color: const Color(0xFF4F46E5).withValues(alpha: 0.1),
+                color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.1),
                 borderRadius: BorderRadius.circular(8),
               ),
-              child: const Icon(Icons.bolt_rounded, color: Color(0xFF4F46E5), size: 20),
+              child: Icon(Icons.bolt_rounded, color: Theme.of(context).colorScheme.primary, size: 20),
             ),
             const SizedBox(width: 12),
             const Text(
@@ -173,7 +173,7 @@ class _HROverviewScreenState extends ConsumerState<HROverviewScreen> {
                 'Post New Job Opening',
                 'Create a job post, set requirements and publish to careers page.',
                 Icons.work_outline_rounded,
-                const Color(0xFF4F46E5),
+                Theme.of(context).colorScheme.primary,
                 () {
                   Navigator.of(ctx).pop();
                   showDialog(context: context, builder: (_) => CreateJobDialog(onJobCreated: _fetchOverviewStats));
@@ -313,7 +313,7 @@ class _HROverviewScreenState extends ConsumerState<HROverviewScreen> {
             actions: [
               OutlinedButton.icon(
                 onPressed: _openQuickActionsDialog,
-                icon: Icon(Icons.bolt_rounded, size: 16, color: isDark ? const Color(0xFF818CF8) : const Color(0xFF4F46E5)),
+                icon: Icon(Icons.bolt_rounded, size: 16, color: isDark ? Color(0xFF818CF8) : Theme.of(context).colorScheme.primary),
                 label: Text(
                   'Quick Actions',
                   style: TextStyle(
@@ -338,7 +338,7 @@ class _HROverviewScreenState extends ConsumerState<HROverviewScreen> {
                   style: TextStyle(color: Colors.white, fontWeight: FontWeight.w600, fontFamily: 'Inter', fontSize: 13),
                 ),
                 style: ElevatedButton.styleFrom(
-                  backgroundColor: const Color(0xFF4F46E5),
+                  backgroundColor: Theme.of(context).colorScheme.primary,
                   foregroundColor: Colors.white,
                   elevation: 0,
                   padding: const EdgeInsets.symmetric(horizontal: 16),
@@ -349,10 +349,10 @@ class _HROverviewScreenState extends ConsumerState<HROverviewScreen> {
           ),
 
           if (_isLoading)
-            const LinearProgressIndicator(
+            LinearProgressIndicator(
               minHeight: 2.5,
               backgroundColor: Colors.transparent,
-              valueColor: AlwaysStoppedAnimation<Color>(Color(0xFF4F46E5)),
+              valueColor: AlwaysStoppedAnimation<Color>(Theme.of(context).colorScheme.primary),
             ),
 
           if (_errorMessage != null)
@@ -408,10 +408,10 @@ class _HROverviewScreenState extends ConsumerState<HROverviewScreen> {
                               value: '${wf['total_employees'] ?? 0}',
                               sub: '${wf['active_employees'] ?? 0} Active • ${wf['on_leave_today'] ?? 0} on leave',
                               icon: Icons.groups_outlined,
-                              color: const Color(0xFF4F46E5),
+                              color: Theme.of(context).colorScheme.primary,
                               isDark: isDark,
                               width: (constraints.maxWidth - 16) / 2,
-                              onTap: () => context.go('/admin/staff'),
+                              onTap: () => context.go('/admin/users'),
                             ),
                             _buildStatCard(
                               title: 'Open Positions',
@@ -475,9 +475,9 @@ class _HROverviewScreenState extends ConsumerState<HROverviewScreen> {
                               value: '${wf['total_employees'] ?? 0}',
                               sub: '${wf['active_employees'] ?? 0} Active • ${wf['on_leave_today'] ?? 0} on leave',
                               icon: Icons.groups_outlined,
-                              color: const Color(0xFF4F46E5),
+                              color: Theme.of(context).colorScheme.primary,
                               isDark: isDark,
-                              onTap: () => context.go('/admin/staff'),
+                              onTap: () => context.go('/admin/users'),
                             ),
                           ),
                           const SizedBox(width: 14),
@@ -631,10 +631,10 @@ class _HROverviewScreenState extends ConsumerState<HROverviewScreen> {
               Container(
                 padding: const EdgeInsets.all(6),
                 decoration: BoxDecoration(
-                  color: const Color(0xFF4F46E5).withValues(alpha: 0.1),
+                  color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.1),
                   borderRadius: BorderRadius.circular(6),
                 ),
-                child: const Icon(Icons.hub_outlined, color: Color(0xFF4F46E5), size: 18),
+                child: Icon(Icons.hub_outlined, color: Theme.of(context).colorScheme.primary, size: 18),
               ),
               const SizedBox(width: 10),
               const Text(
@@ -1810,7 +1810,7 @@ class _HROverviewScreenState extends ConsumerState<HROverviewScreen> {
                         onPressed: () => context.go(route),
                         style: ElevatedButton.styleFrom(
                           backgroundColor: isDark ? const Color(0xFF1E293B) : Colors.white,
-                          foregroundColor: const Color(0xFF4F46E5),
+                          foregroundColor: Theme.of(context).colorScheme.primary,
                           elevation: 0,
                           side: const BorderSide(color: Color(0xFFCBD5E1)),
                           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
@@ -1844,7 +1844,7 @@ class _HROverviewScreenState extends ConsumerState<HROverviewScreen> {
         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
         decoration: BoxDecoration(
           color: isSelected
-              ? const Color(0xFF4F46E5)
+              ? Theme.of(context).colorScheme.primary
               : (isDark ? const Color(0xFF1E293B) : const Color(0xFFF1F5F9)),
           borderRadius: BorderRadius.circular(6),
         ),
@@ -1882,10 +1882,10 @@ class _HROverviewScreenState extends ConsumerState<HROverviewScreen> {
                   Container(
                     padding: const EdgeInsets.all(8),
                     decoration: BoxDecoration(
-                      color: const Color(0xFF4F46E5).withValues(alpha: 0.1),
+                      color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.1),
                       borderRadius: BorderRadius.circular(8),
                     ),
-                    child: const Icon(Icons.history_rounded, color: Color(0xFF4F46E5), size: 18),
+                    child: Icon(Icons.history_rounded, color: Theme.of(context).colorScheme.primary, size: 18),
                   ),
                   const SizedBox(width: 12),
                   const Text(

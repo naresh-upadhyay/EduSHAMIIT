@@ -232,7 +232,7 @@ class _SprintTeamTabViewState extends ConsumerState<SprintTeamTabView> {
               title: 'Total Teams',
               value: '${kpis.totalTeams}',
               icon: Icons.groups_outlined,
-              iconColor: const Color(0xFF2563EB),
+              iconColor: Theme.of(context).colorScheme.primary,
               iconBgColor: const Color(0xFFEFF6FF),
               width: cardWidth,
               bgColor: bgColor,
@@ -243,7 +243,7 @@ class _SprintTeamTabViewState extends ConsumerState<SprintTeamTabView> {
               title: 'Total Members',
               value: '${kpis.totalMembers}',
               icon: Icons.person_add_alt_1_outlined,
-              iconColor: const Color(0xFF2563EB),
+              iconColor: Theme.of(context).colorScheme.primary,
               iconBgColor: const Color(0xFFEFF6FF),
               width: cardWidth,
               bgColor: bgColor,
@@ -254,7 +254,7 @@ class _SprintTeamTabViewState extends ConsumerState<SprintTeamTabView> {
               title: 'Total Capacity',
               value: '${kpis.totalCapacityHours.toInt().toString().replaceAllMapped(RegExp(r'(\d{1,3})(?=(\d{3})+(?!\d))'), (Match m) => '${m[1]},')} h',
               icon: Icons.layers_outlined,
-              iconColor: const Color(0xFF2563EB),
+              iconColor: Theme.of(context).colorScheme.primary,
               iconBgColor: const Color(0xFFEFF6FF),
               width: cardWidth,
               bgColor: bgColor,
@@ -265,7 +265,7 @@ class _SprintTeamTabViewState extends ConsumerState<SprintTeamTabView> {
               title: 'Allocated Work',
               value: '${kpis.allocatedWorkHours.toInt().toString().replaceAllMapped(RegExp(r'(\d{1,3})(?=(\d{3})+(?!\d))'), (Match m) => '${m[1]},')} h',
               icon: Icons.schedule_rounded,
-              iconColor: const Color(0xFF2563EB),
+              iconColor: Theme.of(context).colorScheme.primary,
               iconBgColor: const Color(0xFFEFF6FF),
               width: cardWidth,
               bgColor: bgColor,
@@ -512,7 +512,7 @@ class _SprintTeamTabViewState extends ConsumerState<SprintTeamTabView> {
                           style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: Colors.white),
                         ),
                         style: ElevatedButton.styleFrom(
-                          backgroundColor: const Color(0xFF2563EB),
+                          backgroundColor: Theme.of(context).colorScheme.primary,
                           elevation: 0,
                           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
                           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
@@ -538,7 +538,7 @@ class _SprintTeamTabViewState extends ConsumerState<SprintTeamTabView> {
                             ScaffoldMessenger.of(context).showSnackBar(
                               SnackBar(
                                 content: Text(csv != null ? 'Teams directory exported successfully' : 'Failed to export CSV'),
-                                backgroundColor: const Color(0xFF2563EB),
+                                backgroundColor: Theme.of(context).colorScheme.primary,
                               ),
                             );
                           }
@@ -621,7 +621,7 @@ class _SprintTeamTabViewState extends ConsumerState<SprintTeamTabView> {
                           ),
                           focusedBorder: OutlineInputBorder(
                             borderRadius: BorderRadius.circular(8),
-                            borderSide: const BorderSide(color: Color(0xFF2563EB)),
+                            borderSide: BorderSide(color: Theme.of(context).colorScheme.primary),
                           ),
                           contentPadding: const EdgeInsets.symmetric(vertical: 8),
                         ),
@@ -654,9 +654,9 @@ class _SprintTeamTabViewState extends ConsumerState<SprintTeamTabView> {
                             duration: const Duration(milliseconds: 180),
                             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
                             decoration: BoxDecoration(
-                              color: active ? const Color(0xFF2563EB) : (isDark ? const Color(0xFF0F172A) : Colors.white),
+                              color: active ? Theme.of(context).colorScheme.primary : (isDark ? Color(0xFF0F172A) : Colors.white),
                               borderRadius: BorderRadius.circular(8),
-                              border: Border.all(color: active ? const Color(0xFF2563EB) : borderColor),
+                              border: Border.all(color: active ? Theme.of(context).colorScheme.primary : borderColor),
                             ),
                             child: Row(
                               mainAxisSize: MainAxisSize.min,
@@ -682,7 +682,7 @@ class _SprintTeamTabViewState extends ConsumerState<SprintTeamTabView> {
                                     decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(10)),
                                     child: Text(
                                       '$extraCount',
-                                      style: const TextStyle(fontSize: 10.5, fontWeight: FontWeight.w800, color: Color(0xFF2563EB)),
+                                      style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w800, color: Theme.of(context).colorScheme.primary),
                                     ),
                                   ),
                                 ],
@@ -713,7 +713,7 @@ class _SprintTeamTabViewState extends ConsumerState<SprintTeamTabView> {
                             icon: Icon(
                               Icons.table_chart_outlined,
                               size: 18,
-                              color: !state.isGridView ? const Color(0xFF2563EB) : (isDark ? Colors.white60 : const Color(0xFF64748B)),
+                              color: !state.isGridView ? Theme.of(context).colorScheme.primary : (isDark ? Colors.white60 : Color(0xFF64748B)),
                             ),
                             onPressed: () => ref.read(workSprintTeamProvider.notifier).toggleViewMode(false),
                             constraints: const BoxConstraints(minWidth: 34, minHeight: 34),
@@ -723,7 +723,7 @@ class _SprintTeamTabViewState extends ConsumerState<SprintTeamTabView> {
                             icon: Icon(
                               Icons.grid_view_rounded,
                               size: 18,
-                              color: state.isGridView ? const Color(0xFF2563EB) : (isDark ? Colors.white60 : const Color(0xFF64748B)),
+                              color: state.isGridView ? Theme.of(context).colorScheme.primary : (isDark ? Colors.white60 : Color(0xFF64748B)),
                             ),
                             onPressed: () => ref.read(workSprintTeamProvider.notifier).toggleViewMode(true),
                             constraints: const BoxConstraints(minWidth: 34, minHeight: 34),
@@ -805,17 +805,17 @@ class _SprintTeamTabViewState extends ConsumerState<SprintTeamTabView> {
               margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
               padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
               decoration: BoxDecoration(
-                color: const Color(0xFF2563EB).withValues(alpha: 0.1),
+                color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.1),
                 borderRadius: BorderRadius.circular(8),
-                border: Border.all(color: const Color(0xFF2563EB).withValues(alpha: 0.3)),
+                border: Border.all(color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.3)),
               ),
               child: Row(
                 children: [
-                  const Icon(Icons.check_circle_outline, size: 16, color: Color(0xFF2563EB)),
+                  Icon(Icons.check_circle_outline, size: 16, color: Theme.of(context).colorScheme.primary),
                   const SizedBox(width: 8),
                   Text(
                     '${state.selectedTeamIds.length} team(s) selected',
-                    style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600, color: Color(0xFF2563EB)),
+                    style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600, color: Theme.of(context).colorScheme.primary),
                   ),
                   const Spacer(),
                   TextButton.icon(
@@ -1035,7 +1035,7 @@ class _SprintTeamTabViewState extends ConsumerState<SprintTeamTabView> {
                                   color: const Color(0xFFEFF6FF),
                                   borderRadius: BorderRadius.circular(8),
                                 ),
-                                child: Icon(_getIconData(team.icon), size: 18, color: const Color(0xFF2563EB)),
+                                child: Icon(_getIconData(team.icon), size: 18, color: Theme.of(context).colorScheme.primary),
                               ),
                               const SizedBox(width: 10),
                               Expanded(
@@ -1180,7 +1180,7 @@ class _SprintTeamTabViewState extends ConsumerState<SprintTeamTabView> {
                     color: isDark ? const Color(0xFF1E293B) : Colors.white,
                     borderRadius: BorderRadius.circular(12),
                     border: Border.all(
-                      color: isSelected ? const Color(0xFF2563EB) : (isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0)),
+                      color: isSelected ? Theme.of(context).colorScheme.primary : (isDark ? Color(0xFF334155) : Color(0xFFE2E8F0)),
                       width: isSelected ? 2 : 1,
                     ),
                   ),
@@ -1196,7 +1196,7 @@ class _SprintTeamTabViewState extends ConsumerState<SprintTeamTabView> {
                               color: const Color(0xFFEFF6FF),
                               borderRadius: BorderRadius.circular(8),
                             ),
-                            child: Icon(_getIconData(team.icon), size: 20, color: const Color(0xFF2563EB)),
+                            child: Icon(_getIconData(team.icon), size: 20, color: Theme.of(context).colorScheme.primary),
                           ),
                           const SizedBox(width: 10),
                           Expanded(
@@ -1382,7 +1382,7 @@ class _SprintTeamTabViewState extends ConsumerState<SprintTeamTabView> {
                 Container(
                   padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                   decoration: BoxDecoration(
-                    color: const Color(0xFF2563EB),
+                    color: Theme.of(context).colorScheme.primary,
                     borderRadius: BorderRadius.circular(6),
                   ),
                   child: Text(
@@ -1456,7 +1456,7 @@ class _SprintTeamTabViewState extends ConsumerState<SprintTeamTabView> {
               style: TextStyle(
                 fontSize: 12,
                 fontWeight: FontWeight.w700,
-                color: isActive ? const Color(0xFF4F46E5) : const Color(0xFF64748B),
+                color: isActive ? Theme.of(context).colorScheme.primary : Color(0xFF64748B),
               ),
               overflow: TextOverflow.ellipsis,
             ),
@@ -1467,7 +1467,7 @@ class _SprintTeamTabViewState extends ConsumerState<SprintTeamTabView> {
                 ? (isAsc ? Icons.arrow_upward_rounded : Icons.arrow_downward_rounded)
                 : Icons.unfold_more_rounded,
             size: 13,
-            color: isActive ? const Color(0xFF4F46E5) : const Color(0xFF94A3B8),
+            color: isActive ? Theme.of(context).colorScheme.primary : Color(0xFF94A3B8),
           ),
         ],
       ),
@@ -1511,7 +1511,7 @@ class _SprintTeamTabViewState extends ConsumerState<SprintTeamTabView> {
                         color: const Color(0xFFEFF6FF),
                         borderRadius: BorderRadius.circular(10),
                       ),
-                      child: Icon(_getIconData(team.icon), size: 24, color: const Color(0xFF2563EB)),
+                      child: Icon(_getIconData(team.icon), size: 24, color: Theme.of(context).colorScheme.primary),
                     ),
                     const SizedBox(width: 12),
                     Expanded(
@@ -1617,11 +1617,11 @@ class _SprintTeamTabViewState extends ConsumerState<SprintTeamTabView> {
                             ],
                           ),
                         ),
-                        const PopupMenuItem(
+                        PopupMenuItem(
                           value: 'add_member',
                           child: Row(
                             children: [
-                              Icon(Icons.person_add_outlined, size: 15, color: Color(0xFF2563EB)),
+                              Icon(Icons.person_add_outlined, size: 15, color: Theme.of(context).colorScheme.primary),
                               SizedBox(width: 8),
                               Text('Add Member', style: TextStyle(fontSize: 12.5)),
                             ],
@@ -1688,7 +1688,7 @@ class _SprintTeamTabViewState extends ConsumerState<SprintTeamTabView> {
               decoration: BoxDecoration(
                 border: Border(
                   bottom: BorderSide(
-                    color: isSelected ? const Color(0xFF2563EB) : Colors.transparent,
+                    color: isSelected ? Theme.of(context).colorScheme.primary : Colors.transparent,
                     width: 2.5,
                   ),
                 ),
@@ -1699,7 +1699,7 @@ class _SprintTeamTabViewState extends ConsumerState<SprintTeamTabView> {
                   fontSize: 12,
                   fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
                   color: isSelected
-                      ? const Color(0xFF2563EB)
+                      ? Theme.of(context).colorScheme.primary
                       : (isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B)),
                 ),
               ),
@@ -1814,14 +1814,14 @@ class _SprintTeamTabViewState extends ConsumerState<SprintTeamTabView> {
                               style: TextStyle(
                                 fontSize: 11.5,
                                 fontWeight: FontWeight.w600,
-                                color: isDark ? const Color(0xFF60A5FA) : const Color(0xFF2563EB),
+                                color: isDark ? Color(0xFF60A5FA) : Theme.of(context).colorScheme.primary,
                               ),
                             ),
                             const SizedBox(width: 4),
                             Icon(
                               Icons.arrow_forward_rounded,
                               size: 13,
-                              color: isDark ? const Color(0xFF60A5FA) : const Color(0xFF2563EB),
+                              color: isDark ? Color(0xFF60A5FA) : Theme.of(context).colorScheme.primary,
                             ),
                           ],
                         ),
@@ -1889,7 +1889,7 @@ class _SprintTeamTabViewState extends ConsumerState<SprintTeamTabView> {
                   Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      Container(width: 8, height: 8, decoration: const BoxDecoration(color: Color(0xFF2563EB), shape: BoxShape.circle)),
+                      Container(width: 8, height: 8, decoration: BoxDecoration(color: Theme.of(context).colorScheme.primary, shape: BoxShape.circle)),
                       const SizedBox(width: 6),
                       Text(
                         'Available Capacity: ${team.capacity.remainingHours.toInt()} h',
@@ -1918,9 +1918,9 @@ class _SprintTeamTabViewState extends ConsumerState<SprintTeamTabView> {
             ),
             InkWell(
               onTap: () => _openAddMemberDialog(team.id, isDark),
-              child: const Text(
+              child: Text(
                 '+ Add Member',
-                style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: Color(0xFF2563EB)),
+                style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: Theme.of(context).colorScheme.primary),
               ),
             ),
           ],
@@ -2023,7 +2023,7 @@ class _SprintTeamTabViewState extends ConsumerState<SprintTeamTabView> {
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const Icon(Icons.track_changes_rounded, size: 20, color: Color(0xFF2563EB)),
+              Icon(Icons.track_changes_rounded, size: 20, color: Theme.of(context).colorScheme.primary),
               const SizedBox(width: 10),
               Expanded(
                 child: Column(
@@ -2031,7 +2031,7 @@ class _SprintTeamTabViewState extends ConsumerState<SprintTeamTabView> {
                   children: [
                     Text(
                       'Team Goal (${team.capacity.sprintName ?? 'Latest Sprint'})',
-                      style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: Color(0xFF2563EB)),
+                      style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: Theme.of(context).colorScheme.primary),
                     ),
                     const SizedBox(height: 4),
                     Text(
@@ -2065,9 +2065,9 @@ class _SprintTeamTabViewState extends ConsumerState<SprintTeamTabView> {
             ),
             InkWell(
               onTap: () {},
-              child: const Text(
+              child: Text(
                 'View All',
-                style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: Color(0xFF2563EB)),
+                style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: Theme.of(context).colorScheme.primary),
               ),
             ),
           ],
@@ -2090,7 +2090,7 @@ class _SprintTeamTabViewState extends ConsumerState<SprintTeamTabView> {
                     color: Color(0xFFEFF6FF),
                     shape: BoxShape.circle,
                   ),
-                  child: const Icon(Icons.check_circle_outline, size: 14, color: Color(0xFF2563EB)),
+                  child: Icon(Icons.check_circle_outline, size: 14, color: Theme.of(context).colorScheme.primary),
                 ),
                 const SizedBox(width: 10),
                 Expanded(
@@ -2174,14 +2174,14 @@ class _SprintTeamTabViewState extends ConsumerState<SprintTeamTabView> {
                       Icon(
                         isUnassigned ? Icons.add : Icons.swap_horiz,
                         size: 12,
-                        color: isDark ? const Color(0xFF60A5FA) : const Color(0xFF2563EB),
+                        color: isDark ? Color(0xFF60A5FA) : Theme.of(context).colorScheme.primary,
                       ),
                       const SizedBox(width: 2),
                       Text(
                         isUnassigned ? 'Assign' : 'Change',
                         style: TextStyle(
                           fontSize: 10.5,
-                          color: isDark ? const Color(0xFF60A5FA) : const Color(0xFF2563EB),
+                          color: isDark ? Color(0xFF60A5FA) : Theme.of(context).colorScheme.primary,
                           fontWeight: FontWeight.w600,
                         ),
                       ),
@@ -2276,7 +2276,7 @@ class _SprintTeamTabViewState extends ConsumerState<SprintTeamTabView> {
               icon: const Icon(Icons.add, size: 14, color: Colors.white),
               label: const Text('Add Member', style: TextStyle(fontSize: 11, color: Colors.white)),
               style: ElevatedButton.styleFrom(
-                backgroundColor: const Color(0xFF2563EB),
+                backgroundColor: Theme.of(context).colorScheme.primary,
                 padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
                 minimumSize: Size.zero,
                 tapTargetSize: MaterialTapTargetSize.shrinkWrap,
@@ -2320,7 +2320,7 @@ class _SprintTeamTabViewState extends ConsumerState<SprintTeamTabView> {
                                   color: const Color(0xFFEFF6FF),
                                   borderRadius: BorderRadius.circular(8),
                                 ),
-                                child: const Text('Lead', style: TextStyle(fontSize: 9, fontWeight: FontWeight.bold, color: Color(0xFF2563EB))),
+                                child: Text('Lead', style: TextStyle(fontSize: 9, fontWeight: FontWeight.bold, color: Theme.of(context).colorScheme.primary)),
                               ),
                             ],
                           ],
@@ -2338,10 +2338,10 @@ class _SprintTeamTabViewState extends ConsumerState<SprintTeamTabView> {
                         const SizedBox(height: 2),
                         Text(
                           m.role,
-                          style: const TextStyle(
+                          style: TextStyle(
                             fontSize: 10.5,
                             fontWeight: FontWeight.w600,
-                            color: Color(0xFF2563EB),
+                            color: Theme.of(context).colorScheme.primary,
                           ),
                         ),
                       ],
@@ -2398,11 +2398,11 @@ class _SprintTeamTabViewState extends ConsumerState<SprintTeamTabView> {
                     },
                     itemBuilder: (ctx) => [
                       if (!m.isLead)
-                        const PopupMenuItem(
+                        PopupMenuItem(
                           value: 'make_lead',
                           child: Row(
                             children: [
-                              Icon(Icons.star_outline_rounded, size: 16, color: Color(0xFF2563EB)),
+                              Icon(Icons.star_outline_rounded, size: 16, color: Theme.of(context).colorScheme.primary),
                               SizedBox(width: 8),
                               Text('Set as Team Lead', style: TextStyle(fontSize: 12.5)),
                             ],
@@ -2526,7 +2526,7 @@ class _SprintTeamTabViewState extends ConsumerState<SprintTeamTabView> {
               icon: const Icon(Icons.arrow_forward_rounded, size: 15, color: Colors.white),
               label: const Text('Manage on Capacity Screen', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w600, fontSize: 12.5)),
               style: ElevatedButton.styleFrom(
-                backgroundColor: const Color(0xFF2563EB),
+                backgroundColor: Theme.of(context).colorScheme.primary,
                 padding: const EdgeInsets.symmetric(vertical: 10),
                 shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
               ),
@@ -2568,7 +2568,7 @@ class _SprintTeamTabViewState extends ConsumerState<SprintTeamTabView> {
               icon: const Icon(Icons.add, size: 14, color: Colors.white),
               label: const Text('Tag Items to Team', style: TextStyle(fontSize: 11.5, color: Colors.white, fontWeight: FontWeight.w600)),
               style: ElevatedButton.styleFrom(
-                backgroundColor: const Color(0xFF6366F1),
+                backgroundColor: Theme.of(context).colorScheme.primary,
                 padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
                 shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(6)),
               ),
@@ -2629,7 +2629,7 @@ class _SprintTeamTabViewState extends ConsumerState<SprintTeamTabView> {
                         color: const Color(0xFFEFF6FF),
                         borderRadius: BorderRadius.circular(4),
                       ),
-                      child: Text(wi.itemKey, style: const TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: Color(0xFF2563EB))),
+                      child: Text(wi.itemKey, style: TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: Theme.of(context).colorScheme.primary)),
                     ),
                     const SizedBox(width: 8),
                     Expanded(
@@ -2650,7 +2650,7 @@ class _SprintTeamTabViewState extends ConsumerState<SprintTeamTabView> {
                                 decoration: BoxDecoration(
                                   color: isBacklog
                                       ? (isDark ? const Color(0xFF334155) : const Color(0xFFF1F5F9))
-                                      : const Color(0xFF6366F1).withValues(alpha: 0.12),
+                                      : Theme.of(context).colorScheme.primary.withValues(alpha: 0.12),
                                   borderRadius: BorderRadius.circular(3),
                                 ),
                                 child: Text(
@@ -2660,7 +2660,7 @@ class _SprintTeamTabViewState extends ConsumerState<SprintTeamTabView> {
                                     fontWeight: FontWeight.w600,
                                     color: isBacklog
                                         ? (isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B))
-                                        : const Color(0xFF6366F1),
+                                        : Theme.of(context).colorScheme.primary,
                                   ),
                                 ),
                               ),
@@ -2806,10 +2806,10 @@ class _SprintTeamTabViewState extends ConsumerState<SprintTeamTabView> {
                 Container(
                   padding: const EdgeInsets.all(8),
                   decoration: BoxDecoration(
-                    color: const Color(0xFF6366F1).withValues(alpha: 0.15),
+                    color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.15),
                     borderRadius: BorderRadius.circular(8),
                   ),
-                  child: const Icon(Icons.groups_rounded, color: Color(0xFF6366F1), size: 20),
+                  child: Icon(Icons.groups_rounded, color: Theme.of(context).colorScheme.primary, size: 20),
                 ),
                 const SizedBox(width: 10),
                 Expanded(
@@ -2890,7 +2890,7 @@ class _SprintTeamTabViewState extends ConsumerState<SprintTeamTabView> {
 
                               return CheckboxListTile(
                                 value: isSelected,
-                                activeColor: const Color(0xFF6366F1),
+                                activeColor: Theme.of(context).colorScheme.primary,
                                 onChanged: (val) {
                                   setDialogState(() {
                                     if (val == true) {
@@ -2909,7 +2909,7 @@ class _SprintTeamTabViewState extends ConsumerState<SprintTeamTabView> {
                                         color: const Color(0xFFEFF6FF),
                                         borderRadius: BorderRadius.circular(4),
                                       ),
-                                      child: Text(item.itemNumber, style: const TextStyle(fontSize: 10.5, fontWeight: FontWeight.bold, color: Color(0xFF2563EB))),
+                                      child: Text(item.itemNumber, style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.bold, color: Theme.of(context).colorScheme.primary)),
                                     ),
                                     const SizedBox(width: 8),
                                     Expanded(
@@ -2975,7 +2975,7 @@ class _SprintTeamTabViewState extends ConsumerState<SprintTeamTabView> {
                           );
                         }
                       },
-                style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF6366F1)),
+                style: ElevatedButton.styleFrom(backgroundColor: Theme.of(context).colorScheme.primary),
                 child: Text('Tag Selected Items (${selectedIds.length})', style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
               ),
             ],
@@ -2993,7 +2993,7 @@ class _SprintTeamTabViewState extends ConsumerState<SprintTeamTabView> {
         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
         decoration: BoxDecoration(
           color: isSelected
-              ? const Color(0xFF6366F1)
+              ? Theme.of(context).colorScheme.primary
               : (isDark ? const Color(0xFF1E293B) : const Color(0xFFF1F5F9)),
           borderRadius: BorderRadius.circular(16),
         ),
@@ -3170,7 +3170,7 @@ class _SprintTeamTabViewState extends ConsumerState<SprintTeamTabView> {
                   'icon': selectedIcon,
                 });
               },
-              style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF2563EB)),
+              style: ElevatedButton.styleFrom(backgroundColor: Theme.of(context).colorScheme.primary),
               child: const Text('Create Team', style: TextStyle(color: Colors.white)),
             ),
           ],
@@ -3297,7 +3297,7 @@ class _SprintTeamTabViewState extends ConsumerState<SprintTeamTabView> {
                   'goal': goalCtrl.text.trim(),
                 });
               },
-              style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF2563EB)),
+              style: ElevatedButton.styleFrom(backgroundColor: Theme.of(context).colorScheme.primary),
               child: const Text('Save Changes', style: TextStyle(color: Colors.white)),
             ),
           ],
@@ -3343,10 +3343,10 @@ class _SprintTeamTabViewState extends ConsumerState<SprintTeamTabView> {
                 Container(
                   padding: const EdgeInsets.all(8),
                   decoration: BoxDecoration(
-                    color: const Color(0xFF2563EB).withValues(alpha: 0.12),
+                    color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.12),
                     borderRadius: BorderRadius.circular(8),
                   ),
-                  child: const Icon(Icons.person_add_rounded, color: Color(0xFF2563EB), size: 20),
+                  child: Icon(Icons.person_add_rounded, color: Theme.of(context).colorScheme.primary, size: 20),
                 ),
                 const SizedBox(width: 10),
                 Expanded(
@@ -3395,7 +3395,7 @@ class _SprintTeamTabViewState extends ConsumerState<SprintTeamTabView> {
                             child: ChoiceChip(
                               label: Text(r == 'ALL' ? 'All Roles' : r, style: const TextStyle(fontSize: 11)),
                               selected: isChipSelected,
-                              selectedColor: const Color(0xFF2563EB).withValues(alpha: 0.18),
+                              selectedColor: Theme.of(context).colorScheme.primary.withValues(alpha: 0.18),
                               onSelected: (_) => setDialogState(() => selectedRoleFilter = r),
                               visualDensity: VisualDensity.compact,
                               padding: const EdgeInsets.symmetric(horizontal: 4),
@@ -3462,7 +3462,7 @@ class _SprintTeamTabViewState extends ConsumerState<SprintTeamTabView> {
                               return CheckboxListTile(
                                 value: isAlreadyMember ? true : isSelected,
                                 enabled: !isAlreadyMember,
-                                activeColor: isAlreadyMember ? const Color(0xFF94A3B8) : const Color(0xFF2563EB),
+                                activeColor: isAlreadyMember ? Color(0xFF94A3B8) : Theme.of(context).colorScheme.primary,
                                 onChanged: isAlreadyMember
                                     ? null
                                     : (val) {
@@ -3509,7 +3509,7 @@ class _SprintTeamTabViewState extends ConsumerState<SprintTeamTabView> {
                                         ),
                                         child: Text(
                                           u.role,
-                                          style: const TextStyle(fontSize: 10, color: Color(0xFF2563EB), fontWeight: FontWeight.w600),
+                                          style: TextStyle(fontSize: 10, color: Theme.of(context).colorScheme.primary, fontWeight: FontWeight.w600),
                                         ),
                                       ),
                                   ],
@@ -3559,7 +3559,7 @@ class _SprintTeamTabViewState extends ConsumerState<SprintTeamTabView> {
                         }
                       },
                 style: ElevatedButton.styleFrom(
-                  backgroundColor: const Color(0xFF2563EB),
+                  backgroundColor: Theme.of(context).colorScheme.primary,
                   disabledBackgroundColor: const Color(0xFF93C5FD),
                   padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
                 ),
@@ -3651,7 +3651,7 @@ class _SprintTeamTabViewState extends ConsumerState<SprintTeamTabView> {
                 newKey: keyCtrl.text.trim(),
               );
             },
-            style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF2563EB)),
+            style: ElevatedButton.styleFrom(backgroundColor: Theme.of(context).colorScheme.primary),
             child: const Text('Duplicate Team', style: TextStyle(color: Colors.white)),
           ),
         ],
@@ -3907,10 +3907,10 @@ class _SprintTeamTabViewState extends ConsumerState<SprintTeamTabView> {
                                     Container(
                                       padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
                                       decoration: BoxDecoration(
-                                        color: const Color(0xFF2563EB).withValues(alpha: 0.1),
+                                        color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.1),
                                         borderRadius: BorderRadius.circular(4),
                                       ),
-                                      child: const Text('Current Lead', style: TextStyle(fontSize: 9, fontWeight: FontWeight.bold, color: Color(0xFF2563EB))),
+                                      child: Text('Current Lead', style: TextStyle(fontSize: 9, fontWeight: FontWeight.bold, color: Theme.of(context).colorScheme.primary)),
                                     ),
                                   ],
                                 ],
@@ -3924,7 +3924,7 @@ class _SprintTeamTabViewState extends ConsumerState<SprintTeamTabView> {
                                 value: m.userId,
                                 groupValue: selectedLeadId,
                                 onChanged: (v) => setDialogState(() => selectedLeadId = v),
-                                activeColor: const Color(0xFF2563EB),
+                                activeColor: Theme.of(context).colorScheme.primary,
                               ),
                               onTap: () => setDialogState(() => selectedLeadId = m.userId),
                             ),
@@ -3965,7 +3965,7 @@ class _SprintTeamTabViewState extends ConsumerState<SprintTeamTabView> {
                                 value: u.userId,
                                 groupValue: selectedLeadId,
                                 onChanged: (v) => setDialogState(() => selectedLeadId = v),
-                                activeColor: const Color(0xFF2563EB),
+                                activeColor: Theme.of(context).colorScheme.primary,
                               ),
                               onTap: () => setDialogState(() => selectedLeadId = u.userId),
                             ),
@@ -4013,7 +4013,7 @@ class _SprintTeamTabViewState extends ConsumerState<SprintTeamTabView> {
                         }
                       },
                 style: ElevatedButton.styleFrom(
-                  backgroundColor: const Color(0xFF2563EB),
+                  backgroundColor: Theme.of(context).colorScheme.primary,
                   shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
                 ),
                 child: const Text('Save Team Lead', style: TextStyle(color: Colors.white)),
@@ -4049,7 +4049,7 @@ class _SprintTeamTabViewState extends ConsumerState<SprintTeamTabView> {
               final updatedTags = List<String>.from(team.tags)..add(newTag);
               await ref.read(workSprintTeamProvider.notifier).updateTeam(team.id, {'tags': updatedTags});
             },
-            style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF2563EB)),
+            style: ElevatedButton.styleFrom(backgroundColor: Theme.of(context).colorScheme.primary),
             child: const Text('Add Tag', style: TextStyle(color: Colors.white)),
           ),
         ],
@@ -4063,7 +4063,7 @@ class _SprintTeamTabViewState extends ConsumerState<SprintTeamTabView> {
       builder: (ctx) => AlertDialog(
         backgroundColor: isDark ? const Color(0xFF13182C) : Colors.white,
         title: const Text('Import Teams CSV', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
-        content: const Column(
+        content: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -4073,7 +4073,7 @@ class _SprintTeamTabViewState extends ConsumerState<SprintTeamTabView> {
             ),
             SizedBox(height: 16),
             Center(
-              child: Icon(Icons.cloud_upload_outlined, size: 48, color: Color(0xFF2563EB)),
+              child: Icon(Icons.cloud_upload_outlined, size: 48, color: Theme.of(context).colorScheme.primary),
             ),
           ],
         ),
@@ -4083,10 +4083,10 @@ class _SprintTeamTabViewState extends ConsumerState<SprintTeamTabView> {
             onPressed: () {
               Navigator.pop(ctx);
               ScaffoldMessenger.of(context).showSnackBar(
-                const SnackBar(content: Text('CSV parser ready for file selection'), backgroundColor: Color(0xFF2563EB)),
+                SnackBar(content: Text('CSV parser ready for file selection'), backgroundColor: Theme.of(context).colorScheme.primary),
               );
             },
-            style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF2563EB)),
+            style: ElevatedButton.styleFrom(backgroundColor: Theme.of(context).colorScheme.primary),
             child: const Text('Select File', style: TextStyle(color: Colors.white)),
           ),
         ],

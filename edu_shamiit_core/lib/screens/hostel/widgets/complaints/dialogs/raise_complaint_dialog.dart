@@ -204,8 +204,8 @@ class _RaiseComplaintDialogState extends ConsumerState<RaiseComplaintDialog> {
         return Theme(
           data: Theme.of(context).copyWith(
             colorScheme: isDark
-                ? const ColorScheme.dark(primary: Color(0xFF2563EB))
-                : const ColorScheme.light(primary: Color(0xFF2563EB)),
+                ? ColorScheme.dark(primary: Theme.of(context).colorScheme.primary)
+                : ColorScheme.light(primary: Theme.of(context).colorScheme.primary),
           ),
           child: child!,
         );
@@ -506,7 +506,7 @@ class _RaiseComplaintDialogState extends ConsumerState<RaiseComplaintDialog> {
                       color: const Color(0xFFEFF6FF),
                       borderRadius: BorderRadius.circular(10),
                     ),
-                    child: const Icon(Icons.report_problem_rounded, color: Color(0xFF2563EB), size: 22),
+                    child: Icon(Icons.report_problem_rounded, color: Theme.of(context).colorScheme.primary, size: 22),
                   ),
                   const SizedBox(width: 14),
                   Expanded(
@@ -558,7 +558,7 @@ class _RaiseComplaintDialogState extends ConsumerState<RaiseComplaintDialog> {
                           contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
                           border: OutlineInputBorder(borderRadius: BorderRadius.circular(8), borderSide: BorderSide(color: borderColor)),
                           enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(8), borderSide: BorderSide(color: borderColor)),
-                          focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(8), borderSide: const BorderSide(color: Color(0xFF2563EB), width: 1.5)),
+                          focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(8), borderSide: BorderSide(color: Theme.of(context).colorScheme.primary, width: 1.5)),
                         ),
                         validator: (v) => (v == null || v.trim().isEmpty) ? 'Please enter a title' : null,
                       ),
@@ -682,17 +682,17 @@ class _RaiseComplaintDialogState extends ConsumerState<RaiseComplaintDialog> {
                         spacing: 8,
                         runSpacing: 4,
                         children: [
-                          const Icon(Icons.domain_rounded, size: 16, color: Color(0xFF2563EB)),
+                          Icon(Icons.domain_rounded, size: 16, color: Theme.of(context).colorScheme.primary),
                           Text('Hostel Location & Asset Linkage', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: textPrimary)),
                           Container(
                             padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                             decoration: BoxDecoration(
-                              color: const Color(0xFF2563EB).withValues(alpha: 0.1),
+                              color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.1),
                               borderRadius: BorderRadius.circular(4),
                             ),
-                            child: const Text(
+                            child: Text(
                               'Rooms & Allocation Sync',
-                              style: TextStyle(fontSize: 10, fontWeight: FontWeight.w700, color: Color(0xFF2563EB)),
+                              style: TextStyle(fontSize: 10, fontWeight: FontWeight.w700, color: Theme.of(context).colorScheme.primary),
                             ),
                           ),
                         ],
@@ -840,9 +840,9 @@ class _RaiseComplaintDialogState extends ConsumerState<RaiseComplaintDialog> {
                                   ),
                                 );
                               }),
-                              const DropdownMenuItem<String>(
+                              DropdownMenuItem<String>(
                                 value: '__CUSTOM__',
-                                child: Text('+ Common Area / Custom Room', style: TextStyle(fontWeight: FontWeight.w600, color: Color(0xFF2563EB))),
+                                child: Text('+ Common Area / Custom Room', style: TextStyle(fontWeight: FontWeight.w600, color: Theme.of(context).colorScheme.primary)),
                               ),
                             ],
                             onChanged: (newRoomVal) {
@@ -910,7 +910,7 @@ class _RaiseComplaintDialogState extends ConsumerState<RaiseComplaintDialog> {
                               border: OutlineInputBorder(borderRadius: BorderRadius.circular(8), borderSide: BorderSide(color: borderColor)),
                               enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(8), borderSide: BorderSide(color: borderColor)),
                               suffixIcon: IconButton(
-                                icon: const Icon(Icons.edit_calendar_rounded, size: 18, color: Color(0xFF2563EB)),
+                                icon: Icon(Icons.edit_calendar_rounded, size: 18, color: Theme.of(context).colorScheme.primary),
                                 tooltip: 'Pick Exact Date & Time Slot',
                                 onPressed: _selectCustomVisitDateTime,
                               ),
@@ -1092,7 +1092,7 @@ class _RaiseComplaintDialogState extends ConsumerState<RaiseComplaintDialog> {
                           contentPadding: const EdgeInsets.all(14),
                           border: OutlineInputBorder(borderRadius: BorderRadius.circular(8), borderSide: BorderSide(color: borderColor)),
                           enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(8), borderSide: BorderSide(color: borderColor)),
-                          focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(8), borderSide: const BorderSide(color: Color(0xFF2563EB), width: 1.5)),
+                          focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(8), borderSide: BorderSide(color: Theme.of(context).colorScheme.primary, width: 1.5)),
                         ),
                         validator: (v) => (v == null || v.trim().length < 5) ? 'Please provide a descriptive summary' : null,
                       ),
@@ -1110,7 +1110,7 @@ class _RaiseComplaintDialogState extends ConsumerState<RaiseComplaintDialog> {
                           children: [
                             Checkbox(
                               value: _roomEntryPermission,
-                              activeColor: const Color(0xFF2563EB),
+                              activeColor: Theme.of(context).colorScheme.primary,
                               onChanged: (v) => setState(() => _roomEntryPermission = v ?? true),
                             ),
                             Expanded(
@@ -1133,7 +1133,7 @@ class _RaiseComplaintDialogState extends ConsumerState<RaiseComplaintDialog> {
                         children: [
                           Text('Attachments & Photos', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: textPrimary)),
                           if (_isUploadingPhoto)
-                            const Padding(
+                            Padding(
                               padding: EdgeInsets.symmetric(horizontal: 12),
                               child: Row(
                                 mainAxisSize: MainAxisSize.min,
@@ -1141,10 +1141,10 @@ class _RaiseComplaintDialogState extends ConsumerState<RaiseComplaintDialog> {
                                   SizedBox(
                                     width: 14,
                                     height: 14,
-                                    child: CircularProgressIndicator(strokeWidth: 2, color: Color(0xFF2563EB)),
+                                    child: CircularProgressIndicator(strokeWidth: 2, color: Theme.of(context).colorScheme.primary),
                                   ),
                                   SizedBox(width: 8),
-                                  Text('Uploading...', style: TextStyle(fontSize: 12, color: Color(0xFF2563EB))),
+                                  Text('Uploading...', style: TextStyle(fontSize: 12, color: Theme.of(context).colorScheme.primary)),
                                 ],
                               ),
                             )
@@ -1153,7 +1153,7 @@ class _RaiseComplaintDialogState extends ConsumerState<RaiseComplaintDialog> {
                               onPressed: _pickAndUploadAttachment,
                               icon: const Icon(Icons.attach_file_rounded, size: 16),
                               label: const Text('Add Document / Photo', style: TextStyle(fontSize: 12)),
-                              style: TextButton.styleFrom(foregroundColor: const Color(0xFF2563EB)),
+                              style: TextButton.styleFrom(foregroundColor: Theme.of(context).colorScheme.primary),
                             ),
                         ],
                       ),
@@ -1184,7 +1184,7 @@ class _RaiseComplaintDialogState extends ConsumerState<RaiseComplaintDialog> {
                             final chipColor = isPdf
                                 ? const Color(0xFFDC2626)
                                 : isImage
-                                    ? const Color(0xFF2563EB)
+                                    ? Theme.of(context).colorScheme.primary
                                     : const Color(0xFF0D9488);
                             return Chip(
                               avatar: Icon(chipIcon, size: 16, color: chipColor),
@@ -1237,7 +1237,7 @@ class _RaiseComplaintDialogState extends ConsumerState<RaiseComplaintDialog> {
                       style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: Colors.white),
                     ),
                     style: ElevatedButton.styleFrom(
-                      backgroundColor: const Color(0xFF2563EB),
+                      backgroundColor: Theme.of(context).colorScheme.primary,
                       padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
                       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
                       elevation: 0,

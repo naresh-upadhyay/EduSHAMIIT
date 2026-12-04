@@ -258,7 +258,7 @@ class _EditSprintDialogState extends ConsumerState<EditSprintDialog> {
                     ElevatedButton(
                       onPressed: _isSubmitting ? null : _submit,
                       style: ElevatedButton.styleFrom(
-                        backgroundColor: const Color(0xFF2563EB),
+                        backgroundColor: Theme.of(context).colorScheme.primary,
                         padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 11),
                         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
                       ),
@@ -486,7 +486,7 @@ class _EditSprintDialogState extends ConsumerState<EditSprintDialog> {
             ),
             child: Row(
               children: [
-                const Icon(Icons.calendar_today_outlined, size: 14, color: Color(0xFF2563EB)),
+                Icon(Icons.calendar_today_outlined, size: 14, color: Theme.of(context).colorScheme.primary),
                 const SizedBox(width: 8),
                 Text(
                   date.toIso8601String().substring(0, 10),

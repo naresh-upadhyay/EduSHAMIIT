@@ -122,10 +122,10 @@ class _AddSessionDialogState extends State<AddSessionDialog> {
                         Container(
                           padding: const EdgeInsets.all(10),
                           decoration: BoxDecoration(
-                            color: const Color(0xFF4F46E5).withValues(alpha: 0.1),
+                            color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.1),
                             borderRadius: BorderRadius.circular(10),
                           ),
-                          child: const Icon(Icons.event_available_outlined, color: Color(0xFF4F46E5), size: 24),
+                          child: Icon(Icons.event_available_outlined, color: Theme.of(context).colorScheme.primary, size: 24),
                         ),
                         const SizedBox(width: 14),
                         Expanded(
@@ -297,7 +297,7 @@ class _AddSessionDialogState extends State<AddSessionDialog> {
                         : const Icon(Icons.add_task_rounded, size: 16, color: Colors.white),
                     label: const Text('Add Session', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
                     style: ElevatedButton.styleFrom(
-                      backgroundColor: const Color(0xFF4F46E5),
+                      backgroundColor: Theme.of(context).colorScheme.primary,
                       padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
                     ),
                   ),

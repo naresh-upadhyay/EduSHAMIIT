@@ -109,7 +109,7 @@ class HostelFeeRightSummary extends ConsumerWidget {
                 const SizedBox(height: 10),
                 const Divider(height: 1),
                 const SizedBox(height: 10),
-                _buildLegendRow('Total Billed', donut.totalFormatted, const Color(0xFF2563EB), isDark, isBold: true),
+                _buildLegendRow('Total Billed', donut.totalFormatted, Theme.of(context).colorScheme.primary, isDark, isBold: true),
               ],
             ),
           ),

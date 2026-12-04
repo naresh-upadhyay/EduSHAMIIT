@@ -287,10 +287,10 @@ class _TrainingDetailDrawerState extends State<TrainingDetailDrawer> with Single
                 Container(
                   padding: const EdgeInsets.all(8),
                   decoration: BoxDecoration(
-                    color: const Color(0xFF4F46E5).withValues(alpha: 0.1),
+                    color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.1),
                     borderRadius: BorderRadius.circular(8),
                   ),
-                  child: const Icon(Icons.upload_file_rounded, color: Color(0xFF4F46E5), size: 22),
+                  child: Icon(Icons.upload_file_rounded, color: Theme.of(context).colorScheme.primary, size: 22),
                 ),
                 const SizedBox(width: 12),
                 const Text('Add Course Material', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
@@ -328,14 +328,14 @@ class _TrainingDetailDrawerState extends State<TrainingDetailDrawer> with Single
                                 child: Row(
                                   mainAxisAlignment: MainAxisAlignment.center,
                                   children: [
-                                    Icon(Icons.folder_open_rounded, size: 16, color: isFileUploadMode ? const Color(0xFF4F46E5) : Colors.grey.shade600),
+                                    Icon(Icons.folder_open_rounded, size: 16, color: isFileUploadMode ? Theme.of(context).colorScheme.primary : Colors.grey.shade600),
                                     const SizedBox(width: 6),
                                     Text(
                                       'Upload from Computer',
                                       style: TextStyle(
                                         fontSize: 12,
                                         fontWeight: isFileUploadMode ? FontWeight.bold : FontWeight.normal,
-                                        color: isFileUploadMode ? const Color(0xFF4F46E5) : Colors.grey.shade700,
+                                        color: isFileUploadMode ? Theme.of(context).colorScheme.primary : Colors.grey.shade700,
                                       ),
                                     ),
                                   ],
@@ -360,14 +360,14 @@ class _TrainingDetailDrawerState extends State<TrainingDetailDrawer> with Single
                                 child: Row(
                                   mainAxisAlignment: MainAxisAlignment.center,
                                   children: [
-                                    Icon(Icons.link_rounded, size: 16, color: !isFileUploadMode ? const Color(0xFF4F46E5) : Colors.grey.shade600),
+                                    Icon(Icons.link_rounded, size: 16, color: !isFileUploadMode ? Theme.of(context).colorScheme.primary : Colors.grey.shade600),
                                     const SizedBox(width: 6),
                                     Text(
                                       'External Link / URL',
                                       style: TextStyle(
                                         fontSize: 12,
                                         fontWeight: !isFileUploadMode ? FontWeight.bold : FontWeight.normal,
-                                        color: !isFileUploadMode ? const Color(0xFF4F46E5) : Colors.grey.shade700,
+                                        color: !isFileUploadMode ? Theme.of(context).colorScheme.primary : Colors.grey.shade700,
                                       ),
                                     ),
                                   ],
@@ -438,17 +438,17 @@ class _TrainingDetailDrawerState extends State<TrainingDetailDrawer> with Single
                             width: double.infinity,
                             padding: const EdgeInsets.symmetric(vertical: 24, horizontal: 16),
                             decoration: BoxDecoration(
-                              color: const Color(0xFF4F46E5).withValues(alpha: 0.04),
+                              color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.04),
                               borderRadius: BorderRadius.circular(10),
-                              border: Border.all(color: const Color(0xFF4F46E5).withValues(alpha: 0.4), width: 1.5),
+                              border: Border.all(color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.4), width: 1.5),
                             ),
                             child: Column(
                               children: [
-                                const Icon(Icons.cloud_upload_outlined, size: 36, color: Color(0xFF4F46E5)),
+                                Icon(Icons.cloud_upload_outlined, size: 36, color: Theme.of(context).colorScheme.primary),
                                 const SizedBox(height: 8),
-                                const Text(
+                                Text(
                                   'Choose a document from your computer',
-                                  style: TextStyle(fontWeight: FontWeight.w600, fontSize: 13, color: Color(0xFF4F46E5)),
+                                  style: TextStyle(fontWeight: FontWeight.w600, fontSize: 13, color: Theme.of(context).colorScheme.primary),
                                 ),
                                 const SizedBox(height: 4),
                                 Text(
@@ -544,12 +544,12 @@ class _TrainingDetailDrawerState extends State<TrainingDetailDrawer> with Single
 
                     if (isUploading) ...[
                       const SizedBox(height: 16),
-                      const Row(
+                      Row(
                         mainAxisAlignment: MainAxisAlignment.center,
                         children: [
                           SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2)),
                           SizedBox(width: 10),
-                          Text('Uploading material to server...', style: TextStyle(fontSize: 12, color: Color(0xFF4F46E5))),
+                          Text('Uploading material to server...', style: TextStyle(fontSize: 12, color: Theme.of(context).colorScheme.primary)),
                         ],
                       ),
                     ],
@@ -659,7 +659,7 @@ class _TrainingDetailDrawerState extends State<TrainingDetailDrawer> with Single
                           }
                         }
                       },
-                style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF4F46E5)),
+                style: ElevatedButton.styleFrom(backgroundColor: Theme.of(context).colorScheme.primary),
                 child: isUploading
                     ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
                     : const Text('Save Material', style: TextStyle(color: Colors.white)),
@@ -693,7 +693,7 @@ class _TrainingDetailDrawerState extends State<TrainingDetailDrawer> with Single
           await launchUrl(uri, mode: LaunchMode.externalApplication);
         } else {
           messenger.showSnackBar(
-            SnackBar(content: Text('Opening link: $link'), backgroundColor: const Color(0xFF4F46E5)),
+            SnackBar(content: Text('Opening link: $link'), backgroundColor: Theme.of(context).colorScheme.primary),
           );
         }
       } else {
@@ -846,7 +846,7 @@ class _TrainingDetailDrawerState extends State<TrainingDetailDrawer> with Single
                   );
                 }
               },
-              style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF4F46E5)),
+              style: ElevatedButton.styleFrom(backgroundColor: Theme.of(context).colorScheme.primary),
               child: const Text('Save Score', style: TextStyle(color: Colors.white)),
             ),
           ],
@@ -914,7 +914,7 @@ class _TrainingDetailDrawerState extends State<TrainingDetailDrawer> with Single
                   );
                 }
               },
-              style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF4F46E5)),
+              style: ElevatedButton.styleFrom(backgroundColor: Theme.of(context).colorScheme.primary),
               child: const Text('Save Settings', style: TextStyle(color: Colors.white)),
             ),
           ],
@@ -1018,7 +1018,7 @@ class _TrainingDetailDrawerState extends State<TrainingDetailDrawer> with Single
                   );
                 }
               },
-              style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF4F46E5)),
+              style: ElevatedButton.styleFrom(backgroundColor: Theme.of(context).colorScheme.primary),
               child: const Text('Apply to All', style: TextStyle(color: Colors.white)),
             ),
           ],
@@ -1089,9 +1089,9 @@ class _TrainingDetailDrawerState extends State<TrainingDetailDrawer> with Single
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              const Text(
+              Text(
                 'EDUSHAMIIT INTERNATIONAL SCHOOL',
-                style: TextStyle(letterSpacing: 2, fontSize: 12, fontWeight: FontWeight.bold, color: Color(0xFF4F46E5)),
+                style: TextStyle(letterSpacing: 2, fontSize: 12, fontWeight: FontWeight.bold, color: Theme.of(context).colorScheme.primary),
               ),
               const SizedBox(height: 6),
               const Text(
@@ -1101,7 +1101,7 @@ class _TrainingDetailDrawerState extends State<TrainingDetailDrawer> with Single
               const SizedBox(height: 12),
               const Text('This is proudly presented to', style: TextStyle(fontStyle: FontStyle.italic, fontSize: 12, color: Colors.grey)),
               const SizedBox(height: 8),
-              Text(empName, style: const TextStyle(fontSize: 20, fontWeight: FontWeight.bold, color: Color(0xFF4F46E5))),
+              Text(empName, style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold, color: Theme.of(context).colorScheme.primary)),
               const Divider(color: Color(0xFFD97706), thickness: 1, indent: 40, endIndent: 40),
               const SizedBox(height: 6),
               const Text('for successfully completing all coursework and evaluations for:', textAlign: TextAlign.center, style: TextStyle(fontSize: 11)),
@@ -1142,7 +1142,7 @@ class _TrainingDetailDrawerState extends State<TrainingDetailDrawer> with Single
             },
             icon: const Icon(Icons.download_rounded, size: 16),
             label: const Text('Download Official PDF', style: TextStyle(color: Colors.white)),
-            style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF4F46E5)),
+            style: ElevatedButton.styleFrom(backgroundColor: Theme.of(context).colorScheme.primary),
           ),
         ],
       ),
@@ -1331,7 +1331,7 @@ class _TrainingDetailDrawerState extends State<TrainingDetailDrawer> with Single
                   );
                 }
               },
-              style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF4F46E5)),
+              style: ElevatedButton.styleFrom(backgroundColor: Theme.of(context).colorScheme.primary),
               child: const Text('Submit Review', style: TextStyle(color: Colors.white)),
             ),
           ],
@@ -1385,9 +1385,9 @@ class _TrainingDetailDrawerState extends State<TrainingDetailDrawer> with Single
                           isScrollable: true,
                           tabAlignment: TabAlignment.start,
                           padding: EdgeInsets.zero,
-                          labelColor: const Color(0xFF4F46E5),
+                          labelColor: Theme.of(context).colorScheme.primary,
                           unselectedLabelColor: Colors.grey,
-                          indicatorColor: const Color(0xFF4F46E5),
+                          indicatorColor: Theme.of(context).colorScheme.primary,
                           indicatorWeight: 3,
                           tabs: _tabs.map((t) => Tab(text: t)).toList(),
                         ),
@@ -1444,10 +1444,10 @@ class _TrainingDetailDrawerState extends State<TrainingDetailDrawer> with Single
                 Container(
                   padding: const EdgeInsets.all(12),
                   decoration: BoxDecoration(
-                    color: const Color(0xFF4F46E5).withValues(alpha: 0.1),
+                    color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.1),
                     borderRadius: BorderRadius.circular(12),
                   ),
-                  child: const Icon(Icons.school_outlined, color: Color(0xFF4F46E5), size: 28),
+                  child: Icon(Icons.school_outlined, color: Theme.of(context).colorScheme.primary, size: 28),
                 ),
                 const SizedBox(width: 14),
                 Expanded(
@@ -1528,7 +1528,7 @@ class _TrainingDetailDrawerState extends State<TrainingDetailDrawer> with Single
                       const SizedBox(height: 4),
                       Row(
                         children: [
-                          Text(code, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 12, color: Color(0xFF4F46E5))),
+                          Text(code, style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12, color: Theme.of(context).colorScheme.primary)),
                           const Text(' • ', style: TextStyle(color: Colors.grey)),
                           Text(cat, style: TextStyle(fontSize: 12, color: Colors.grey.shade600)),
                           if (isMandatory) ...[
@@ -1595,7 +1595,7 @@ class _TrainingDetailDrawerState extends State<TrainingDetailDrawer> with Single
               children: [
                 Row(
                   children: [
-                    const Icon(Icons.published_with_changes_rounded, size: 18, color: Color(0xFF4F46E5)),
+                    Icon(Icons.published_with_changes_rounded, size: 18, color: Theme.of(context).colorScheme.primary),
                     const SizedBox(width: 10),
                     Text('Current Status: $stat', style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 12)),
                   ],
@@ -1608,7 +1608,7 @@ class _TrainingDetailDrawerState extends State<TrainingDetailDrawer> with Single
                         onPressed: () => _changeProgramStatus('UPCOMING'),
                         icon: const Icon(Icons.send_rounded, size: 14),
                         label: const Text('Publish Program', style: TextStyle(fontSize: 11)),
-                        style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF4F46E5), foregroundColor: Colors.white, padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6)),
+                        style: ElevatedButton.styleFrom(backgroundColor: Theme.of(context).colorScheme.primary, foregroundColor: Colors.white, padding: EdgeInsets.symmetric(horizontal: 12, vertical: 6)),
                       ),
                     if (stat == 'UPCOMING' || stat == 'SCHEDULED')
                       ElevatedButton.icon(
@@ -1657,7 +1657,7 @@ class _TrainingDetailDrawerState extends State<TrainingDetailDrawer> with Single
           // Key Metrics Grid
           Row(
             children: [
-              _buildOverviewCard('Enrolled Staff', '$enrolled', Icons.people_outline, const Color(0xFF4F46E5), isDark),
+              _buildOverviewCard('Enrolled Staff', '$enrolled', Icons.people_outline, Theme.of(context).colorScheme.primary, isDark),
               const SizedBox(width: 12),
               _buildOverviewCard('Completed', '$completed', Icons.task_alt_outlined, const Color(0xFF10B981), isDark),
               const SizedBox(width: 12),
@@ -1792,7 +1792,7 @@ class _TrainingDetailDrawerState extends State<TrainingDetailDrawer> with Single
                 },
                 icon: const Icon(Icons.add, size: 16),
                 label: const Text('Assign Employees'),
-                style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF4F46E5), foregroundColor: Colors.white),
+                style: ElevatedButton.styleFrom(backgroundColor: Theme.of(context).colorScheme.primary, foregroundColor: Colors.white),
               ),
             ],
           ),
@@ -1820,8 +1820,8 @@ class _TrainingDetailDrawerState extends State<TrainingDetailDrawer> with Single
 
                     return ListTile(
                       leading: CircleAvatar(
-                        backgroundColor: const Color(0xFF4F46E5).withValues(alpha: 0.1),
-                        child: Text(name.isNotEmpty ? name[0] : 'E', style: const TextStyle(color: Color(0xFF4F46E5), fontWeight: FontWeight.bold)),
+                        backgroundColor: Theme.of(context).colorScheme.primary.withValues(alpha: 0.1),
+                        child: Text(name.isNotEmpty ? name[0] : 'E', style: TextStyle(color: Theme.of(context).colorScheme.primary, fontWeight: FontWeight.bold)),
                       ),
                       title: Row(
                         children: [
@@ -1830,10 +1830,10 @@ class _TrainingDetailDrawerState extends State<TrainingDetailDrawer> with Single
                           Container(
                             padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
                             decoration: BoxDecoration(
-                              color: stat == 'COMPLETED' ? const Color(0xFF10B981).withValues(alpha: 0.1) : const Color(0xFF4F46E5).withValues(alpha: 0.1),
+                              color: stat == 'COMPLETED' ? Color(0xFF10B981).withValues(alpha: 0.1) : Theme.of(context).colorScheme.primary.withValues(alpha: 0.1),
                               borderRadius: BorderRadius.circular(4),
                             ),
-                            child: Text(stat, style: TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: stat == 'COMPLETED' ? const Color(0xFF10B981) : const Color(0xFF4F46E5))),
+                            child: Text(stat, style: TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: stat == 'COMPLETED' ? Color(0xFF10B981) : Theme.of(context).colorScheme.primary)),
                           ),
                         ],
                       ),
@@ -1842,14 +1842,14 @@ class _TrainingDetailDrawerState extends State<TrainingDetailDrawer> with Single
                         children: [
                           Text('$code • $dept • Score: ${score != null ? '$score%' : 'Pending'}', style: TextStyle(fontSize: 11, color: Colors.grey.shade600)),
                           const SizedBox(height: 4),
-                          LinearProgressIndicator(value: progress / 100, minHeight: 4, color: const Color(0xFF4F46E5)),
+                          LinearProgressIndicator(value: progress / 100, minHeight: 4, color: Theme.of(context).colorScheme.primary),
                         ],
                       ),
                       trailing: Wrap(
                         spacing: 4,
                         children: [
                           IconButton(
-                            icon: const Icon(Icons.grading_rounded, size: 20, color: Color(0xFF4F46E5)),
+                            icon: Icon(Icons.grading_rounded, size: 20, color: Theme.of(context).colorScheme.primary),
                             tooltip: 'Record Assessment Score',
                             onPressed: () => _openRecordScoreDialog(p),
                           ),
@@ -1902,7 +1902,7 @@ class _TrainingDetailDrawerState extends State<TrainingDetailDrawer> with Single
                 },
                 icon: const Icon(Icons.add, size: 16),
                 label: const Text('Add Session'),
-                style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF4F46E5), foregroundColor: Colors.white),
+                style: ElevatedButton.styleFrom(backgroundColor: Theme.of(context).colorScheme.primary, foregroundColor: Colors.white),
               ),
             ],
           ),
@@ -1934,7 +1934,7 @@ class _TrainingDetailDrawerState extends State<TrainingDetailDrawer> with Single
                       ),
                       child: Row(
                         children: [
-                          const Icon(Icons.event_note_rounded, color: Color(0xFF4F46E5), size: 24),
+                          Icon(Icons.event_note_rounded, color: Theme.of(context).colorScheme.primary, size: 24),
                           const SizedBox(width: 14),
                           Expanded(
                             child: Column(
@@ -1990,7 +1990,7 @@ class _TrainingDetailDrawerState extends State<TrainingDetailDrawer> with Single
                 onPressed: _openAddMaterialDialog,
                 icon: const Icon(Icons.upload_file, size: 16),
                 label: const Text('Add Material'),
-                style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF4F46E5), foregroundColor: Colors.white),
+                style: ElevatedButton.styleFrom(backgroundColor: Theme.of(context).colorScheme.primary, foregroundColor: Colors.white),
               ),
             ],
           ),
@@ -2011,7 +2011,7 @@ class _TrainingDetailDrawerState extends State<TrainingDetailDrawer> with Single
                         onPressed: _openAddMaterialDialog,
                         icon: const Icon(Icons.add, size: 16),
                         label: const Text('Upload Handout or Syllabus'),
-                        style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF4F46E5), foregroundColor: Colors.white),
+                        style: ElevatedButton.styleFrom(backgroundColor: Theme.of(context).colorScheme.primary, foregroundColor: Colors.white),
                       ),
                     ],
                   ),
@@ -2100,7 +2100,7 @@ class _TrainingDetailDrawerState extends State<TrainingDetailDrawer> with Single
           // Attendance Summary Cards
           Row(
             children: [
-              _buildOverviewCard('Total Sessions', '${_sessions.length}', Icons.event_available_rounded, const Color(0xFF4F46E5), isDark),
+              _buildOverviewCard('Total Sessions', '${_sessions.length}', Icons.event_available_rounded, Theme.of(context).colorScheme.primary, isDark),
               const SizedBox(width: 12),
               _buildOverviewCard('Attendance Compliance', complianceRateStr, Icons.check_circle_outline, const Color(0xFF10B981), isDark),
               const SizedBox(width: 12),
@@ -2199,7 +2199,7 @@ class _TrainingDetailDrawerState extends State<TrainingDetailDrawer> with Single
                       },
                       icon: Icon(isMarked ? Icons.edit : Icons.fact_check_outlined, size: 14),
                       label: Text(isMarked ? 'Edit Attendance' : 'Record Attendance', style: const TextStyle(fontSize: 12)),
-                      style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF4F46E5), foregroundColor: Colors.white),
+                      style: ElevatedButton.styleFrom(backgroundColor: Theme.of(context).colorScheme.primary, foregroundColor: Colors.white),
                     ),
                   ],
                 ),
@@ -2261,8 +2261,8 @@ class _TrainingDetailDrawerState extends State<TrainingDetailDrawer> with Single
                     icon: const Icon(Icons.settings_outlined, size: 15),
                     label: const Text('Configure Criteria', style: TextStyle(fontSize: 12)),
                     style: OutlinedButton.styleFrom(
-                      foregroundColor: const Color(0xFF4F46E5),
-                      side: const BorderSide(color: Color(0xFF4F46E5)),
+                      foregroundColor: Theme.of(context).colorScheme.primary,
+                      side: BorderSide(color: Theme.of(context).colorScheme.primary),
                     ),
                   ),
                   ElevatedButton.icon(
@@ -2270,7 +2270,7 @@ class _TrainingDetailDrawerState extends State<TrainingDetailDrawer> with Single
                     icon: const Icon(Icons.fact_check_outlined, size: 15),
                     label: const Text('Bulk Evaluate', style: TextStyle(fontSize: 12)),
                     style: ElevatedButton.styleFrom(
-                      backgroundColor: const Color(0xFF4F46E5),
+                      backgroundColor: Theme.of(context).colorScheme.primary,
                       foregroundColor: Colors.white,
                     ),
                   ),
@@ -2283,11 +2283,11 @@ class _TrainingDetailDrawerState extends State<TrainingDetailDrawer> with Single
           // Assessment Header Metric Cards: 2 Rows of 3 for spacious layout
           Row(
             children: [
-              _buildOverviewCard('Assessment Type', assessmentType, Icons.assignment_outlined, const Color(0xFF4F46E5), isDark),
+              _buildOverviewCard('Assessment Type', assessmentType, Icons.assignment_outlined, Theme.of(context).colorScheme.primary, isDark),
               const SizedBox(width: 12),
               _buildOverviewCard('Passing Threshold', '>= ${passingScore.toStringAsFixed(0)}%', Icons.verified_outlined, const Color(0xFF10B981), isDark),
               const SizedBox(width: 12),
-              _buildOverviewCard('Average Score', '${avgScore.toStringAsFixed(1)}%', Icons.speed_rounded, const Color(0xFF6366F1), isDark),
+              _buildOverviewCard('Average Score', '${avgScore.toStringAsFixed(1)}%', Icons.speed_rounded, Theme.of(context).colorScheme.primary, isDark),
             ],
           ),
           const SizedBox(height: 12),
@@ -2355,8 +2355,8 @@ class _TrainingDetailDrawerState extends State<TrainingDetailDrawer> with Single
                     children: [
                       CircleAvatar(
                         radius: 18,
-                        backgroundColor: const Color(0xFF4F46E5).withValues(alpha: 0.1),
-                        child: Text(name.isNotEmpty ? name[0] : 'E', style: const TextStyle(fontWeight: FontWeight.bold, color: Color(0xFF4F46E5))),
+                        backgroundColor: Theme.of(context).colorScheme.primary.withValues(alpha: 0.1),
+                        child: Text(name.isNotEmpty ? name[0] : 'E', style: TextStyle(fontWeight: FontWeight.bold, color: Theme.of(context).colorScheme.primary)),
                       ),
                       const SizedBox(width: 12),
                       Expanded(
@@ -2386,7 +2386,7 @@ class _TrainingDetailDrawerState extends State<TrainingDetailDrawer> with Single
                         icon: const Icon(Icons.edit, size: 14),
                         label: const Text('Record Score', style: TextStyle(fontSize: 11)),
                         style: ElevatedButton.styleFrom(
-                          backgroundColor: const Color(0xFF4F46E5),
+                          backgroundColor: Theme.of(context).colorScheme.primary,
                           foregroundColor: Colors.white,
                           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
                         ),
@@ -2429,11 +2429,11 @@ class _TrainingDetailDrawerState extends State<TrainingDetailDrawer> with Single
           // Certificate Metric Cards
           Row(
             children: [
-              _buildOverviewCard('Total Issued', '${_certificates.length}', Icons.workspace_premium_rounded, const Color(0xFF4F46E5), isDark),
+              _buildOverviewCard('Total Issued', '${_certificates.length}', Icons.workspace_premium_rounded, Theme.of(context).colorScheme.primary, isDark),
               const SizedBox(width: 12),
               _buildOverviewCard('Valid Certificates', '$validCount', Icons.verified_rounded, const Color(0xFF10B981), isDark),
               const SizedBox(width: 12),
-              _buildOverviewCard('Eligible to Issue', '${eligibleParticipants.length}', Icons.auto_awesome, const Color(0xFF6366F1), isDark),
+              _buildOverviewCard('Eligible to Issue', '${eligibleParticipants.length}', Icons.auto_awesome, Theme.of(context).colorScheme.primary, isDark),
               const SizedBox(width: 12),
               _buildOverviewCard('Revoked / Expired', '$revokedCount', Icons.history_edu_rounded, const Color(0xFFF59E0B), isDark),
             ],
@@ -2462,7 +2462,7 @@ class _TrainingDetailDrawerState extends State<TrainingDetailDrawer> with Single
                         children: [
                           Row(
                             children: [
-                              const Icon(Icons.auto_awesome, size: 18, color: Color(0xFF4F46E5)),
+                              Icon(Icons.auto_awesome, size: 18, color: Theme.of(context).colorScheme.primary),
                               const SizedBox(width: 8),
                               Text(
                                 'Eligible for Certification (${eligibleParticipants.length})',
@@ -2497,8 +2497,8 @@ class _TrainingDetailDrawerState extends State<TrainingDetailDrawer> with Single
                             icon: Icon(allSelected ? Icons.deselect_rounded : Icons.select_all_rounded, size: 15),
                             label: Text(allSelected ? 'Deselect All' : 'Select All (${eligibleParticipants.length})', style: const TextStyle(fontSize: 11)),
                             style: OutlinedButton.styleFrom(
-                              foregroundColor: const Color(0xFF4F46E5),
-                              side: const BorderSide(color: Color(0xFF4F46E5)),
+                              foregroundColor: Theme.of(context).colorScheme.primary,
+                              side: BorderSide(color: Theme.of(context).colorScheme.primary),
                               padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
                             ),
                           ),
@@ -2574,7 +2574,7 @@ class _TrainingDetailDrawerState extends State<TrainingDetailDrawer> with Single
                         padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 8),
                         decoration: BoxDecoration(
                           color: isSelected
-                              ? const Color(0xFF4F46E5).withValues(alpha: isDark ? 0.15 : 0.05)
+                              ? Theme.of(context).colorScheme.primary.withValues(alpha: isDark ? 0.15 : 0.05)
                               : Colors.transparent,
                           borderRadius: BorderRadius.circular(8),
                         ),
@@ -2582,7 +2582,7 @@ class _TrainingDetailDrawerState extends State<TrainingDetailDrawer> with Single
                           children: [
                             Checkbox(
                               value: isSelected,
-                              activeColor: const Color(0xFF4F46E5),
+                              activeColor: Theme.of(context).colorScheme.primary,
                               onChanged: (val) {
                                 setState(() {
                                   if (val == true) {
@@ -2595,10 +2595,10 @@ class _TrainingDetailDrawerState extends State<TrainingDetailDrawer> with Single
                             ),
                             CircleAvatar(
                               radius: 16,
-                              backgroundColor: const Color(0xFF4F46E5).withValues(alpha: 0.1),
+                              backgroundColor: Theme.of(context).colorScheme.primary.withValues(alpha: 0.1),
                               child: Text(
                                 name.isNotEmpty ? name[0] : 'E',
-                                style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 12, color: Color(0xFF4F46E5)),
+                                style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12, color: Theme.of(context).colorScheme.primary),
                               ),
                             ),
                             const SizedBox(width: 10),
@@ -2629,7 +2629,7 @@ class _TrainingDetailDrawerState extends State<TrainingDetailDrawer> with Single
                               icon: const Icon(Icons.workspace_premium_rounded, size: 14),
                               label: const Text('Issue Certificate', style: TextStyle(fontSize: 11)),
                               style: ElevatedButton.styleFrom(
-                                backgroundColor: const Color(0xFF4F46E5),
+                                backgroundColor: Theme.of(context).colorScheme.primary,
                                 foregroundColor: Colors.white,
                                 padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
                               ),
@@ -2727,7 +2727,7 @@ class _TrainingDetailDrawerState extends State<TrainingDetailDrawer> with Single
                           children: [
                             Row(
                               children: [
-                                Text(certNo, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13, color: Color(0xFF4F46E5))),
+                                Text(certNo, style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13, color: Theme.of(context).colorScheme.primary)),
                                 const SizedBox(width: 8),
                                 Container(
                                   padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
@@ -2759,7 +2759,7 @@ class _TrainingDetailDrawerState extends State<TrainingDetailDrawer> with Single
                             icon: const Icon(Icons.visibility_outlined, size: 14),
                             label: const Text('Preview', style: TextStyle(fontSize: 11)),
                             style: OutlinedButton.styleFrom(
-                              foregroundColor: const Color(0xFF4F46E5),
+                              foregroundColor: Theme.of(context).colorScheme.primary,
                               padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
                             ),
                             onPressed: () => _previewCertificateDialog(c),
@@ -2768,7 +2768,7 @@ class _TrainingDetailDrawerState extends State<TrainingDetailDrawer> with Single
                             icon: const Icon(Icons.download_rounded, size: 14),
                             label: const Text('PDF', style: TextStyle(fontSize: 11)),
                             style: ElevatedButton.styleFrom(
-                              backgroundColor: const Color(0xFF4F46E5),
+                              backgroundColor: Theme.of(context).colorScheme.primary,
                               foregroundColor: Colors.white,
                               padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
                             ),
@@ -2824,7 +2824,7 @@ class _TrainingDetailDrawerState extends State<TrainingDetailDrawer> with Single
               const SizedBox(width: 12),
               _buildOverviewCard('Content Quality', '${avgContent.toStringAsFixed(1)} ★', Icons.menu_book_rounded, const Color(0xFF0284C7), isDark),
               const SizedBox(width: 12),
-              _buildOverviewCard('Total Reviews', '$totalReviews', Icons.reviews_outlined, const Color(0xFF4F46E5), isDark),
+              _buildOverviewCard('Total Reviews', '$totalReviews', Icons.reviews_outlined, Theme.of(context).colorScheme.primary, isDark),
             ],
           ),
           const SizedBox(height: 20),
@@ -2889,7 +2889,7 @@ class _TrainingDetailDrawerState extends State<TrainingDetailDrawer> with Single
                 onPressed: _openSubmitFeedbackDialog,
                 icon: const Icon(Icons.rate_review_outlined, size: 16),
                 label: const Text('Submit Feedback'),
-                style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF4F46E5), foregroundColor: Colors.white),
+                style: ElevatedButton.styleFrom(backgroundColor: Theme.of(context).colorScheme.primary, foregroundColor: Colors.white),
               ),
             ],
           ),
@@ -2916,7 +2916,7 @@ class _TrainingDetailDrawerState extends State<TrainingDetailDrawer> with Single
                     onPressed: _openSubmitFeedbackDialog,
                     icon: const Icon(Icons.star_outline_rounded, size: 16),
                     label: const Text('Add Participant Review'),
-                    style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF4F46E5), foregroundColor: Colors.white),
+                    style: ElevatedButton.styleFrom(backgroundColor: Theme.of(context).colorScheme.primary, foregroundColor: Colors.white),
                   ),
                 ],
               ),
@@ -3015,10 +3015,10 @@ class _TrainingDetailDrawerState extends State<TrainingDetailDrawer> with Single
                     Container(
                       padding: const EdgeInsets.all(8),
                       decoration: BoxDecoration(
-                        color: const Color(0xFF4F46E5).withValues(alpha: 0.1),
+                        color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.1),
                         borderRadius: BorderRadius.circular(8),
                       ),
-                      child: const Icon(Icons.bolt_rounded, color: Color(0xFF4F46E5), size: 18),
+                      child: Icon(Icons.bolt_rounded, color: Theme.of(context).colorScheme.primary, size: 18),
                     ),
                     const SizedBox(width: 12),
                     Expanded(
@@ -3031,10 +3031,10 @@ class _TrainingDetailDrawerState extends State<TrainingDetailDrawer> with Single
                               Container(
                                 padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                                 decoration: BoxDecoration(
-                                  color: const Color(0xFF4F46E5).withValues(alpha: 0.1),
+                                  color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.1),
                                   borderRadius: BorderRadius.circular(4),
                                 ),
-                                child: Text(action.replaceAll('_', ' '), style: const TextStyle(color: Color(0xFF4F46E5), fontWeight: FontWeight.bold, fontSize: 10)),
+                                child: Text(action.replaceAll('_', ' '), style: TextStyle(color: Theme.of(context).colorScheme.primary, fontWeight: FontWeight.bold, fontSize: 10)),
                               ),
                               Text('$time', style: TextStyle(fontSize: 10, color: Colors.grey.shade500)),
                             ],

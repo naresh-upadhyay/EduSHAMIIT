@@ -194,11 +194,11 @@ class _LogInspectionDialogState extends ConsumerState<LogInspectionDialog> {
                     Container(
                       padding: const EdgeInsets.all(7),
                       decoration: BoxDecoration(
-                        color: const Color(0xFF2563EB).withValues(alpha: 0.15),
+                        color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.15),
                         borderRadius: BorderRadius.circular(8),
                       ),
-                      child: const Icon(Icons.fact_check_rounded,
-                          size: 20, color: Color(0xFF2563EB)),
+                      child: Icon(Icons.fact_check_rounded,
+                          size: 20, color: Theme.of(context).colorScheme.primary),
                     ),
                     const SizedBox(width: 10),
                     Expanded(
@@ -401,8 +401,8 @@ class _LogInspectionDialogState extends ConsumerState<LogInspectionDialog> {
                         ),
                         child: Row(
                           children: [
-                            const Icon(Icons.person_pin_rounded,
-                                size: 16, color: Color(0xFF2563EB)),
+                            Icon(Icons.person_pin_rounded,
+                                size: 16, color: Theme.of(context).colorScheme.primary),
                             const SizedBox(width: 6),
                             Text(
                               'Inspector & Role Assignment (From User Profiles & Roles Master)',
@@ -452,19 +452,19 @@ class _LogInspectionDialogState extends ConsumerState<LogInspectionDialog> {
                                         fontSize: 12, color: textPrimary)),
                               );
                             }),
-                          const DropdownMenuItem<String>(
+                          DropdownMenuItem<String>(
                             value: 'CUSTOM',
                             child: Row(
                               children: [
                                 Icon(Icons.edit_note_rounded,
-                                    size: 16, color: Color(0xFF2563EB)),
+                                    size: 16, color: Theme.of(context).colorScheme.primary),
                                 SizedBox(width: 6),
                                 Text(
                                     'Other / External Inspector (Manual Entry)',
                                     style: TextStyle(
                                         fontSize: 12,
                                         fontWeight: FontWeight.w600,
-                                        color: Color(0xFF2563EB))),
+                                        color: Theme.of(context).colorScheme.primary)),
                               ],
                             ),
                           ),
@@ -530,10 +530,10 @@ class _LogInspectionDialogState extends ConsumerState<LogInspectionDialog> {
                               _isCustomRole
                                   ? 'Choose standard role'
                                   : '+ Custom Role',
-                              style: const TextStyle(
+                              style: TextStyle(
                                   fontSize: 11,
                                   fontWeight: FontWeight.w600,
-                                  color: Color(0xFF2563EB)),
+                                  color: Theme.of(context).colorScheme.primary),
                             ),
                           ),
                         ],
@@ -638,7 +638,7 @@ class _LogInspectionDialogState extends ConsumerState<LogInspectionDialog> {
                     Flexible(
                       child: ElevatedButton(
                         style: ElevatedButton.styleFrom(
-                          backgroundColor: const Color(0xFF2563EB),
+                          backgroundColor: Theme.of(context).colorScheme.primary,
                           disabledBackgroundColor: const Color(0xFF93C5FD),
                           padding: const EdgeInsets.symmetric(
                               horizontal: 18, vertical: 10),

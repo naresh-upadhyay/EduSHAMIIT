@@ -761,7 +761,7 @@ class _TakeExamScreenState extends ConsumerState<TakeExamScreen> with WidgetsBin
         if (mins > 0) {
           setState(() => _remainingSeconds += mins * 60);
           ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(content: Text('Exam deadline extended by $mins minute(s).'), backgroundColor: const Color(0xFF2563EB)),
+            SnackBar(content: Text('Exam deadline extended by $mins minute(s).'), backgroundColor: Theme.of(context).colorScheme.primary),
           );
         }
       } else if (ctrl == 'emergency_submit_all') {
@@ -805,7 +805,7 @@ class _TakeExamScreenState extends ConsumerState<TakeExamScreen> with WidgetsBin
       } else if (cmd == 'extend_time') {
         setState(() {});
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(msg.isNotEmpty ? msg : 'Additional time granted by invigilator.'), backgroundColor: const Color(0xFF2563EB)),
+          SnackBar(content: Text(msg.isNotEmpty ? msg : 'Additional time granted by invigilator.'), backgroundColor: Theme.of(context).colorScheme.primary),
         );
       } else if (cmd == 'give_chance') {
         setState(() {
@@ -1006,7 +1006,7 @@ class _TakeExamScreenState extends ConsumerState<TakeExamScreen> with WidgetsBin
               if (cmd == 'request_mic') _enableAndPublishMic(reportDenied: false);
               if (cmd == 'request_screen_share') _enableAndPublishScreenShare(reportDenied: false);
             },
-            style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF2563EB)),
+            style: ElevatedButton.styleFrom(backgroundColor: Theme.of(context).colorScheme.primary),
             child: Text('Enable $label', style: const TextStyle(color: Colors.white)),
           ),
         ],
@@ -1324,7 +1324,7 @@ class _TakeExamScreenState extends ConsumerState<TakeExamScreen> with WidgetsBin
                   _submitExam(isAutoSubmit: false);
                 },
                 style: ElevatedButton.styleFrom(
-                  backgroundColor: const Color(0xFF2563EB),
+                  backgroundColor: Theme.of(context).colorScheme.primary,
                   padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 11),
                   shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
                 ),
@@ -1522,7 +1522,7 @@ class _TakeExamScreenState extends ConsumerState<TakeExamScreen> with WidgetsBin
                   const SizedBox(height: 20),
                   ElevatedButton(
                     onPressed: () => safeGoBack(context),
-                    style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF2563EB)),
+                    style: ElevatedButton.styleFrom(backgroundColor: Theme.of(context).colorScheme.primary),
                     child: const Text('Return to Examinations', style: TextStyle(color: Colors.white)),
                   ),
                 ],
@@ -1913,7 +1913,7 @@ class _TakeExamScreenState extends ConsumerState<TakeExamScreen> with WidgetsBin
                 ElevatedButton(
                   onPressed: onAction,
                   style: ElevatedButton.styleFrom(
-                    backgroundColor: const Color(0xFF2563EB),
+                    backgroundColor: Theme.of(context).colorScheme.primary,
                     padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
                     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
                   ),
@@ -2004,7 +2004,7 @@ class _TakeExamScreenState extends ConsumerState<TakeExamScreen> with WidgetsBin
                         icon: const Icon(Icons.send_rounded, size: 16),
                         label: const Text('Request Re-Entry Approval'),
                         style: ElevatedButton.styleFrom(
-                          backgroundColor: const Color(0xFF2563EB),
+                          backgroundColor: Theme.of(context).colorScheme.primary,
                           foregroundColor: Colors.white,
                         ),
                       ),
@@ -2170,7 +2170,7 @@ class _TakeExamScreenState extends ConsumerState<TakeExamScreen> with WidgetsBin
                       children: [
                         CircleAvatar(
                           radius: 11,
-                          backgroundColor: const Color(0xFF2563EB),
+                          backgroundColor: Theme.of(context).colorScheme.primary,
                           child: Text(
                             candidateName.isNotEmpty ? candidateName[0].toUpperCase() : 'C',
                             style: const TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.bold),
@@ -2229,14 +2229,14 @@ class _TakeExamScreenState extends ConsumerState<TakeExamScreen> with WidgetsBin
                   gradient: LinearGradient(
                     colors: isTimerCritical
                         ? const [Color(0xFFEF4444), Color(0xFFB91C1C)]
-                        : const [Color(0xFF2563EB), Color(0xFF1D4ED8)],
+                        : [Theme.of(context).colorScheme.primary, Color(0xFF1D4ED8)],
                     begin: Alignment.topLeft,
                     end: Alignment.bottomRight,
                   ),
                   borderRadius: BorderRadius.circular(10),
                   boxShadow: [
                     BoxShadow(
-                      color: (isTimerCritical ? const Color(0xFFEF4444) : const Color(0xFF2563EB)).withValues(alpha: 0.28),
+                      color: (isTimerCritical ? Color(0xFFEF4444) : Theme.of(context).colorScheme.primary).withValues(alpha: 0.28),
                       blurRadius: 6,
                       offset: const Offset(0, 2),
                     ),
@@ -2466,7 +2466,7 @@ class _TakeExamScreenState extends ConsumerState<TakeExamScreen> with WidgetsBin
                       style: const TextStyle(fontSize: 12, color: Colors.white, fontWeight: FontWeight.w600),
                     ),
                     style: ElevatedButton.styleFrom(
-                      backgroundColor: const Color(0xFF2563EB),
+                      backgroundColor: Theme.of(context).colorScheme.primary,
                       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
                       minimumSize: const Size(0, 34),
                       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
@@ -2561,7 +2561,7 @@ class _TakeExamScreenState extends ConsumerState<TakeExamScreen> with WidgetsBin
                     icon: const Icon(Icons.build_rounded, size: 16, color: Colors.white),
                     label: const Text('Build Paper', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
                     style: ElevatedButton.styleFrom(
-                      backgroundColor: const Color(0xFF2563EB),
+                      backgroundColor: Theme.of(context).colorScheme.primary,
                       padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
                     ),
                   ),
@@ -2651,10 +2651,10 @@ class _TakeExamScreenState extends ConsumerState<TakeExamScreen> with WidgetsBin
                         child: Container(
                           padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 10),
                           decoration: BoxDecoration(
-                            color: isSelected ? const Color(0xFF2563EB) : palette.subtleBg,
+                            color: isSelected ? Theme.of(context).colorScheme.primary : palette.subtleBg,
                             borderRadius: BorderRadius.circular(8),
                             border: Border.all(
-                              color: isSelected ? const Color(0xFF2563EB) : palette.borderColor,
+                              color: isSelected ? Theme.of(context).colorScheme.primary : palette.borderColor,
                             ),
                           ),
                           child: Row(
@@ -3848,7 +3848,7 @@ class _TakeExamScreenState extends ConsumerState<TakeExamScreen> with WidgetsBin
                         ? () => _navigateToQuestion(_currentQuestionIndex + 1)
                         : null,
                     style: ElevatedButton.styleFrom(
-                      backgroundColor: const Color(0xFF2563EB),
+                      backgroundColor: Theme.of(context).colorScheme.primary,
                       disabledBackgroundColor: palette.mutedBg,
                       padding: EdgeInsets.symmetric(horizontal: isUltraNarrow ? 10 : (isMobile ? 14 : 22), vertical: 10),
                       minimumSize: const Size(0, 38),
@@ -4162,7 +4162,7 @@ class _TakeExamScreenState extends ConsumerState<TakeExamScreen> with WidgetsBin
                             icon: const Icon(Icons.fact_check_rounded, size: 16, color: Colors.white),
                             label: const Text('Review Examination', style: TextStyle(fontWeight: FontWeight.bold, color: Colors.white)),
                             style: ElevatedButton.styleFrom(
-                              backgroundColor: const Color(0xFF2563EB),
+                              backgroundColor: Theme.of(context).colorScheme.primary,
                               padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 12),
                               shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
                             ),
@@ -4232,7 +4232,7 @@ class _TakeExamScreenState extends ConsumerState<TakeExamScreen> with WidgetsBin
                   } catch (_) {}
                   if (mounted) safeGoBack(context);
                 },
-                style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF2563EB)),
+                style: ElevatedButton.styleFrom(backgroundColor: Theme.of(context).colorScheme.primary),
                 child: const Text('Save & Exit', style: TextStyle(color: Colors.white)),
               ),
             ],
@@ -4281,7 +4281,7 @@ class _TakeExamScreenState extends ConsumerState<TakeExamScreen> with WidgetsBin
         actions: [
           ElevatedButton(
             onPressed: () => Navigator.of(ctx).pop(),
-            style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF2563EB)),
+            style: ElevatedButton.styleFrom(backgroundColor: Theme.of(context).colorScheme.primary),
             child: const Text('Got it', style: TextStyle(color: Colors.white)),
           ),
         ],

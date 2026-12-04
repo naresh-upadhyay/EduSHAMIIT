@@ -165,12 +165,12 @@ class _MessagingScreenState extends ConsumerState<MessagingScreen> {
 
   Color _getGroupColor(String name) {
     final lower = name.toLowerCase();
-    if (lower.contains('class')) return const Color(0xFF2563EB);
+    if (lower.contains('class')) return Theme.of(context).colorScheme.primary;
     if (lower.contains('library')) return const Color(0xFF7C3AED);
     if (lower.contains('transport')) return const Color(0xFF0284C7);
     if (lower.contains('science')) return const Color(0xFF0D9488);
     if (lower.contains('ac') || lower.contains('team')) return const Color(0xFF16A34A);
-    return const Color(0xFF4F46E5);
+    return Theme.of(context).colorScheme.primary;
   }
 
   List<ChatConversation> _filterConversations(List<ChatConversation> list) {
@@ -252,7 +252,7 @@ class _MessagingScreenState extends ConsumerState<MessagingScreen> {
         final borderColor = isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0);
         final textPrimary = isDark ? const Color(0xFFF8FAFC) : const Color(0xFF0F172A);
         final textSecondary = isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B);
-        final primaryBlue = widget.primaryColor ?? const Color(0xFF2563EB);
+        final primaryBlue = widget.primaryColor ?? Theme.of(context).colorScheme.primary;
 
         return Scaffold(
           backgroundColor: bgPage,
@@ -844,10 +844,10 @@ class _MessagingScreenState extends ConsumerState<MessagingScreen> {
                       ),
                       if (item.isVerified || isGroup) ...[
                         const SizedBox(width: 4),
-                        const Icon(
+                        Icon(
                           Icons.verified,
                           size: 14,
-                          color: Color(0xFF2563EB),
+                          color: Theme.of(context).colorScheme.primary,
                         ),
                       ],
                     ],
@@ -878,10 +878,10 @@ class _MessagingScreenState extends ConsumerState<MessagingScreen> {
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     if (item.isPinned) ...[
-                      const Icon(
+                      Icon(
                         Icons.push_pin_rounded,
                         size: 13,
-                        color: Color(0xFF2563EB),
+                        color: Theme.of(context).colorScheme.primary,
                       ),
                       const SizedBox(width: 3),
                     ],
@@ -969,7 +969,7 @@ class _MessagingScreenState extends ConsumerState<MessagingScreen> {
             children: [
               Row(
                 children: [
-                  const Icon(Icons.tune_rounded, size: 18, color: Color(0xFF2563EB)),
+                  Icon(Icons.tune_rounded, size: 18, color: Theme.of(context).colorScheme.primary),
                   const SizedBox(width: 8),
                   Text(
                     'Filter Conversations',
@@ -1046,7 +1046,7 @@ class _MessagingScreenState extends ConsumerState<MessagingScreen> {
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
         margin: const EdgeInsets.only(bottom: 4),
         decoration: BoxDecoration(
-          color: isSelected ? const Color(0xFF2563EB).withValues(alpha: 0.12) : Colors.transparent,
+          color: isSelected ? Theme.of(context).colorScheme.primary.withValues(alpha: 0.12) : Colors.transparent,
           borderRadius: BorderRadius.circular(8),
         ),
         child: Row(
@@ -1054,7 +1054,7 @@ class _MessagingScreenState extends ConsumerState<MessagingScreen> {
             Icon(
               icon,
               size: 18,
-              color: isSelected ? const Color(0xFF2563EB) : textSecondary,
+              color: isSelected ? Theme.of(context).colorScheme.primary : textSecondary,
             ),
             const SizedBox(width: 12),
             Expanded(
@@ -1063,12 +1063,12 @@ class _MessagingScreenState extends ConsumerState<MessagingScreen> {
                 style: TextStyle(
                   fontSize: 13.5,
                   fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
-                  color: isSelected ? const Color(0xFF2563EB) : textPrimary,
+                  color: isSelected ? Theme.of(context).colorScheme.primary : textPrimary,
                 ),
               ),
             ),
             if (isSelected)
-              const Icon(Icons.check_rounded, size: 16, color: Color(0xFF2563EB)),
+              Icon(Icons.check_rounded, size: 16, color: Theme.of(context).colorScheme.primary),
           ],
         ),
       ),
@@ -1653,8 +1653,8 @@ class _ChatCenterPaneState extends ConsumerState<_ChatCenterPane> {
                     Container(
                       width: 42,
                       height: 42,
-                      decoration: const BoxDecoration(
-                        color: Color(0xFF2563EB),
+                      decoration: BoxDecoration(
+                        color: Theme.of(context).colorScheme.primary,
                         shape: BoxShape.circle,
                       ),
                       child: widget.conversation.avatarUrl != null &&
@@ -1831,7 +1831,7 @@ class _ChatCenterPaneState extends ConsumerState<_ChatCenterPane> {
               color: widget.isDark ? const Color(0xFF1E293B) : const Color(0xFFEFF6FF),
               child: Row(
                 children: [
-                  const Icon(Icons.reply_rounded, size: 16, color: Color(0xFF2563EB)),
+                  Icon(Icons.reply_rounded, size: 16, color: Theme.of(context).colorScheme.primary),
                   const SizedBox(width: 8),
                   Expanded(
                     child: Text(
@@ -1862,10 +1862,10 @@ class _ChatCenterPaneState extends ConsumerState<_ChatCenterPane> {
               mainAxisSize: MainAxisSize.min,
               children: [
                 if (_isUploadingAttachments)
-                  const LinearProgressIndicator(
+                  LinearProgressIndicator(
                     minHeight: 2,
                     backgroundColor: Colors.transparent,
-                    valueColor: AlwaysStoppedAnimation<Color>(Color(0xFF2563EB)),
+                    valueColor: AlwaysStoppedAnimation<Color>(Theme.of(context).colorScheme.primary),
                   ),
 
                 // Multiple Attachments Preview Tray
@@ -1895,7 +1895,7 @@ class _ChatCenterPaneState extends ConsumerState<_ChatCenterPane> {
                               Icon(
                                 isPdf ? Icons.picture_as_pdf_rounded : (isImg ? Icons.image_outlined : Icons.description_outlined),
                                 size: 16,
-                                color: isPdf ? Colors.red : (isImg ? Colors.green : const Color(0xFF2563EB)),
+                                color: isPdf ? Colors.red : (isImg ? Colors.green : Theme.of(context).colorScheme.primary),
                               ),
                               const SizedBox(width: 6),
                               ConstrainedBox(
@@ -2003,7 +2003,7 @@ class _ChatCenterPaneState extends ConsumerState<_ChatCenterPane> {
                                 IconButton(
                                   icon: Icon(
                                     _showEmojiPicker ? Icons.keyboard_alt_outlined : Icons.sentiment_satisfied_alt_rounded,
-                                    color: _showEmojiPicker ? const Color(0xFF2563EB) : textSecondary,
+                                    color: _showEmojiPicker ? Theme.of(context).colorScheme.primary : textSecondary,
                                     size: 21,
                                   ),
                                   tooltip: _showEmojiPicker ? 'Hide Emojis' : 'Choose Emoji',
@@ -2024,11 +2024,11 @@ class _ChatCenterPaneState extends ConsumerState<_ChatCenterPane> {
                           width: 42,
                           height: 42,
                           decoration: BoxDecoration(
-                            color: const Color(0xFF2563EB),
+                            color: Theme.of(context).colorScheme.primary,
                             shape: BoxShape.circle,
                             boxShadow: [
                               BoxShadow(
-                                color: const Color(0xFF2563EB).withValues(alpha: 0.35),
+                                color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.35),
                                 blurRadius: 8,
                                 offset: const Offset(0, 2),
                               ),
@@ -2101,7 +2101,7 @@ class _ChatCenterPaneState extends ConsumerState<_ChatCenterPane> {
                       decoration: BoxDecoration(
                         border: Border(
                           bottom: BorderSide(
-                            color: isSel ? const Color(0xFF2563EB) : Colors.transparent,
+                            color: isSel ? Theme.of(context).colorScheme.primary : Colors.transparent,
                             width: 2.5,
                           ),
                         ),
@@ -2111,7 +2111,7 @@ class _ChatCenterPaneState extends ConsumerState<_ChatCenterPane> {
                         style: TextStyle(
                           fontSize: 12,
                           fontWeight: isSel ? FontWeight.bold : FontWeight.w500,
-                          color: isSel ? const Color(0xFF2563EB) : textSecondary,
+                          color: isSel ? Theme.of(context).colorScheme.primary : textSecondary,
                         ),
                       ),
                     ),
@@ -2178,8 +2178,8 @@ class _ChatCenterPaneState extends ConsumerState<_ChatCenterPane> {
             Container(
               width: 32,
               height: 32,
-              decoration: const BoxDecoration(
-                color: Color(0xFF2563EB),
+              decoration: BoxDecoration(
+                color: Theme.of(context).colorScheme.primary,
                 shape: BoxShape.circle,
               ),
               child: widget.conversation.avatarUrl != null &&
@@ -2218,7 +2218,7 @@ class _ChatCenterPaneState extends ConsumerState<_ChatCenterPane> {
                     ),
                     border: Border.all(
                       color: isMe
-                          ? (widget.isDark ? const Color(0xFF2563EB).withValues(alpha: 0.5) : const Color(0xFFDBEAFE))
+                          ? (widget.isDark ? Theme.of(context).colorScheme.primary.withValues(alpha: 0.5) : Color(0xFFDBEAFE))
                           : borderColor,
                     ),
                     boxShadow: [
@@ -2329,7 +2329,7 @@ class _ChatCenterPaneState extends ConsumerState<_ChatCenterPane> {
                       Icon(
                         Icons.done_all_rounded,
                         size: 14,
-                        color: msg.isRead ? const Color(0xFF2563EB) : textSecondary,
+                        color: msg.isRead ? Theme.of(context).colorScheme.primary : textSecondary,
                       ),
                     ],
                     const SizedBox(width: 8),
@@ -2416,8 +2416,8 @@ class _ChatCenterPaneState extends ConsumerState<_ChatCenterPane> {
             Container(
               width: 32,
               height: 32,
-              decoration: const BoxDecoration(
-                color: Color(0xFF2563EB),
+              decoration: BoxDecoration(
+                color: Theme.of(context).colorScheme.primary,
                 shape: BoxShape.circle,
               ),
               child: const Center(
@@ -2446,8 +2446,8 @@ class _ChatCenterPaneState extends ConsumerState<_ChatCenterPane> {
       decoration: BoxDecoration(
         color: isDark ? const Color(0xFF0F172A).withValues(alpha: 0.6) : const Color(0xFFDBEAFE).withValues(alpha: 0.5),
         borderRadius: BorderRadius.circular(6),
-        border: const Border(
-          left: BorderSide(color: Color(0xFF2563EB), width: 3.5),
+        border: Border(
+          left: BorderSide(color: Theme.of(context).colorScheme.primary, width: 3.5),
         ),
       ),
       child: Column(
@@ -2455,10 +2455,10 @@ class _ChatCenterPaneState extends ConsumerState<_ChatCenterPane> {
         children: [
           Text(
             senderTitle,
-            style: const TextStyle(
+            style: TextStyle(
               fontSize: 11.5,
               fontWeight: FontWeight.w700,
-              color: Color(0xFF2563EB),
+              color: Theme.of(context).colorScheme.primary,
             ),
           ),
           const SizedBox(height: 2),
@@ -2485,12 +2485,12 @@ class _ChatCenterPaneState extends ConsumerState<_ChatCenterPane> {
   ) {
     final defaultColor = isMe ? (isDark ? Colors.white : const Color(0xFF0F172A)) : textPrimary;
     final defaultStyle = TextStyle(fontSize: 13.5, height: 1.45, color: defaultColor);
-    const linkStyle = TextStyle(
+    final linkStyle = TextStyle(
       fontSize: 13.5,
       height: 1.45,
-      color: Color(0xFF2563EB),
+      color: Theme.of(context).colorScheme.primary,
       decoration: TextDecoration.underline,
-      decorationColor: Color(0xFF2563EB),
+      decorationColor: Theme.of(context).colorScheme.primary,
       fontWeight: FontWeight.w600,
     );
 
@@ -2593,7 +2593,7 @@ class _ChatCenterPaneState extends ConsumerState<_ChatCenterPane> {
                     children: [
                       Row(
                         children: [
-                          const Icon(Icons.forward_rounded, color: Color(0xFF2563EB), size: 20),
+                          Icon(Icons.forward_rounded, color: Theme.of(context).colorScheme.primary, size: 20),
                           const SizedBox(width: 8),
                           Text(
                             'Forward Message',
@@ -2683,7 +2683,7 @@ class _ChatCenterPaneState extends ConsumerState<_ChatCenterPane> {
                                 contentPadding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
                                 leading: CircleAvatar(
                                   radius: 18,
-                                  backgroundColor: const Color(0xFF2563EB),
+                                  backgroundColor: Theme.of(context).colorScheme.primary,
                                   backgroundImage: item.avatarUrl != null && item.avatarUrl!.isNotEmpty
                                       ? NetworkImage(item.avatarUrl!)
                                       : null,
@@ -2704,7 +2704,7 @@ class _ChatCenterPaneState extends ConsumerState<_ChatCenterPane> {
                                 ),
                                 trailing: ElevatedButton(
                                   style: ElevatedButton.styleFrom(
-                                    backgroundColor: const Color(0xFF2563EB),
+                                    backgroundColor: Theme.of(context).colorScheme.primary,
                                     foregroundColor: Colors.white,
                                     padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
                                     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
@@ -3110,7 +3110,7 @@ class _ContactDetailsPaneState extends ConsumerState<_ContactDetailsPane> {
                   height: 80,
                   decoration: BoxDecoration(
                     shape: BoxShape.circle,
-                    color: const Color(0xFF2563EB),
+                    color: Theme.of(context).colorScheme.primary,
                     border: Border.all(color: const Color(0xFFDBEAFE), width: 3),
                   ),
                   child: conversation.avatarUrl != null && conversation.avatarUrl!.isNotEmpty
@@ -3198,8 +3198,8 @@ class _ContactDetailsPaneState extends ConsumerState<_ContactDetailsPane> {
                 Expanded(
                   child: OutlinedButton.icon(
                     style: OutlinedButton.styleFrom(
-                      foregroundColor: const Color(0xFF2563EB),
-                      side: BorderSide(color: const Color(0xFF2563EB).withValues(alpha: 0.4)),
+                      foregroundColor: Theme.of(context).colorScheme.primary,
+                      side: BorderSide(color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.4)),
                       padding: const EdgeInsets.symmetric(vertical: 10),
                       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
                     ),
@@ -3212,7 +3212,7 @@ class _ContactDetailsPaneState extends ConsumerState<_ContactDetailsPane> {
                 Expanded(
                   child: ElevatedButton.icon(
                     style: ElevatedButton.styleFrom(
-                      backgroundColor: const Color(0xFF2563EB),
+                      backgroundColor: Theme.of(context).colorScheme.primary,
                       foregroundColor: Colors.white,
                       elevation: 0,
                       padding: const EdgeInsets.symmetric(vertical: 10),
@@ -3375,8 +3375,8 @@ class _ContactDetailsPaneState extends ConsumerState<_ContactDetailsPane> {
                 Container(
                   width: 6,
                   height: 6,
-                  decoration: const BoxDecoration(
-                    color: Color(0xFF2563EB),
+                  decoration: BoxDecoration(
+                    color: Theme.of(context).colorScheme.primary,
                     shape: BoxShape.circle,
                   ),
                 ),
@@ -3565,7 +3565,7 @@ class _ContactDetailsPaneState extends ConsumerState<_ContactDetailsPane> {
                       // Avatar
                       CircleAvatar(
                         radius: 17,
-                        backgroundColor: isMemberAdmin ? const Color(0xFF2563EB) : const Color(0xFF64748B),
+                        backgroundColor: isMemberAdmin ? Theme.of(context).colorScheme.primary : Color(0xFF64748B),
                         backgroundImage: avatarUrl != null && avatarUrl.isNotEmpty ? NetworkImage(avatarUrl) : null,
                         child: avatarUrl == null || avatarUrl.isEmpty
                             ? Text(initial, style: const TextStyle(fontSize: 13, color: Colors.white, fontWeight: FontWeight.bold))
@@ -3650,7 +3650,7 @@ class _ContactDetailsPaneState extends ConsumerState<_ContactDetailsPane> {
                                 value: 'make_admin',
                                 child: Row(
                                   children: [
-                                    const Icon(Icons.shield_outlined, size: 16, color: Color(0xFF2563EB)),
+                                    Icon(Icons.shield_outlined, size: 16, color: Theme.of(context).colorScheme.primary),
                                     const SizedBox(width: 8),
                                     Text('Make group admin', style: TextStyle(fontSize: 12.5, color: textPrimary)),
                                   ],
@@ -3732,7 +3732,7 @@ class _ContactDetailsPaneState extends ConsumerState<_ContactDetailsPane> {
           ),
           child: Row(
             children: [
-              Icon(icon, size: 16, color: const Color(0xFF2563EB)),
+              Icon(icon, size: 16, color: Theme.of(context).colorScheme.primary),
               const SizedBox(width: 10),
               Expanded(
                 child: Text(
@@ -3779,7 +3779,7 @@ class _ContactDetailsPaneState extends ConsumerState<_ContactDetailsPane> {
               const SizedBox(height: 16),
               CircleAvatar(
                 radius: 40,
-                backgroundColor: const Color(0xFF2563EB),
+                backgroundColor: Theme.of(context).colorScheme.primary,
                 backgroundImage: conversation.avatarUrl != null && conversation.avatarUrl!.isNotEmpty ? NetworkImage(conversation.avatarUrl!) : null,
                 child: conversation.avatarUrl == null || conversation.avatarUrl!.isEmpty
                     ? Text(conversation.name.isNotEmpty ? conversation.name[0].toUpperCase() : 'U', style: const TextStyle(fontSize: 32, color: Colors.white, fontWeight: FontWeight.bold))
@@ -3791,17 +3791,17 @@ class _ContactDetailsPaneState extends ConsumerState<_ContactDetailsPane> {
                 children: [
                   Text(conversation.name, style: TextStyle(fontFamily: AppFonts.heading, fontSize: 18, fontWeight: FontWeight.w700, color: textPrimary)),
                   const SizedBox(width: 6),
-                  const Icon(Icons.verified_rounded, size: 18, color: Color(0xFF2563EB)),
+                  Icon(Icons.verified_rounded, size: 18, color: Theme.of(context).colorScheme.primary),
                 ],
               ),
               const SizedBox(height: 4),
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
                 decoration: BoxDecoration(
-                  color: const Color(0xFF2563EB).withValues(alpha: 0.1),
+                  color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.1),
                   borderRadius: BorderRadius.circular(12),
                 ),
-                child: Text((conversation.role ?? 'Parent').toUpperCase(), style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Color(0xFF2563EB), letterSpacing: 0.5)),
+                child: Text((conversation.role ?? 'Parent').toUpperCase(), style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Theme.of(context).colorScheme.primary, letterSpacing: 0.5)),
               ),
               const SizedBox(height: 20),
               Container(
@@ -3844,7 +3844,7 @@ class _ContactDetailsPaneState extends ConsumerState<_ContactDetailsPane> {
                   Expanded(
                     child: ElevatedButton.icon(
                       style: ElevatedButton.styleFrom(
-                        backgroundColor: const Color(0xFF2563EB),
+                        backgroundColor: Theme.of(context).colorScheme.primary,
                         foregroundColor: Colors.white,
                         padding: const EdgeInsets.symmetric(vertical: 12),
                         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
@@ -3938,8 +3938,8 @@ class _ContactDetailsPaneState extends ConsumerState<_ContactDetailsPane> {
                     children: [
                       Container(
                         padding: const EdgeInsets.all(8),
-                        decoration: BoxDecoration(color: const Color(0xFF2563EB).withValues(alpha: 0.1), borderRadius: BorderRadius.circular(10)),
-                        child: const Icon(Icons.school_rounded, color: Color(0xFF2563EB), size: 22),
+                        decoration: BoxDecoration(color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.1), borderRadius: BorderRadius.circular(10)),
+                        child: Icon(Icons.school_rounded, color: Theme.of(context).colorScheme.primary, size: 22),
                       ),
                       const SizedBox(width: 12),
                       Column(
@@ -3962,7 +3962,7 @@ class _ContactDetailsPaneState extends ConsumerState<_ContactDetailsPane> {
                   ),
                   const SizedBox(width: 10),
                   Expanded(
-                    child: _buildMetricTile('GPA / RANK', '3.8 / 4.0', 'Rank #3 in Class 10-A', const Color(0xFF2563EB), subBg, borderColor, textPrimary, textSecondary),
+                    child: _buildMetricTile('GPA / RANK', '3.8 / 4.0', 'Rank #3 in Class 10-A', Theme.of(context).colorScheme.primary, subBg, borderColor, textPrimary, textSecondary),
                   ),
                   const SizedBox(width: 10),
                   Expanded(
@@ -3992,7 +3992,7 @@ class _ContactDetailsPaneState extends ConsumerState<_ContactDetailsPane> {
                 width: double.infinity,
                 child: ElevatedButton.icon(
                   style: ElevatedButton.styleFrom(
-                    backgroundColor: const Color(0xFF2563EB),
+                    backgroundColor: Theme.of(context).colorScheme.primary,
                     foregroundColor: Colors.white,
                     padding: const EdgeInsets.symmetric(vertical: 12),
                     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
@@ -4051,8 +4051,8 @@ class _ContactDetailsPaneState extends ConsumerState<_ContactDetailsPane> {
                       children: [
                         Container(
                           padding: const EdgeInsets.all(8),
-                          decoration: BoxDecoration(color: const Color(0xFF2563EB).withValues(alpha: 0.1), borderRadius: BorderRadius.circular(10)),
-                          child: const Icon(Icons.campaign_rounded, color: Color(0xFF2563EB), size: 22),
+                          decoration: BoxDecoration(color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.1), borderRadius: BorderRadius.circular(10)),
+                          child: Icon(Icons.campaign_rounded, color: Theme.of(context).colorScheme.primary, size: 22),
                         ),
                         const SizedBox(width: 10),
                         Text('Broadcast Announcement', style: TextStyle(fontFamily: AppFonts.heading, fontSize: 16, fontWeight: FontWeight.bold, color: textPrimary)),
@@ -4082,7 +4082,7 @@ class _ContactDetailsPaneState extends ConsumerState<_ContactDetailsPane> {
                       child: ChoiceChip(
                         label: Text(p),
                         selected: isSel,
-                        selectedColor: const Color(0xFF2563EB),
+                        selectedColor: Theme.of(context).colorScheme.primary,
                         labelStyle: TextStyle(color: isSel ? Colors.white : textPrimary, fontSize: 12, fontWeight: isSel ? FontWeight.bold : FontWeight.normal),
                         onSelected: (val) {
                           if (val) setDialogState(() => priority = p);
@@ -4108,7 +4108,7 @@ class _ContactDetailsPaneState extends ConsumerState<_ContactDetailsPane> {
                   width: double.infinity,
                   child: ElevatedButton(
                     style: ElevatedButton.styleFrom(
-                      backgroundColor: const Color(0xFF2563EB),
+                      backgroundColor: Theme.of(context).colorScheme.primary,
                       foregroundColor: Colors.white,
                       padding: const EdgeInsets.symmetric(vertical: 13),
                       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
@@ -4367,7 +4367,7 @@ class _ContactDetailsPaneState extends ConsumerState<_ContactDetailsPane> {
                             height: 84,
                             decoration: BoxDecoration(
                               shape: BoxShape.circle,
-                              color: const Color(0xFF2563EB),
+                              color: Theme.of(context).colorScheme.primary,
                               border: Border.all(color: widget.primaryColor.withValues(alpha: 0.3), width: 3),
                             ),
                             child: ClipOval(
@@ -4595,7 +4595,7 @@ class _ContactDetailsPaneState extends ConsumerState<_ContactDetailsPane> {
               // Big Avatar
               CircleAvatar(
                 radius: 36,
-                backgroundColor: const Color(0xFF2563EB),
+                backgroundColor: Theme.of(context).colorScheme.primary,
                 backgroundImage: avatarUrl != null && avatarUrl.isNotEmpty ? NetworkImage(avatarUrl) : null,
                 child: avatarUrl == null || avatarUrl.isEmpty
                     ? Text(initial, style: const TextStyle(fontSize: 26, color: Colors.white, fontWeight: FontWeight.bold))
@@ -4615,10 +4615,10 @@ class _ContactDetailsPaneState extends ConsumerState<_ContactDetailsPane> {
                   Container(
                     padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
                     decoration: BoxDecoration(
-                      color: const Color(0xFF2563EB).withValues(alpha: 0.1),
+                      color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.1),
                       borderRadius: BorderRadius.circular(4),
                     ),
-                    child: Text(userRole, style: const TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: Color(0xFF2563EB))),
+                    child: Text(userRole, style: TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: Theme.of(context).colorScheme.primary)),
                   ),
                   if (isMemberAdmin) ...[
                     const SizedBox(width: 6),
@@ -4655,8 +4655,8 @@ class _ContactDetailsPaneState extends ConsumerState<_ContactDetailsPane> {
                   Expanded(
                     child: OutlinedButton.icon(
                       style: OutlinedButton.styleFrom(
-                        foregroundColor: const Color(0xFF2563EB),
-                        side: const BorderSide(color: Color(0xFF2563EB)),
+                        foregroundColor: Theme.of(context).colorScheme.primary,
+                        side: BorderSide(color: Theme.of(context).colorScheme.primary),
                         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
                         padding: const EdgeInsets.symmetric(vertical: 10),
                       ),
@@ -4680,7 +4680,7 @@ class _ContactDetailsPaneState extends ConsumerState<_ContactDetailsPane> {
                   Expanded(
                     child: ElevatedButton.icon(
                       style: ElevatedButton.styleFrom(
-                        backgroundColor: const Color(0xFF2563EB),
+                        backgroundColor: Theme.of(context).colorScheme.primary,
                         foregroundColor: Colors.white,
                         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
                         padding: const EdgeInsets.symmetric(vertical: 10),
@@ -4712,7 +4712,7 @@ class _ContactDetailsPaneState extends ConsumerState<_ContactDetailsPane> {
   Widget _buildMemberInfoRow(IconData icon, String title, String val, Color textPrimary, Color textSecondary) {
     return Row(
       children: [
-        Icon(icon, size: 16, color: const Color(0xFF2563EB)),
+        Icon(icon, size: 16, color: Theme.of(context).colorScheme.primary),
         const SizedBox(width: 10),
         Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -4911,7 +4911,7 @@ class _ContactDetailsPaneState extends ConsumerState<_ContactDetailsPane> {
                                     borderRadius: BorderRadius.circular(10),
                                     border: Border.all(
                                       color: isSel
-                                          ? const Color(0xFF2563EB)
+                                          ? Theme.of(context).colorScheme.primary
                                           : borderColor.withValues(alpha: 0.6),
                                     ),
                                   ),
@@ -4981,10 +4981,10 @@ class _ContactDetailsPaneState extends ConsumerState<_ContactDetailsPane> {
                                         width: 22,
                                         height: 22,
                                         decoration: BoxDecoration(
-                                          color: isSel ? const Color(0xFF2563EB) : Colors.transparent,
+                                          color: isSel ? Theme.of(context).colorScheme.primary : Colors.transparent,
                                           borderRadius: BorderRadius.circular(6),
                                           border: Border.all(
-                                            color: isSel ? const Color(0xFF2563EB) : textSecondary.withValues(alpha: 0.5),
+                                            color: isSel ? Theme.of(context).colorScheme.primary : textSecondary.withValues(alpha: 0.5),
                                             width: 1.5,
                                           ),
                                         ),
@@ -5006,7 +5006,7 @@ class _ContactDetailsPaneState extends ConsumerState<_ContactDetailsPane> {
                     width: double.infinity,
                     child: ElevatedButton(
                       style: ElevatedButton.styleFrom(
-                        backgroundColor: const Color(0xFF2563EB),
+                        backgroundColor: Theme.of(context).colorScheme.primary,
                         foregroundColor: Colors.white,
                         padding: const EdgeInsets.symmetric(vertical: 12),
                         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
@@ -5069,11 +5069,11 @@ class _ContactDetailsPaneState extends ConsumerState<_ContactDetailsPane> {
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
         decoration: BoxDecoration(
           color: isSelected
-              ? const Color(0xFF2563EB)
+              ? Theme.of(context).colorScheme.primary
               : (isDark ? const Color(0xFF0F172A) : const Color(0xFFF1F5F9)),
           borderRadius: BorderRadius.circular(16),
           border: Border.all(
-            color: isSelected ? const Color(0xFF2563EB) : Colors.transparent,
+            color: isSelected ? Theme.of(context).colorScheme.primary : Colors.transparent,
           ),
         ),
         child: Text(
@@ -5114,7 +5114,7 @@ class _ContactDetailsPaneState extends ConsumerState<_ContactDetailsPane> {
   Widget _buildInfoRow(IconData icon, String title, String val, Color textPrimary, Color textSecondary) {
     return Row(
       children: [
-        Icon(icon, size: 16, color: const Color(0xFF2563EB)),
+        Icon(icon, size: 16, color: Theme.of(context).colorScheme.primary),
         const SizedBox(width: 10),
         Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -5165,7 +5165,7 @@ class _ContactDetailsPaneState extends ConsumerState<_ContactDetailsPane> {
                     value: progress,
                     minHeight: 5,
                     backgroundColor: textSecondary.withValues(alpha: 0.15),
-                    valueColor: const AlwaysStoppedAnimation<Color>(Color(0xFF2563EB)),
+                    valueColor: AlwaysStoppedAnimation<Color>(Theme.of(context).colorScheme.primary),
                   ),
                 ),
               ],
@@ -5322,25 +5322,25 @@ class _NewMessageModalState extends ConsumerState<_NewMessageModal> {
               child: Container(
                 padding: const EdgeInsets.all(12),
                 decoration: BoxDecoration(
-                  color: const Color(0xFF2563EB).withValues(alpha: 0.1),
+                  color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.1),
                   borderRadius: BorderRadius.circular(10),
-                  border: Border.all(color: const Color(0xFF2563EB).withValues(alpha: 0.3)),
+                  border: Border.all(color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.3)),
                 ),
-                child: const Row(
+                child: Row(
                   children: [
-                    Icon(Icons.group_add_rounded, color: Color(0xFF2563EB), size: 20),
+                    Icon(Icons.group_add_rounded, color: Theme.of(context).colorScheme.primary, size: 20),
                     SizedBox(width: 10),
                     Expanded(
                       child: Text(
                         'Create a New Group Squad',
                         style: TextStyle(
-                          color: Color(0xFF2563EB),
+                          color: Theme.of(context).colorScheme.primary,
                           fontWeight: FontWeight.w700,
                           fontSize: 13,
                         ),
                       ),
                     ),
-                    Icon(Icons.arrow_forward_ios, size: 14, color: Color(0xFF2563EB)),
+                    Icon(Icons.arrow_forward_ios, size: 14, color: Theme.of(context).colorScheme.primary),
                   ],
                 ),
               ),
@@ -5371,8 +5371,8 @@ class _NewMessageModalState extends ConsumerState<_NewMessageModal> {
                               leading: Container(
                                 width: 38,
                                 height: 38,
-                                decoration: const BoxDecoration(
-                                  color: Color(0xFF2563EB),
+                                decoration: BoxDecoration(
+                                  color: Theme.of(context).colorScheme.primary,
                                   shape: BoxShape.circle,
                                 ),
                                 child: Center(
@@ -5416,7 +5416,7 @@ class _NewMessageModalState extends ConsumerState<_NewMessageModal> {
         label: Text(label),
         selected: isSelected,
         onSelected: (_) => setState(() => _roleFilter = value),
-        selectedColor: const Color(0xFF2563EB),
+        selectedColor: Theme.of(context).colorScheme.primary,
         labelStyle: TextStyle(
           fontSize: 11,
           fontWeight: FontWeight.w600,
@@ -5574,9 +5574,9 @@ class _CreateGroupBottomSheetState extends ConsumerState<_CreateGroupBottomSheet
               // Header
               Container(
                 padding: const EdgeInsets.fromLTRB(20, 16, 16, 16),
-                decoration: const BoxDecoration(
+                decoration: BoxDecoration(
                   gradient: LinearGradient(
-                    colors: [Color(0xFF2563EB), Color(0xFF4F46E5)],
+                    colors: [Theme.of(context).colorScheme.primary, Theme.of(context).colorScheme.primary],
                   ),
                   borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
                 ),
@@ -5622,7 +5622,7 @@ class _CreateGroupBottomSheetState extends ConsumerState<_CreateGroupBottomSheet
                                     height: 84,
                                     decoration: BoxDecoration(
                                       shape: BoxShape.circle,
-                                      border: Border.all(color: const Color(0xFF2563EB), width: 2.5),
+                                      border: Border.all(color: Theme.of(context).colorScheme.primary, width: 2.5),
                                     ),
                                     child: ClipOval(
                                       child: Image.memory(_groupAvatarBytes!, fit: BoxFit.cover),
@@ -5638,12 +5638,12 @@ class _CreateGroupBottomSheetState extends ConsumerState<_CreateGroupBottomSheet
                                       width: 84,
                                       height: 84,
                                       alignment: Alignment.center,
-                                      child: const Column(
+                                      child: Column(
                                         mainAxisAlignment: MainAxisAlignment.center,
                                         children: [
-                                          Icon(Icons.camera_alt_outlined, color: Color(0xFF2563EB), size: 26),
+                                          Icon(Icons.camera_alt_outlined, color: Theme.of(context).colorScheme.primary, size: 26),
                                           SizedBox(height: 2),
-                                          Text('Set Icon', style: TextStyle(fontSize: 10, color: Color(0xFF2563EB), fontWeight: FontWeight.bold)),
+                                          Text('Set Icon', style: TextStyle(fontSize: 10, color: Theme.of(context).colorScheme.primary, fontWeight: FontWeight.bold)),
                                         ],
                                       ),
                                     ),
@@ -5712,7 +5712,7 @@ class _CreateGroupBottomSheetState extends ConsumerState<_CreateGroupBottomSheet
                                 padding: const EdgeInsets.symmetric(vertical: 8),
                                 alignment: Alignment.center,
                                 decoration: BoxDecoration(
-                                  color: _groupLevel == 'class' ? const Color(0xFF2563EB) : Colors.transparent,
+                                  color: _groupLevel == 'class' ? Theme.of(context).colorScheme.primary : Colors.transparent,
                                   borderRadius: BorderRadius.circular(8),
                                 ),
                                 child: Text(
@@ -5734,7 +5734,7 @@ class _CreateGroupBottomSheetState extends ConsumerState<_CreateGroupBottomSheet
                                 padding: const EdgeInsets.symmetric(vertical: 8),
                                 alignment: Alignment.center,
                                 decoration: BoxDecoration(
-                                  color: _groupLevel == 'school' ? const Color(0xFF2563EB) : Colors.transparent,
+                                  color: _groupLevel == 'school' ? Theme.of(context).colorScheme.primary : Colors.transparent,
                                   borderRadius: BorderRadius.circular(8),
                                 ),
                                 child: Text(
@@ -5775,7 +5775,7 @@ class _CreateGroupBottomSheetState extends ConsumerState<_CreateGroupBottomSheet
                         const SizedBox(width: 10),
                         OutlinedButton(
                           style: OutlinedButton.styleFrom(
-                            foregroundColor: const Color(0xFF2563EB),
+                            foregroundColor: Theme.of(context).colorScheme.primary,
                             side: BorderSide(color: borderColor),
                             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
                             shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
@@ -5849,11 +5849,11 @@ class _CreateGroupBottomSheetState extends ConsumerState<_CreateGroupBottomSheet
 
                                     return CheckboxListTile(
                                       value: isSelected,
-                                      activeColor: const Color(0xFF2563EB),
+                                      activeColor: Theme.of(context).colorScheme.primary,
                                       dense: true,
                                       secondary: CircleAvatar(
                                         radius: 17,
-                                        backgroundColor: const Color(0xFF2563EB),
+                                        backgroundColor: Theme.of(context).colorScheme.primary,
                                         child: Text(initial, style: const TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.bold)),
                                       ),
                                       title: Text(name, style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: textPrimary)),
@@ -5892,7 +5892,7 @@ class _CreateGroupBottomSheetState extends ConsumerState<_CreateGroupBottomSheet
                   width: double.infinity,
                   child: ElevatedButton(
                     style: ElevatedButton.styleFrom(
-                      backgroundColor: const Color(0xFF2563EB),
+                      backgroundColor: Theme.of(context).colorScheme.primary,
                       foregroundColor: Colors.white,
                       padding: const EdgeInsets.symmetric(vertical: 14),
                       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
@@ -5956,9 +5956,9 @@ class _CreateGroupBottomSheetState extends ConsumerState<_CreateGroupBottomSheet
         label: Text(label),
         selected: isSelected,
         onSelected: (_) => setState(() => _activeRoleTab = index),
-        selectedColor: const Color(0xFF2563EB),
+        selectedColor: Theme.of(context).colorScheme.primary,
         backgroundColor: Colors.transparent,
-        side: BorderSide(color: isSelected ? const Color(0xFF2563EB) : textSecondary.withValues(alpha: 0.3)),
+        side: BorderSide(color: isSelected ? Theme.of(context).colorScheme.primary : textSecondary.withValues(alpha: 0.3)),
         labelStyle: TextStyle(
           fontSize: 11.5,
           fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,

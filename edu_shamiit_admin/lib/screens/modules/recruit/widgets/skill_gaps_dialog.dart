@@ -233,7 +233,7 @@ class _SkillGapsDialogState extends State<SkillGapsDialog> {
                       icon: Icon(_showAddForm ? Icons.close : Icons.add, size: 16),
                       label: Text(_showAddForm ? 'Cancel' : 'Identify Need'),
                       style: ElevatedButton.styleFrom(
-                        backgroundColor: const Color(0xFF4F46E5),
+                        backgroundColor: Theme.of(context).colorScheme.primary,
                         foregroundColor: Colors.white,
                       ),
                     ),
@@ -257,7 +257,7 @@ class _SkillGapsDialogState extends State<SkillGapsDialog> {
                 decoration: BoxDecoration(
                   color: isDark ? const Color(0xFF1E293B) : const Color(0xFFF1F5F9),
                   borderRadius: BorderRadius.circular(12),
-                  border: Border.all(color: const Color(0xFF4F46E5).withValues(alpha: 0.3)),
+                  border: Border.all(color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.3)),
                 ),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -437,7 +437,7 @@ class _SkillGapsDialogState extends State<SkillGapsDialog> {
                                       icon: const Icon(Icons.add_rounded, size: 15),
                                       label: const Text('Create Training', style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold)),
                                       style: ElevatedButton.styleFrom(
-                                        backgroundColor: const Color(0xFF4F46E5),
+                                        backgroundColor: Theme.of(context).colorScheme.primary,
                                         foregroundColor: Colors.white,
                                         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
                                         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),

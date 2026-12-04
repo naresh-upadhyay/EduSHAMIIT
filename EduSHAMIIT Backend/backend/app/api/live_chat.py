@@ -65,18 +65,9 @@ async def call_sp(fn_name: str, arg_casts: str = "", params: tuple = ()) -> Any:
 
 
 def _check_lc_permission(user: dict, permission: str):
-    role = (user.get("role") or "").lower()
-    if role in ("super_admin", "admin", "director", "principal"):
-        return
-    perms = user.get("permissions") or []
-    if "*" in perms or permission in perms:
-        return
-    if role in ("staff", "hr", "accountant", "support", "support_agent") and permission in (
-        "live_chat.view",
-        "live_chat.reply",
-        "live_chat.handover_ai",
-        "live_chat.manage_kb",
-    ):
+    from app.services.rbac_service import has_permission
+
+    if user.get("is_system_root") or has_permission(user, permission):
         return
     raise HTTPException(status_code=403, detail=f"Missing required permission: {permission}")
 
@@ -1721,7 +1712,9 @@ async def revert_lc_config_draft(user=Depends(get_current_user)):
 @router.post("/admin/ai/playground")
 async def test_public_ai_playground(payload: AiPlaygroundPayload, user=Depends(get_current_user)):
     _check_lc_permission(user, "live_chat.manage_ai")
-    eff_school = _resolve_school_id(user) or "11111111-1111-1111-1111-111111111111"
+    eff_school = _resolve_school_id(user)
+    if not eff_school:
+        raise HTTPException(status_code=403, detail="Institute context required")
     cfg_res = await call_sp("fn_lc_admin_get_config", "%s::UUID", (eff_school,)) or {}
     cfg = cfg_res.get("draft_config") or {}
     ai_cfg = dict(cfg.get("ai") or {})
@@ -1867,7 +1860,13 @@ async def ws_live_chat_admin_inbox(websocket: WebSocket):
     except Exception:
         pass
 
-    inbox_key = "*" if role == "super_admin" else (school_id or "11111111-1111-1111-1111-111111111111")
+    from app.services.rbac_service import get_effective_permissions, has_permission
+    eff = await get_effective_permissions(uid, school_id, role_name=role or None)
+    is_cross_inst = bool(eff.get("is_system_root")) or "platform.feature.switch_institution" in (eff.get("allowed_keys") or [])
+    if not is_cross_inst and not school_id:
+        await websocket.close(code=4403)
+        return
+    inbox_key = "*" if is_cross_inst else school_id
     await live_chat_ws_manager.connect_inbox(websocket, inbox_key, uid)
     try:
         while True:

@@ -103,7 +103,7 @@ class _SharedCareersScreenState extends State<SharedCareersScreen> {
     return AppConfig.resolveUrl('http://localhost:8082');
   }
 
-  String get _activeSchoolId => widget.schoolId ?? '11111111-1111-1111-1111-111111111111';
+  String get _activeSchoolId => widget.schoolId ?? '';
 
   Future<void> _loadInitialData() async {
     setState(() {

@@ -83,7 +83,7 @@ class _OnboardingStageTransitionDialogState extends State<OnboardingStageTransit
   Color _getStageColor(String stage) {
     switch (stage) {
       case 'Offer Accepted':
-        return const Color(0xFF6366F1);
+        return Theme.of(context).colorScheme.primary;
       case 'Document Collection':
         return const Color(0xFF0EA5E9);
       case 'Orientation':
@@ -202,10 +202,10 @@ class _OnboardingStageTransitionDialogState extends State<OnboardingStageTransit
                   Container(
                     padding: const EdgeInsets.all(10),
                     decoration: BoxDecoration(
-                      color: const Color(0xFF4F46E5).withValues(alpha: 0.12),
+                      color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.12),
                       borderRadius: BorderRadius.circular(10),
                     ),
-                    child: const Icon(Icons.published_with_changes_rounded, color: Color(0xFF4F46E5), size: 22),
+                    child: Icon(Icons.published_with_changes_rounded, color: Theme.of(context).colorScheme.primary, size: 22),
                   ),
                   const SizedBox(width: 14),
                   Expanded(
@@ -247,10 +247,10 @@ class _OnboardingStageTransitionDialogState extends State<OnboardingStageTransit
                   children: [
                     CircleAvatar(
                       radius: 20,
-                      backgroundColor: const Color(0xFF4F46E5).withValues(alpha: 0.15),
+                      backgroundColor: Theme.of(context).colorScheme.primary.withValues(alpha: 0.15),
                       child: Text(
                         widget.candidateName.isNotEmpty ? widget.candidateName[0].toUpperCase() : 'C',
-                        style: const TextStyle(fontSize: 14, fontWeight: FontWeight.bold, color: Color(0xFF4F46E5)),
+                        style: TextStyle(fontSize: 14, fontWeight: FontWeight.bold, color: Theme.of(context).colorScheme.primary),
                       ),
                     ),
                     const SizedBox(width: 12),
@@ -335,13 +335,13 @@ class _OnboardingStageTransitionDialogState extends State<OnboardingStageTransit
                               color: isSelected
                                   ? stageColor.withValues(alpha: 0.15)
                                   : (isCurrent
-                                      ? const Color(0xFF4F46E5).withValues(alpha: 0.08)
+                                      ? Theme.of(context).colorScheme.primary.withValues(alpha: 0.08)
                                       : (isDark ? const Color(0xFF1E293B) : const Color(0xFFF1F5F9))),
                               borderRadius: BorderRadius.circular(8),
                               border: Border.all(
                                 color: isSelected
                                     ? stageColor
-                                    : (isCurrent ? const Color(0xFF4F46E5) : (isDark ? const Color(0xFF334155) : const Color(0xFFCBD5E1))),
+                                    : (isCurrent ? Theme.of(context).colorScheme.primary : (isDark ? Color(0xFF334155) : Color(0xFFCBD5E1))),
                                 width: isSelected ? 2 : 1,
                               ),
                             ),
@@ -481,7 +481,7 @@ class _OnboardingStageTransitionDialogState extends State<OnboardingStageTransit
                     children: [
                       Checkbox(
                         value: _notifyCandidate,
-                        activeColor: const Color(0xFF4F46E5),
+                        activeColor: Theme.of(context).colorScheme.primary,
                         onChanged: (val) => setState(() => _notifyCandidate = val ?? true),
                       ),
                       const SizedBox(width: 4),
@@ -526,7 +526,7 @@ class _OnboardingStageTransitionDialogState extends State<OnboardingStageTransit
                       style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 13),
                     ),
                     style: ElevatedButton.styleFrom(
-                      backgroundColor: const Color(0xFF4F46E5),
+                      backgroundColor: Theme.of(context).colorScheme.primary,
                       padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
                       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
                     ),

@@ -156,7 +156,7 @@ class NoticeTableView extends ConsumerWidget {
                     Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        const Icon(Icons.checklist_rounded, size: 18, color: Color(0xFF4F46E5)),
+                        Icon(Icons.checklist_rounded, size: 18, color: Theme.of(context).colorScheme.primary),
                         const SizedBox(width: 8),
                         Text(
                           '${state.selectedNoticeIds.length} notice(s) selected',
@@ -284,7 +284,7 @@ class NoticeTableView extends ConsumerWidget {
                                 child: Checkbox(
                                   value: allSelected,
                                   onChanged: (val) => notifier.selectAllNotices(val == true),
-                                  activeColor: const Color(0xFF4F46E5),
+                                  activeColor: Theme.of(context).colorScheme.primary,
                                   materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
                                 ),
                               ),
@@ -393,7 +393,7 @@ class NoticeTableView extends ConsumerWidget {
                                     child: Checkbox(
                                       value: isSelected,
                                       onChanged: (val) => notifier.toggleNoticeSelection(notice.id),
-                                      activeColor: const Color(0xFF4F46E5),
+                                      activeColor: Theme.of(context).colorScheme.primary,
                                       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(4)),
                                       materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
                                     ),
@@ -758,11 +758,11 @@ class NoticeTableView extends ConsumerWidget {
                                             }
                                           },
                                           itemBuilder: (ctx) => [
-                                            const PopupMenuItem(
+                                            PopupMenuItem(
                                               value: 'view',
                                               child: Row(
                                                 children: [
-                                                  Icon(Icons.visibility_outlined, size: 16, color: Color(0xFF4F46E5)),
+                                                  Icon(Icons.visibility_outlined, size: 16, color: Theme.of(context).colorScheme.primary),
                                                   SizedBox(width: 8),
                                                   Text('View Details', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
                                                 ],

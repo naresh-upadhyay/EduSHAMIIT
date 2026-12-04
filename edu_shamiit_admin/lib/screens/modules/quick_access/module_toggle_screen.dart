@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/foundation.dart' show kIsWeb;
-import 'dart:html' as html;
+import 'package:edu_shamiit_admin/core/admin_web_helper.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:edu_shamiit_core/edu_shamiit_core.dart';
 
@@ -33,10 +33,7 @@ class _ModuleToggleScreenState extends State<ModuleToggleScreen> {
   void _syncTabUrl(int index) {
     if (kIsWeb) {
       Future.microtask(() {
-        try {
-          html.window.history.replaceState(null, '', '/admin/modules?tab=$index');
-          html.window.dispatchEvent(html.CustomEvent('tab_changed'));
-        } catch (_) {}
+        syncAdminTabUrl('/admin/modules', index);
       });
     }
   }
@@ -180,10 +177,10 @@ class _ModuleToggleScreenState extends State<ModuleToggleScreen> {
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(context),
-              child: const Text('Cancel'),
+              child: Text('Cancel'),
             ),
             ElevatedButton(
-              style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF4F46E5), foregroundColor: Colors.white),
+              style: ElevatedButton.styleFrom(backgroundColor: Theme.of(context).colorScheme.primary, foregroundColor: Colors.white),
               onPressed: () {
                 final name = nameController.text.trim();
                 final desc = descController.text.trim();
@@ -359,7 +356,7 @@ class _ModuleToggleScreenState extends State<ModuleToggleScreen> {
                               ),
                               child: Row(
                                 children: [
-                                  Icon(_getModuleIcon(moduleIcon), size: 16, color: const Color(0xFF6366F1)),
+                                  Icon(_getModuleIcon(moduleIcon), size: 16, color: Theme.of(context).colorScheme.primary),
                                   const SizedBox(width: 10),
                                   Expanded(
                                     child: Column(
@@ -426,7 +423,7 @@ class _ModuleToggleScreenState extends State<ModuleToggleScreen> {
                     children: [
                       ElevatedButton(
                         style: ElevatedButton.styleFrom(
-                          backgroundColor: const Color(0xFF4F46E5),
+                          backgroundColor: Theme.of(context).colorScheme.primary,
                           foregroundColor: Colors.white,
                           padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
                           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
@@ -995,7 +992,7 @@ class _ModuleToggleScreenState extends State<ModuleToggleScreen> {
                       const SizedBox(height: 12),
                       TextField(
                         controller: versionController,
-                        style: const TextStyle(fontSize: 13),
+                        style: TextStyle(fontSize: 13),
                         decoration: const InputDecoration(
                           labelText: 'Version',
                           border: OutlineInputBorder(),
@@ -1056,7 +1053,7 @@ class _ModuleToggleScreenState extends State<ModuleToggleScreen> {
                 ),
                 ElevatedButton(
                   style: ElevatedButton.styleFrom(
-                    backgroundColor: const Color(0xFF4F46E5),
+                    backgroundColor: Theme.of(context).colorScheme.primary,
                     foregroundColor: Colors.white,
                   ),
                   onPressed: () {
@@ -1104,7 +1101,7 @@ class _ModuleToggleScreenState extends State<ModuleToggleScreen> {
     final textPrimary = isDark ? Colors.white : Colors.black87;
     final textSecondary = isDark ? Colors.white70 : Colors.black54;
     final textMuted = isDark ? Colors.white30 : Colors.black38;
-    const accentColor = Color(0xFF6366F1);
+    final accentColor = Theme.of(context).colorScheme.primary;
 
     // Dynamic stats calculations
     final totalModules = _modules.length;
@@ -1200,13 +1197,13 @@ class _ModuleToggleScreenState extends State<ModuleToggleScreen> {
               _showEditModuleDialog();
             }
           },
-          icon: const Icon(Icons.add, size: 16, color: Colors.white),
+          icon: Icon(Icons.add, size: 16, color: Colors.white),
           label: Text(
             _activeTab == 'Module Categories' ? 'Create New Category' : 'Create New Module',
             style: GoogleFonts.dmSans(fontWeight: FontWeight.bold, fontSize: 12),
           ),
           style: ElevatedButton.styleFrom(
-            backgroundColor: const Color(0xFF4F46E5),
+            backgroundColor: Theme.of(context).colorScheme.primary,
             foregroundColor: Colors.white,
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
             shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
@@ -1251,11 +1248,11 @@ class _ModuleToggleScreenState extends State<ModuleToggleScreen> {
                   padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
                   decoration: BoxDecoration(
                     color: isSelected
-                        ? const Color(0xFF4F46E5).withValues(alpha: isDark ? 0.15 : 0.08)
+                        ? Theme.of(context).colorScheme.primary.withValues(alpha: isDark ? 0.15 : 0.08)
                         : Colors.transparent,
                     border: Border(
                       bottom: BorderSide(
-                        color: isSelected ? const Color(0xFF4F46E5) : Colors.transparent,
+                        color: isSelected ? Theme.of(context).colorScheme.primary : Colors.transparent,
                         width: 2.5,
                       ),
                     ),
@@ -1266,13 +1263,13 @@ class _ModuleToggleScreenState extends State<ModuleToggleScreen> {
                       Icon(
                         icon,
                         size: 16,
-                        color: isSelected ? const Color(0xFF4F46E5) : textSecondary,
+                        color: isSelected ? Theme.of(context).colorScheme.primary : textSecondary,
                       ),
                       const SizedBox(width: 8),
                       Text(
                         tabName,
                         style: GoogleFonts.inter(
-                          color: isSelected ? (isDark ? Colors.white : const Color(0xFF4F46E5)) : textSecondary,
+                          color: isSelected ? (isDark ? Colors.white : Theme.of(context).colorScheme.primary) : textSecondary,
                           fontSize: 13,
                           fontWeight: isSelected ? FontWeight.w600 : FontWeight.w500,
                         ),
@@ -1553,7 +1550,7 @@ class _ModuleToggleScreenState extends State<ModuleToggleScreen> {
                                     scale: 0.75,
                                     child: Switch(
                                       value: isEnabled,
-                                      activeThumbColor: const Color(0xFF4F46E5),
+                                      activeThumbColor: Theme.of(context).colorScheme.primary,
                                       onChanged: (val) => _saveModule(id, {'is_enabled': val}),
                                     ),
                                   ),
@@ -1740,7 +1737,7 @@ class _ModuleToggleScreenState extends State<ModuleToggleScreen> {
                   ),
                   focusedBorder: OutlineInputBorder(
                     borderRadius: BorderRadius.circular(8),
-                    borderSide: const BorderSide(color: Color(0xFF4F46E5), width: 1.5),
+                    borderSide: BorderSide(color: Theme.of(context).colorScheme.primary, width: 1.5),
                   ),
                   contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
                 ),
@@ -1984,7 +1981,7 @@ class _ModuleToggleScreenState extends State<ModuleToggleScreen> {
                     ),
                     focusedBorder: OutlineInputBorder(
                       borderRadius: BorderRadius.circular(6),
-                      borderSide: const BorderSide(color: Color(0xFF4F46E5), width: 1.5),
+                      borderSide: BorderSide(color: Theme.of(context).colorScheme.primary, width: 1.5),
                     ),
                     contentPadding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
                   ),
@@ -2054,7 +2051,7 @@ class _ModuleToggleScreenState extends State<ModuleToggleScreen> {
                 width: double.infinity,
                 child: ElevatedButton(
                   style: ElevatedButton.styleFrom(
-                    backgroundColor: const Color(0xFF4F46E5),
+                    backgroundColor: Theme.of(context).colorScheme.primary,
                     foregroundColor: Colors.white,
                     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
                     padding: const EdgeInsets.symmetric(vertical: 12),
@@ -2190,7 +2187,7 @@ class _ModuleToggleScreenState extends State<ModuleToggleScreen> {
                         ),
                         focusedBorder: OutlineInputBorder(
                           borderRadius: BorderRadius.circular(8),
-                          borderSide: const BorderSide(color: Color(0xFF4F46E5), width: 1.5),
+                          borderSide: BorderSide(color: Theme.of(context).colorScheme.primary, width: 1.5),
                         ),
                         contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
                       ),
@@ -2205,10 +2202,10 @@ class _ModuleToggleScreenState extends State<ModuleToggleScreen> {
                 ),
                 const SizedBox(width: 12),
                 ElevatedButton.icon(
-                  icon: const Icon(Icons.add, size: 16),
+                  icon: Icon(Icons.add, size: 16),
                   label: Text('Create Category', style: GoogleFonts.dmSans(fontSize: 12, fontWeight: FontWeight.bold)),
                   style: ElevatedButton.styleFrom(
-                    backgroundColor: const Color(0xFF4F46E5),
+                    backgroundColor: Theme.of(context).colorScheme.primary,
                     foregroundColor: Colors.white,
                     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
                     padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
@@ -2736,7 +2733,7 @@ class _ModuleToggleScreenState extends State<ModuleToggleScreen> {
                 ),
                 focusedBorder: OutlineInputBorder(
                   borderRadius: BorderRadius.circular(8),
-                  borderSide: const BorderSide(color: Color(0xFF4F46E5), width: 1.5),
+                  borderSide: BorderSide(color: Theme.of(context).colorScheme.primary, width: 1.5),
                 ),
                 contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
               ),
@@ -2787,7 +2784,7 @@ class _ModuleToggleScreenState extends State<ModuleToggleScreen> {
                         width: 44,
                         height: 44,
                         decoration: BoxDecoration(
-                          color: const Color(0xFF4F46E5).withValues(alpha: 0.1),
+                          color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.1),
                           shape: BoxShape.circle,
                         ),
                         child: ClipOval(
@@ -2795,15 +2792,15 @@ class _ModuleToggleScreenState extends State<ModuleToggleScreen> {
                               ? Image.network(
                                   logoUrl,
                                   fit: BoxFit.cover,
-                                  errorBuilder: (c, o, s) => const Icon(
+                                  errorBuilder: (c, o, s) => Icon(
                                     Icons.school_outlined,
-                                    color: Color(0xFF4F46E5),
+                                    color: Theme.of(context).colorScheme.primary,
                                     size: 22,
                                   ),
                                 )
-                              : const Icon(
+                              : Icon(
                                   Icons.school_outlined,
-                                  color: Color(0xFF4F46E5),
+                                  color: Theme.of(context).colorScheme.primary,
                                   size: 22,
                                 ),
                         ),
@@ -3023,9 +3020,9 @@ class _ModuleToggleScreenState extends State<ModuleToggleScreen> {
           width: 24,
           height: 24,
           decoration: BoxDecoration(
-            color: isDone ? const Color(0xFF10B981) : (isActive ? const Color(0xFF4F46E5) : Colors.transparent),
+            color: isDone ? const Color(0xFF10B981) : (isActive ? Theme.of(context).colorScheme.primary : Colors.transparent),
             shape: BoxShape.circle,
-            border: Border.all(color: isDone ? const Color(0xFF10B981) : (isActive ? const Color(0xFF4F46E5) : Colors.grey)),
+            border: Border.all(color: isDone ? const Color(0xFF10B981) : (isActive ? Theme.of(context).colorScheme.primary : Colors.grey)),
           ),
           child: Center(
             child: isDone
@@ -3099,7 +3096,7 @@ class _ModuleToggleScreenState extends State<ModuleToggleScreen> {
                         ),
                         focusedBorder: OutlineInputBorder(
                           borderRadius: BorderRadius.circular(8),
-                          borderSide: const BorderSide(color: Color(0xFF4F46E5), width: 1.5),
+                          borderSide: BorderSide(color: Theme.of(context).colorScheme.primary, width: 1.5),
                         ),
                         contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
                       ),
@@ -3537,7 +3534,7 @@ class _ModuleToggleScreenState extends State<ModuleToggleScreen> {
                   padding: const EdgeInsets.symmetric(vertical: 6),
                   child: Row(
                     children: [
-                      const Icon(Icons.select_all, size: 16, color: Colors.grey),
+                      Icon(Icons.select_all, size: 16, color: Colors.grey),
                       const SizedBox(width: 8),
                       Text('Select All Active Modules', style: GoogleFonts.dmSans(fontSize: 12, color: textSecondary)),
                     ],
@@ -3574,7 +3571,7 @@ class _ModuleToggleScreenState extends State<ModuleToggleScreen> {
                   Expanded(
                     child: ElevatedButton(
                       style: ElevatedButton.styleFrom(
-                        backgroundColor: const Color(0xFF4F46E5),
+                        backgroundColor: Theme.of(context).colorScheme.primary,
                         foregroundColor: Colors.white,
                         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
                         padding: const EdgeInsets.symmetric(vertical: 12),
@@ -3684,7 +3681,7 @@ class _ModuleToggleScreenState extends State<ModuleToggleScreen> {
               const SizedBox(width: 12),
               ElevatedButton(
                 style: ElevatedButton.styleFrom(
-                  backgroundColor: const Color(0xFF4F46E5),
+                  backgroundColor: Theme.of(context).colorScheme.primary,
                   foregroundColor: Colors.white,
                   shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
                   padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 14),
@@ -4070,7 +4067,7 @@ class _ModuleToggleScreenState extends State<ModuleToggleScreen> {
                       ),
                       focusedBorder: OutlineInputBorder(
                         borderRadius: BorderRadius.circular(8),
-                        borderSide: const BorderSide(color: Color(0xFF4F46E5), width: 1.5),
+                        borderSide: BorderSide(color: Theme.of(context).colorScheme.primary, width: 1.5),
                       ),
                       contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
                     ),
@@ -4150,11 +4147,11 @@ class _ModuleToggleScreenState extends State<ModuleToggleScreen> {
                             _requestsCurrentPage = 1;
                           });
                         },
-                        icon: const Icon(Icons.filter_alt_off_rounded, size: 15),
+                        icon: Icon(Icons.filter_alt_off_rounded, size: 15),
                         label: const Text('Reset'),
                         style: ElevatedButton.styleFrom(
                           backgroundColor: isDark ? const Color(0xFF312E81) : const Color(0xFFEEF2FF),
-                          foregroundColor: isDark ? const Color(0xFF818CF8) : const Color(0xFF4F46E5),
+                          foregroundColor: isDark ? const Color(0xFF818CF8) : Theme.of(context).colorScheme.primary,
                           elevation: 0,
                           shadowColor: Colors.transparent,
                           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),

@@ -4545,8 +4545,8 @@ class _LiveExecutionProgressDialogState
           children: [
             Row(
               children: [
-                const Icon(Icons.bolt_rounded,
-                    color: Color(0xFF2563EB), size: 24),
+                Icon(Icons.bolt_rounded,
+                    color: Theme.of(context).colorScheme.primary, size: 24),
                 const SizedBox(width: 8),
                 Expanded(
                   child: Column(
@@ -4580,7 +4580,7 @@ class _LiveExecutionProgressDialogState
               backgroundColor:
                   isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0),
               valueColor:
-                  const AlwaysStoppedAnimation<Color>(Color(0xFF2563EB)),
+                  AlwaysStoppedAnimation<Color>(Theme.of(context).colorScheme.primary),
               minHeight: 8,
               borderRadius: BorderRadius.circular(4),
             ),
@@ -4628,7 +4628,7 @@ class _LiveExecutionProgressDialogState
               child: ElevatedButton(
                 onPressed: _isFinished ? widget.onDone : null,
                 style: ElevatedButton.styleFrom(
-                  backgroundColor: const Color(0xFF2563EB),
+                  backgroundColor: Theme.of(context).colorScheme.primary,
                   foregroundColor: Colors.white,
                 ),
                 child: Text(_isFinished ? 'Close' : 'Running...'),
@@ -4753,10 +4753,10 @@ class _BulkOperationHistoryDialogState
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                const Expanded(
+                Expanded(
                   child: Row(
                     children: [
-                      Icon(Icons.history_rounded, color: Color(0xFF2563EB)),
+                      Icon(Icons.history_rounded, color: Theme.of(context).colorScheme.primary),
                       SizedBox(width: 8),
                       Flexible(
                         child: Text(
@@ -4823,7 +4823,7 @@ class _BulkOperationHistoryDialogState
                                   ? const Color(0xFFD97706)
                                   : (isFailed
                                       ? const Color(0xFFDC2626)
-                                      : const Color(0xFF2563EB)),
+                                      : Theme.of(context).colorScheme.primary),
                               size: 18,
                             ),
                           ),
@@ -5059,7 +5059,7 @@ class _BulkOperationDetailsDialogState
                           _buildMiniBadge(
                               'Total Targets',
                               '${op['total_targets'] ?? items.length}',
-                              const Color(0xFF2563EB)),
+                              Theme.of(context).colorScheme.primary),
                           const SizedBox(width: 8),
                           _buildMiniBadge(
                               'Success',
@@ -5188,7 +5188,7 @@ class _BulkOperationDetailsDialogState
                               icon: const Icon(Icons.refresh, size: 14),
                               label: const Text('Retry Failed Devices'),
                               style: ElevatedButton.styleFrom(
-                                  backgroundColor: const Color(0xFF2563EB),
+                                  backgroundColor: Theme.of(context).colorScheme.primary,
                                   foregroundColor: Colors.white),
                             ),
                           const SizedBox(width: 8),
@@ -5270,9 +5270,9 @@ class _CreateBulkOperationWizardDialogState
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            const Row(
+            Row(
               children: [
-                Icon(Icons.add_task_rounded, color: Color(0xFF2563EB)),
+                Icon(Icons.add_task_rounded, color: Theme.of(context).colorScheme.primary),
                 SizedBox(width: 8),
                 Expanded(
                   child: Text(
@@ -5337,7 +5337,7 @@ class _CreateBulkOperationWizardDialogState
                     nav.pop();
                   },
                   style: ElevatedButton.styleFrom(
-                      backgroundColor: const Color(0xFF2563EB),
+                      backgroundColor: Theme.of(context).colorScheme.primary,
                       foregroundColor: Colors.white),
                   child: const Text('Execute Now'),
                 ),
@@ -5394,9 +5394,9 @@ class _SaveBulkTemplateDialogState extends State<_SaveBulkTemplateDialog> {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            const Row(
+            Row(
               children: [
-                Icon(Icons.bookmark_add_outlined, color: Color(0xFF2563EB)),
+                Icon(Icons.bookmark_add_outlined, color: Theme.of(context).colorScheme.primary),
                 SizedBox(width: 8),
                 Expanded(
                   child: Text(
@@ -5452,7 +5452,7 @@ class _SaveBulkTemplateDialogState extends State<_SaveBulkTemplateDialog> {
                     nav.pop();
                   },
                   style: ElevatedButton.styleFrom(
-                      backgroundColor: const Color(0xFF2563EB),
+                      backgroundColor: Theme.of(context).colorScheme.primary,
                       foregroundColor: Colors.white),
                   child: const Text('Save Template'),
                 ),

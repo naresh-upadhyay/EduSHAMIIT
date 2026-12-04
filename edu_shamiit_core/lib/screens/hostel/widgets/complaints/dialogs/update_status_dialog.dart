@@ -171,7 +171,7 @@ class _UpdateComplaintStatusDialogState extends ConsumerState<UpdateComplaintSta
                       color: const Color(0xFFEFF6FF),
                       borderRadius: BorderRadius.circular(8),
                     ),
-                    child: const Icon(Icons.sync_alt_rounded, color: Color(0xFF2563EB), size: 20),
+                    child: Icon(Icons.sync_alt_rounded, color: Theme.of(context).colorScheme.primary, size: 20),
                   ),
                   const SizedBox(width: 12),
                   Expanded(
@@ -442,7 +442,7 @@ class _UpdateComplaintStatusDialogState extends ConsumerState<UpdateComplaintSta
                       style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: Colors.white),
                     ),
                     style: ElevatedButton.styleFrom(
-                      backgroundColor: isResolving ? const Color(0xFF16A34A) : const Color(0xFF2563EB),
+                      backgroundColor: isResolving ? Color(0xFF16A34A) : Theme.of(context).colorScheme.primary,
                       padding: EdgeInsets.symmetric(horizontal: isMobile ? 12 : 18, vertical: 10),
                       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
                       elevation: 0,

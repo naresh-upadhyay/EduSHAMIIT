@@ -92,9 +92,9 @@ class _ScheduleBroadcastDialogState extends State<ScheduleBroadcastDialog> {
                   Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
-                      const Row(
+                      Row(
                         children: [
-                          Icon(Icons.calendar_month, color: Color(0xFF2563EB)),
+                          Icon(Icons.calendar_month, color: Theme.of(context).colorScheme.primary),
                           SizedBox(width: 8),
                           Text(
                             'Schedule Live Broadcast',
@@ -287,7 +287,7 @@ class _ScheduleBroadcastDialogState extends State<ScheduleBroadcastDialog> {
                       ElevatedButton(
                         onPressed: _isSubmitting ? null : _submit,
                         style: ElevatedButton.styleFrom(
-                          backgroundColor: const Color(0xFF2563EB),
+                          backgroundColor: Theme.of(context).colorScheme.primary,
                           foregroundColor: Colors.white,
                           padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
                           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),

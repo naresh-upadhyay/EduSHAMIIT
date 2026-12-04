@@ -33,13 +33,13 @@ class _LiveChatAutoAssignmentSubtabState extends State<LiveChatAutoAssignmentSub
   bool _saving = false;
   String? _error;
 
-  static const List<Map<String, dynamic>> _strategies = [
+  static List<Map<String, dynamic>> _strategies = [
     {
       'code': 'LEAST_ACTIVE',
       'title': 'Least Active Workload',
       'subtitle': 'Routes incoming visitor chats to the available responder carrying the fewest active conversations.',
       'icon': Icons.balance_rounded,
-      'color': Color(0xFF6366F1),
+      'color': const Color(0xFF4F46E5),
       'badge': 'Balanced Load',
     },
     {
@@ -320,7 +320,7 @@ class _LiveChatAutoAssignmentSubtabState extends State<LiveChatAutoAssignmentSub
                 },
                 icon: const Icon(Icons.save, size: 16),
                 label: const Text('Save Team'),
-                style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF6366F1), foregroundColor: Colors.white),
+                style: ElevatedButton.styleFrom(backgroundColor: Theme.of(context).colorScheme.primary, foregroundColor: Colors.white),
               ),
             ],
           );
@@ -371,7 +371,7 @@ class _LiveChatAutoAssignmentSubtabState extends State<LiveChatAutoAssignmentSub
             label: 'Active Routing Mode',
             value: _strategies.firstWhere((s) => s['code'] == activeStrategy, orElse: () => _strategies.first)['title'].toString(),
             icon: Icons.alt_route_rounded,
-            accent: const Color(0xFF6366F1),
+            accent: Theme.of(context).colorScheme.primary,
           ),
           LcKpiStatCard(
             label: 'Available Bell Responders',
@@ -548,7 +548,7 @@ class _LiveChatAutoAssignmentSubtabState extends State<LiveChatAutoAssignmentSub
                     icon: const Icon(Icons.publish_rounded, size: 16),
                     label: Text(_saving ? 'Publishing Rules...' : 'Save & Publish Routing Rules'),
                     style: ElevatedButton.styleFrom(
-                      backgroundColor: const Color(0xFF6366F1),
+                      backgroundColor: Theme.of(context).colorScheme.primary,
                       foregroundColor: Colors.white,
                       padding: const EdgeInsets.symmetric(vertical: 14),
                     ),
@@ -743,7 +743,7 @@ class _LiveChatAutoAssignmentSubtabState extends State<LiveChatAutoAssignmentSub
                     onPressed: () => _openTeamDialog(),
                     icon: const Icon(Icons.group_add_rounded, size: 16),
                     label: const Text('Create Team'),
-                    style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF6366F1), foregroundColor: Colors.white),
+                    style: ElevatedButton.styleFrom(backgroundColor: Theme.of(context).colorScheme.primary, foregroundColor: Colors.white),
                   ),
                 ],
               ),
@@ -785,7 +785,7 @@ class _LiveChatAutoAssignmentSubtabState extends State<LiveChatAutoAssignmentSub
                               spacing: 6,
                               runSpacing: 6,
                               children: [
-                                LcStatusPill(label: t['department_code']?.toString() ?? 'GENERAL', color: const Color(0xFF6366F1)),
+                                LcStatusPill(label: t['department_code']?.toString() ?? 'GENERAL', color: Theme.of(context).colorScheme.primary),
                                 LcStatusPill(label: 'SLA: ${t['sla_response_minutes']}m', color: Colors.amber.shade700),
                                 LcStatusPill(label: 'Cap: ${t['max_capacity']}', color: const Color(0xFF06B6D4)),
                               ],

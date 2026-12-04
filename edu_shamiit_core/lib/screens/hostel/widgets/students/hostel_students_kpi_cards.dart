@@ -23,7 +23,7 @@ class HostelStudentsKPICards extends ConsumerWidget {
           value: '${kpis.totalStudents}',
           subtitle: 'in ${kpis.hostelsCount} hostels',
           icon: Icons.people_alt_rounded,
-          iconColor: const Color(0xFF2563EB),
+          iconColor: Theme.of(context).colorScheme.primary,
           isSelected: state.studentsStatusFilter == 'All Status' && state.studentsHostelFilter == 'All Hostels',
           tooltip: 'All enrolled hostel residents',
           onTap: () {
@@ -37,10 +37,10 @@ class HostelStudentsKPICards extends ConsumerWidget {
           value: '${kpis.boysCount}',
           subtitle: '${kpis.boysPct}% of residents',
           badge: '${kpis.boysPct}%',
-          badgeColor: const Color(0xFF2563EB),
+          badgeColor: Theme.of(context).colorScheme.primary,
           badgeBg: const Color(0xFFEFF6FF),
           icon: Icons.male_rounded,
-          iconColor: const Color(0xFF2563EB),
+          iconColor: Theme.of(context).colorScheme.primary,
           tooltip: 'Total male hostellers',
         ),
         HostelUnifiedKpiCard(

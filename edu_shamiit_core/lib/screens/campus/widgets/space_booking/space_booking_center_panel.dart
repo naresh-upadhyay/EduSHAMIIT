@@ -403,7 +403,7 @@ class _SpaceBookingCenterPanelState extends ConsumerState<SpaceBookingCenterPane
         duration: const Duration(milliseconds: 180),
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
         decoration: BoxDecoration(
-          color: isSelected ? const Color(0xFF2563EB) : Colors.transparent,
+          color: isSelected ? Theme.of(context).colorScheme.primary : Colors.transparent,
           borderRadius: BorderRadius.circular(8),
         ),
         child: Row(
@@ -539,7 +539,7 @@ class _SpaceBookingCenterPanelState extends ConsumerState<SpaceBookingCenterPane
                             child: Container(
                               padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
                               decoration: BoxDecoration(
-                                color: isSel ? const Color(0xFF2563EB) : Colors.transparent,
+                                color: isSel ? Theme.of(context).colorScheme.primary : Colors.transparent,
                                 borderRadius: BorderRadius.circular(7),
                               ),
                               child: Text(
@@ -1468,7 +1468,7 @@ class _SpaceBookingCenterPanelState extends ConsumerState<SpaceBookingCenterPane
           value: type,
           label: type,
           icon: Icons.grid_view_rounded,
-          iconColor: const Color(0xFF6366F1),
+          iconColor: Theme.of(context).colorScheme.primary,
         )),
       ],
       onChanged: (val) {
@@ -1689,7 +1689,7 @@ class _SpaceBookingCenterPanelState extends ConsumerState<SpaceBookingCenterPane
             child: Container(
               padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
               decoration: BoxDecoration(
-                color: state.displayMode == 'Timeline' ? const Color(0xFF2563EB) : Colors.transparent,
+                color: state.displayMode == 'Timeline' ? Theme.of(context).colorScheme.primary : Colors.transparent,
                 borderRadius: BorderRadius.circular(7),
               ),
               child: Row(
@@ -1718,7 +1718,7 @@ class _SpaceBookingCenterPanelState extends ConsumerState<SpaceBookingCenterPane
             child: Container(
               padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
               decoration: BoxDecoration(
-                color: state.displayMode == 'List' ? const Color(0xFF2563EB) : Colors.transparent,
+                color: state.displayMode == 'List' ? Theme.of(context).colorScheme.primary : Colors.transparent,
                 borderRadius: BorderRadius.circular(7),
               ),
               child: Row(
@@ -2096,7 +2096,7 @@ class _SpaceBookingCenterPanelState extends ConsumerState<SpaceBookingCenterPane
                             height: 34,
                             padding: const EdgeInsets.symmetric(horizontal: 14),
                             decoration: BoxDecoration(
-                              color: const Color(0xFF2563EB),
+                              color: Theme.of(context).colorScheme.primary,
                               borderRadius: BorderRadius.circular(8),
                             ),
                             child: const Row(
@@ -2348,11 +2348,11 @@ class _SpaceBookingCenterPanelState extends ConsumerState<SpaceBookingCenterPane
         padding: const EdgeInsets.symmetric(horizontal: 10),
         decoration: BoxDecoration(
           color: hasDateFilter
-              ? const Color(0xFF2563EB).withValues(alpha: isDark ? 0.25 : 0.1)
+              ? Theme.of(context).colorScheme.primary.withValues(alpha: isDark ? 0.25 : 0.1)
               : (isDark ? const Color(0xFF0F172A) : Colors.white),
           borderRadius: BorderRadius.circular(8),
           border: Border.all(
-            color: hasDateFilter ? const Color(0xFF2563EB) : (isDark ? const Color(0xFF475569) : const Color(0xFFCBD5E1)),
+            color: hasDateFilter ? Theme.of(context).colorScheme.primary : (isDark ? Color(0xFF475569) : Color(0xFFCBD5E1)),
           ),
         ),
         child: Row(
@@ -2442,9 +2442,9 @@ class _SpaceBookingCenterPanelState extends ConsumerState<SpaceBookingCenterPane
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
       decoration: BoxDecoration(
-        color: const Color(0xFF2563EB).withValues(alpha: isDark ? 0.2 : 0.08),
+        color: Theme.of(context).colorScheme.primary.withValues(alpha: isDark ? 0.2 : 0.08),
         borderRadius: BorderRadius.circular(6),
-        border: Border.all(color: const Color(0xFF2563EB).withValues(alpha: 0.3)),
+        border: Border.all(color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.3)),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
@@ -2467,7 +2467,7 @@ class _SpaceBookingCenterPanelState extends ConsumerState<SpaceBookingCenterPane
     final isSel = state.statusFilter == statusKey;
     final selBg = isDark ? const Color(0xFF1E3A8A).withValues(alpha: 0.5) : const Color(0xFFEFF6FF);
     final selBorder = isDark ? const Color(0xFF3B82F6) : const Color(0xFFBFDBFE);
-    final selText = isDark ? const Color(0xFF93C5FD) : const Color(0xFF2563EB);
+    final selText = isDark ? Color(0xFF93C5FD) : Theme.of(context).colorScheme.primary;
     final unselText = isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B);
 
     return Padding(
@@ -2791,7 +2791,7 @@ class _SpaceBookingCenterPanelState extends ConsumerState<SpaceBookingCenterPane
                 width: 38,
                 height: 38,
                 decoration: BoxDecoration(
-                  color: const Color(0xFF2563EB).withValues(alpha: isDark ? 0.2 : 0.1),
+                  color: Theme.of(context).colorScheme.primary.withValues(alpha: isDark ? 0.2 : 0.1),
                   borderRadius: BorderRadius.circular(10),
                 ),
                 child: const Icon(Icons.analytics_outlined, size: 22, color: Color(0xFF3B82F6)),
@@ -3078,7 +3078,7 @@ class _SpaceBookingCenterPanelState extends ConsumerState<SpaceBookingCenterPane
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
         decoration: BoxDecoration(
-          color: isSel ? const Color(0xFF2563EB) : Colors.transparent,
+          color: isSel ? Theme.of(context).colorScheme.primary : Colors.transparent,
           borderRadius: BorderRadius.circular(6),
         ),
         child: Text(

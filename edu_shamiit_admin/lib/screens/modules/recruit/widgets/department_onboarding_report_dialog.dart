@@ -39,8 +39,8 @@ class _DepartmentOnboardingReportDialogState extends State<DepartmentOnboardingR
   }
 
   Color _getDepartmentColor(int index) {
-    const colors = [
-      Color(0xFF4F46E5),
+    final colors = [
+      Theme.of(context).colorScheme.primary,
       Color(0xFF8B5CF6),
       Color(0xFF0284C7),
       Color(0xFFF59E0B),
@@ -127,10 +127,10 @@ class _DepartmentOnboardingReportDialogState extends State<DepartmentOnboardingR
                       Container(
                         padding: const EdgeInsets.all(10),
                         decoration: BoxDecoration(
-                          color: const Color(0xFF4F46E5).withValues(alpha: 0.1),
+                          color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.1),
                           borderRadius: BorderRadius.circular(10),
                         ),
-                        child: const Icon(Icons.pie_chart_rounded, color: Color(0xFF4F46E5), size: 24),
+                        child: Icon(Icons.pie_chart_rounded, color: Theme.of(context).colorScheme.primary, size: 24),
                       ),
                       const SizedBox(width: 14),
                       Expanded(
@@ -161,10 +161,10 @@ class _DepartmentOnboardingReportDialogState extends State<DepartmentOnboardingR
                   children: [
                     OutlinedButton.icon(
                       onPressed: () => _exportCSV(rows),
-                      icon: const Icon(Icons.download_rounded, size: 16, color: Color(0xFF4F46E5)),
-                      label: const Text('Export CSV', style: TextStyle(color: Color(0xFF4F46E5), fontWeight: FontWeight.bold, fontSize: 13)),
+                      icon: Icon(Icons.download_rounded, size: 16, color: Theme.of(context).colorScheme.primary),
+                      label: Text('Export CSV', style: TextStyle(color: Theme.of(context).colorScheme.primary, fontWeight: FontWeight.bold, fontSize: 13)),
                       style: OutlinedButton.styleFrom(
-                        side: const BorderSide(color: Color(0xFF4F46E5)),
+                        side: BorderSide(color: Theme.of(context).colorScheme.primary),
                         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
                         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
                       ),
@@ -189,7 +189,7 @@ class _DepartmentOnboardingReportDialogState extends State<DepartmentOnboardingR
                     value: '${widget.departmentBreakdown.length}',
                     subtext: 'Active operational units',
                     icon: Icons.domain_rounded,
-                    color: const Color(0xFF6366F1),
+                    color: Theme.of(context).colorScheme.primary,
                     isDark: isDark,
                   ),
                 ),
@@ -338,7 +338,7 @@ class _DepartmentOnboardingReportDialogState extends State<DepartmentOnboardingR
                                 child: Text(
                                   '${share.toStringAsFixed(1)}%',
                                   textAlign: TextAlign.center,
-                                  style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: Color(0xFF4F46E5)),
+                                  style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: Theme.of(context).colorScheme.primary),
                                 ),
                               ),
 
@@ -389,7 +389,7 @@ class _DepartmentOnboardingReportDialogState extends State<DepartmentOnboardingR
                                       );
                                     },
                                     style: TextButton.styleFrom(
-                                      foregroundColor: const Color(0xFF4F46E5),
+                                      foregroundColor: Theme.of(context).colorScheme.primary,
                                       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
                                       minimumSize: const Size(0, 28),
                                     ),

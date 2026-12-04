@@ -93,10 +93,10 @@ class _AddDeviceWizardDialogState extends State<AddDeviceWizardDialog> {
                       Container(
                         padding: const EdgeInsets.all(8),
                         decoration: BoxDecoration(
-                          color: const Color(0xFF2563EB).withValues(alpha: 0.12),
+                          color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.12),
                           borderRadius: BorderRadius.circular(8),
                         ),
-                        child: const Icon(Icons.add_to_photos_rounded, color: Color(0xFF2563EB), size: 20),
+                        child: Icon(Icons.add_to_photos_rounded, color: Theme.of(context).colorScheme.primary, size: 20),
                       ),
                       const SizedBox(width: 10),
                       Text(
@@ -241,7 +241,7 @@ class _AddDeviceWizardDialogState extends State<AddDeviceWizardDialog> {
                   ElevatedButton(
                     onPressed: _isSaving ? null : _handleSave,
                     style: ElevatedButton.styleFrom(
-                      backgroundColor: const Color(0xFF2563EB),
+                      backgroundColor: Theme.of(context).colorScheme.primary,
                       foregroundColor: Colors.white,
                       padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
                     ),

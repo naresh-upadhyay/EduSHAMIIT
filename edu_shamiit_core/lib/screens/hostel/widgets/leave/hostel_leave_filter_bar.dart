@@ -54,7 +54,7 @@ class _HostelLeaveFilterBarState extends ConsumerState<HostelLeaveFilterBar> {
                 decoration: BoxDecoration(
                   border: Border(
                     bottom: BorderSide(
-                      color: isSelected ? const Color(0xFF2563EB) : Colors.transparent,
+                      color: isSelected ? Theme.of(context).colorScheme.primary : Colors.transparent,
                       width: 2.5,
                     ),
                   ),
@@ -65,7 +65,7 @@ class _HostelLeaveFilterBarState extends ConsumerState<HostelLeaveFilterBar> {
                     fontSize: 14,
                     fontWeight: isSelected ? FontWeight.w600 : FontWeight.w500,
                     color: isSelected
-                        ? const Color(0xFF2563EB)
+                        ? Theme.of(context).colorScheme.primary
                         : isDark
                             ? const Color(0xFF94A3B8)
                             : const Color(0xFF64748B),
@@ -92,7 +92,7 @@ class _HostelLeaveFilterBarState extends ConsumerState<HostelLeaveFilterBar> {
         style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: Colors.white),
       ),
       style: ElevatedButton.styleFrom(
-        backgroundColor: const Color(0xFF2563EB),
+        backgroundColor: Theme.of(context).colorScheme.primary,
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
         elevation: 0,
@@ -258,7 +258,7 @@ class _HostelLeaveFilterBarState extends ConsumerState<HostelLeaveFilterBar> {
                     ),
                     focusedBorder: OutlineInputBorder(
                       borderRadius: BorderRadius.circular(8),
-                      borderSide: const BorderSide(color: Color(0xFF2563EB)),
+                      borderSide: BorderSide(color: Theme.of(context).colorScheme.primary),
                     ),
                   ),
                 ),
@@ -458,9 +458,9 @@ class _HostelLeaveFilterBarState extends ConsumerState<HostelLeaveFilterBar> {
     showDialog(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Row(
+        title: Row(
           children: [
-            Icon(Icons.tune_rounded, color: Color(0xFF2563EB), size: 20),
+            Icon(Icons.tune_rounded, color: Theme.of(context).colorScheme.primary, size: 20),
             SizedBox(width: 8),
             Text('Advanced Leave Filters', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
           ],
@@ -481,7 +481,7 @@ class _HostelLeaveFilterBarState extends ConsumerState<HostelLeaveFilterBar> {
                   return ChoiceChip(
                     label: Text(st, style: TextStyle(fontSize: 12, color: isSelected ? Colors.white : null)),
                     selected: isSelected,
-                    selectedColor: const Color(0xFF2563EB),
+                    selectedColor: Theme.of(context).colorScheme.primary,
                     onSelected: (selected) {
                       notifier.setLeaveStatusFilter(selected ? st : 'All Status');
                       Navigator.of(ctx).pop();

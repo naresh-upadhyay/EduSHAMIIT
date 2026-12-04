@@ -97,7 +97,7 @@ class _FloorPlanFullScreenDialogState extends State<FloorPlanFullScreenDialog> {
                 ),
                 child: Row(
                   children: [
-                    const Icon(Icons.architecture_rounded, color: Color(0xFF2563EB), size: 22),
+                    Icon(Icons.architecture_rounded, color: Theme.of(context).colorScheme.primary, size: 22),
                     const SizedBox(width: 10),
                     Expanded(
                       child: Column(
@@ -139,7 +139,7 @@ class _FloorPlanFullScreenDialogState extends State<FloorPlanFullScreenDialog> {
                               child: ChoiceChip(
                                 label: Text(cat, style: TextStyle(fontSize: 11, fontWeight: isSelected ? FontWeight.bold : FontWeight.normal)),
                                 selected: isSelected,
-                                selectedColor: const Color(0xFF2563EB),
+                                selectedColor: Theme.of(context).colorScheme.primary,
                                 labelStyle: TextStyle(color: isSelected ? Colors.white : (isDark ? Colors.white70 : const Color(0xFF334155))),
                                 backgroundColor: isDark ? const Color(0xFF334155) : const Color(0xFFF1F5F9),
                                 onSelected: (val) {
@@ -224,7 +224,7 @@ class _FloorPlanFullScreenDialogState extends State<FloorPlanFullScreenDialog> {
                         decoration: BoxDecoration(
                           color: isDark ? const Color(0xFF1E293B) : Colors.white,
                           borderRadius: BorderRadius.circular(14),
-                          border: Border.all(color: const Color(0xFF2563EB).withValues(alpha: 0.4)),
+                          border: Border.all(color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.4)),
                           boxShadow: [
                             BoxShadow(color: Colors.black.withValues(alpha: 0.12), blurRadius: 12, offset: const Offset(0, 4)),
                           ],
@@ -238,10 +238,10 @@ class _FloorPlanFullScreenDialogState extends State<FloorPlanFullScreenDialog> {
                                 Container(
                                   padding: const EdgeInsets.all(8),
                                   decoration: BoxDecoration(
-                                    color: const Color(0xFF2563EB).withValues(alpha: 0.12),
+                                    color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.12),
                                     borderRadius: BorderRadius.circular(8),
                                   ),
-                                  child: Icon(_getIconForType(_selectedMarker!.deviceType), color: const Color(0xFF2563EB), size: 20),
+                                  child: Icon(_getIconForType(_selectedMarker!.deviceType), color: Theme.of(context).colorScheme.primary, size: 20),
                                 ),
                                 const SizedBox(width: 10),
                                 Expanded(
@@ -318,12 +318,12 @@ class _FloorPlanFullScreenDialogState extends State<FloorPlanFullScreenDialog> {
                               Container(
                                 padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
                                 decoration: BoxDecoration(
-                                  color: const Color(0xFF2563EB).withValues(alpha: 0.15),
+                                  color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.15),
                                   borderRadius: BorderRadius.circular(8),
                                 ),
                                 child: Text(
                                   '${widget.markers.length} Total',
-                                  style: const TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: Color(0xFF2563EB)),
+                                  style: TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: Theme.of(context).colorScheme.primary),
                                 ),
                               ),
                             ],
@@ -333,7 +333,7 @@ class _FloorPlanFullScreenDialogState extends State<FloorPlanFullScreenDialog> {
                           _buildLegendRow(Icons.lightbulb_outline_rounded, 'Lighting', lightingCount, const Color(0xFFEAB308)),
                           _buildLegendRow(Icons.ac_unit_rounded, 'HVAC', hvacCount, const Color(0xFF0EA5E9)),
                           _buildLegendRow(Icons.tv_rounded, 'Projector', projectorCount, const Color(0xFF8B5CF6)),
-                          _buildLegendRow(Icons.wifi_rounded, 'Access Point', apCount, const Color(0xFF2563EB)),
+                          _buildLegendRow(Icons.wifi_rounded, 'Access Point', apCount, Theme.of(context).colorScheme.primary),
                           _buildLegendRow(Icons.volume_up_rounded, 'Audio', audioCount, const Color(0xFF10B981)),
                           _buildLegendRow(Icons.mode_fan_off_rounded, 'Fan', fanCount, const Color(0xFF14B8A6)),
                         ],
@@ -424,12 +424,12 @@ class _FloorPlanFullScreenDialogState extends State<FloorPlanFullScreenDialog> {
                     Container(
                       padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
                       decoration: BoxDecoration(
-                        color: const Color(0xFF2563EB).withValues(alpha: 0.15),
+                        color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.15),
                         borderRadius: BorderRadius.circular(4),
                       ),
                       child: Text(
                         '$devCount dev',
-                        style: const TextStyle(fontSize: 9, fontWeight: FontWeight.bold, color: Color(0xFF2563EB)),
+                        style: TextStyle(fontSize: 9, fontWeight: FontWeight.bold, color: Theme.of(context).colorScheme.primary),
                       ),
                     ),
                 ],

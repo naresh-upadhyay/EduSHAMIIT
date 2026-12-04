@@ -86,18 +86,9 @@ async def exec_sql(sql: str, params: tuple = (), fetch: bool = True) -> List[Dic
 
 
 def _check_mq_permission(user: dict, permission: str):
-    role = (user.get("role") or "").lower()
-    if role in ("super_admin", "admin", "director", "principal"):
-        return
-    perms = user.get("permissions") or []
-    if "*" in perms or permission in perms:
-        return
-    if role in ("accountant", "hr", "vice_principal") and permission in (
-        "message_queue.view",
-        "message_queue.create",
-        "message_queue.send",
-        "message_queue.view_reports",
-    ):
+    from app.services.rbac_service import has_permission
+
+    if user.get("is_system_root") or has_permission(user, permission):
         return
     raise HTTPException(status_code=403, detail=f"Missing required permission: {permission}")
 

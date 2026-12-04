@@ -1136,7 +1136,7 @@ async def upload_xp_evidence(
 
 
 @router.get("/evidence/file/{filename}")
-async def get_xp_evidence_file(filename: str):
+async def get_xp_evidence_file(filename: str, user=Depends(get_current_user)):
     safe_name = os.path.basename(filename)
     if not safe_name or safe_name != filename or ".." in safe_name:
         raise HTTPException(status_code=400, detail="Invalid filename")

@@ -72,15 +72,15 @@ class _SearchableReviewerPickerState extends State<SearchableReviewerPicker> {
       return Container(
         padding: const EdgeInsets.all(12),
         decoration: BoxDecoration(
-          color: const Color(0xFF4F46E5).withValues(alpha: 0.06),
+          color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.06),
           borderRadius: BorderRadius.circular(10),
-          border: Border.all(color: const Color(0xFF4F46E5).withValues(alpha: 0.3), width: 1.5),
+          border: Border.all(color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.3), width: 1.5),
         ),
         child: Row(
           children: [
             CircleAvatar(
               radius: 20,
-              backgroundColor: const Color(0xFF4F46E5),
+              backgroundColor: Theme.of(context).colorScheme.primary,
               child: Text(
                 initial,
                 style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 14),
@@ -109,15 +109,15 @@ class _SearchableReviewerPickerState extends State<SearchableReviewerPicker> {
                       Container(
                         padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
                         decoration: BoxDecoration(
-                          color: const Color(0xFF4F46E5).withValues(alpha: 0.15),
+                          color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.15),
                           borderRadius: BorderRadius.circular(12),
                         ),
                         child: Text(
                           role.toUpperCase(),
-                          style: const TextStyle(
+                          style: TextStyle(
                             fontSize: 10,
                             fontWeight: FontWeight.w700,
-                            color: Color(0xFF4F46E5),
+                            color: Theme.of(context).colorScheme.primary,
                           ),
                         ),
                       ),
@@ -141,8 +141,8 @@ class _SearchableReviewerPickerState extends State<SearchableReviewerPicker> {
                   _isSearching = true;
                 });
               },
-              icon: const Icon(Icons.swap_horiz_rounded, size: 16, color: Color(0xFF4F46E5)),
-              label: const Text('Change', style: TextStyle(fontSize: 12, color: Color(0xFF4F46E5))),
+              icon: Icon(Icons.swap_horiz_rounded, size: 16, color: Theme.of(context).colorScheme.primary),
+              label: Text('Change', style: TextStyle(fontSize: 12, color: Theme.of(context).colorScheme.primary)),
               style: TextButton.styleFrom(
                 padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
               ),
@@ -169,7 +169,7 @@ class _SearchableReviewerPickerState extends State<SearchableReviewerPicker> {
               fontSize: 12,
               color: isDark ? const Color(0xFF64748B) : const Color(0xFF94A3B8),
             ),
-            prefixIcon: const Icon(Icons.person_search_rounded, size: 20, color: Color(0xFF4F46E5)),
+            prefixIcon: Icon(Icons.person_search_rounded, size: 20, color: Theme.of(context).colorScheme.primary),
             suffixIcon: _searchController.text.isNotEmpty
                 ? IconButton(
                     icon: const Icon(Icons.clear_rounded, size: 18),
@@ -244,10 +244,10 @@ class _SearchableReviewerPickerState extends State<SearchableReviewerPicker> {
                     return ListTile(
                       dense: true,
                       selected: isCurrent,
-                      selectedTileColor: const Color(0xFF4F46E5).withValues(alpha: 0.08),
+                      selectedTileColor: Theme.of(context).colorScheme.primary.withValues(alpha: 0.08),
                       leading: CircleAvatar(
                         radius: 14,
-                        backgroundColor: const Color(0xFF4F46E5),
+                        backgroundColor: Theme.of(context).colorScheme.primary,
                         child: Text(
                           initial,
                           style: const TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.bold),

@@ -7,7 +7,7 @@
 	<key>CFBundleDevelopmentRegion</key>
 	<string>$(DEVELOPMENT_LANGUAGE)</string>
 	<key>CFBundleDisplayName</key>
-	<string>Edu Shamiit Ai</string>
+	<string>EduSHAMIIT Academic</string>
 	<key>CFBundleExecutable</key>
 	<string>$(EXECUTABLE_NAME)</string>
 	<key>CFBundleIdentifier</key>
@@ -15,7 +15,7 @@
 	<key>CFBundleInfoDictionaryVersion</key>
 	<string>6.0</string>
 	<key>CFBundleName</key>
-	<string>edu_shamiit_ai</string>
+	<string>edu_shamiit_academic</string>
 	<key>CFBundlePackageType</key>
 	<string>APPL</string>
 	<key>CFBundleShortVersionString</key>
@@ -72,5 +72,7 @@
 	<string>EduSHAMIIT uses your microphone to let you send voice messages to Shami AI for hands-free academic help.</string>
 	<key>NSSpeechRecognitionUsageDescription</key>
 	<string>EduSHAMIIT transcribes your voice using AI to provide accurate answers to your academic questions.</string>
+	<key>NSLocationWhenInUseUsageDescription</key>
+	<string>EduSHAMIIT uses your location only when you choose to share it with your school bus driver during an active trip.</string>
 </dict>
 </plist>

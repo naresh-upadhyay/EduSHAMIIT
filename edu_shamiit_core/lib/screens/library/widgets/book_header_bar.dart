@@ -115,7 +115,7 @@ class BookHeaderBar extends ConsumerWidget {
                   ),
                   style: ElevatedButton.styleFrom(
                     backgroundColor:
-                        const Color(0xFF6366F1), // Royal Purple / Indigo
+                        Theme.of(context).colorScheme.primary, // Royal Purple / Indigo
                     foregroundColor: Colors.white,
                     elevation: 0,
                     padding: EdgeInsets.symmetric(
@@ -167,7 +167,7 @@ class BookHeaderBar extends ConsumerWidget {
                           title: 'Library — Bulk Upload & Export',
                           subtitle: 'Download templates, bulk import Books or Library Members, and export your catalogue.',
                           icon: Icons.menu_book_rounded,
-                          accentColor: const Color(0xFF6366F1),
+                          accentColor: Theme.of(context).colorScheme.primary,
                           entities: [
                             BulkTransferEntityConfig(
                               key: 'books',
@@ -290,12 +290,12 @@ class BookHeaderBar extends ConsumerWidget {
                     borderRadius: BorderRadius.circular(10)),
                 color: isDark ? const Color(0xFF1E293B) : Colors.white,
                 itemBuilder: (context) => [
-                  const PopupMenuItem(
+                  PopupMenuItem(
                     value: 'scan',
                     child: Row(
                       children: [
                         Icon(Icons.qr_code_scanner_rounded,
-                            size: 18, color: Color(0xFF6366F1)),
+                            size: 18, color: Theme.of(context).colorScheme.primary),
                         SizedBox(width: 10),
                         Text('Scan Barcode / QR',
                             style: TextStyle(fontSize: 13)),
@@ -364,7 +364,7 @@ class BookHeaderBar extends ConsumerWidget {
                           title: 'Library Books — Bulk Upload & Export',
                           subtitle: 'Download templates, bulk import books/copies, or export your library catalogue.',
                           icon: Icons.menu_book_rounded,
-                          accentColor: const Color(0xFF6366F1),
+                          accentColor: Theme.of(context).colorScheme.primary,
                           entities: [
                             BulkTransferEntityConfig(
                               key: 'books',

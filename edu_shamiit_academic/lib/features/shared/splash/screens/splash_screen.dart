@@ -3,7 +3,6 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:edu_shamiit_core/providers/auth_provider.dart';
-import 'package:edu_shamiit_core/providers/role_provider.dart';
 
 class SplashScreen extends ConsumerStatefulWidget {
   const SplashScreen({super.key});
@@ -49,11 +48,7 @@ class _SplashScreenState extends ConsumerState<SplashScreen> with TickerProvider
       final authState = ref.read(authProvider);
 
       if (authState.isAuthenticated) {
-        if (authState.role == UserRole.teacher) {
-          context.go('/teacher/dashboard');
-        } else {
-          context.go('/student/dashboard');
-        }
+        context.go('/student/dashboard');
       } else {
         context.go('/login');
       }

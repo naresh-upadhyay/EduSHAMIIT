@@ -231,7 +231,7 @@ def get_teacher_tools(school_id: str) -> list:
         Input: homework_id.
         Use when teacher asks who submitted, submission count, or grading status."""
         sb = get_supabase()
-        homework = sb.table("homework").select("title, class, max_marks").eq("id", homework_id).single().execute().data
+        homework = sb.table("homework").select("title, class, max_marks").eq("id", homework_id).eq("school_id", school_id).single().execute().data
         submissions = sb.table("homework_submissions").select("*, profiles(full_name)").eq("homework_id", homework_id).eq("school_id", school_id).execute().data
 
         total_submitted = len(submissions)

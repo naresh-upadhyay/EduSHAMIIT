@@ -53,9 +53,9 @@ class SystemConfig {
 
   factory SystemConfig.fromJson(Map<String, dynamic> json) {
     final appearance = json['appearance_settings'] ?? {};
-    final email = json['contact_email'] ?? 'support@schoolerp.com';
-    final phone = json['contact_phone'] ?? '+91 98765 43210';
-    final address = json['contact_address'] ?? 'School ERP Solutions Pvt. Ltd., Plot No. 123, Tech Park, Sector 62, Noida, Uttar Pradesh - 201309, India';
+    final email = json['contact_email'] ?? '';
+    final phone = json['contact_phone'] ?? '';
+    final address = json['contact_address'] ?? '';
     final chatInfo = json['live_chat_info'] ?? 'Available in the application';
 
     // Update AppConfig static fields dynamically

@@ -73,7 +73,7 @@ class _AddCopyDialogState extends ConsumerState<AddCopyDialog> {
               ),
               child: Row(
                 children: [
-                  const Icon(Icons.add_to_photos_rounded, color: Color(0xFF6366F1), size: 22),
+                  Icon(Icons.add_to_photos_rounded, color: Theme.of(context).colorScheme.primary, size: 22),
                   const SizedBox(width: 10),
                   Expanded(
                     child: Column(
@@ -228,7 +228,7 @@ class _AddCopyDialogState extends ConsumerState<AddCopyDialog> {
                   const SizedBox(width: 12),
                   ElevatedButton(
                     style: ElevatedButton.styleFrom(
-                      backgroundColor: const Color(0xFF6366F1),
+                      backgroundColor: Theme.of(context).colorScheme.primary,
                       foregroundColor: Colors.white,
                       padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
                     ),
@@ -284,7 +284,7 @@ class _AddCopyDialogState extends ConsumerState<AddCopyDialog> {
             ),
             focusedBorder: OutlineInputBorder(
               borderRadius: BorderRadius.circular(8),
-              borderSide: const BorderSide(color: Color(0xFF6366F1), width: 1.5),
+              borderSide: BorderSide(color: Theme.of(context).colorScheme.primary, width: 1.5),
             ),
             contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
           ),

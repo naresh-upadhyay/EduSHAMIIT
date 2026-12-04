@@ -117,7 +117,7 @@ class BarcodeQrDialog extends StatelessWidget {
               ),
               child: Row(
                 children: [
-                  const Icon(Icons.qr_code_2_rounded, color: Color(0xFF6366F1), size: 22),
+                  Icon(Icons.qr_code_2_rounded, color: Theme.of(context).colorScheme.primary, size: 22),
                   const SizedBox(width: 10),
                   const Expanded(
                     child: Text(
@@ -156,13 +156,13 @@ class BarcodeQrDialog extends StatelessWidget {
                     Row(
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
-                        const Text(
+                        Text(
                           'EduSHAMIIT LIBRARY',
                           style: TextStyle(
                             fontSize: 11,
                             fontWeight: FontWeight.w800,
                             letterSpacing: 0.8,
-                            color: Color(0xFF4F46E5),
+                            color: Theme.of(context).colorScheme.primary,
                           ),
                         ),
                         Container(
@@ -294,10 +294,10 @@ class BarcodeQrDialog extends StatelessWidget {
                     children: [
                       // Download PDF Button
                       OutlinedButton.icon(
-                        icon: const Icon(Icons.picture_as_pdf_rounded, size: 16, color: Color(0xFF6366F1)),
-                        label: const Text('Download PDF', style: TextStyle(color: Color(0xFF6366F1), fontWeight: FontWeight.w600)),
+                        icon: Icon(Icons.picture_as_pdf_rounded, size: 16, color: Theme.of(context).colorScheme.primary),
+                        label: Text('Download PDF', style: TextStyle(color: Theme.of(context).colorScheme.primary, fontWeight: FontWeight.w600)),
                         style: OutlinedButton.styleFrom(
-                          side: const BorderSide(color: Color(0xFF6366F1), width: 1.2),
+                          side: BorderSide(color: Theme.of(context).colorScheme.primary, width: 1.2),
                           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
                         ),
                         onPressed: () => _handleDownloadPdf(context),
@@ -309,7 +309,7 @@ class BarcodeQrDialog extends StatelessWidget {
                         icon: const Icon(Icons.print_rounded, size: 16),
                         label: const Text('Print Label', style: TextStyle(fontWeight: FontWeight.w600)),
                         style: ElevatedButton.styleFrom(
-                          backgroundColor: const Color(0xFF6366F1),
+                          backgroundColor: Theme.of(context).colorScheme.primary,
                           foregroundColor: Colors.white,
                           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
                         ),

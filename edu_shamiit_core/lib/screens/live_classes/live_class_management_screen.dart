@@ -157,7 +157,10 @@ class _LiveClassManagementScreenState extends ConsumerState<LiveClassManagementS
     return InkWell(
       onTap: () {
         ref.read(liveClassManagementProvider.notifier).setTab(index);
-        updateTabUrl('/admin/live-classes', index);
+        final basePath = Uri.base.path.startsWith('/student')
+            ? '/student/live-classes'
+            : '/admin/live-classes';
+        updateTabUrl(basePath, index);
       },
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 10),

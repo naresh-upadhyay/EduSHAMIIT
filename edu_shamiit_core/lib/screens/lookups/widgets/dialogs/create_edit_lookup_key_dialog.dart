@@ -172,10 +172,10 @@ class _CreateEditLookupKeyDialogState extends ConsumerState<CreateEditLookupKeyD
                     width: 36,
                     height: 36,
                     decoration: BoxDecoration(
-                      color: const Color(0xFF4F46E5).withValues(alpha: 0.1),
+                      color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.1),
                       borderRadius: BorderRadius.circular(8),
                     ),
-                    child: const Icon(Icons.folder_outlined, color: Color(0xFF4F46E5), size: 20),
+                    child: Icon(Icons.folder_outlined, color: Theme.of(context).colorScheme.primary, size: 20),
                   ),
                   const SizedBox(width: 12),
                   Expanded(
@@ -256,7 +256,7 @@ class _CreateEditLookupKeyDialogState extends ConsumerState<CreateEditLookupKeyD
                             children: [
                               Checkbox(
                                 value: _autoCode,
-                                activeColor: const Color(0xFF4F46E5),
+                                activeColor: Theme.of(context).colorScheme.primary,
                                 onChanged: (val) => setState(() => _autoCode = val ?? true),
                               ),
                               const Text('Auto-generate', style: TextStyle(fontSize: 12)),
@@ -330,9 +330,9 @@ class _CreateEditLookupKeyDialogState extends ConsumerState<CreateEditLookupKeyD
                               width: 50,
                               padding: const EdgeInsets.symmetric(vertical: 6),
                               decoration: BoxDecoration(
-                                color: isSel ? const Color(0xFF4F46E5).withValues(alpha: 0.12) : Colors.transparent,
+                                color: isSel ? Theme.of(context).colorScheme.primary.withValues(alpha: 0.12) : Colors.transparent,
                                 border: Border.all(
-                                  color: isSel ? const Color(0xFF4F46E5) : (isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0)),
+                                  color: isSel ? Theme.of(context).colorScheme.primary : (isDark ? Color(0xFF334155) : Color(0xFFE2E8F0)),
                                   width: isSel ? 2 : 1,
                                 ),
                                 borderRadius: BorderRadius.circular(8),
@@ -343,7 +343,7 @@ class _CreateEditLookupKeyDialogState extends ConsumerState<CreateEditLookupKeyD
                                   Icon(
                                     opt['icon'] as IconData,
                                     size: 18,
-                                    color: isSel ? const Color(0xFF4F46E5) : (isDark ? Colors.white : const Color(0xFF475569)),
+                                    color: isSel ? Theme.of(context).colorScheme.primary : (isDark ? Colors.white : Color(0xFF475569)),
                                   ),
                                   const SizedBox(height: 2),
                                   Text(
@@ -351,7 +351,7 @@ class _CreateEditLookupKeyDialogState extends ConsumerState<CreateEditLookupKeyD
                                     style: TextStyle(
                                       fontSize: 9,
                                       fontWeight: isSel ? FontWeight.w700 : FontWeight.w500,
-                                      color: isSel ? const Color(0xFF4F46E5) : (isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B)),
+                                      color: isSel ? Theme.of(context).colorScheme.primary : (isDark ? Color(0xFF94A3B8) : Color(0xFF64748B)),
                                     ),
                                   ),
                                 ],
@@ -542,7 +542,7 @@ class _CreateEditLookupKeyDialogState extends ConsumerState<CreateEditLookupKeyD
                   ElevatedButton(
                     onPressed: state.isSaving ? null : _submit,
                     style: ElevatedButton.styleFrom(
-                      backgroundColor: const Color(0xFF4F46E5),
+                      backgroundColor: Theme.of(context).colorScheme.primary,
                       foregroundColor: Colors.white,
                       padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 10),
                       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),

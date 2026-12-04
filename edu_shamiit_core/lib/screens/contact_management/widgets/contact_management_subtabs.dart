@@ -334,7 +334,7 @@ class _ContactChannelsSubtabState extends State<ContactChannelsSubtab> {
                       ],
                     ),
                     const SizedBox(height: 10),
-                    Text('${c['total_enquiries'] ?? 0} enquiries logged', style: GoogleFonts.outfit(fontSize: 20, fontWeight: FontWeight.bold, color: const Color(0xFF6366F1))),
+                    Text('${c['total_enquiries'] ?? 0} enquiries logged', style: GoogleFonts.outfit(fontSize: 20, fontWeight: FontWeight.bold, color: Theme.of(context).colorScheme.primary)),
                     const SizedBox(height: 6),
                     Text(
                       c['sender']?.toString() ?? c['address']?.toString() ?? c['number']?.toString() ?? c['info']?.toString() ?? c['url']?.toString() ?? 'Configured in Contact Settings',
@@ -516,7 +516,7 @@ class _OfficeLocationsSubtabState extends State<OfficeLocationsSubtab> {
                         const SizedBox(height: 6),
                         Text([o.address, o.city, o.state, o.country].where((s) => s != null && s.trim().isNotEmpty).join(', '), style: GoogleFonts.dmSans(fontSize: 12.5, color: Colors.grey)),
                         const SizedBox(height: 6),
-                        Text('Hours: ${o.metadata['support_hours'] ?? 'Mon - Sat: 9:00 AM - 6:00 PM'}', style: GoogleFonts.dmSans(fontSize: 11.5, color: const Color(0xFF6366F1))),
+                        Text('Hours: ${o.metadata['support_hours'] ?? 'Mon - Sat: 9:00 AM - 6:00 PM'}', style: GoogleFonts.dmSans(fontSize: 11.5, color: Theme.of(context).colorScheme.primary)),
                         const SizedBox(height: 10),
                         Row(
                           mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -932,7 +932,7 @@ class _PublicConfigPreviewSubtabState extends State<PublicConfigPreviewSubtab> {
                   onPressed: _saving ? null : _publish,
                   icon: const Icon(Icons.publish, size: 16),
                   label: Text(_saving ? 'Publishing...' : 'Publish Live Changes'),
-                  style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF6366F1), foregroundColor: Colors.white),
+                  style: ElevatedButton.styleFrom(backgroundColor: Theme.of(context).colorScheme.primary, foregroundColor: Colors.white),
                 ),
               ],
             ),

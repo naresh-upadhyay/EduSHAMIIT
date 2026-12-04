@@ -206,7 +206,7 @@ class _CloneStudentFeeStructureDialogState extends ConsumerState<CloneStudentFee
                     const SizedBox(height: 6),
                     Text(
                       'Found $matchingSourceCount active fee heads eligible for cloning',
-                      style: const TextStyle(fontSize: 11, color: Color(0xFF2563EB), fontWeight: FontWeight.w500),
+                      style: TextStyle(fontSize: 11, color: Theme.of(context).colorScheme.primary, fontWeight: FontWeight.w500),
                     ),
                   ],
                 ),

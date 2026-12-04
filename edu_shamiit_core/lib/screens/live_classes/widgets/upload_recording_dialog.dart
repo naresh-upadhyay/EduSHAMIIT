@@ -344,10 +344,10 @@ class _UploadRecordingDialogState extends ConsumerState<UploadRecordingDialog> {
                     Container(
                       padding: const EdgeInsets.all(10),
                       decoration: BoxDecoration(
-                        color: const Color(0xFF2563EB).withValues(alpha: 0.12),
+                        color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.12),
                         borderRadius: BorderRadius.circular(10),
                       ),
-                      child: const Icon(Icons.cloud_upload_rounded, color: Color(0xFF2563EB), size: 24),
+                      child: Icon(Icons.cloud_upload_rounded, color: Theme.of(context).colorScheme.primary, size: 24),
                     ),
                     const SizedBox(width: 14),
                     Expanded(
@@ -734,12 +734,12 @@ class _UploadRecordingDialogState extends ConsumerState<UploadRecordingDialog> {
                           LinearProgressIndicator(
                             value: _uploadProgress,
                             backgroundColor: cardBorder,
-                            valueColor: const AlwaysStoppedAnimation(Color(0xFF2563EB)),
+                            valueColor: AlwaysStoppedAnimation(Theme.of(context).colorScheme.primary),
                           ),
                           const SizedBox(height: 4),
                           Text(
                             'Uploading and publishing recording to audience (${(_uploadProgress * 100).toInt()}%)...',
-                            style: const TextStyle(fontSize: 11, color: Color(0xFF2563EB), fontWeight: FontWeight.w600),
+                            style: TextStyle(fontSize: 11, color: Theme.of(context).colorScheme.primary, fontWeight: FontWeight.w600),
                             textAlign: TextAlign.center,
                           ),
                         ],
@@ -760,7 +760,7 @@ class _UploadRecordingDialogState extends ConsumerState<UploadRecordingDialog> {
                     const SizedBox(width: 10),
                     ElevatedButton.icon(
                       style: ElevatedButton.styleFrom(
-                        backgroundColor: const Color(0xFF2563EB),
+                        backgroundColor: Theme.of(context).colorScheme.primary,
                         foregroundColor: Colors.white,
                         padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
                         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
@@ -794,14 +794,14 @@ class _UploadRecordingDialogState extends ConsumerState<UploadRecordingDialog> {
         child: Container(
           padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 8),
           decoration: BoxDecoration(
-            color: isSelected ? const Color(0xFF2563EB).withValues(alpha: 0.12) : Colors.transparent,
+            color: isSelected ? Theme.of(context).colorScheme.primary.withValues(alpha: 0.12) : Colors.transparent,
             borderRadius: BorderRadius.circular(8),
-            border: Border.all(color: isSelected ? const Color(0xFF2563EB) : const Color(0xFF64748B).withValues(alpha: 0.2)),
+            border: Border.all(color: isSelected ? Theme.of(context).colorScheme.primary : Color(0xFF64748B).withValues(alpha: 0.2)),
           ),
           child: Row(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              Icon(icon, size: 14, color: isSelected ? const Color(0xFF2563EB) : const Color(0xFF64748B)),
+              Icon(icon, size: 14, color: isSelected ? Theme.of(context).colorScheme.primary : Color(0xFF64748B)),
               const SizedBox(width: 5),
               Flexible(
                 child: Text(
@@ -809,7 +809,7 @@ class _UploadRecordingDialogState extends ConsumerState<UploadRecordingDialog> {
                   style: TextStyle(
                     fontSize: 11,
                     fontWeight: isSelected ? FontWeight.bold : FontWeight.w500,
-                    color: isSelected ? const Color(0xFF2563EB) : const Color(0xFF64748B),
+                    color: isSelected ? Theme.of(context).colorScheme.primary : Color(0xFF64748B),
                   ),
                   overflow: TextOverflow.ellipsis,
                 ),

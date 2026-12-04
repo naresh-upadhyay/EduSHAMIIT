@@ -1,15 +1,22 @@
 import 'package:flutter/material.dart';
+import '../../../utils/nav_helper.dart';
 
 class WorkHeaderBar extends StatelessWidget {
   final VoidCallback onCreateWorkItem;
   final Function(String type)? onCreateSpecificType;
   final VoidCallback? onMoreOptions;
+  final bool canCreate;
+  final String? titleOverride;
+  final String? subtitleOverride;
 
   const WorkHeaderBar({
     super.key,
     required this.onCreateWorkItem,
     this.onCreateSpecificType,
     this.onMoreOptions,
+    this.canCreate = true,
+    this.titleOverride,
+    this.subtitleOverride,
   });
 
   @override
@@ -20,11 +27,12 @@ class WorkHeaderBar extends StatelessWidget {
       builder: (context, constraints) {
         final isMobile = constraints.maxWidth < 600;
         final isUltraNarrow = constraints.maxWidth < 450;
+        final shellBar = hasShellTopBar(context);
 
         return Container(
           padding: EdgeInsets.symmetric(
             horizontal: isMobile ? 14 : 24,
-            vertical: isMobile ? 12 : 16,
+            vertical: shellBar ? 10 : (isMobile ? 12 : 16),
           ),
           decoration: BoxDecoration(
             color: isDark ? const Color(0xFF13182C) : Colors.white,
@@ -37,28 +45,30 @@ class WorkHeaderBar extends StatelessWidget {
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.center,
             children: [
-              // Icon
-              Container(
-                width: isMobile ? 36 : 42,
-                height: isMobile ? 36 : 42,
-                decoration: BoxDecoration(
-                  color: const Color(0xFF2563EB),
-                  borderRadius: BorderRadius.circular(10),
-                  boxShadow: [
-                    BoxShadow(
-                      color: const Color(0xFF2563EB).withValues(alpha: 0.25),
-                      blurRadius: 8,
-                      offset: const Offset(0, 3),
-                    ),
-                  ],
+              if (!shellBar) ...[
+                // Icon
+                Container(
+                  width: isMobile ? 36 : 42,
+                  height: isMobile ? 36 : 42,
+                  decoration: BoxDecoration(
+                    color: Theme.of(context).colorScheme.primary,
+                    borderRadius: BorderRadius.circular(10),
+                    boxShadow: [
+                      BoxShadow(
+                        color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.25),
+                        blurRadius: 8,
+                        offset: const Offset(0, 3),
+                      ),
+                    ],
+                  ),
+                  child: Icon(
+                    Icons.layers_rounded,
+                    color: Colors.white,
+                    size: isMobile ? 20 : 24,
+                  ),
                 ),
-                child: Icon(
-                  Icons.layers_rounded,
-                  color: Colors.white,
-                  size: isMobile ? 20 : 24,
-                ),
-              ),
-              SizedBox(width: isMobile ? 10 : 14),
+                SizedBox(width: isMobile ? 10 : 14),
+              ],
 
               // Title & Subtitle
               Expanded(
@@ -66,20 +76,21 @@ class WorkHeaderBar extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    Text(
-                      'Work Management',
-                      style: TextStyle(
-                        fontSize: isMobile ? 16 : 20,
-                        fontWeight: FontWeight.w700,
-                        color: isDark ? Colors.white : const Color(0xFF0F172A),
-                        letterSpacing: -0.3,
-                      ),
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                    if (!isUltraNarrow) ...[
-                      const SizedBox(height: 2),
+                    if (!shellBar)
                       Text(
-                        'Plan, assign, track and manage all types of work across the institute.',
+                        titleOverride ?? 'Work Management',
+                        style: TextStyle(
+                          fontSize: isMobile ? 16 : 20,
+                          fontWeight: FontWeight.w700,
+                          color: isDark ? Colors.white : const Color(0xFF0F172A),
+                          letterSpacing: -0.3,
+                        ),
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    if (!isUltraNarrow || shellBar) ...[
+                      if (!shellBar) const SizedBox(height: 2),
+                      Text(
+                        subtitleOverride ?? 'Plan, assign, track and manage all types of work across the institute.',
                         style: TextStyle(
                           fontSize: isMobile ? 11.5 : 13,
                           fontWeight: FontWeight.w400,
@@ -95,7 +106,8 @@ class WorkHeaderBar extends StatelessWidget {
               const SizedBox(width: 8),
 
               // "+ Create Work Item" Dropdown Button
-              PopupMenuButton<String>(
+              if (canCreate) ...[
+                PopupMenuButton<String>(
                 tooltip: 'Create Work Item',
                 onSelected: (val) {
                   if (onCreateSpecificType != null) {
@@ -163,11 +175,11 @@ class WorkHeaderBar extends StatelessWidget {
                   height: 38,
                   padding: EdgeInsets.symmetric(horizontal: isMobile ? 10 : 16),
                   decoration: BoxDecoration(
-                    color: const Color(0xFF2563EB),
+                    color: Theme.of(context).colorScheme.primary,
                     borderRadius: BorderRadius.circular(8),
                     boxShadow: [
                       BoxShadow(
-                        color: const Color(0xFF2563EB).withValues(alpha: 0.3),
+                        color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.3),
                         blurRadius: 6,
                         offset: const Offset(0, 2),
                       ),
@@ -195,6 +207,7 @@ class WorkHeaderBar extends StatelessWidget {
                 ),
               ),
               const SizedBox(width: 8),
+              ],
 
               // Options Button
               Container(

@@ -3,7 +3,7 @@ Standardized Departments Management API for EduSHAMIIT ERP.
 Provides a unified Single Source of Truth (SSOT) endpoint for department lookups,
 integrating with public.lookup_values and public.fn_get_standard_departments.
 """
-from fastapi import APIRouter, HTTPException, Query, Request
+from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from typing import Optional, List, Dict, Any
 import logging
 import asyncio
@@ -11,6 +11,7 @@ import psycopg2
 from psycopg2.extras import RealDictCursor
 
 from app.config import settings
+from app.middleware.auth import get_current_user, require_school_id
 
 logger = logging.getLogger(__name__)
 router = APIRouter()
@@ -44,24 +45,15 @@ async def exec_sql(sql: str, params: tuple = (), fetch: bool = True) -> List[Dic
 async def get_standard_departments(
     request: Request,
     school_id: Optional[str] = Query(None),
+    user=Depends(get_current_user),
+    resolved_school_id: str = Depends(require_school_id),
 ):
     """
     Unified Single Source of Truth (SSOT) endpoint for institution departments.
     Resolves official departments backed by public.fn_get_standard_departments.
-    Guarantees consistent, deduplicated department names across all ERP modules.
-    Supports authenticated sessions, X-School-Id headers, and query parameters.
     """
-    effective_school_id = school_id or request.headers.get("X-School-Id")
-    if not effective_school_id:
-        auth_header = request.headers.get("Authorization")
-        if auth_header and auth_header.startswith("Bearer "):
-            try:
-                from app.middleware.auth import decode_token
-                payload = await decode_token(auth_header.split(" ")[1])
-                if payload:
-                    effective_school_id = payload.get("school_id")
-            except Exception:
-                pass
+    from app.middleware.auth import resolve_school_id
+    effective_school_id = resolve_school_id(user, explicit_school_id=school_id) if school_id else resolved_school_id
 
     try:
         sql = "SELECT public.fn_get_standard_departments(%s::UUID) AS result;"

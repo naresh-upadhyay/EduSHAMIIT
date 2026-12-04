@@ -25,7 +25,7 @@ class CirculationDetailsDrawer extends ConsumerWidget {
       return Container(
         width: 440,
         color: isDark ? const Color(0xFF131B2E) : Colors.white,
-        child: const Center(child: CircularProgressIndicator(color: Color(0xFF6366F1))),
+        child: Center(child: CircularProgressIndicator(color: Theme.of(context).colorScheme.primary)),
       );
     }
 
@@ -135,7 +135,7 @@ class CirculationDetailsDrawer extends ConsumerWidget {
                               Text('ISBN: ${book['isbn'] ?? 'N/A'}', style: const TextStyle(fontSize: 11, color: Color(0xFF64748B))),
                               Text('Barcode: ${copy['barcode'] ?? 'N/A'} • Accession: ${copy['accession_number'] ?? 'N/A'}', style: const TextStyle(fontSize: 11, color: Color(0xFF64748B))),
                               if (copy['shelf_location'] != null)
-                                Text('Location: ${copy['shelf_location']}', style: const TextStyle(fontSize: 11, color: Color(0xFF6366F1), fontWeight: FontWeight.w600)),
+                                Text('Location: ${copy['shelf_location']}', style: TextStyle(fontSize: 11, color: Theme.of(context).colorScheme.primary, fontWeight: FontWeight.w600)),
                             ],
                           ),
                         ),
@@ -158,7 +158,7 @@ class CirculationDetailsDrawer extends ConsumerWidget {
                       children: [
                         CircleAvatar(
                           radius: 20,
-                          backgroundColor: const Color(0xFF6366F1),
+                          backgroundColor: Theme.of(context).colorScheme.primary,
                           child: Text(
                             (member['name']?.toString().isNotEmpty ?? false) ? member['name'][0].toUpperCase() : 'M',
                             style: const TextStyle(fontWeight: FontWeight.w800, color: Colors.white),
@@ -242,9 +242,9 @@ class CirculationDetailsDrawer extends ConsumerWidget {
                           child: Row(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              const Padding(
+                              Padding(
                                 padding: EdgeInsets.only(top: 3),
-                                child: Icon(Icons.circle, size: 8, color: Color(0xFF6366F1)),
+                                child: Icon(Icons.circle, size: 8, color: Theme.of(context).colorScheme.primary),
                               ),
                               const SizedBox(width: 8),
                               Expanded(

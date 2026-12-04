@@ -224,7 +224,7 @@ class _HostelCenterTableState extends ConsumerState<HostelCenterTable> {
                       ),
                       focusedBorder: OutlineInputBorder(
                         borderRadius: BorderRadius.circular(8),
-                        borderSide: const BorderSide(color: Color(0xFF2563EB)),
+                        borderSide: BorderSide(color: Theme.of(context).colorScheme.primary),
                       ),
                     ),
                   ),
@@ -279,7 +279,7 @@ class _HostelCenterTableState extends ConsumerState<HostelCenterTable> {
                     style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600, color: Colors.white),
                   ),
                   style: ElevatedButton.styleFrom(
-                    backgroundColor: const Color(0xFF2563EB),
+                    backgroundColor: Theme.of(context).colorScheme.primary,
                     elevation: 0,
                     padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
                     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
@@ -323,11 +323,11 @@ class _HostelCenterTableState extends ConsumerState<HostelCenterTable> {
                     }
                   },
                   itemBuilder: (ctx) => [
-                    const PopupMenuItem(
+                    PopupMenuItem(
                       value: 'bulk_generate',
                       child: Row(
                         children: [
-                          Icon(Icons.auto_awesome, size: 16, color: Color(0xFF2563EB)),
+                          Icon(Icons.auto_awesome, size: 16, color: Theme.of(context).colorScheme.primary),
                           SizedBox(width: 8),
                           Text('Bulk Generate Rooms', style: TextStyle(fontSize: 13)),
                         ],
@@ -382,11 +382,11 @@ class _HostelCenterTableState extends ConsumerState<HostelCenterTable> {
                         padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
                         decoration: BoxDecoration(
                           color: _selectedRoomIds.isNotEmpty
-                              ? const Color(0xFF2563EB).withValues(alpha: 0.08)
+                              ? Theme.of(context).colorScheme.primary.withValues(alpha: 0.08)
                               : Colors.transparent,
                           border: Border.all(
                             color: _selectedRoomIds.isNotEmpty
-                                ? const Color(0xFF2563EB)
+                                ? Theme.of(context).colorScheme.primary
                                 : (isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0)),
                           ),
                           borderRadius: BorderRadius.circular(6),
@@ -402,7 +402,7 @@ class _HostelCenterTableState extends ConsumerState<HostelCenterTable> {
                                 fontSize: 12,
                                 fontWeight: _selectedRoomIds.isNotEmpty ? FontWeight.w600 : FontWeight.normal,
                                 color: _selectedRoomIds.isNotEmpty
-                                    ? const Color(0xFF2563EB)
+                                    ? Theme.of(context).colorScheme.primary
                                     : const Color(0xFF475569),
                               ),
                             ),
@@ -448,11 +448,11 @@ class _HostelCenterTableState extends ConsumerState<HostelCenterTable> {
                           ),
                         ],
                         const PopupMenuDivider(),
-                        const PopupMenuItem(
+                        PopupMenuItem(
                           value: 'bulk_generate',
                           child: Row(
                             children: [
-                              Icon(Icons.auto_awesome, size: 16, color: Color(0xFF2563EB)),
+                              Icon(Icons.auto_awesome, size: 16, color: Theme.of(context).colorScheme.primary),
                               SizedBox(width: 8),
                               Text('Bulk Generate Rooms...', style: TextStyle(fontSize: 12)),
                             ],
@@ -493,7 +493,7 @@ class _HostelCenterTableState extends ConsumerState<HostelCenterTable> {
                               child: Icon(
                                 Icons.format_list_bulleted,
                                 size: 16,
-                                color: !_isGridView ? const Color(0xFF2563EB) : const Color(0xFF94A3B8),
+                                color: !_isGridView ? Theme.of(context).colorScheme.primary : Color(0xFF94A3B8),
                               ),
                             ),
                           ),
@@ -520,7 +520,7 @@ class _HostelCenterTableState extends ConsumerState<HostelCenterTable> {
                               child: Icon(
                                 Icons.grid_view_rounded,
                                 size: 16,
-                                color: _isGridView ? const Color(0xFF2563EB) : const Color(0xFF94A3B8),
+                                color: _isGridView ? Theme.of(context).colorScheme.primary : Color(0xFF94A3B8),
                               ),
                             ),
                           ),
@@ -636,7 +636,7 @@ class _HostelCenterTableState extends ConsumerState<HostelCenterTable> {
                       height: 26,
                       alignment: Alignment.center,
                       decoration: BoxDecoration(
-                        color: const Color(0xFF2563EB),
+                        color: Theme.of(context).colorScheme.primary,
                         borderRadius: BorderRadius.circular(4),
                       ),
                       child: Text(
@@ -760,7 +760,7 @@ class _HostelCenterTableState extends ConsumerState<HostelCenterTable> {
                 ? (isAsc ? Icons.arrow_upward_rounded : Icons.arrow_downward_rounded)
                 : Icons.unfold_more_rounded,
             size: 14,
-            color: isSelected ? const Color(0xFF2563EB) : const Color(0xFF94A3B8),
+            color: isSelected ? Theme.of(context).colorScheme.primary : Color(0xFF94A3B8),
           ),
         ],
       ),
@@ -822,7 +822,7 @@ class _HostelCenterTableState extends ConsumerState<HostelCenterTable> {
                                       : Icons.check_box_outline_blank),
                               size: 18,
                               color: _selectedRoomIds.isNotEmpty
-                                  ? const Color(0xFF2563EB)
+                                  ? Theme.of(context).colorScheme.primary
                                   : const Color(0xFF94A3B8),
                             ),
                           ),
@@ -870,7 +870,7 @@ class _HostelCenterTableState extends ConsumerState<HostelCenterTable> {
                             child: Icon(
                               isRowChecked ? Icons.check_box : Icons.check_box_outline_blank,
                               size: 18,
-                              color: isRowChecked ? const Color(0xFF2563EB) : const Color(0xFFCBD5E1),
+                              color: isRowChecked ? Theme.of(context).colorScheme.primary : Color(0xFFCBD5E1),
                             ),
                           ),
                         ),
@@ -882,7 +882,7 @@ class _HostelCenterTableState extends ConsumerState<HostelCenterTable> {
                             style: TextStyle(
                               fontSize: 13,
                               fontWeight: FontWeight.w700,
-                              color: isSelected ? const Color(0xFF2563EB) : (isDark ? Colors.white : const Color(0xFF0F172A)),
+                              color: isSelected ? Theme.of(context).colorScheme.primary : (isDark ? Colors.white : Color(0xFF0F172A)),
                             ),
                           ),
                         ),
@@ -1010,11 +1010,11 @@ class _HostelCenterTableState extends ConsumerState<HostelCenterTable> {
                                   }
                                 },
                                 itemBuilder: (ctx) => [
-                                  const PopupMenuItem(
+                                  PopupMenuItem(
                                     value: 'assign_student',
                                     child: Row(
                                       children: [
-                                        Icon(Icons.person_add_alt_1_outlined, size: 16, color: Color(0xFF2563EB)),
+                                        Icon(Icons.person_add_alt_1_outlined, size: 16, color: Theme.of(context).colorScheme.primary),
                                         SizedBox(width: 8),
                                         Text('Assign Student', style: TextStyle(fontSize: 12.5)),
                                       ],
@@ -1108,7 +1108,7 @@ class _HostelCenterTableState extends ConsumerState<HostelCenterTable> {
                     borderRadius: BorderRadius.circular(10),
                     border: Border.all(
                       color: isSelectedInInspector
-                          ? const Color(0xFF2563EB)
+                          ? Theme.of(context).colorScheme.primary
                           : (isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0)),
                       width: isSelectedInInspector ? 1.5 : 1,
                     ),
@@ -1140,7 +1140,7 @@ class _HostelCenterTableState extends ConsumerState<HostelCenterTable> {
                             child: Icon(
                               isRowChecked ? Icons.check_box : Icons.check_box_outline_blank,
                               size: 16,
-                              color: isRowChecked ? const Color(0xFF2563EB) : const Color(0xFFCBD5E1),
+                              color: isRowChecked ? Theme.of(context).colorScheme.primary : Color(0xFFCBD5E1),
                             ),
                           ),
                           const SizedBox(width: 6),
@@ -1200,11 +1200,11 @@ class _HostelCenterTableState extends ConsumerState<HostelCenterTable> {
                               }
                             },
                             itemBuilder: (ctx) => [
-                              const PopupMenuItem(
+                              PopupMenuItem(
                                 value: 'assign_student',
                                 child: Row(
                                   children: [
-                                    Icon(Icons.person_add_alt_1_outlined, size: 16, color: Color(0xFF2563EB)),
+                                    Icon(Icons.person_add_alt_1_outlined, size: 16, color: Theme.of(context).colorScheme.primary),
                                     SizedBox(width: 8),
                                     Text('Assign Student', style: TextStyle(fontSize: 12.5)),
                                   ],
@@ -1308,7 +1308,7 @@ class _HostelCenterTableState extends ConsumerState<HostelCenterTable> {
                               valueColor: AlwaysStoppedAnimation<Color>(
                                 pct >= 1.0
                                     ? const Color(0xFF16A34A)
-                                    : (pct > 0 ? const Color(0xFF2563EB) : const Color(0xFF94A3B8)),
+                                    : (pct > 0 ? Theme.of(context).colorScheme.primary : Color(0xFF94A3B8)),
                               ),
                             ),
                           ),
@@ -1334,7 +1334,7 @@ class _HostelCenterTableState extends ConsumerState<HostelCenterTable> {
                                 },
                               ),
                               IconButton(
-                                icon: const Icon(Icons.arrow_forward, size: 15, color: Color(0xFF2563EB)),
+                                icon: Icon(Icons.arrow_forward, size: 15, color: Theme.of(context).colorScheme.primary),
                                 padding: EdgeInsets.zero,
                                 constraints: const BoxConstraints(minWidth: 26, minHeight: 26),
                                 tooltip: 'Inspect Room',

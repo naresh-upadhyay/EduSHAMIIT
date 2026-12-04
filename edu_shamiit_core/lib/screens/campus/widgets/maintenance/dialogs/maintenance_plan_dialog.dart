@@ -445,7 +445,7 @@ class _MaintenancePlanDialogState extends ConsumerState<MaintenancePlanDialog> {
                               style: TextStyle(fontSize: 12, color: textPrimary),
                               decoration: InputDecoration(
                                 labelText: 'Vendor Dispatch Email ID',
-                                prefixIcon: const Icon(Icons.email_outlined, size: 14, color: Color(0xFF2563EB)),
+                                prefixIcon: Icon(Icons.email_outlined, size: 14, color: Theme.of(context).colorScheme.primary),
                                 border: OutlineInputBorder(borderRadius: BorderRadius.circular(6)),
                                 contentPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
                               ),
@@ -503,7 +503,7 @@ class _MaintenancePlanDialogState extends ConsumerState<MaintenancePlanDialog> {
                               }
                             },
                             style: ElevatedButton.styleFrom(
-                              backgroundColor: const Color(0xFF2563EB),
+                              backgroundColor: Theme.of(context).colorScheme.primary,
                               padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
                             ),
                             child: const Text('Add Task', style: TextStyle(fontSize: 11.5, color: Colors.white)),
@@ -569,7 +569,7 @@ class _MaintenancePlanDialogState extends ConsumerState<MaintenancePlanDialog> {
                       style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600, color: Colors.white),
                     ),
                     style: ElevatedButton.styleFrom(
-                      backgroundColor: const Color(0xFF2563EB),
+                      backgroundColor: Theme.of(context).colorScheme.primary,
                       elevation: 0,
                       padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 10),
                       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(6)),

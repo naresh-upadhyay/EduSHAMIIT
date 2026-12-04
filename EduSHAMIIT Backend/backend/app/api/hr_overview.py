@@ -42,20 +42,24 @@ HR_VIEWER_ROLES = HR_ADMIN_ROLES | {"teacher", "staff", "employee", "interviewer
 
 
 def check_overview_permission(user: dict, require_admin: bool = False):
-    """Verify role authorization for HR Management Overview."""
-    role = (user.get("role") or "").lower()
+    """Verify RBAC authorization for HR Management Overview."""
+    from app.services.rbac_service import has_permission
+
+    if user.get("is_system_root"):
+        return
     if require_admin:
-        if role not in HR_ADMIN_ROLES:
-            raise HTTPException(
-                status_code=403,
-                detail="Access denied: HR Overview administrative actions require Admin or HR role."
-            )
-    else:
-        if role not in HR_VIEWER_ROLES:
-            raise HTTPException(
-                status_code=403,
-                detail="Access denied: You do not have permission to view HR Management Overview."
-            )
+        if has_permission(user, "hr_suite.screen.overview.update", "hr_suite.screen.overview.create", "hr_suite.feature.export"):
+            return
+        raise HTTPException(
+            status_code=403,
+            detail="Access denied: HR Overview administrative actions require HR edit permissions.",
+        )
+    if has_permission(user, "hr_suite.screen.overview.view", "hr_suite.screen.overview.read"):
+        return
+    raise HTTPException(
+        status_code=403,
+        detail="Access denied: You do not have permission to view HR Management Overview.",
+    )
 
 
 # ============================================================================

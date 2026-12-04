@@ -283,11 +283,11 @@ class _ComposeMessageDialogState extends ConsumerState<ComposeMessageDialog> {
                   Container(
                     padding: const EdgeInsets.all(8),
                     decoration: BoxDecoration(
-                      color: const Color(0xFF4F46E5).withValues(alpha: 0.14),
+                      color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.14),
                       borderRadius: BorderRadius.circular(10),
                     ),
-                    child: const Icon(Icons.send_rounded,
-                        color: Color(0xFF4F46E5), size: 20),
+                    child: Icon(Icons.send_rounded,
+                        color: Theme.of(context).colorScheme.primary, size: 20),
                   ),
                   const SizedBox(width: 12),
                   const Expanded(
@@ -474,10 +474,10 @@ class _ComposeMessageDialogState extends ConsumerState<ComposeMessageDialog> {
                         children: [
                           Text(
                             'Matched Recipients: $_resolvedCount${_selectedUserIds.isNotEmpty ? ' (${_selectedUserIds.length} manually selected)' : ' (All matched)'}',
-                            style: const TextStyle(
+                            style: TextStyle(
                                 fontSize: 12.5,
                                 fontWeight: FontWeight.w700,
-                                color: Color(0xFF4F46E5)),
+                                color: Theme.of(context).colorScheme.primary),
                           ),
                           if (_selectedUserIds.isNotEmpty)
                             TextButton(
@@ -766,10 +766,10 @@ class _ComposeMessageDialogState extends ConsumerState<ComposeMessageDialog> {
                         padding: const EdgeInsets.all(14),
                         decoration: BoxDecoration(
                           color:
-                              const Color(0xFF4F46E5).withValues(alpha: 0.08),
+                              Theme.of(context).colorScheme.primary.withValues(alpha: 0.08),
                           borderRadius: BorderRadius.circular(10),
                           border: Border.all(
-                              color: const Color(0xFF4F46E5)
+                              color: Theme.of(context).colorScheme.primary
                                   .withValues(alpha: 0.3)),
                         ),
                         child: Text(
@@ -801,7 +801,7 @@ class _ComposeMessageDialogState extends ConsumerState<ComposeMessageDialog> {
                     ElevatedButton(
                       onPressed: () => setState(() => _step++),
                       style: ElevatedButton.styleFrom(
-                          backgroundColor: const Color(0xFF4F46E5),
+                          backgroundColor: Theme.of(context).colorScheme.primary,
                           foregroundColor: Colors.white),
                       child: const Text('Next'),
                     )
@@ -834,11 +834,11 @@ class _ComposeMessageDialogState extends ConsumerState<ComposeMessageDialog> {
         child: Container(
           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
           decoration: BoxDecoration(
-            color: active ? const Color(0xFF4F46E5) : Colors.transparent,
+            color: active ? Theme.of(context).colorScheme.primary : Colors.transparent,
             borderRadius: BorderRadius.circular(8),
             border: Border.all(
                 color:
-                    active ? const Color(0xFF4F46E5) : const Color(0xFFCBD5E1)),
+                    active ? Theme.of(context).colorScheme.primary : Color(0xFFCBD5E1)),
           ),
           child: Text(
             label,

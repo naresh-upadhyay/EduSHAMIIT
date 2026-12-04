@@ -248,12 +248,12 @@ class _CreateEditRoomDialogState extends State<CreateEditRoomDialog> {
                         padding: const EdgeInsets.all(8),
                         decoration: BoxDecoration(
                           color:
-                              const Color(0xFF4F46E5).withValues(alpha: 0.12),
+                              Theme.of(context).colorScheme.primary.withValues(alpha: 0.12),
                           borderRadius: BorderRadius.circular(8),
                         ),
-                        child: const Icon(
+                        child: Icon(
                           Icons.meeting_room_rounded,
-                          color: Color(0xFF4F46E5),
+                          color: Theme.of(context).colorScheme.primary,
                           size: 20,
                         ),
                       ),
@@ -696,7 +696,7 @@ class _CreateEditRoomDialogState extends State<CreateEditRoomDialog> {
                                         horizontal: 10, vertical: 6),
                                     decoration: BoxDecoration(
                                       color: isSelected
-                                          ? const Color(0xFF4F46E5)
+                                          ? Theme.of(context).colorScheme.primary
                                               .withValues(alpha: 0.12)
                                           : (isDark
                                               ? const Color(0xFF0F172A)
@@ -704,7 +704,7 @@ class _CreateEditRoomDialogState extends State<CreateEditRoomDialog> {
                                       borderRadius: BorderRadius.circular(6),
                                       border: Border.all(
                                         color: isSelected
-                                            ? const Color(0xFF4F46E5)
+                                            ? Theme.of(context).colorScheme.primary
                                             : (isDark
                                                 ? const Color(0xFF334155)
                                                 : const Color(0xFFE2E8F0)),
@@ -715,9 +715,9 @@ class _CreateEditRoomDialogState extends State<CreateEditRoomDialog> {
                                       mainAxisSize: MainAxisSize.min,
                                       children: [
                                         if (isSelected) ...[
-                                          const Icon(Icons.check,
+                                          Icon(Icons.check,
                                               size: 13,
-                                              color: Color(0xFF4F46E5)),
+                                              color: Theme.of(context).colorScheme.primary),
                                           const SizedBox(width: 4),
                                         ],
                                         Text(
@@ -728,7 +728,7 @@ class _CreateEditRoomDialogState extends State<CreateEditRoomDialog> {
                                                 ? FontWeight.w700
                                                 : FontWeight.w500,
                                             color: isSelected
-                                                ? const Color(0xFF4F46E5)
+                                                ? Theme.of(context).colorScheme.primary
                                                 : (isDark
                                                     ? Colors.white70
                                                     : const Color(0xFF475569)),
@@ -803,7 +803,7 @@ class _CreateEditRoomDialogState extends State<CreateEditRoomDialog> {
                   ElevatedButton(
                     onPressed: _isSaving ? null : _submit,
                     style: ElevatedButton.styleFrom(
-                      backgroundColor: const Color(0xFF4F46E5),
+                      backgroundColor: Theme.of(context).colorScheme.primary,
                       foregroundColor: Colors.white,
                       padding: const EdgeInsets.symmetric(
                           horizontal: 22, vertical: 11),
@@ -864,7 +864,7 @@ class _CreateEditRoomDialogState extends State<CreateEditRoomDialog> {
       ),
       focusedBorder: OutlineInputBorder(
         borderRadius: BorderRadius.circular(8),
-        borderSide: const BorderSide(color: Color(0xFF4F46E5), width: 1.5),
+        borderSide: BorderSide(color: Theme.of(context).colorScheme.primary, width: 1.5),
       ),
     );
   }

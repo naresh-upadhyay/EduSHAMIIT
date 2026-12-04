@@ -38,7 +38,7 @@ try:
 except ImportError:
     qrcode = None
 from app.config import settings
-from app.middleware.auth import get_current_user
+from app.middleware.auth import get_current_user, require_school_id
 
 logger = logging.getLogger(__name__)
 
@@ -92,13 +92,9 @@ def _serialize_val(val: Any) -> Any:
 
 
 def _get_school_id(current_user: dict, school_id_override: Optional[str] = None) -> str:
-    """Extract school_id from authenticated user session or fallback to default."""
-    if school_id_override and str(school_id_override).strip():
-        return str(school_id_override).strip()
-    user_school = current_user.get("school_id")
-    if user_school:
-        return str(user_school)
-    return "11111111-1111-1111-1111-111111111111"
+    """Strictly resolve school_id from authenticated user session (only super_admin may override)."""
+    from app.middleware.auth import resolve_school_id
+    return resolve_school_id(current_user, explicit_school_id=school_id_override)
 
 
 def _normalize_pagination(pag: dict, page: int = 1, page_size: int = 10) -> dict:
@@ -1692,7 +1688,9 @@ async def generate_batch_gate_passes(
 @router.get("/gate-passes/{pass_number}/qr.png")
 @gate_passes_router.get("/{pass_number}/qr.png")
 async def get_gate_pass_qr_png(
-    pass_number: str
+    pass_number: str,
+    user=Depends(get_current_user),
+    school_id=Depends(require_school_id),
 ):
     """Stream a high-definition 300x300 PNG QR code image for a gate pass."""
     try:

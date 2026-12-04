@@ -200,7 +200,7 @@ class _CreateExamScreenState extends ConsumerState<CreateExamScreen> {
             color: Colors.white,
           ),
         ),
-        backgroundColor: const Color(0xFF6366F1),
+        backgroundColor: Theme.of(context).colorScheme.primary,
         elevation: 0,
         leading: IconButton(
           icon: const Icon(Icons.arrow_back, color: Colors.white),
@@ -276,7 +276,7 @@ class _CreateExamScreenState extends ConsumerState<CreateExamScreen> {
           decoration: BoxDecoration(
             color: isDone
                 ? const Color(0xFF10B981)
-                : (isActive ? const Color(0xFF6366F1) : Colors.grey.shade100),
+                : (isActive ? Theme.of(context).colorScheme.primary : Colors.grey.shade100),
             shape: BoxShape.circle,
             border: Border.all(
               color: isActive ? const Color(0xFF4338CA) : Colors.transparent,
@@ -501,8 +501,8 @@ class _CreateExamScreenState extends ConsumerState<CreateExamScreen> {
                             });
                           },
                           selectedColor:
-                              const Color(0xFF6366F1).withValues(alpha: 0.2),
-                          checkmarkColor: const Color(0xFF6366F1),
+                              Theme.of(context).colorScheme.primary.withValues(alpha: 0.2),
+                          checkmarkColor: Theme.of(context).colorScheme.primary,
                           labelStyle: TextStyle(
                             fontSize: 11,
                             fontWeight: FontWeight.bold,
@@ -719,7 +719,7 @@ class _CreateExamScreenState extends ConsumerState<CreateExamScreen> {
         subtitle: Text(desc,
             style: const TextStyle(fontSize: 10.5, color: Colors.grey)),
         value: val,
-        activeThumbColor: const Color(0xFF6366F1),
+        activeThumbColor: Theme.of(context).colorScheme.primary,
         contentPadding: EdgeInsets.zero,
         onChanged: onChanged,
       ),
@@ -740,8 +740,8 @@ class _CreateExamScreenState extends ConsumerState<CreateExamScreen> {
             OutlinedButton(
               onPressed: () => setState(() => _currentStep--),
               style: OutlinedButton.styleFrom(
-                foregroundColor: const Color(0xFF6366F1),
-                side: const BorderSide(color: Color(0xFF6366F1)),
+                foregroundColor: Theme.of(context).colorScheme.primary,
+                side: BorderSide(color: Theme.of(context).colorScheme.primary),
                 padding:
                     const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
                 shape: RoundedRectangleBorder(
@@ -764,7 +764,7 @@ class _CreateExamScreenState extends ConsumerState<CreateExamScreen> {
                     }
                   },
             style: ElevatedButton.styleFrom(
-              backgroundColor: const Color(0xFF6366F1),
+              backgroundColor: Theme.of(context).colorScheme.primary,
               foregroundColor: Colors.white,
               padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 14),
               shape: RoundedRectangleBorder(

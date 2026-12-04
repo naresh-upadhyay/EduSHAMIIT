@@ -181,7 +181,7 @@ class _EditSalesOrderDialogState extends ConsumerState<EditSalesOrderDialog> {
                     color: const Color(0xFFEFF6FF),
                     borderRadius: BorderRadius.circular(10),
                   ),
-                  child: const Icon(Icons.edit_note_rounded, color: Color(0xFF2563EB), size: 22),
+                  child: Icon(Icons.edit_note_rounded, color: Theme.of(context).colorScheme.primary, size: 22),
                 ),
                 const SizedBox(width: 14),
                 Expanded(
@@ -203,15 +203,15 @@ class _EditSalesOrderDialogState extends ConsumerState<EditSalesOrderDialog> {
                           Container(
                             padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
                             decoration: BoxDecoration(
-                              color: const Color(0xFF2563EB).withValues(alpha: 0.12),
+                              color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.12),
                               borderRadius: BorderRadius.circular(6),
                             ),
                             child: Text(
                               widget.salesOrder.soNumber,
-                              style: const TextStyle(
+                              style: TextStyle(
                                 fontSize: 12,
                                 fontWeight: FontWeight.w700,
-                                color: Color(0xFF2563EB),
+                                color: Theme.of(context).colorScheme.primary,
                               ),
                             ),
                           ),
@@ -824,7 +824,7 @@ class _EditSalesOrderDialogState extends ConsumerState<EditSalesOrderDialog> {
                                 const Text('Invoice Grand Total:', style: TextStyle(fontSize: 15, fontWeight: FontWeight.bold)),
                                 Text(
                                   currencyFmt.format(_grandTotal),
-                                  style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800, color: Color(0xFF2563EB)),
+                                  style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800, color: Theme.of(context).colorScheme.primary),
                                 ),
                               ],
                             ),
@@ -900,7 +900,7 @@ class _EditSalesOrderDialogState extends ConsumerState<EditSalesOrderDialog> {
                       : const Icon(Icons.check, size: 18),
                   label: const Text('Save Order Changes'),
                   style: ElevatedButton.styleFrom(
-                    backgroundColor: const Color(0xFF2563EB),
+                    backgroundColor: Theme.of(context).colorScheme.primary,
                     foregroundColor: Colors.white,
                     padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
                   ),

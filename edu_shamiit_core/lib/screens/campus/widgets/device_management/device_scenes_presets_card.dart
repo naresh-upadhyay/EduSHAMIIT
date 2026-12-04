@@ -84,7 +84,7 @@ class DeviceScenesPresetsCard extends StatelessWidget {
             padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
             child: Row(
               children: [
-                const Icon(Icons.auto_awesome_rounded, color: Color(0xFF2563EB), size: 18),
+                Icon(Icons.auto_awesome_rounded, color: Theme.of(context).colorScheme.primary, size: 18),
                 const SizedBox(width: 8),
                 Expanded(
                   child: Text(
@@ -108,14 +108,14 @@ class DeviceScenesPresetsCard extends StatelessWidget {
                         style: TextStyle(
                           fontSize: 11.5,
                           fontWeight: FontWeight.w600,
-                          color: isDark ? const Color(0xFF60A5FA) : const Color(0xFF2563EB),
+                          color: isDark ? Color(0xFF60A5FA) : Theme.of(context).colorScheme.primary,
                         ),
                       ),
                       const SizedBox(width: 2),
                       Icon(
                         Icons.arrow_forward_rounded,
                         size: 13,
-                        color: isDark ? const Color(0xFF60A5FA) : const Color(0xFF2563EB),
+                        color: isDark ? Color(0xFF60A5FA) : Theme.of(context).colorScheme.primary,
                       ),
                     ],
                   ),

@@ -68,7 +68,7 @@ class Settings(BaseSettings):
 
     # TomTom Maps & GIS (Loaded dynamically from .env environment variable)
     TOMTOM_API_KEY: str = Field(
-        default="FyoNd3Qxz2ZFFMXpAXN4XyPiIe53TD3v",
+        default="",
         validation_alias=AliasChoices("TOMTOM_API_KEY", "tomtom_api_key")
     )
     TOMTOM_BASE_URL: str = Field(
@@ -79,9 +79,9 @@ class Settings(BaseSettings):
     # Email Configuration
     SMTP_HOST: str = "smtp.gmail.com"
     SMTP_PORT: int = 587
-    SMTP_USER: str = "binaftab936@gmail.com"
+    SMTP_USER: str = Field(default="", validation_alias=AliasChoices("SMTP_USER", "EMAIL_FROM"))
     SMTP_PASSWORD: str = Field(default="", validation_alias=AliasChoices("SMTP_PASSWORD", "SMTP_PASS"))
-    EMAIL_FROM: str = "binaftab936@gmail.com"
+    EMAIL_FROM: str = Field(default="", validation_alias=AliasChoices("EMAIL_FROM", "SMTP_USER"))
     EMAIL_RETRY_ATTEMPTS: int = 3
     EMAIL_RETRY_DELAY: int = 1  # seconds (will be multiplied exponentially)
 

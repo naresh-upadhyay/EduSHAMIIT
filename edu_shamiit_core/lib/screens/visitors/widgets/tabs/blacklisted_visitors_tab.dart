@@ -88,7 +88,7 @@ class _BlacklistedVisitorsTabState extends ConsumerState<BlacklistedVisitorsTab>
                   subtitle: kpis.activeBlocksSubtitle,
                   icon: Icons.shield_rounded,
                   iconBg: const Color(0xFFDBEAFE),
-                  iconColor: const Color(0xFF2563EB),
+                  iconColor: Theme.of(context).colorScheme.primary,
                   isDark: isDark,
                   onTap: () => notifier.setStatusFilter('Active'),
                 ),
@@ -792,7 +792,7 @@ class _BlacklistedVisitorsTabState extends ConsumerState<BlacklistedVisitorsTab>
                                       ),
                                       child: Text(
                                         item.scopeName,
-                                        style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: Color(0xFF2563EB)),
+                                        style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: Theme.of(context).colorScheme.primary),
                                         textAlign: TextAlign.center,
                                         overflow: TextOverflow.ellipsis,
                                       ),
@@ -968,7 +968,7 @@ class _BlacklistedVisitorsTabState extends ConsumerState<BlacklistedVisitorsTab>
                   Container(
                     padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                     decoration: BoxDecoration(
-                      color: const Color(0xFF2563EB),
+                      color: Theme.of(context).colorScheme.primary,
                       borderRadius: BorderRadius.circular(6),
                     ),
                     child: Text(
@@ -1155,12 +1155,12 @@ class _BlacklistedVisitorsTabState extends ConsumerState<BlacklistedVisitorsTab>
                         builder: (ctx) => RestrictionUpdateDialog(restriction: rest),
                       );
                     },
-                    child: const Row(
+                    child: Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        Icon(Icons.edit_outlined, size: 14, color: Color(0xFF2563EB)),
+                        Icon(Icons.edit_outlined, size: 14, color: Theme.of(context).colorScheme.primary),
                         SizedBox(width: 4),
-                        Text('Edit', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: Color(0xFF2563EB))),
+                        Text('Edit', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: Theme.of(context).colorScheme.primary)),
                       ],
                     ),
                   ),
@@ -1326,10 +1326,10 @@ class _BlacklistedVisitorsTabState extends ConsumerState<BlacklistedVisitorsTab>
                           builder: (ctx) => RestrictionUpdateDialog(restriction: rest),
                         );
                       },
-                      icon: const Icon(Icons.edit_note, size: 16, color: Color(0xFF2563EB)),
-                      label: const Text('Update Details', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: Color(0xFF2563EB))),
+                      icon: Icon(Icons.edit_note, size: 16, color: Theme.of(context).colorScheme.primary),
+                      label: Text('Update Details', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: Theme.of(context).colorScheme.primary)),
                       style: OutlinedButton.styleFrom(
-                        side: BorderSide(color: isDark ? const Color(0xFF2563EB) : const Color(0xFFBFDBFE)),
+                        side: BorderSide(color: isDark ? Theme.of(context).colorScheme.primary : Color(0xFFBFDBFE)),
                         backgroundColor: isDark ? const Color(0xFF1E3A8A).withValues(alpha: 0.3) : const Color(0xFFEFF6FF),
                         padding: const EdgeInsets.symmetric(vertical: 12),
                         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
@@ -1391,7 +1391,7 @@ class _BlacklistedVisitorsTabState extends ConsumerState<BlacklistedVisitorsTab>
         decoration: BoxDecoration(
           border: Border(
             bottom: BorderSide(
-              color: isSelected ? const Color(0xFF2563EB) : Colors.transparent,
+              color: isSelected ? Theme.of(context).colorScheme.primary : Colors.transparent,
               width: 2,
             ),
           ),
@@ -1401,7 +1401,7 @@ class _BlacklistedVisitorsTabState extends ConsumerState<BlacklistedVisitorsTab>
           style: TextStyle(
             fontSize: 12,
             fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
-            color: isSelected ? const Color(0xFF2563EB) : const Color(0xFF64748B),
+            color: isSelected ? Theme.of(context).colorScheme.primary : Color(0xFF64748B),
           ),
         ),
       ),
@@ -1490,7 +1490,7 @@ class _BlacklistedVisitorsTabState extends ConsumerState<BlacklistedVisitorsTab>
               icon: const Icon(Icons.add_rounded, size: 14, color: Colors.white),
               label: const Text('Upload Document', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600, color: Colors.white)),
               style: ElevatedButton.styleFrom(
-                backgroundColor: const Color(0xFF2563EB),
+                backgroundColor: Theme.of(context).colorScheme.primary,
                 elevation: 0,
                 padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
                 shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(6)),
@@ -1542,7 +1542,7 @@ class _BlacklistedVisitorsTabState extends ConsumerState<BlacklistedVisitorsTab>
                   icon: const Icon(Icons.upload_file_rounded, size: 14, color: Colors.white),
                   label: const Text('Upload Document', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: Colors.white)),
                   style: ElevatedButton.styleFrom(
-                    backgroundColor: const Color(0xFF2563EB),
+                    backgroundColor: Theme.of(context).colorScheme.primary,
                     padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
                     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
                   ),
@@ -1866,7 +1866,7 @@ class _BlacklistedVisitorsTabState extends ConsumerState<BlacklistedVisitorsTab>
                 style: TextStyle(
                   fontSize: 12,
                   fontWeight: FontWeight.w700,
-                  color: isSorted ? const Color(0xFF2563EB) : baseColor,
+                  color: isSorted ? Theme.of(context).colorScheme.primary : baseColor,
                 ),
                 overflow: TextOverflow.ellipsis,
               ),
@@ -1877,7 +1877,7 @@ class _BlacklistedVisitorsTabState extends ConsumerState<BlacklistedVisitorsTab>
                   ? (isAsc ? Icons.arrow_upward_rounded : Icons.arrow_downward_rounded)
                   : Icons.unfold_more_rounded,
               size: 13,
-              color: isSorted ? const Color(0xFF2563EB) : const Color(0xFF94A3B8).withValues(alpha: 0.6),
+              color: isSorted ? Theme.of(context).colorScheme.primary : Color(0xFF94A3B8).withValues(alpha: 0.6),
             ),
           ],
         ),

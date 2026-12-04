@@ -55,7 +55,7 @@ class InventoryDetailDrawer extends StatelessWidget {
                           Icon(
                             _getHeaderIcon(),
                             size: 20,
-                            color: const Color(0xFF2563EB),
+                            color: Theme.of(context).colorScheme.primary,
                           ),
                           const SizedBox(width: 8),
                           Flexible(
@@ -80,10 +80,10 @@ class InventoryDetailDrawer extends StatelessWidget {
                           side: BorderSide(color: isDark ? const Color(0xFF475569) : const Color(0xFFCBD5E1)),
                           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
                         ),
-                        icon: const Icon(Icons.file_download_outlined, size: 16, color: Color(0xFF2563EB)),
-                        label: const Text(
+                        icon: Icon(Icons.file_download_outlined, size: 16, color: Theme.of(context).colorScheme.primary),
+                        label: Text(
                           'Invoice PDF',
-                          style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: Color(0xFF2563EB)),
+                          style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: Theme.of(context).colorScheme.primary),
                         ),
                         onPressed: onDownloadPdf,
                       ),
@@ -92,7 +92,7 @@ class InventoryDetailDrawer extends StatelessWidget {
                     if (onEdit != null) ...[
                       ElevatedButton.icon(
                         style: ElevatedButton.styleFrom(
-                          backgroundColor: const Color(0xFF2563EB),
+                          backgroundColor: Theme.of(context).colorScheme.primary,
                           foregroundColor: Colors.white,
                           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
                           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
@@ -171,7 +171,7 @@ class InventoryDetailDrawer extends StatelessWidget {
                     color: const Color(0xFFEFF6FF),
                     borderRadius: BorderRadius.circular(10),
                   ),
-                  child: const Icon(Icons.inventory_2_outlined, color: Color(0xFF2563EB), size: 28),
+                  child: Icon(Icons.inventory_2_outlined, color: Theme.of(context).colorScheme.primary, size: 28),
                 ),
                 const SizedBox(width: 14),
                 Expanded(

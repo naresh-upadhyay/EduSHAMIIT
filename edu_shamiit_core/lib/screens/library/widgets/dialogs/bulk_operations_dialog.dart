@@ -48,8 +48,8 @@ class _BulkOperationsDialogState extends ConsumerState<BulkOperationsDialog> {
               ),
               child: Row(
                 children: [
-                  const Icon(Icons.checklist_rounded,
-                      color: Color(0xFF6366F1), size: 22),
+                  Icon(Icons.checklist_rounded,
+                      color: Theme.of(context).colorScheme.primary, size: 22),
                   const SizedBox(width: 10),
                   Text('Bulk Actions ($count Selected Books)',
                       style: const TextStyle(
@@ -81,7 +81,7 @@ class _BulkOperationsDialogState extends ConsumerState<BulkOperationsDialog> {
                       'CHANGE_CATEGORY',
                       'Update Category in Bulk',
                       Icons.category_outlined,
-                      const Color(0xFF6366F1)),
+                      Theme.of(context).colorScheme.primary),
                   _buildActionRadio(
                       'CHANGE_LOCATION',
                       'Relocate Physical Rack / Shelf',
@@ -177,7 +177,7 @@ class _BulkOperationsDialogState extends ConsumerState<BulkOperationsDialog> {
                   const SizedBox(width: 8),
                   ElevatedButton(
                     style: ElevatedButton.styleFrom(
-                      backgroundColor: const Color(0xFF6366F1),
+                      backgroundColor: Theme.of(context).colorScheme.primary,
                       foregroundColor: Colors.white,
                     ),
                     onPressed: () async {

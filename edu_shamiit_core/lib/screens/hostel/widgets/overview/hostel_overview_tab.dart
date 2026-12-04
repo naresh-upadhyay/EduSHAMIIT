@@ -170,7 +170,7 @@ class HostelOverviewTab extends ConsumerWidget {
               _buildActionButton(
                 label: 'Admit Resident',
                 icon: Icons.person_add_alt_1_rounded,
-                bgColor: const Color(0xFF2563EB),
+                bgColor: Theme.of(context).colorScheme.primary,
                 textColor: Colors.white,
                 onTap: () {
                   showDialog(
@@ -249,7 +249,7 @@ class HostelOverviewTab extends ConsumerWidget {
               _buildActionButton(
                 label: 'Night Roll-Call',
                 icon: Icons.bedtime_rounded,
-                bgColor: const Color(0xFF6366F1),
+                bgColor: Theme.of(context).colorScheme.primary,
                 textColor: Colors.white,
                 onTap: () {
                   showDialog(
@@ -770,7 +770,7 @@ class HostelOverviewTab extends ConsumerWidget {
 
                 Color statusCol = const Color(0xFFD97706);
                 if (status == 'APPROVED' || status == 'EXITED') statusCol = const Color(0xFF16A34A);
-                if (status == 'RETURNED') statusCol = const Color(0xFF2563EB);
+                if (status == 'RETURNED') statusCol = Theme.of(context).colorScheme.primary;
                 if (status == 'REJECTED') statusCol = const Color(0xFFDC2626);
 
                 final reqId = m['id']?.toString() ?? m['request_id']?.toString() ?? '';
@@ -957,7 +957,7 @@ class HostelOverviewTab extends ConsumerWidget {
                                   children: [
                                     Text(
                                       ticket,
-                                      style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: Color(0xFF2563EB)),
+                                      style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: Theme.of(context).colorScheme.primary),
                                     ),
                                     if (room.isNotEmpty) ...[
                                       const SizedBox(width: 6),

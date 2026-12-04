@@ -201,10 +201,10 @@ class _AttendanceInsightsTabState extends ConsumerState<AttendanceInsightsTab> {
                 width: 36,
                 height: 36,
                 decoration: BoxDecoration(
-                  color: const Color(0xFF4F46E5).withValues(alpha: 0.12),
+                  color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.12),
                   borderRadius: BorderRadius.circular(8),
                 ),
-                child: const Icon(Icons.analytics_rounded, color: Color(0xFF4F46E5), size: 20),
+                child: Icon(Icons.analytics_rounded, color: Theme.of(context).colorScheme.primary, size: 20),
               ),
               const SizedBox(width: 12),
               Column(
@@ -236,12 +236,12 @@ class _AttendanceInsightsTabState extends ConsumerState<AttendanceInsightsTab> {
             mainAxisSize: MainAxisSize.min,
             children: [
               if (state.insightsIsLoading)
-                const Padding(
+                Padding(
                   padding: EdgeInsets.only(right: 12),
                   child: SizedBox(
                     width: 16,
                     height: 16,
-                    child: CircularProgressIndicator(strokeWidth: 2, color: Color(0xFF4F46E5)),
+                    child: CircularProgressIndicator(strokeWidth: 2, color: Theme.of(context).colorScheme.primary),
                   ),
                 ),
               OutlinedButton.icon(
@@ -261,7 +261,7 @@ class _AttendanceInsightsTabState extends ConsumerState<AttendanceInsightsTab> {
                 icon: const Icon(Icons.file_download_outlined, size: 15),
                 label: const Text('Export CSV', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700)),
                 style: ElevatedButton.styleFrom(
-                  backgroundColor: const Color(0xFF4F46E5),
+                  backgroundColor: Theme.of(context).colorScheme.primary,
                   foregroundColor: Colors.white,
                   padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
                   shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
@@ -358,7 +358,7 @@ class _AttendanceInsightsTabState extends ConsumerState<AttendanceInsightsTab> {
             value: '${overallVal.toStringAsFixed(2)}%',
             deltaText: '${overallDelta >= 0 ? '+' : ''}${overallDelta.toStringAsFixed(2)}% vs prior period',
             isPositive: overallIsPos,
-            color: const Color(0xFF6366F1),
+            color: Theme.of(context).colorScheme.primary,
             sparklinePoints: _parseSparkline(overall['sparkline']),
           ),
           _KpiCardData(
@@ -636,7 +636,7 @@ class _AttendanceInsightsTabState extends ConsumerState<AttendanceInsightsTab> {
                     painter: _AttendanceTrendChartPainter(
                       data: trendList,
                       isDark: isDark,
-                      accentColor: const Color(0xFF6366F1),
+                      accentColor: Theme.of(context).colorScheme.primary,
                     ),
                   ),
           ),
@@ -653,7 +653,7 @@ class _AttendanceInsightsTabState extends ConsumerState<AttendanceInsightsTab> {
         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
         decoration: BoxDecoration(
           color: isSelected
-              ? const Color(0xFF6366F1).withValues(alpha: 0.12)
+              ? Theme.of(context).colorScheme.primary.withValues(alpha: 0.12)
               : Colors.transparent,
           borderRadius: BorderRadius.circular(6),
         ),
@@ -663,7 +663,7 @@ class _AttendanceInsightsTabState extends ConsumerState<AttendanceInsightsTab> {
             fontSize: 11,
             fontWeight: isSelected ? FontWeight.w800 : FontWeight.w600,
             color: isSelected
-                ? const Color(0xFF6366F1)
+                ? Theme.of(context).colorScheme.primary
                 : (isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B)),
           ),
         ),
@@ -859,7 +859,7 @@ class _AttendanceInsightsTabState extends ConsumerState<AttendanceInsightsTab> {
                   ),
                   child: Text(
                     'View All (${topClasses.length})',
-                    style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700, color: Color(0xFF4F46E5)),
+                    style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700, color: Theme.of(context).colorScheme.primary),
                   ),
                 ),
             ],
@@ -1043,7 +1043,7 @@ class _AttendanceInsightsTabState extends ConsumerState<AttendanceInsightsTab> {
                   ),
                   child: Text(
                     'View All (${absentees.length})',
-                    style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700, color: Color(0xFF4F46E5)),
+                    style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700, color: Theme.of(context).colorScheme.primary),
                   ),
                 ),
             ],
@@ -1367,7 +1367,7 @@ class _AttendanceInsightsTabState extends ConsumerState<AttendanceInsightsTab> {
               ),
               child: Row(
                 children: [
-                  const Icon(Icons.calendar_today_outlined, size: 14, color: Color(0xFF4F46E5)),
+                  Icon(Icons.calendar_today_outlined, size: 14, color: Theme.of(context).colorScheme.primary),
                   const SizedBox(width: 8),
                   Expanded(
                     child: Text(
@@ -1445,7 +1445,7 @@ class _AttendanceInsightsTabState extends ConsumerState<AttendanceInsightsTab> {
             child: ElevatedButton(
               onPressed: _applyFilters,
               style: ElevatedButton.styleFrom(
-                backgroundColor: const Color(0xFF4F46E5),
+                backgroundColor: Theme.of(context).colorScheme.primary,
                 foregroundColor: Colors.white,
                 padding: const EdgeInsets.symmetric(vertical: 11),
                 shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
@@ -1670,7 +1670,7 @@ class _AttendanceInsightsTabState extends ConsumerState<AttendanceInsightsTab> {
                         value: (pct / 100.0).clamp(0.0, 1.0),
                         minHeight: 5,
                         backgroundColor: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0),
-                        valueColor: const AlwaysStoppedAnimation(Color(0xFF6366F1)),
+                        valueColor: AlwaysStoppedAnimation(Theme.of(context).colorScheme.primary),
                       ),
                     ),
                   ],
@@ -1683,15 +1683,15 @@ class _AttendanceInsightsTabState extends ConsumerState<AttendanceInsightsTab> {
             onTap: () {
               ref.read(attendanceProvider.notifier).setTab(1);
             },
-            child: const Row(
+            child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
                 Text(
                   'View Staff Attendance',
-                  style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: Color(0xFF4F46E5)),
+                  style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: Theme.of(context).colorScheme.primary),
                 ),
                 SizedBox(width: 4),
-                Icon(Icons.arrow_forward_rounded, size: 14, color: Color(0xFF4F46E5)),
+                Icon(Icons.arrow_forward_rounded, size: 14, color: Theme.of(context).colorScheme.primary),
               ],
             ),
           ),
@@ -1789,16 +1789,16 @@ class _AttendanceInsightsTabState extends ConsumerState<AttendanceInsightsTab> {
         decoration: BoxDecoration(
           color: isDark ? const Color(0xFF0F172A) : Colors.white,
           borderRadius: BorderRadius.circular(8),
-          border: Border.all(color: const Color(0xFF4F46E5)),
+          border: Border.all(color: Theme.of(context).colorScheme.primary),
         ),
-        child: const Row(
+        child: Row(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            Icon(Icons.tune_rounded, color: Color(0xFF4F46E5), size: 18),
+            Icon(Icons.tune_rounded, color: Theme.of(context).colorScheme.primary, size: 18),
             SizedBox(width: 8),
             Text(
               'Filter Analytics & Date Range',
-              style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, color: Color(0xFF4F46E5)),
+              style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, color: Theme.of(context).colorScheme.primary),
             ),
           ],
         ),
@@ -1815,8 +1815,8 @@ class _AttendanceInsightsTabState extends ConsumerState<AttendanceInsightsTab> {
       builder: (context, child) {
         return Theme(
           data: Theme.of(context).copyWith(
-            colorScheme: const ColorScheme.light(
-              primary: Color(0xFF4F46E5),
+            colorScheme: ColorScheme.light(
+              primary: Theme.of(context).colorScheme.primary,
               onPrimary: Colors.white,
               surface: Colors.white,
               onSurface: Color(0xFF0F172A),
@@ -1912,9 +1912,9 @@ class _AttendanceInsightsTabState extends ConsumerState<AttendanceInsightsTab> {
     final eDate = _selectedDateRange?.end ?? DateTime.now();
 
     ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(
+      SnackBar(
         content: Text('Generating attendance insights CSV export...'),
-        backgroundColor: Color(0xFF4F46E5),
+        backgroundColor: Theme.of(context).colorScheme.primary,
         duration: Duration(seconds: 2),
       ),
     );
@@ -1950,10 +1950,10 @@ class _AttendanceInsightsTabState extends ConsumerState<AttendanceInsightsTab> {
     return Container(
       height: 360,
       alignment: Alignment.center,
-      child: const Column(
+      child: Column(
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
-          CircularProgressIndicator(color: Color(0xFF4F46E5)),
+          CircularProgressIndicator(color: Theme.of(context).colorScheme.primary),
           SizedBox(height: 16),
           Text('Aggregating analytics across classes and departments...', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: Color(0xFF64748B))),
         ],
@@ -1978,7 +1978,7 @@ class _AttendanceInsightsTabState extends ConsumerState<AttendanceInsightsTab> {
           const SizedBox(height: 16),
           ElevatedButton(
             onPressed: _resetFilters,
-            style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF4F46E5), foregroundColor: Colors.white),
+            style: ElevatedButton.styleFrom(backgroundColor: Theme.of(context).colorScheme.primary, foregroundColor: Colors.white),
             child: const Text('Reset to 30-Day Default'),
           ),
         ],
@@ -2396,10 +2396,10 @@ class _StudentInsightsDrawerState extends ConsumerState<_StudentInsightsDrawer> 
                   children: [
                     CircleAvatar(
                       radius: 20,
-                      backgroundColor: const Color(0xFF4F46E5).withValues(alpha: 0.15),
+                      backgroundColor: Theme.of(context).colorScheme.primary.withValues(alpha: 0.15),
                       child: Text(
                         name.isNotEmpty ? name[0] : 'U',
-                        style: const TextStyle(fontWeight: FontWeight.w800, color: Color(0xFF4F46E5), fontSize: 16),
+                        style: TextStyle(fontWeight: FontWeight.w800, color: Theme.of(context).colorScheme.primary, fontSize: 16),
                       ),
                     ),
                     const SizedBox(width: 12),
@@ -2420,12 +2420,12 @@ class _StudentInsightsDrawerState extends ConsumerState<_StudentInsightsDrawer> 
                             Container(
                               padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
                               decoration: BoxDecoration(
-                                color: const Color(0xFF4F46E5).withValues(alpha: 0.1),
+                                color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.1),
                                 borderRadius: BorderRadius.circular(4),
                               ),
                               child: Text(
                                 role.toUpperCase(),
-                                style: const TextStyle(fontSize: 9.5, fontWeight: FontWeight.w800, color: Color(0xFF4F46E5)),
+                                style: TextStyle(fontSize: 9.5, fontWeight: FontWeight.w800, color: Theme.of(context).colorScheme.primary),
                               ),
                             ),
                           ],
@@ -2447,7 +2447,7 @@ class _StudentInsightsDrawerState extends ConsumerState<_StudentInsightsDrawer> 
 
           Expanded(
             child: _isLoading
-                ? const Center(child: CircularProgressIndicator(color: Color(0xFF4F46E5)))
+                ? Center(child: CircularProgressIndicator(color: Theme.of(context).colorScheme.primary))
                 : SingleChildScrollView(
                     padding: const EdgeInsets.all(20),
                     child: Column(
@@ -2821,8 +2821,8 @@ class _AllClassesModalState extends State<_AllClassesModal> {
 
                         return ListTile(
                           leading: CircleAvatar(
-                            backgroundColor: const Color(0xFF4F46E5).withValues(alpha: 0.15),
-                            child: Text('${startIdx + i + 1}', style: const TextStyle(fontWeight: FontWeight.w800, color: Color(0xFF4F46E5), fontSize: 12)),
+                            backgroundColor: Theme.of(context).colorScheme.primary.withValues(alpha: 0.15),
+                            child: Text('${startIdx + i + 1}', style: TextStyle(fontWeight: FontWeight.w800, color: Theme.of(context).colorScheme.primary, fontSize: 12)),
                           ),
                           title: Text(name, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13.5)),
                           subtitle: Text(
@@ -3042,12 +3042,12 @@ class _AllAbsenteesModalState extends State<_AllAbsenteesModal> {
                               Container(
                                 padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
                                 decoration: BoxDecoration(
-                                  color: const Color(0xFF4F46E5).withValues(alpha: 0.1),
+                                  color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.1),
                                   borderRadius: BorderRadius.circular(4),
                                 ),
                                 child: Text(
                                   role.toUpperCase(),
-                                  style: const TextStyle(fontSize: 9, fontWeight: FontWeight.w700, color: Color(0xFF4F46E5)),
+                                  style: TextStyle(fontSize: 9, fontWeight: FontWeight.w700, color: Theme.of(context).colorScheme.primary),
                                 ),
                               ),
                             ],

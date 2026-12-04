@@ -157,7 +157,7 @@ class FinanceTab extends StatelessWidget {
             width: double.infinity,
             height: 4,
             decoration: BoxDecoration(
-              color: const Color(0xFF4F46E5),
+              color: Theme.of(context).colorScheme.primary,
               borderRadius: BorderRadius.circular(2),
             ),
           ),
@@ -165,7 +165,7 @@ class FinanceTab extends StatelessWidget {
           Text(
             title,
             style: TextStyle(
-                color: isDark ? const Color(0xFFC084FC) : const Color(0xFF4F46E5),
+                color: isDark ? Color(0xFFC084FC) : Theme.of(context).colorScheme.primary,
                 fontWeight: FontWeight.bold,
                 fontSize: 13,
                 fontFamily: 'Outfit'),

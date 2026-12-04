@@ -178,9 +178,9 @@ class _SmartInsightsScreenState extends ConsumerState<SmartInsightsScreen> {
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
               decoration: BoxDecoration(
-                color: const Color(0xFF6366F1).withValues(alpha: 0.15),
+                color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.15),
                 borderRadius: BorderRadius.circular(6),
-                border: Border.all(color: const Color(0xFF6366F1).withValues(alpha: 0.3)),
+                border: Border.all(color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.3)),
               ),
               child: const Text(
                 "Beta",
@@ -202,7 +202,7 @@ class _SmartInsightsScreenState extends ConsumerState<SmartInsightsScreen> {
             icon: const Icon(Icons.refresh_rounded, size: 14, color: Colors.white),
             label: const Text("Refresh Insights", style: TextStyle(fontSize: 12)),
             style: ElevatedButton.styleFrom(
-              backgroundColor: const Color(0xFF4F46E5),
+              backgroundColor: Theme.of(context).colorScheme.primary,
               shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
               padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
             ),
@@ -211,9 +211,9 @@ class _SmartInsightsScreenState extends ConsumerState<SmartInsightsScreen> {
         ],
       ),
       body: _isLoading
-          ? const Center(
+          ? Center(
               child: CircularProgressIndicator(
-                color: Color(0xFF6366F1),
+                color: Theme.of(context).colorScheme.primary,
               ),
             )
           : LayoutBuilder(
@@ -413,7 +413,7 @@ class _SmartInsightsScreenState extends ConsumerState<SmartInsightsScreen> {
         value: NumberFormat('#,###').format(_metrics['active_users'] ?? 12478),
         subtitle: "${_metrics['active_users_change'] ?? '↑ 8.6%'} from last 7 days",
         icon: Icons.people_outline_rounded,
-        iconColor: const Color(0xFF6366F1),
+        iconColor: Theme.of(context).colorScheme.primary,
       ),
       _buildKPICard(
         title: "System Alerts",
@@ -779,7 +779,7 @@ class _SmartInsightsScreenState extends ConsumerState<SmartInsightsScreen> {
                       sectionsSpace: 2,
                       centerSpaceRadius: 30,
                       sections: [
-                        PieChartSectionData(value: 28.5, color: const Color(0xFF6366F1), radius: 12, showTitle: false),
+                        PieChartSectionData(value: 28.5, color: Theme.of(context).colorScheme.primary, radius: 12, showTitle: false),
                         PieChartSectionData(value: 23.1, color: const Color(0xFF10B981), radius: 12, showTitle: false),
                         PieChartSectionData(value: 18.7, color: const Color(0xFFF59E0B), radius: 12, showTitle: false),
                         PieChartSectionData(value: 16.4, color: const Color(0xFF06B6D4), radius: 12, showTitle: false),
@@ -790,12 +790,12 @@ class _SmartInsightsScreenState extends ConsumerState<SmartInsightsScreen> {
                 ),
               ),
               const SizedBox(width: 14),
-              const Expanded(
+              Expanded(
                 flex: 60,
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    _LegendRow(label: "Attendance (28.5%)", color: Color(0xFF6366F1)),
+                    _LegendRow(label: "Attendance (28.5%)", color: Theme.of(context).colorScheme.primary),
                     SizedBox(height: 4),
                     _LegendRow(label: "Examinations (23.1%)", color: Color(0xFF10B981)),
                     SizedBox(height: 4),
@@ -851,7 +851,7 @@ class _SmartInsightsScreenState extends ConsumerState<SmartInsightsScreen> {
               border: Border.all(color: isDark ? Colors.white10 : const Color(0xFFE2E8F0)),
             ),
             child: _chatHistoryLoading
-                ? const Center(child: CircularProgressIndicator(strokeWidth: 2, color: Color(0xFF6366F1)))
+                ? Center(child: CircularProgressIndicator(strokeWidth: 2, color: Theme.of(context).colorScheme.primary))
                 : ListView.builder(
                     controller: _chatScrollController,
                     padding: const EdgeInsets.all(10),
@@ -876,7 +876,7 @@ class _SmartInsightsScreenState extends ConsumerState<SmartInsightsScreen> {
                               margin: const EdgeInsets.only(bottom: 6, left: 24),
                               padding: const EdgeInsets.all(8),
                               decoration: BoxDecoration(
-                                color: const Color(0xFF4F46E5).withValues(alpha: 0.15),
+                                color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.15),
                                 borderRadius: BorderRadius.circular(8),
                               ),
                               child: Text(
@@ -934,7 +934,7 @@ class _SmartInsightsScreenState extends ConsumerState<SmartInsightsScreen> {
                   height: 38,
                   width: 38,
                   decoration: BoxDecoration(
-                    color: const Color(0xFF4F46E5),
+                    color: Theme.of(context).colorScheme.primary,
                     borderRadius: BorderRadius.circular(8),
                   ),
                   child: _isSendingChat

@@ -45,6 +45,7 @@ class _StudentFeeTableState extends ConsumerState<StudentFeeTable> {
   // Payments Grid state
   final TextEditingController _paymentSearchController = TextEditingController();
   String _paymentModeFilter = 'All Modes';
+  String _paymentStatusFilter = 'All Statuses';
   int _paymentPage = 1;
   int _paymentPageSize = 10;
   String _paymentSortCol = 'paymentDate';
@@ -94,10 +95,10 @@ class _StudentFeeTableState extends ConsumerState<StudentFeeTable> {
             _buildMultiSelectionBar(context, state, notifier, isDark),
 
           if (state.isLoading && students.isNotEmpty)
-            const LinearProgressIndicator(
+            LinearProgressIndicator(
               minHeight: 2.5,
               backgroundColor: Colors.transparent,
-              valueColor: AlwaysStoppedAnimation<Color>(Color(0xFF2563EB)),
+              valueColor: AlwaysStoppedAnimation<Color>(Theme.of(context).colorScheme.primary),
             ),
 
           // 2. Data Table with horizontal and vertical scrolling
@@ -176,10 +177,10 @@ class _StudentFeeTableState extends ConsumerState<StudentFeeTable> {
                                   selected: isRowSelected,
                                   color: WidgetStateProperty.resolveWith<Color?>((states) {
                                     if (isDrawerActive) {
-                                      return const Color(0xFF2563EB).withValues(alpha: 0.12);
+                                      return Theme.of(context).colorScheme.primary.withValues(alpha: 0.12);
                                     }
                                     if (isRowSelected) {
-                                      return const Color(0xFF2563EB).withValues(alpha: 0.08);
+                                      return Theme.of(context).colorScheme.primary.withValues(alpha: 0.08);
                                     }
                                     return null;
                                   }),
@@ -197,7 +198,7 @@ class _StudentFeeTableState extends ConsumerState<StudentFeeTable> {
                                           children: [
                                             CircleAvatar(
                                               radius: 16,
-                                              backgroundColor: const Color(0xFF2563EB),
+                                              backgroundColor: Theme.of(context).colorScheme.primary,
                                               child: Text(
                                                 s.studentName.isNotEmpty ? s.studentName[0].toUpperCase() : 'S',
                                                 style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 13),
@@ -266,7 +267,7 @@ class _StudentFeeTableState extends ConsumerState<StudentFeeTable> {
                                               children: [
                                                 Text(
                                                   formatIndianCurrency(s.advanceAmount),
-                                                  style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w800, color: Color(0xFF4F46E5)),
+                                                  style: TextStyle(fontSize: 13, fontWeight: FontWeight.w800, color: Theme.of(context).colorScheme.primary),
                                                 ),
                                                 Container(
                                                   padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1),
@@ -274,7 +275,7 @@ class _StudentFeeTableState extends ConsumerState<StudentFeeTable> {
                                                     color: const Color(0xFFEEF2FF),
                                                     borderRadius: BorderRadius.circular(4),
                                                   ),
-                                                  child: const Text('Advance Credit', style: TextStyle(fontSize: 9, fontWeight: FontWeight.w700, color: Color(0xFF4F46E5))),
+                                                  child: Text('Advance Credit', style: TextStyle(fontSize: 9, fontWeight: FontWeight.w700, color: Theme.of(context).colorScheme.primary)),
                                                 ),
                                               ],
                                             )
@@ -293,7 +294,7 @@ class _StudentFeeTableState extends ConsumerState<StudentFeeTable> {
                                         mainAxisSize: MainAxisSize.min,
                                         children: [
                                           IconButton(
-                                            icon: const Icon(Icons.remove_red_eye_outlined, size: 18, color: Color(0xFF2563EB)),
+                                            icon: Icon(Icons.remove_red_eye_outlined, size: 18, color: Theme.of(context).colorScheme.primary),
                                             tooltip: 'View 360 Fee Drawer',
                                             onPressed: () => notifier.openStudentDrawer(s.studentId),
                                           ),
@@ -418,7 +419,7 @@ class _StudentFeeTableState extends ConsumerState<StudentFeeTable> {
                   ? (state.sortAscending ? Icons.arrow_upward_rounded : Icons.arrow_downward_rounded)
                   : Icons.unfold_more_rounded,
               size: 14,
-              color: isSorted ? const Color(0xFF2563EB) : const Color(0xFF94A3B8),
+              color: isSorted ? Theme.of(context).colorScheme.primary : Color(0xFF94A3B8),
             ),
           ],
         ),
@@ -433,13 +434,13 @@ class _StudentFeeTableState extends ConsumerState<StudentFeeTable> {
       decoration: BoxDecoration(
         color: isDark ? const Color(0xFF1E1B4B) : const Color(0xFFEEF2FF),
         borderRadius: BorderRadius.circular(8),
-        border: Border.all(color: const Color(0xFF6366F1), width: 1.2),
+        border: Border.all(color: Theme.of(context).colorScheme.primary, width: 1.2),
       ),
       child: SingleChildScrollView(
         scrollDirection: Axis.horizontal,
         child: Row(
           children: [
-            const Icon(Icons.check_circle_rounded, color: Color(0xFF6366F1), size: 18),
+            Icon(Icons.check_circle_rounded, color: Theme.of(context).colorScheme.primary, size: 18),
             const SizedBox(width: 8),
             Text(
               '${state.selectedStudentIds.length} student${state.selectedStudentIds.length > 1 ? "s" : ""} selected',
@@ -452,7 +453,7 @@ class _StudentFeeTableState extends ConsumerState<StudentFeeTable> {
             const SizedBox(width: 16),
             // Send Reminder
             TextButton.icon(
-              style: TextButton.styleFrom(foregroundColor: const Color(0xFF2563EB)),
+              style: TextButton.styleFrom(foregroundColor: Theme.of(context).colorScheme.primary),
               icon: const Icon(Icons.notifications_active_outlined, size: 16),
               label: const Text('Send Reminder', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
               onPressed: () async {
@@ -672,7 +673,7 @@ class _StudentFeeTableState extends ConsumerState<StudentFeeTable> {
       return [
         Container(
           padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-          decoration: BoxDecoration(color: const Color(0xFF2563EB), borderRadius: BorderRadius.circular(6)),
+          decoration: BoxDecoration(color: Theme.of(context).colorScheme.primary, borderRadius: BorderRadius.circular(6)),
           child: const Text('1', style: TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.bold)),
         )
       ];
@@ -709,7 +710,7 @@ class _StudentFeeTableState extends ConsumerState<StudentFeeTable> {
             margin: const EdgeInsets.symmetric(horizontal: 2),
             padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
             decoration: BoxDecoration(
-              color: isSelected ? const Color(0xFF2563EB) : Colors.transparent,
+              color: isSelected ? Theme.of(context).colorScheme.primary : Colors.transparent,
               borderRadius: BorderRadius.circular(6),
             ),
             child: Text(
@@ -753,7 +754,7 @@ class _StudentFeeTableState extends ConsumerState<StudentFeeTable> {
       case 'Over Paid':
       case 'Advance':
         bg = const Color(0xFFEEF2FF);
-        fg = const Color(0xFF4F46E5);
+        fg = Theme.of(context).colorScheme.primary;
         break;
       case 'Paid':
         bg = const Color(0xFFDCFCE7);
@@ -1006,7 +1007,7 @@ class _StudentFeeTableState extends ConsumerState<StudentFeeTable> {
                     // Add Fee Head Button
                     ElevatedButton.icon(
                       style: ElevatedButton.styleFrom(
-                        backgroundColor: const Color(0xFF2563EB),
+                        backgroundColor: Theme.of(context).colorScheme.primary,
                         foregroundColor: Colors.white,
                         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
                         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
@@ -1067,8 +1068,8 @@ class _StudentFeeTableState extends ConsumerState<StudentFeeTable> {
                   children: [
                     Container(
                       padding: const EdgeInsets.all(6),
-                      decoration: BoxDecoration(color: const Color(0xFF2563EB).withValues(alpha: 0.12), borderRadius: BorderRadius.circular(6)),
-                      child: const Icon(Icons.groups_rounded, size: 16, color: Color(0xFF2563EB)),
+                      decoration: BoxDecoration(color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.12), borderRadius: BorderRadius.circular(6)),
+                      child: Icon(Icons.groups_rounded, size: 16, color: Theme.of(context).colorScheme.primary),
                     ),
                     const SizedBox(width: 8),
                     Column(
@@ -1212,8 +1213,8 @@ class _StudentFeeTableState extends ConsumerState<StudentFeeTable> {
                                 children: [
                                   Container(
                                     padding: const EdgeInsets.all(8),
-                                    decoration: BoxDecoration(color: const Color(0xFF2563EB).withValues(alpha: 0.1), borderRadius: BorderRadius.circular(8)),
-                                    child: const Icon(Icons.receipt_long_rounded, color: Color(0xFF2563EB), size: 18),
+                                    decoration: BoxDecoration(color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.1), borderRadius: BorderRadius.circular(8)),
+                                    child: Icon(Icons.receipt_long_rounded, color: Theme.of(context).colorScheme.primary, size: 18),
                                   ),
                                   const SizedBox(width: 10),
                                   Expanded(
@@ -1277,7 +1278,7 @@ class _StudentFeeTableState extends ConsumerState<StudentFeeTable> {
                               flex: 2,
                               child: Row(
                                 children: [
-                                  const Icon(Icons.sync_rounded, size: 14, color: Color(0xFF2563EB)),
+                                  Icon(Icons.sync_rounded, size: 14, color: Theme.of(context).colorScheme.primary),
                                   const SizedBox(width: 4),
                                   Column(
                                     crossAxisAlignment: CrossAxisAlignment.start,
@@ -1309,12 +1310,12 @@ class _StudentFeeTableState extends ConsumerState<StudentFeeTable> {
                               child: Container(
                                 padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                                 decoration: BoxDecoration(
-                                  color: f.isMandatory ? const Color(0xFF2563EB).withValues(alpha: 0.1) : const Color(0xFF64748B).withValues(alpha: 0.1),
+                                  color: f.isMandatory ? Theme.of(context).colorScheme.primary.withValues(alpha: 0.1) : Color(0xFF64748B).withValues(alpha: 0.1),
                                   borderRadius: BorderRadius.circular(12),
                                 ),
                                 child: Text(
                                   f.isMandatory ? 'Mandatory' : 'Optional',
-                                  style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w700, color: f.isMandatory ? const Color(0xFF2563EB) : const Color(0xFF64748B)),
+                                  style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w700, color: f.isMandatory ? Theme.of(context).colorScheme.primary : Color(0xFF64748B)),
                                 ),
                               ),
                             ),
@@ -1335,7 +1336,7 @@ class _StudentFeeTableState extends ConsumerState<StudentFeeTable> {
                                 mainAxisAlignment: MainAxisAlignment.end,
                                 children: [
                                   IconButton(
-                                    icon: const Icon(Icons.edit_outlined, size: 16, color: Color(0xFF2563EB)),
+                                    icon: Icon(Icons.edit_outlined, size: 16, color: Theme.of(context).colorScheme.primary),
                                     tooltip: 'Edit Fee Head',
                                     onPressed: () {
                                       showDialog(
@@ -1670,7 +1671,7 @@ class _StudentFeeTableState extends ConsumerState<StudentFeeTable> {
                               flex: 2,
                               child: Row(
                                 children: [
-                                  const Icon(Icons.description_outlined, color: Color(0xFF2563EB), size: 16),
+                                  Icon(Icons.description_outlined, color: Theme.of(context).colorScheme.primary, size: 16),
                                   const SizedBox(width: 6),
                                   Text(
                                     inv.invoiceNumber,
@@ -1822,6 +1823,11 @@ class _StudentFeeTableState extends ConsumerState<StudentFeeTable> {
     final q = _paymentSearchController.text.trim().toLowerCase();
     final allItems = state.paymentsList;
     final modesList = <String>{'All Modes', 'UPI', 'Bank Transfer', 'Cash', 'Advance Credit Wallet', 'Cheque', 'Card'};
+    const statusFilterOptions = <String>['All Statuses', 'Pending Verification', 'Verified / Success', 'Failed / Refunded'];
+    final pendingVerifyCount = allItems.where((p) {
+      final s = p.status.toUpperCase();
+      return s == 'WAITING_CONFIRMATION' || s == 'PENDING_MANUAL_VERIFICATION';
+    }).length;
 
     final filtered = allItems.where((p) {
       final matchesSearch = q.isEmpty ||
@@ -1831,7 +1837,14 @@ class _StudentFeeTableState extends ConsumerState<StudentFeeTable> {
           (p.remarks ?? '').toLowerCase().contains(q);
       final matchesMode = _paymentModeFilter == 'All Modes' ||
           p.paymentMethod.toLowerCase().contains(_paymentModeFilter.toLowerCase());
-      return matchesSearch && matchesMode;
+      final st = p.status.toUpperCase().trim();
+      final matchesStatus = _paymentStatusFilter == 'All Statuses' ||
+          (_paymentStatusFilter == 'Pending Verification' &&
+              (st == 'WAITING_CONFIRMATION' || st == 'PENDING_MANUAL_VERIFICATION')) ||
+          (_paymentStatusFilter == 'Verified / Success' &&
+              (st == 'SUCCESS' || st == 'COMPLETED' || st == 'VERIFIED_SUCCESS')) ||
+          (_paymentStatusFilter == 'Failed / Refunded' && (st == 'FAILED' || st == 'REFUNDED'));
+      return matchesSearch && matchesMode && matchesStatus;
     }).toList();
 
     filtered.sort((a, b) {
@@ -1916,6 +1929,27 @@ class _StudentFeeTableState extends ConsumerState<StudentFeeTable> {
                         ),
                       ),
                     ),
+                    // Audit Status Filter
+                    Container(
+                      height: 38,
+                      padding: const EdgeInsets.symmetric(horizontal: 10),
+                      decoration: BoxDecoration(
+                        color: isDark ? const Color(0xFF0F172A) : const Color(0xFFF8FAFC),
+                        borderRadius: BorderRadius.circular(8),
+                        border: Border.all(color: isDark ? const Color(0xFF334155) : const Color(0xFFCBD5E1)),
+                      ),
+                      child: DropdownButtonHideUnderline(
+                        child: AppSearchableDropdown<String>.fromMenuItems(
+                          value: statusFilterOptions.contains(_paymentStatusFilter) ? _paymentStatusFilter : 'All Statuses',
+                          dropdownColor: isDark ? const Color(0xFF1E293B) : Colors.white,
+                          style: TextStyle(fontSize: 12, color: isDark ? Colors.white : const Color(0xFF0F172A)),
+                          items: statusFilterOptions.map((s) => DropdownMenuItem(value: s, child: Text(s))).toList(),
+                          onChanged: (val) {
+                            if (val != null) setState(() { _paymentStatusFilter = val; _paymentPage = 1; });
+                          },
+                        ),
+                      ),
+                    ),
                     // Payment Mode Filter
                     Container(
                       height: 38,
@@ -1965,6 +1999,33 @@ class _StudentFeeTableState extends ConsumerState<StudentFeeTable> {
             ),
           ),
           const Divider(height: 1),
+          if (pendingVerifyCount > 0)
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+              color: const Color(0xFFFFFBEB),
+              child: Row(
+                children: [
+                  const Icon(Icons.pending_actions_rounded, size: 17, color: Color(0xFFD97706)),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      '$pendingVerifyCount Student / UPI payment${pendingVerifyCount == 1 ? '' : 's'} awaiting verification (UTR review or UPI confirmation).',
+                      style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: Color(0xFF92400E)),
+                    ),
+                  ),
+                  TextButton(
+                    onPressed: () => setState(() {
+                      _paymentStatusFilter = _paymentStatusFilter == 'Pending Verification' ? 'All Statuses' : 'Pending Verification';
+                      _paymentPage = 1;
+                    }),
+                    child: Text(
+                      _paymentStatusFilter == 'Pending Verification' ? 'Show All' : 'Review Pending',
+                      style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w800),
+                    ),
+                  ),
+                ],
+              ),
+            ),
 
           // Table Header
           Container(
@@ -2009,7 +2070,7 @@ class _StudentFeeTableState extends ConsumerState<StudentFeeTable> {
                     _paymentPage = 1;
                   });
                 })),
-                const SizedBox(width: 90, child: Text('ACTIONS', textAlign: TextAlign.right, style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: Color(0xFF64748B), letterSpacing: 0.5))),
+                const SizedBox(width: 145, child: Text('ACTIONS', textAlign: TextAlign.right, style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: Color(0xFF64748B), letterSpacing: 0.5))),
               ],
             ),
           ),
@@ -2033,9 +2094,10 @@ class _StudentFeeTableState extends ConsumerState<StudentFeeTable> {
                     separatorBuilder: (_, __) => const Divider(height: 1),
                     itemBuilder: (ctx, idx) {
                       final p = pageItems[idx];
-                      final isAuditLocked = p.amountPaid > 0 ||
-                          p.status.toUpperCase() == 'COMPLETED' ||
-                          p.status.toUpperCase() == 'SUCCESS';
+                      final stUpper = p.status.toUpperCase().trim();
+                      final isAuditLocked = stUpper == 'COMPLETED' || stUpper == 'SUCCESS' || stUpper == 'VERIFIED_SUCCESS';
+                      final isAwaitingVerification = stUpper == 'WAITING_CONFIRMATION' || stUpper == 'PENDING_MANUAL_VERIFICATION';
+                      final isStudentSelfPay = (p.recordedByRole ?? '').toLowerCase() == 'student';
 
                       return Container(
                         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
@@ -2063,7 +2125,24 @@ class _StudentFeeTableState extends ConsumerState<StudentFeeTable> {
                               child: Column(
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
-                                  Text(p.studentName ?? 'Student', style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 12.5)),
+                                  Row(
+                                    children: [
+                                      Flexible(
+                                        child: Text(p.studentName ?? 'Student', style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 12.5), overflow: TextOverflow.ellipsis),
+                                      ),
+                                      if (isStudentSelfPay) ...[
+                                        const SizedBox(width: 6),
+                                        Container(
+                                          padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1.5),
+                                          decoration: BoxDecoration(
+                                            color: const Color(0xFFDBEAFE),
+                                            borderRadius: BorderRadius.circular(4),
+                                          ),
+                                          child: const Text('Student Portal', style: TextStyle(fontSize: 9, fontWeight: FontWeight.w800, color: Color(0xFF1D4ED8))),
+                                        ),
+                                      ],
+                                    ],
+                                  ),
                                   Text('${p.className ?? "Class 10"} | Roll: ${p.rollNumber ?? "-"}', style: const TextStyle(fontSize: 11, color: Color(0xFF64748B))),
                                 ],
                               ),
@@ -2082,7 +2161,7 @@ class _StudentFeeTableState extends ConsumerState<StudentFeeTable> {
                                 decoration: BoxDecoration(
                                   color: p.paymentMethod.contains('Wallet')
                                       ? const Color(0xFF059669).withValues(alpha: 0.1)
-                                      : (p.paymentMethod.contains('UPI') ? const Color(0xFF2563EB).withValues(alpha: 0.1) : const Color(0xFF64748B).withValues(alpha: 0.1)),
+                                      : (p.paymentMethod.contains('UPI') ? Theme.of(context).colorScheme.primary.withValues(alpha: 0.1) : Color(0xFF64748B).withValues(alpha: 0.1)),
                                   borderRadius: BorderRadius.circular(6),
                                 ),
                                 child: Text(
@@ -2092,7 +2171,7 @@ class _StudentFeeTableState extends ConsumerState<StudentFeeTable> {
                                     fontWeight: FontWeight.w700,
                                     color: p.paymentMethod.contains('Wallet')
                                         ? const Color(0xFF059669)
-                                        : (p.paymentMethod.contains('UPI') ? const Color(0xFF2563EB) : const Color(0xFF64748B)),
+                                        : (p.paymentMethod.contains('UPI') ? Theme.of(context).colorScheme.primary : Color(0xFF64748B)),
                                   ),
                                 ),
                               ),
@@ -2137,21 +2216,70 @@ class _StudentFeeTableState extends ConsumerState<StudentFeeTable> {
                                       ),
                                     )
                                   : Container(
-                                      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
+                                      padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3.5),
                                       decoration: BoxDecoration(
-                                        color: const Color(0xFFE2E8F0),
+                                        color: isAwaitingVerification ? const Color(0xFFFEF3C7) : const Color(0xFFFEE2E2),
                                         borderRadius: BorderRadius.circular(6),
                                       ),
-                                      child: Text(p.status, style: const TextStyle(fontSize: 10, fontWeight: FontWeight.w600)),
+                                      child: Text(
+                                        stUpper == 'PENDING_MANUAL_VERIFICATION'
+                                            ? 'PENDING UTR REVIEW'
+                                            : (stUpper == 'WAITING_CONFIRMATION' ? 'WAITING UPI' : p.status),
+                                        style: TextStyle(
+                                          fontSize: 9.5,
+                                          fontWeight: FontWeight.w800,
+                                          color: isAwaitingVerification ? const Color(0xFFB45309) : const Color(0xFFDC2626),
+                                        ),
+                                      ),
                                     ),
                             ),
                             SizedBox(
-                              width: 90,
+                              width: 145,
                               child: Row(
                                 mainAxisAlignment: MainAxisAlignment.end,
                                 children: [
+                                  if (isAwaitingVerification) ...[
+                                    IconButton(
+                                      icon: const Icon(Icons.check_circle_rounded, size: 18, color: Color(0xFF16A34A)),
+                                      tooltip: 'Verify & Approve Payment',
+                                      onPressed: () async {
+                                        final ok = await notifier.updatePaymentStatus(
+                                          p.id,
+                                          'SUCCESS',
+                                          remarks: 'Verified & approved by Finance Desk',
+                                        );
+                                        if (ok && context.mounted) {
+                                          ScaffoldMessenger.of(context).showSnackBar(
+                                            SnackBar(
+                                              content: Text('Payment ${p.receiptNumber} verified & reconciled with invoice!'),
+                                              backgroundColor: const Color(0xFF16A34A),
+                                            ),
+                                          );
+                                        }
+                                      },
+                                    ),
+                                    IconButton(
+                                      icon: const Icon(Icons.cancel_rounded, size: 18, color: Color(0xFFDC2626)),
+                                      tooltip: 'Reject / Mark Failed',
+                                      onPressed: () async {
+                                        final ok = await notifier.updatePaymentStatus(
+                                          p.id,
+                                          'FAILED',
+                                          remarks: 'UTR / Payment could not be verified',
+                                        );
+                                        if (ok && context.mounted) {
+                                          ScaffoldMessenger.of(context).showSnackBar(
+                                            SnackBar(
+                                              content: Text('Payment ${p.receiptNumber} marked as FAILED.'),
+                                              backgroundColor: const Color(0xFFDC2626),
+                                            ),
+                                          );
+                                        }
+                                      },
+                                    ),
+                                  ],
                                   IconButton(
-                                    icon: const Icon(Icons.print_rounded, size: 17, color: Color(0xFF2563EB)),
+                                    icon: Icon(Icons.print_rounded, size: 17, color: Theme.of(context).colorScheme.primary),
                                     tooltip: 'View & Print 80mm Slip',
                                     onPressed: () {
                                       showDialog(
@@ -2238,7 +2366,7 @@ class _StudentFeeTableState extends ConsumerState<StudentFeeTable> {
               style: TextStyle(
                 fontSize: 11,
                 fontWeight: FontWeight.w800,
-                color: isActive ? const Color(0xFF2563EB) : const Color(0xFF64748B),
+                color: isActive ? Theme.of(context).colorScheme.primary : Color(0xFF64748B),
                 letterSpacing: 0.5,
               ),
               overflow: TextOverflow.ellipsis,
@@ -2250,7 +2378,7 @@ class _StudentFeeTableState extends ConsumerState<StudentFeeTable> {
                 ? (isAsc ? Icons.arrow_upward_rounded : Icons.arrow_downward_rounded)
                 : Icons.unfold_more_rounded,
             size: 13,
-            color: isActive ? const Color(0xFF2563EB) : const Color(0xFF94A3B8),
+            color: isActive ? Theme.of(context).colorScheme.primary : Color(0xFF94A3B8),
           ),
         ],
       ),

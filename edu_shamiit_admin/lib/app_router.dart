@@ -5,6 +5,7 @@ import 'package:edu_shamiit_core/edu_shamiit_core.dart';
 import 'package:edu_shamiit_admin/screens/dashboard_screen.dart';
 import 'package:edu_shamiit_admin/screens/role_dashboards/super_admin_dashboard_screen.dart';
 import 'package:edu_shamiit_admin/screens/role_dashboards/driver_dashboard_screen.dart';
+import 'package:edu_shamiit_admin/screens/role_dashboards/driver_timetable_screen.dart';
 // MyProfileScreen is now universally imported from edu_shamiit_core
 import 'package:edu_shamiit_admin/screens/modules/schools/schools_screen.dart';
 import 'package:edu_shamiit_admin/screens/modules/users/users_screen.dart';
@@ -12,14 +13,9 @@ import 'package:edu_shamiit_admin/screens/modules/infra/infra_monitor_screen.dar
 import 'package:edu_shamiit_admin/screens/modules/config/system_config_screen.dart';
 import 'package:edu_shamiit_admin/screens/modules/roles/admin_roles_screen.dart';
 import 'package:edu_shamiit_admin/screens/tabs/finance_tab.dart';
-import 'package:edu_shamiit_admin/screens/tabs/defaulters_tab.dart';
-import 'package:edu_shamiit_admin/screens/tabs/staff_tab.dart';
-import 'package:edu_shamiit_admin/screens/tabs/admissions_tab.dart';
-import 'package:edu_shamiit_admin/screens/tabs/gate_scanner_tab.dart';
 import 'package:edu_shamiit_admin/screens/tabs/support_tab.dart';
 import 'package:edu_shamiit_admin/screens/modules/tickets/contact_queries_screen.dart';
 import 'package:edu_shamiit_admin/screens/modules/tickets/live_chat_screen.dart';
-import 'package:edu_shamiit_admin/screens/tabs/system_control_tab.dart';
 import 'package:edu_shamiit_admin/screens/modules/quick_access/quick_access_screens.dart';
 import 'package:edu_shamiit_admin/screens/modules/quick_access/emergency_screen.dart';
 import 'package:edu_shamiit_admin/screens/modules/fleet/driver_management_screen.dart';
@@ -40,6 +36,16 @@ class RouterNotifier extends ChangeNotifier {
       authProvider,
       (previous, next) {
         if (previous?.isAuthenticated != next.isAuthenticated) {
+          notifyListeners();
+        }
+      },
+    );
+    _ref.listen<PermissionState>(
+      permissionProvider,
+      (previous, next) {
+        if (previous?.isLoaded != next.isLoaded ||
+            previous?.permVersion != next.permVersion ||
+            previous?.roleName != next.roleName) {
           notifyListeners();
         }
       },
@@ -91,11 +97,55 @@ final routerProvider = Provider<GoRouter>((ref) {
         if (path.startsWith('/careers')) {
           return null; // Allow authenticated users to preview / view careers portal
         }
+        final perm = ref.read(permissionProvider);
+        if (perm.isLoaded) {
+          if (!perm.isSystemRoot &&
+              perm.canAccessRoute('/driver/dashboard') &&
+              !perm.canAccessRoute('/admin/dashboard')) {
+            return '/driver/dashboard';
+          }
+          return '/admin/dashboard';
+        }
         final role = authState.userData?['role']?.toString().toLowerCase();
         if (role == 'driver') {
           return '/driver/dashboard';
         }
         return '/admin/dashboard';
+      }
+      if (loggedIn && !isPublic) {
+        final perm = ref.read(permissionProvider);
+        if (perm.isLoaded) {
+          if (!perm.isSystemRoot) {
+            if ((path.startsWith('/admin') || path == '/dashboard') &&
+                perm.portalAccess.toUpperCase() == 'ACADEMIC') {
+              return '/unauthorized';
+            }
+            if (path != '/unauthorized' &&
+                !path.startsWith('/meet/') &&
+                !path.startsWith('/careers') &&
+                path != '/dashboard' &&
+                !perm.canAccessRoute(path)) {
+              if (perm.canAccessRoute('/driver/dashboard') &&
+                  !perm.canAccessRoute('/admin/dashboard')) {
+                return '/driver/dashboard';
+              }
+              if (path != '/admin/dashboard' &&
+                  perm.canAccessRoute('/admin/dashboard')) {
+                return '/admin/dashboard';
+              }
+              return '/unauthorized';
+            }
+          }
+          return null;
+        }
+        final role = authState.userData?['role']?.toString().toLowerCase() ?? '';
+        if (role == 'driver' && !path.startsWith('/driver') && !path.startsWith('/meet/') && !path.startsWith('/careers')) {
+          return '/driver/dashboard';
+        }
+        if ((role == 'student' || role == 'parent' || role == 'teacher') &&
+            (path.startsWith('/admin') || path == '/dashboard')) {
+          return '/unauthorized';
+        }
       }
       return null;
     },
@@ -329,6 +379,13 @@ final routerProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: '/dashboard',
         redirect: (context, state) {
+          final perm = ref.read(permissionProvider);
+          if (perm.isLoaded &&
+              !perm.isSystemRoot &&
+              perm.canAccessRoute('/driver/dashboard') &&
+              !perm.canAccessRoute('/admin/dashboard')) {
+            return '/driver/dashboard';
+          }
           final authState = ref.read(authProvider);
           final role = authState.userData?['role']?.toString().toLowerCase();
           if (role == 'driver') {
@@ -347,7 +404,7 @@ final routerProvider = Provider<GoRouter>((ref) {
           ),
           GoRoute(
             path: '/driver/timetable',
-            redirect: (_, __) => '/admin/calendar',
+            pageBuilder: (_, __) => const NoTransitionPage(child: DriverTimetableScreen()),
           ),
           GoRoute(
             path: '/admin/calendar',
@@ -609,11 +666,11 @@ final routerProvider = Provider<GoRouter>((ref) {
           ),
           GoRoute(
             path: '/admin/exams/create',
-            redirect: (_, __) => '/admin/exams',
+            pageBuilder: (_, __) => const NoTransitionPage(child: CreateExamScreen()),
           ),
           GoRoute(
             path: '/exams/create',
-            redirect: (_, __) => '/admin/exams',
+            pageBuilder: (_, __) => const NoTransitionPage(child: CreateExamScreen()),
           ),
           GoRoute(
             path: '/admin/exams/edit/:id',
@@ -937,22 +994,6 @@ final routerProvider = Provider<GoRouter>((ref) {
             pageBuilder: (_, __) => const NoTransitionPage(child: FinanceTab()),
           ),
           GoRoute(
-            path: '/admin/defaulters',
-            pageBuilder: (_, __) => const NoTransitionPage(child: DefaultersTab()),
-          ),
-          GoRoute(
-            path: '/admin/staff',
-            pageBuilder: (_, __) => const NoTransitionPage(child: StaffTab()),
-          ),
-          GoRoute(
-            path: '/admin/admissions',
-            pageBuilder: (_, __) => const NoTransitionPage(child: AdmissionsTab()),
-          ),
-          GoRoute(
-            path: '/admin/gate-scanner',
-            pageBuilder: (_, __) => const NoTransitionPage(child: GateScannerTab()),
-          ),
-          GoRoute(
             path: '/admin/support',
             pageBuilder: (_, __) => const NoTransitionPage(child: SupportTab()),
           ),
@@ -972,10 +1013,6 @@ final routerProvider = Provider<GoRouter>((ref) {
               final tabIdx = int.tryParse(state.uri.queryParameters['tab'] ?? '0') ?? 0;
               return NoTransitionPage(child: ContactQueriesScreen(initialTab: tabIdx));
             },
-          ),
-          GoRoute(
-            path: '/admin/system-control',
-            pageBuilder: (_, __) => const NoTransitionPage(child: SystemControlTab()),
           ),
 
           // HR Management Suite
@@ -1281,7 +1318,7 @@ final routerProvider = Provider<GoRouter>((ref) {
 
           GoRoute(
             path: '/admin/parent-requests',
-            pageBuilder: (_, __) => const NoTransitionPage(child: PlaceholderScreen(title: 'Parent Requests')),
+            pageBuilder: (_, __) => const NoTransitionPage(child: ContactQueriesScreen()),
           ),
           GoRoute(
             path: '/admin/incidents',
@@ -1309,7 +1346,7 @@ final routerProvider = Provider<GoRouter>((ref) {
           ),
           GoRoute(
             path: '/admin/settings',
-            pageBuilder: (_, __) => const NoTransitionPage(child: PlaceholderScreen(title: 'System Settings')),
+            pageBuilder: (_, __) => const NoTransitionPage(child: AdminSystemConfigScreen()),
           ),
         ],
       ),

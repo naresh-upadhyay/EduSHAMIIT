@@ -91,9 +91,9 @@ class _OnboardingGuideDialogState extends State<OnboardingGuideDialog> with Sing
                 isScrollable: true,
                 tabAlignment: TabAlignment.start,
                 padding: EdgeInsets.zero,
-                labelColor: const Color(0xFF4F46E5),
+                labelColor: Theme.of(context).colorScheme.primary,
                 unselectedLabelColor: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B),
-                indicatorColor: const Color(0xFF4F46E5),
+                indicatorColor: Theme.of(context).colorScheme.primary,
                 indicatorWeight: 3,
                 labelStyle: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
                 tabs: const [
@@ -148,15 +148,15 @@ class _OnboardingGuideDialogState extends State<OnboardingGuideDialog> with Sing
           Container(
             padding: const EdgeInsets.all(12),
             decoration: BoxDecoration(
-              gradient: const LinearGradient(
-                colors: [Color(0xFF4F46E5), Color(0xFF6366F1)],
+              gradient: LinearGradient(
+                colors: [Theme.of(context).colorScheme.primary, Theme.of(context).colorScheme.primary],
                 begin: Alignment.topLeft,
                 end: Alignment.bottomRight,
               ),
               borderRadius: BorderRadius.circular(12),
               boxShadow: [
                 BoxShadow(
-                  color: const Color(0xFF4F46E5).withValues(alpha: 0.25),
+                  color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.25),
                   blurRadius: 8,
                   offset: const Offset(0, 2),
                 ),
@@ -226,7 +226,7 @@ class _OnboardingGuideDialogState extends State<OnboardingGuideDialog> with Sing
       {
         'stage': 'Offer Accepted',
         'badge': 'Stage 1',
-        'color': const Color(0xFF6366F1),
+        'color': Theme.of(context).colorScheme.primary,
         'icon': Icons.handshake_outlined,
         'summary': 'Candidate formally accepts the offer letter. Onboarding file is generated and welcome pack is prepared.',
         'sla': 'Day 0 to Day 2',
@@ -322,13 +322,13 @@ class _OnboardingGuideDialogState extends State<OnboardingGuideDialog> with Sing
         Container(
           padding: const EdgeInsets.all(16),
           decoration: BoxDecoration(
-            color: const Color(0xFF4F46E5).withValues(alpha: 0.08),
+            color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.08),
             borderRadius: BorderRadius.circular(12),
-            border: Border.all(color: const Color(0xFF4F46E5).withValues(alpha: 0.2)),
+            border: Border.all(color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.2)),
           ),
           child: Row(
             children: [
-              const Icon(Icons.info_outline_rounded, color: Color(0xFF4F46E5), size: 22),
+              Icon(Icons.info_outline_rounded, color: Theme.of(context).colorScheme.primary, size: 22),
               const SizedBox(width: 14),
               Expanded(
                 child: Text(
@@ -449,9 +449,9 @@ class _OnboardingGuideDialogState extends State<OnboardingGuideDialog> with Sing
                       ),
                       const SizedBox(height: 14),
 
-                      const Text(
+                      Text(
                         'Key Operations & Protocols:',
-                        style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: Color(0xFF4F46E5)),
+                        style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: Theme.of(context).colorScheme.primary),
                       ),
                       const SizedBox(height: 8),
 
@@ -460,7 +460,7 @@ class _OnboardingGuideDialogState extends State<OnboardingGuideDialog> with Sing
                             child: Row(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
-                                const Text('  •  ', style: TextStyle(color: Color(0xFF4F46E5), fontWeight: FontWeight.bold)),
+                                Text('  •  ', style: TextStyle(color: Theme.of(context).colorScheme.primary, fontWeight: FontWeight.bold)),
                                 Expanded(
                                   child: Text(
                                     act,
@@ -572,7 +572,7 @@ class _OnboardingGuideDialogState extends State<OnboardingGuideDialog> with Sing
               borderRadius: BorderRadius.circular(12),
               border: Border.all(
                 color: isExpanded
-                    ? const Color(0xFF4F46E5)
+                    ? Theme.of(context).colorScheme.primary
                     : (isDark ? const Color(0xFF1E293B) : const Color(0xFFE2E8F0)),
                 width: isExpanded ? 1.5 : 1,
               ),
@@ -599,10 +599,10 @@ class _OnboardingGuideDialogState extends State<OnboardingGuideDialog> with Sing
                         Container(
                           padding: const EdgeInsets.all(10),
                           decoration: BoxDecoration(
-                            color: const Color(0xFF4F46E5).withValues(alpha: 0.1),
+                            color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.1),
                             borderRadius: BorderRadius.circular(10),
                           ),
-                          child: const Icon(Icons.badge_outlined, color: Color(0xFF4F46E5), size: 22),
+                          child: Icon(Icons.badge_outlined, color: Theme.of(context).colorScheme.primary, size: 22),
                         ),
                         const SizedBox(width: 14),
                         Expanded(
@@ -686,7 +686,7 @@ class _OnboardingGuideDialogState extends State<OnboardingGuideDialog> with Sing
                                   children: [
                                     Row(
                                       children: [
-                                        const Icon(Icons.check_box_outlined, size: 16, color: Color(0xFF4F46E5)),
+                                        Icon(Icons.check_box_outlined, size: 16, color: Theme.of(context).colorScheme.primary),
                                         const SizedBox(width: 6),
                                         Text('Checklist Tasks (${tasks.length})',
                                             style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 12.5)),
@@ -786,7 +786,7 @@ class _OnboardingGuideDialogState extends State<OnboardingGuideDialog> with Sing
         'event': 'Onboarding Created / Initiated',
         'type': 'Automated Welcome Dispatch',
         'icon': Icons.mail_outline_rounded,
-        'color': const Color(0xFF4F46E5),
+        'color': Theme.of(context).colorScheme.primary,
         'desc': 'Dispatched immediately when a candidate is added to onboarding. Contains their official Employee ID, reporting date & venue, assigned HR contact, and portal login instructions.',
         'recipient': 'New Hire Email',
       },
@@ -987,10 +987,10 @@ class _OnboardingGuideDialogState extends State<OnboardingGuideDialog> with Sing
                       Container(
                         padding: const EdgeInsets.all(6),
                         decoration: BoxDecoration(
-                          color: const Color(0xFF4F46E5).withValues(alpha: 0.12),
+                          color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.12),
                           shape: BoxShape.circle,
                         ),
-                        child: const Icon(Icons.question_mark_rounded, color: Color(0xFF4F46E5), size: 14),
+                        child: Icon(Icons.question_mark_rounded, color: Theme.of(context).colorScheme.primary, size: 14),
                       ),
                       const SizedBox(width: 12),
                       Expanded(
@@ -1067,7 +1067,7 @@ class _OnboardingGuideDialogState extends State<OnboardingGuideDialog> with Sing
                   icon: const Icon(Icons.person_add_alt_1_rounded, size: 15, color: Colors.white),
                   label: const Text('Add New Hire', style: TextStyle(color: Colors.white, fontSize: 12)),
                   style: ElevatedButton.styleFrom(
-                    backgroundColor: const Color(0xFF4F46E5),
+                    backgroundColor: Theme.of(context).colorScheme.primary,
                     padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
                   ),
                 ),

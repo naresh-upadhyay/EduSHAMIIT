@@ -156,10 +156,10 @@ class HostelReportPrintPreviewDialog extends StatelessWidget {
                         Container(
                           padding: const EdgeInsets.all(8),
                           decoration: BoxDecoration(
-                            color: const Color(0xFF2563EB).withValues(alpha: 0.12),
+                            color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.12),
                             borderRadius: BorderRadius.circular(8),
                           ),
-                          child: const Icon(Icons.print_rounded, color: Color(0xFF2563EB), size: 22),
+                          child: Icon(Icons.print_rounded, color: Theme.of(context).colorScheme.primary, size: 22),
                         ),
                         const SizedBox(width: 12),
                         Expanded(
@@ -223,7 +223,7 @@ class HostelReportPrintPreviewDialog extends StatelessWidget {
                         icon: const Icon(Icons.print_rounded, size: 16),
                         label: const Text('Print / Save PDF', style: TextStyle(fontWeight: FontWeight.w700)),
                         style: ElevatedButton.styleFrom(
-                          backgroundColor: const Color(0xFF2563EB),
+                          backgroundColor: Theme.of(context).colorScheme.primary,
                           foregroundColor: Colors.white,
                           padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 10),
                           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
@@ -267,7 +267,7 @@ class HostelReportPrintPreviewDialog extends StatelessWidget {
                                     width: 48,
                                     height: 48,
                                     decoration: BoxDecoration(
-                                      color: const Color(0xFF2563EB),
+                                      color: Theme.of(context).colorScheme.primary,
                                       borderRadius: BorderRadius.circular(8),
                                     ),
                                     child: const Center(
@@ -296,7 +296,7 @@ class HostelReportPrintPreviewDialog extends StatelessWidget {
                                         ),
                                         Text(
                                           'Academic Year: $academicYear',
-                                          style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: Color(0xFF2563EB)),
+                                          style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: Theme.of(context).colorScheme.primary),
                                         ),
                                       ],
                                     ),

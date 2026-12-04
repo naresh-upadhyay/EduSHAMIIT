@@ -94,7 +94,7 @@ class _StudentFeeDrawerState extends ConsumerState<StudentFeeDrawer> with Single
               children: [
                 CircleAvatar(
                   radius: 20,
-                  backgroundColor: const Color(0xFF2563EB),
+                  backgroundColor: Theme.of(context).colorScheme.primary,
                   child: Text(
                     studentName.isNotEmpty ? studentName[0].toUpperCase() : 'S',
                     style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 16),
@@ -118,9 +118,9 @@ class _StudentFeeDrawerState extends ConsumerState<StudentFeeDrawer> with Single
                       if (studentEmail.isNotEmpty)
                         Text(
                           studentEmail,
-                          style: const TextStyle(
+                          style: TextStyle(
                             fontSize: 11,
-                            color: Color(0xFF2563EB),
+                            color: Theme.of(context).colorScheme.primary,
                             fontWeight: FontWeight.w600,
                           ),
                           maxLines: 1,
@@ -283,9 +283,9 @@ class _StudentFeeDrawerState extends ConsumerState<StudentFeeDrawer> with Single
             tabAlignment: TabAlignment.start,
             padding: const EdgeInsets.symmetric(horizontal: 6),
             labelPadding: const EdgeInsets.symmetric(horizontal: 10),
-            labelColor: const Color(0xFF2563EB),
+            labelColor: Theme.of(context).colorScheme.primary,
             unselectedLabelColor: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B),
-            indicatorColor: const Color(0xFF2563EB),
+            indicatorColor: Theme.of(context).colorScheme.primary,
             indicatorSize: TabBarIndicatorSize.tab,
             labelStyle: const TextStyle(fontSize: 11, fontWeight: FontWeight.w700),
             tabs: const [
@@ -310,7 +310,7 @@ class _StudentFeeDrawerState extends ConsumerState<StudentFeeDrawer> with Single
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
-                        _buildMetricCard('Total Billed', formatIndianCurrency(totalBilled), const Color(0xFF2563EB), isDark),
+                        _buildMetricCard('Total Billed', formatIndianCurrency(totalBilled), Theme.of(context).colorScheme.primary, isDark),
                         const SizedBox(height: 8),
                         _buildMetricCard('Total Paid', formatIndianCurrency(totalPaid), const Color(0xFF16A34A), isDark),
                         const SizedBox(height: 8),
@@ -321,7 +321,7 @@ class _StudentFeeDrawerState extends ConsumerState<StudentFeeDrawer> with Single
                               color: isDark ? const Color(0xFF0F172A) : const Color(0xFFF1F5F9),
                               borderRadius: BorderRadius.circular(8),
                               border: Border.all(
-                                color: const Color(0xFF6366F1).withValues(alpha: 0.35),
+                                color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.35),
                                 width: 1.2,
                               ),
                             ),
@@ -333,10 +333,10 @@ class _StudentFeeDrawerState extends ConsumerState<StudentFeeDrawer> with Single
                                     Container(
                                       padding: const EdgeInsets.all(6),
                                       decoration: BoxDecoration(
-                                        color: const Color(0xFF6366F1).withValues(alpha: 0.15),
+                                        color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.15),
                                         borderRadius: BorderRadius.circular(6),
                                       ),
-                                      child: const Icon(Icons.account_balance_wallet_rounded, size: 16, color: Color(0xFF6366F1)),
+                                      child: Icon(Icons.account_balance_wallet_rounded, size: 16, color: Theme.of(context).colorScheme.primary),
                                     ),
                                     const SizedBox(width: 10),
                                     Column(
@@ -352,10 +352,10 @@ class _StudentFeeDrawerState extends ConsumerState<StudentFeeDrawer> with Single
                                         ),
                                         Text(
                                           '+${formatIndianCurrency(advance)}',
-                                          style: const TextStyle(
+                                          style: TextStyle(
                                             fontSize: 14,
                                             fontWeight: FontWeight.w800,
-                                            color: Color(0xFF6366F1),
+                                            color: Theme.of(context).colorScheme.primary,
                                           ),
                                         ),
                                       ],
@@ -505,7 +505,7 @@ class _StudentFeeDrawerState extends ConsumerState<StudentFeeDrawer> with Single
                                     crossAxisAlignment: CrossAxisAlignment.end,
                                     children: [
                                       Text(formatIndianCurrency(invBilled), style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700)),
-                                      Text(invStatus, style: TextStyle(fontSize: 10, fontWeight: FontWeight.w700, color: invStatus == 'Paid' ? const Color(0xFF16A34A) : (invStatus == 'Overpaid' ? const Color(0xFF2563EB) : const Color(0xFFDC2626)))),
+                                      Text(invStatus, style: TextStyle(fontSize: 10, fontWeight: FontWeight.w700, color: invStatus == 'Paid' ? Color(0xFF16A34A) : (invStatus == 'Overpaid' ? Theme.of(context).colorScheme.primary : Color(0xFFDC2626)))),
                                     ],
                                   ),
                                   const SizedBox(width: 6),
@@ -721,7 +721,7 @@ class _StudentFeeDrawerState extends ConsumerState<StudentFeeDrawer> with Single
                                       },
                                     ),
                                     IconButton(
-                                      icon: const Icon(Icons.print_rounded, size: 18, color: Color(0xFF2563EB)),
+                                      icon: Icon(Icons.print_rounded, size: 18, color: Theme.of(context).colorScheme.primary),
                                       tooltip: 'Print 80mm Slip',
                                       onPressed: () {
                                         showDialog(
@@ -1014,7 +1014,7 @@ class _StudentFeeDrawerState extends ConsumerState<StudentFeeDrawer> with Single
                             actColor = const Color(0xFF16A34A);
                           } else if (action.contains('STATUS_UPDATED')) {
                             actIcon = Icons.published_with_changes_rounded;
-                            actColor = const Color(0xFF2563EB);
+                            actColor = Theme.of(context).colorScheme.primary;
                           } else if (action.contains('QR')) {
                             actIcon = Icons.qr_code_2_rounded;
                             actColor = const Color(0xFFD97706);
@@ -1158,15 +1158,15 @@ class _StudentFeeDrawerState extends ConsumerState<StudentFeeDrawer> with Single
                                                   Container(
                                                     padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
                                                     decoration: BoxDecoration(
-                                                      color: const Color(0xFF2563EB).withValues(alpha: 0.12),
+                                                      color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.12),
                                                       borderRadius: BorderRadius.circular(4),
                                                     ),
                                                     child: Text(
                                                       _formatAuditRole(performerRole),
-                                                      style: const TextStyle(
+                                                      style: TextStyle(
                                                         fontSize: 9,
                                                         fontWeight: FontWeight.w700,
-                                                        color: Color(0xFF2563EB),
+                                                        color: Theme.of(context).colorScheme.primary,
                                                       ),
                                                     ),
                                                   ),
@@ -1234,6 +1234,11 @@ class _StudentFeeDrawerState extends ConsumerState<StudentFeeDrawer> with Single
         fg = const Color(0xFFD97706);
         label = 'WAITING CONFIRMATION';
         break;
+      case 'PENDING_MANUAL_VERIFICATION':
+        bg = const Color(0xFFFEF3C7);
+        fg = const Color(0xFFB45309);
+        label = 'PENDING UTR REVIEW';
+        break;
       case 'FAILED':
         bg = const Color(0xFFFEE2E2);
         fg = const Color(0xFFDC2626);
@@ -1265,7 +1270,7 @@ class _StudentFeeDrawerState extends ConsumerState<StudentFeeDrawer> with Single
     final payId = pay['id']?.toString() ?? '';
     final curStatus = (pay['status']?.toString() ?? 'SUCCESS').toUpperCase().trim();
     String selectedStatus = curStatus;
-    if (!['SUCCESS', 'WAITING_CONFIRMATION', 'FAILED', 'REFUNDED'].contains(selectedStatus)) {
+    if (!['SUCCESS', 'WAITING_CONFIRMATION', 'PENDING_MANUAL_VERIFICATION', 'FAILED', 'REFUNDED'].contains(selectedStatus)) {
       selectedStatus = 'SUCCESS';
     }
     final remarksController = TextEditingController(text: pay['status_remarks']?.toString() ?? '');
@@ -1278,9 +1283,9 @@ class _StudentFeeDrawerState extends ConsumerState<StudentFeeDrawer> with Single
           return AlertDialog(
             backgroundColor: isDark ? const Color(0xFF1E293B) : Colors.white,
             shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-            title: const Row(
+            title: Row(
               children: [
-                Icon(Icons.published_with_changes_rounded, color: Color(0xFF2563EB), size: 22),
+                Icon(Icons.published_with_changes_rounded, color: Theme.of(context).colorScheme.primary, size: 22),
                 SizedBox(width: 8),
                 Text('Update Payment Status', style: TextStyle(fontSize: 15, fontWeight: FontWeight.bold)),
               ],
@@ -1319,6 +1324,10 @@ class _StudentFeeDrawerState extends ConsumerState<StudentFeeDrawer> with Single
                         child: Text('Waiting Confirmation (UPI 48h)', style: TextStyle(color: Color(0xFFD97706), fontWeight: FontWeight.bold)),
                       ),
                       DropdownMenuItem(
+                        value: 'PENDING_MANUAL_VERIFICATION',
+                        child: Text('Pending UTR Verification', style: TextStyle(color: Color(0xFFB45309), fontWeight: FontWeight.bold)),
+                      ),
+                      DropdownMenuItem(
                         value: 'FAILED',
                         child: Text('Failed / Rejected', style: TextStyle(color: Color(0xFFDC2626), fontWeight: FontWeight.bold)),
                       ),
@@ -1355,7 +1364,7 @@ class _StudentFeeDrawerState extends ConsumerState<StudentFeeDrawer> with Single
               ),
               ElevatedButton(
                 style: ElevatedButton.styleFrom(
-                  backgroundColor: const Color(0xFF2563EB),
+                  backgroundColor: Theme.of(context).colorScheme.primary,
                   foregroundColor: Colors.white,
                   shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
                 ),

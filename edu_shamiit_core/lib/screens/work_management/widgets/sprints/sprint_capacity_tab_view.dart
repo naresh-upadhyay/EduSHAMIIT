@@ -162,7 +162,7 @@ class _SprintCapacityTabViewState extends ConsumerState<SprintCapacityTabView> {
                   backgroundColor: const Color(0xFFEFF6FF),
                   child: Text(
                     member.fullName.isNotEmpty ? member.fullName.substring(0, 1).toUpperCase() : 'U',
-                    style: const TextStyle(fontSize: 13, fontWeight: FontWeight.bold, color: Color(0xFF2563EB)),
+                    style: TextStyle(fontSize: 13, fontWeight: FontWeight.bold, color: Theme.of(context).colorScheme.primary),
                   ),
                 ),
                 const SizedBox(width: 12),
@@ -197,7 +197,7 @@ class _SprintCapacityTabViewState extends ConsumerState<SprintCapacityTabView> {
                   ),
                   child: Text(
                     member.teamName ?? dash?.selectedTeam ?? 'Team',
-                    style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: Color(0xFF2563EB)),
+                    style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: Theme.of(context).colorScheme.primary),
                   ),
                 ),
               ],
@@ -219,7 +219,7 @@ class _SprintCapacityTabViewState extends ConsumerState<SprintCapacityTabView> {
                       ),
                       child: Row(
                         children: [
-                          const Icon(Icons.calendar_month_outlined, size: 16, color: Color(0xFF2563EB)),
+                          Icon(Icons.calendar_month_outlined, size: 16, color: Theme.of(context).colorScheme.primary),
                           const SizedBox(width: 8),
                           Expanded(
                             child: Text(
@@ -445,7 +445,7 @@ class _SprintCapacityTabViewState extends ConsumerState<SprintCapacityTabView> {
                     );
                   }
                 },
-                style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF2563EB)),
+                style: ElevatedButton.styleFrom(backgroundColor: Theme.of(context).colorScheme.primary),
                 child: const Text('Save Sprint Capacity', style: TextStyle(color: Colors.white)),
               ),
             ],
@@ -470,7 +470,7 @@ class _SprintCapacityTabViewState extends ConsumerState<SprintCapacityTabView> {
           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
           title: Row(
             children: [
-              const Icon(Icons.tune_rounded, size: 20, color: Color(0xFF2563EB)),
+              Icon(Icons.tune_rounded, size: 20, color: Theme.of(context).colorScheme.primary),
               const SizedBox(width: 8),
               Expanded(
                 child: Text(
@@ -574,7 +574,7 @@ class _SprintCapacityTabViewState extends ConsumerState<SprintCapacityTabView> {
                 }
                 setState(() => _selectedMemberIds.clear());
               },
-              style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF2563EB)),
+              style: ElevatedButton.styleFrom(backgroundColor: Theme.of(context).colorScheme.primary),
               child: Text(isSaving ? 'Applying...' : 'Apply to ${selectedMembers.length} Members', style: const TextStyle(color: Colors.white)),
             ),
           ],
@@ -850,9 +850,9 @@ class _SprintCapacityTabViewState extends ConsumerState<SprintCapacityTabView> {
           return AlertDialog(
             backgroundColor: isDark ? const Color(0xFF13182C) : Colors.white,
             shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-            title: const Row(
+            title: Row(
               children: [
-                Icon(Icons.sync_alt_rounded, size: 20, color: Color(0xFF2563EB)),
+                Icon(Icons.sync_alt_rounded, size: 20, color: Theme.of(context).colorScheme.primary),
                 SizedBox(width: 8),
                 Text('Rebalance Team Workload', style: TextStyle(fontSize: 15, fontWeight: FontWeight.bold)),
               ],
@@ -942,7 +942,7 @@ class _SprintCapacityTabViewState extends ConsumerState<SprintCapacityTabView> {
                     const SizedBox(height: 16),
 
                     // LIVE CAPACITY IMPACT PREVIEW
-                    const Text('Live Capacity Rebalance Preview', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: Color(0xFF2563EB))),
+                    Text('Live Capacity Rebalance Preview', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: Theme.of(context).colorScheme.primary)),
                     const SizedBox(height: 8),
                     Container(
                       padding: const EdgeInsets.all(12),
@@ -1043,7 +1043,7 @@ class _SprintCapacityTabViewState extends ConsumerState<SprintCapacityTabView> {
                 },
                 icon: const Icon(Icons.check_rounded, size: 16, color: Colors.white),
                 label: const Text('Confirm Rebalance', style: TextStyle(color: Colors.white)),
-                style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF2563EB)),
+                style: ElevatedButton.styleFrom(backgroundColor: Theme.of(context).colorScheme.primary),
               ),
             ],
           );
@@ -1082,10 +1082,10 @@ class _SprintCapacityTabViewState extends ConsumerState<SprintCapacityTabView> {
     final dash = capState.dashboard;
 
     if (capState.isLoading && dash == null) {
-      return const Center(
+      return Center(
         child: Padding(
           padding: EdgeInsets.all(40),
-          child: CircularProgressIndicator(color: Color(0xFF2563EB)),
+          child: CircularProgressIndicator(color: Theme.of(context).colorScheme.primary),
         ),
       );
     }
@@ -1285,10 +1285,10 @@ class _SprintCapacityTabViewState extends ConsumerState<SprintCapacityTabView> {
               Container(
                 padding: const EdgeInsets.all(6),
                 decoration: BoxDecoration(
-                  color: const Color(0xFF2563EB).withValues(alpha: 0.1),
+                  color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.1),
                   borderRadius: BorderRadius.circular(8),
                 ),
-                child: const Icon(Icons.tune_rounded, size: 18, color: Color(0xFF2563EB)),
+                child: Icon(Icons.tune_rounded, size: 18, color: Theme.of(context).colorScheme.primary),
               ),
               const SizedBox(width: 8),
               const Text(
@@ -1394,7 +1394,7 @@ class _SprintCapacityTabViewState extends ConsumerState<SprintCapacityTabView> {
                   color: const Color(0xFFEFF6FF),
                   borderRadius: BorderRadius.circular(10),
                 ),
-                child: const Icon(Icons.groups_rounded, color: Color(0xFF2563EB), size: 22),
+                child: Icon(Icons.groups_rounded, color: Theme.of(context).colorScheme.primary, size: 22),
               ),
               const SizedBox(width: 12),
               Flexible(
@@ -1429,11 +1429,11 @@ class _SprintCapacityTabViewState extends ConsumerState<SprintCapacityTabView> {
           );
 
           final kpiCards = [
-            _buildKpiPill('Team Members', '${kpis.teamMembers}', Icons.person_outline_rounded, const Color(0xFF2563EB), isDark),
-            _buildKpiPill('Total Capacity', '${kpis.totalCapacityHours.toStringAsFixed(0)} h', Icons.calendar_today_outlined, const Color(0xFF2563EB), isDark),
-            _buildKpiPill('Planned Work', '${kpis.plannedWorkHours.toStringAsFixed(0)} h', Icons.layers_outlined, const Color(0xFF2563EB), isDark),
+            _buildKpiPill('Team Members', '${kpis.teamMembers}', Icons.person_outline_rounded, Theme.of(context).colorScheme.primary, isDark),
+            _buildKpiPill('Total Capacity', '${kpis.totalCapacityHours.toStringAsFixed(0)} h', Icons.calendar_today_outlined, Theme.of(context).colorScheme.primary, isDark),
+            _buildKpiPill('Planned Work', '${kpis.plannedWorkHours.toStringAsFixed(0)} h', Icons.layers_outlined, Theme.of(context).colorScheme.primary, isDark),
             _buildKpiPill('Remaining', '${kpis.remainingCapacityHours.toStringAsFixed(0)} h', Icons.sync_rounded, const Color(0xFF10B981), isDark, valueColor: const Color(0xFF10B981)),
-            _buildKpiPill('Utilization', '${kpis.utilizationPct.toStringAsFixed(1)}%', Icons.speed_rounded, const Color(0xFF2563EB), isDark),
+            _buildKpiPill('Utilization', '${kpis.utilizationPct.toStringAsFixed(1)}%', Icons.speed_rounded, Theme.of(context).colorScheme.primary, isDark),
             _buildKpiPill('Over Allocation', kpis.overAllocationHours.toStringAsFixed(0), Icons.warning_amber_rounded, const Color(0xFFEF4444), isDark, valueColor: const Color(0xFFEF4444)),
           ];
 
@@ -1596,7 +1596,7 @@ class _SprintCapacityTabViewState extends ConsumerState<SprintCapacityTabView> {
                             padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                             decoration: BoxDecoration(
                               color: _selectedChartTab == 0
-                                  ? (isDark ? const Color(0xFF2563EB) : Colors.white)
+                                  ? (isDark ? Theme.of(context).colorScheme.primary : Colors.white)
                                   : Colors.transparent,
                               borderRadius: BorderRadius.circular(5),
                               boxShadow: _selectedChartTab == 0
@@ -1610,7 +1610,7 @@ class _SprintCapacityTabViewState extends ConsumerState<SprintCapacityTabView> {
                                   Icons.trending_down_rounded,
                                   size: 13,
                                   color: _selectedChartTab == 0
-                                      ? (_selectedChartTab == 0 && !isDark ? const Color(0xFF2563EB) : Colors.white)
+                                      ? (_selectedChartTab == 0 && !isDark ? Theme.of(context).colorScheme.primary : Colors.white)
                                       : const Color(0xFF64748B),
                                 ),
                                 const SizedBox(width: 4),
@@ -1620,7 +1620,7 @@ class _SprintCapacityTabViewState extends ConsumerState<SprintCapacityTabView> {
                                     fontSize: 11,
                                     fontWeight: FontWeight.w600,
                                     color: _selectedChartTab == 0
-                                        ? (_selectedChartTab == 0 && !isDark ? const Color(0xFF2563EB) : Colors.white)
+                                        ? (_selectedChartTab == 0 && !isDark ? Theme.of(context).colorScheme.primary : Colors.white)
                                         : const Color(0xFF64748B),
                                   ),
                                 ),
@@ -1635,7 +1635,7 @@ class _SprintCapacityTabViewState extends ConsumerState<SprintCapacityTabView> {
                             padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                             decoration: BoxDecoration(
                               color: _selectedChartTab == 1
-                                  ? (isDark ? const Color(0xFF2563EB) : Colors.white)
+                                  ? (isDark ? Theme.of(context).colorScheme.primary : Colors.white)
                                   : Colors.transparent,
                               borderRadius: BorderRadius.circular(5),
                               boxShadow: _selectedChartTab == 1
@@ -1649,7 +1649,7 @@ class _SprintCapacityTabViewState extends ConsumerState<SprintCapacityTabView> {
                                   Icons.bar_chart_rounded,
                                   size: 13,
                                   color: _selectedChartTab == 1
-                                      ? (_selectedChartTab == 1 && !isDark ? const Color(0xFF2563EB) : Colors.white)
+                                      ? (_selectedChartTab == 1 && !isDark ? Theme.of(context).colorScheme.primary : Colors.white)
                                       : const Color(0xFF64748B),
                                 ),
                                 const SizedBox(width: 4),
@@ -1659,7 +1659,7 @@ class _SprintCapacityTabViewState extends ConsumerState<SprintCapacityTabView> {
                                     fontSize: 11,
                                     fontWeight: FontWeight.w600,
                                     color: _selectedChartTab == 1
-                                        ? (_selectedChartTab == 1 && !isDark ? const Color(0xFF2563EB) : Colors.white)
+                                        ? (_selectedChartTab == 1 && !isDark ? Theme.of(context).colorScheme.primary : Colors.white)
                                         : const Color(0xFF64748B),
                                   ),
                                 ),
@@ -1678,12 +1678,12 @@ class _SprintCapacityTabViewState extends ConsumerState<SprintCapacityTabView> {
                 children: _selectedChartTab == 0
                     ? [
                         _buildLegendIndicator('Ideal Burndown', const Color(0xFFF59E0B)),
-                        _buildLegendIndicator('Remaining (h)', const Color(0xFF2563EB)),
+                        _buildLegendIndicator('Remaining (h)', Theme.of(context).colorScheme.primary),
                         _buildLegendIndicator('Completed (h)', const Color(0xFF10B981)),
                         _buildLegendIndicator('Daily Capacity', const Color(0xFF94A3B8)),
                       ]
                     : [
-                        _buildLegendIndicator('Capacity (h)', const Color(0xFF2563EB)),
+                        _buildLegendIndicator('Capacity (h)', Theme.of(context).colorScheme.primary),
                         _buildLegendIndicator('Planned (h)', const Color(0xFF60A5FA)),
                         _buildLegendIndicator('Actual (h)', const Color(0xFF10B981)),
                       ],
@@ -1837,12 +1837,12 @@ class _SprintCapacityTabViewState extends ConsumerState<SprintCapacityTabView> {
             LineChartBarData(
               spots: remainSpots,
               isCurved: true,
-              color: const Color(0xFF2563EB),
+              color: Theme.of(context).colorScheme.primary,
               barWidth: 3,
               dotData: const FlDotData(show: true),
               belowBarData: BarAreaData(
                 show: true,
-                color: const Color(0xFF2563EB).withValues(alpha: 0.08),
+                color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.08),
               ),
             ),
             // 2: Completed Work (emerald green)
@@ -1989,7 +1989,7 @@ class _SprintCapacityTabViewState extends ConsumerState<SprintCapacityTabView> {
               barRods: [
                 BarChartRodData(
                   toY: pt.capacityHours,
-                  color: const Color(0xFF2563EB),
+                  color: Theme.of(context).colorScheme.primary,
                   width: 6,
                   borderRadius: const BorderRadius.vertical(top: Radius.circular(2)),
                 ),
@@ -2098,21 +2098,21 @@ class _SprintCapacityTabViewState extends ConsumerState<SprintCapacityTabView> {
                     Container(
                       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                       decoration: BoxDecoration(
-                        color: const Color(0xFF2563EB).withValues(alpha: 0.12),
+                        color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.12),
                         borderRadius: BorderRadius.circular(12),
-                        border: Border.all(color: const Color(0xFF2563EB).withValues(alpha: 0.3)),
+                        border: Border.all(color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.3)),
                       ),
                       child: Row(
                         mainAxisSize: MainAxisSize.min,
                         children: [
                           Text(
                             '${_selectedMemberIds.length} selected',
-                            style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: Color(0xFF2563EB)),
+                            style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: Theme.of(context).colorScheme.primary),
                           ),
                           const SizedBox(width: 4),
                           InkWell(
                             onTap: () => setState(() => _selectedMemberIds.clear()),
-                            child: const Icon(Icons.close_rounded, size: 13, color: Color(0xFF2563EB)),
+                            child: Icon(Icons.close_rounded, size: 13, color: Theme.of(context).colorScheme.primary),
                           ),
                         ],
                       ),
@@ -2144,7 +2144,7 @@ class _SprintCapacityTabViewState extends ConsumerState<SprintCapacityTabView> {
                     ),
                     style: OutlinedButton.styleFrom(
                       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-                      side: BorderSide(color: _selectedMemberIds.isNotEmpty ? const Color(0xFF2563EB) : const Color(0xFFCBD5E1)),
+                      side: BorderSide(color: _selectedMemberIds.isNotEmpty ? Theme.of(context).colorScheme.primary : Color(0xFFCBD5E1)),
                       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(6)),
                     ),
                   ),
@@ -2244,7 +2244,7 @@ class _SprintCapacityTabViewState extends ConsumerState<SprintCapacityTabView> {
                             backgroundColor: const Color(0xFFEFF6FF),
                             child: Text(
                               m.fullName.isNotEmpty ? m.fullName.substring(0, 1).toUpperCase() : 'U',
-                              style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.bold, color: Color(0xFF2563EB)),
+                              style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.bold, color: Theme.of(context).colorScheme.primary),
                             ),
                           ),
                           const SizedBox(width: 10),
@@ -2325,7 +2325,7 @@ class _SprintCapacityTabViewState extends ConsumerState<SprintCapacityTabView> {
                         mainAxisSize: MainAxisSize.min,
                         children: [
                           IconButton(
-                            icon: const Icon(Icons.edit_note_rounded, size: 18, color: Color(0xFF2563EB)),
+                            icon: Icon(Icons.edit_note_rounded, size: 18, color: Theme.of(context).colorScheme.primary),
                             tooltip: 'Edit Sprint Capacity',
                             onPressed: () => _openAdjustCapacityDialog(m),
                           ),
@@ -2501,12 +2501,12 @@ class _SprintCapacityTabViewState extends ConsumerState<SprintCapacityTabView> {
                 padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
                 decoration: BoxDecoration(
                   color: _isMoreFiltersOpen || capState.selectedRole != 'All'
-                      ? const Color(0xFF2563EB)
+                      ? Theme.of(context).colorScheme.primary
                       : (isDark ? const Color(0xFF13182C) : Colors.white),
                   borderRadius: BorderRadius.circular(8),
                   border: Border.all(
                     color: _isMoreFiltersOpen || capState.selectedRole != 'All'
-                        ? const Color(0xFF2563EB)
+                        ? Theme.of(context).colorScheme.primary
                         : (isDark ? const Color(0xFF1F293D) : const Color(0xFFE2E8F0)),
                   ),
                 ),
@@ -2536,9 +2536,9 @@ class _SprintCapacityTabViewState extends ConsumerState<SprintCapacityTabView> {
                       Container(
                         padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
                         decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(10)),
-                        child: const Text(
+                        child: Text(
                           '1',
-                          style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w800, color: Color(0xFF2563EB)),
+                          style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w800, color: Theme.of(context).colorScheme.primary),
                         ),
                       ),
                     ],
@@ -2620,21 +2620,21 @@ class _SprintCapacityTabViewState extends ConsumerState<SprintCapacityTabView> {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
       decoration: BoxDecoration(
-        color: const Color(0xFF2563EB).withValues(alpha: 0.1),
+        color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.1),
         borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: const Color(0xFF2563EB).withValues(alpha: 0.25)),
+        border: Border.all(color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.25)),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
           Text(
             label,
-            style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: Color(0xFF2563EB)),
+            style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: Theme.of(context).colorScheme.primary),
           ),
           const SizedBox(width: 4),
           InkWell(
             onTap: onRemove,
-            child: const Icon(Icons.close_rounded, size: 12, color: Color(0xFF2563EB)),
+            child: Icon(Icons.close_rounded, size: 12, color: Theme.of(context).colorScheme.primary),
           ),
         ],
       ),
@@ -2671,7 +2671,7 @@ class _SprintCapacityTabViewState extends ConsumerState<SprintCapacityTabView> {
                 fontSize: 11.5,
                 fontWeight: isSelected ? FontWeight.w800 : FontWeight.bold,
                 color: isSelected
-                    ? const Color(0xFF2563EB)
+                    ? Theme.of(context).colorScheme.primary
                     : (isDark ? const Color(0xFFCBD5E1) : const Color(0xFF1E293B)),
               ),
             ),
@@ -2680,7 +2680,7 @@ class _SprintCapacityTabViewState extends ConsumerState<SprintCapacityTabView> {
               Icon(
                 isAsc ? Icons.arrow_upward_rounded : Icons.arrow_downward_rounded,
                 size: 14,
-                color: const Color(0xFF2563EB),
+                color: Theme.of(context).colorScheme.primary,
               )
             else
               const Icon(
@@ -2796,15 +2796,15 @@ class _SprintCapacityTabViewState extends ConsumerState<SprintCapacityTabView> {
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                 decoration: BoxDecoration(
-                  color: const Color(0xFF2563EB).withValues(alpha: 0.1),
+                  color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.1),
                   borderRadius: BorderRadius.circular(6),
                 ),
                 child: Text(
                   'Page $currentPage of ${totalPages < 1 ? 1 : totalPages}',
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 12,
                     fontWeight: FontWeight.bold,
-                    color: Color(0xFF2563EB),
+                    color: Theme.of(context).colorScheme.primary,
                   ),
                 ),
               ),
@@ -3191,7 +3191,7 @@ class _SprintCapacityTabViewState extends ConsumerState<SprintCapacityTabView> {
                   break;
                 case 'INFO':
                 default:
-                  iconColor = const Color(0xFF2563EB);
+                  iconColor = Theme.of(context).colorScheme.primary;
                   iconData = Icons.info_outline_rounded;
                   break;
               }

@@ -54,12 +54,12 @@ class VisitorCategoriesCard extends ConsumerWidget {
               ),
               InkWell(
                 onTap: onManage,
-                child: const Text(
+                child: Text(
                   'Manage',
                   style: TextStyle(
                     fontSize: 12,
                     fontWeight: FontWeight.w600,
-                    color: Color(0xFF2563EB),
+                    color: Theme.of(context).colorScheme.primary,
                   ),
                 ),
               ),
@@ -156,7 +156,7 @@ class LocationBarChartCard extends ConsumerWidget {
     }
 
     final barColors = [
-      const Color(0xFF2563EB),
+      Theme.of(context).colorScheme.primary,
       const Color(0xFF3B82F6),
       const Color(0xFF06B6D4),
       const Color(0xFFF59E0B),
@@ -209,12 +209,12 @@ class LocationBarChartCard extends ConsumerWidget {
                         ),
                       );
                     },
-                child: const Text(
+                child: Text(
                   'View All',
                   style: TextStyle(
                     fontSize: 12,
                     fontWeight: FontWeight.w600,
-                    color: Color(0xFF2563EB),
+                    color: Theme.of(context).colorScheme.primary,
                   ),
                 ),
               ),
@@ -396,12 +396,12 @@ class RecentVisitorsCard extends ConsumerWidget {
                         ),
                       );
                     },
-                child: const Text(
+                child: Text(
                   'View All',
                   style: TextStyle(
                     fontSize: 12,
                     fontWeight: FontWeight.w600,
-                    color: Color(0xFF2563EB),
+                    color: Theme.of(context).colorScheme.primary,
                   ),
                 ),
               ),
@@ -629,10 +629,10 @@ class _CampusLocationsBreakdownDialogState extends State<CampusLocationsBreakdow
                   Container(
                     padding: const EdgeInsets.all(8),
                     decoration: BoxDecoration(
-                      color: const Color(0xFF2563EB).withValues(alpha: 0.1),
+                      color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.1),
                       borderRadius: BorderRadius.circular(8),
                     ),
-                    child: const Icon(Icons.place_outlined, color: Color(0xFF2563EB), size: 20),
+                    child: Icon(Icons.place_outlined, color: Theme.of(context).colorScheme.primary, size: 20),
                   ),
                   const SizedBox(width: 12),
                   Expanded(
@@ -658,7 +658,7 @@ class _CampusLocationsBreakdownDialogState extends State<CampusLocationsBreakdow
                               ),
                               child: Text(
                                 '$totalVisits total',
-                                style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: Color(0xFF2563EB)),
+                                style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: Theme.of(context).colorScheme.primary),
                               ),
                             ),
                           ],
@@ -791,7 +791,7 @@ class _CampusLocationsBreakdownDialogState extends State<CampusLocationsBreakdow
                                   widget.onSelectLocation(name);
                                 },
                                 style: ElevatedButton.styleFrom(
-                                  backgroundColor: const Color(0xFF2563EB),
+                                  backgroundColor: Theme.of(context).colorScheme.primary,
                                   foregroundColor: Colors.white,
                                   padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
                                   minimumSize: Size.zero,
@@ -883,10 +883,10 @@ class _RecentVisitorsActivityDialogState extends State<RecentVisitorsActivityDia
                   Container(
                     padding: const EdgeInsets.all(8),
                     decoration: BoxDecoration(
-                      color: const Color(0xFF2563EB).withValues(alpha: 0.1),
+                      color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.1),
                       borderRadius: BorderRadius.circular(8),
                     ),
-                    child: const Icon(Icons.history_rounded, color: Color(0xFF2563EB), size: 20),
+                    child: Icon(Icons.history_rounded, color: Theme.of(context).colorScheme.primary, size: 20),
                   ),
                   const SizedBox(width: 12),
                   Expanded(
@@ -974,10 +974,10 @@ class _RecentVisitorsActivityDialogState extends State<RecentVisitorsActivityDia
                               children: [
                                 CircleAvatar(
                                   radius: 18,
-                                  backgroundColor: const Color(0xFF2563EB).withValues(alpha: 0.1),
+                                  backgroundColor: Theme.of(context).colorScheme.primary.withValues(alpha: 0.1),
                                   child: Text(
                                     name.isNotEmpty ? name[0].toUpperCase() : 'V',
-                                    style: const TextStyle(fontWeight: FontWeight.w700, color: Color(0xFF2563EB), fontSize: 13),
+                                    style: TextStyle(fontWeight: FontWeight.w700, color: Theme.of(context).colorScheme.primary, fontSize: 13),
                                   ),
                                 ),
                                 const SizedBox(width: 12),
@@ -1019,7 +1019,7 @@ class _RecentVisitorsActivityDialogState extends State<RecentVisitorsActivityDia
                                         style: TextStyle(
                                           fontSize: 10.5,
                                           fontWeight: FontWeight.w700,
-                                          color: isCompleted ? const Color(0xFF15803D) : const Color(0xFF2563EB),
+                                          color: isCompleted ? Color(0xFF15803D) : Theme.of(context).colorScheme.primary,
                                         ),
                                       ),
                                     ),
@@ -1080,7 +1080,7 @@ class ExecutiveBriefingCard extends ConsumerWidget {
         color: isDark ? const Color(0xFF1E293B) : Colors.white,
         borderRadius: BorderRadius.circular(12),
         border: Border.all(
-          color: const Color(0xFF2563EB).withValues(alpha: 0.3),
+          color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.3),
           width: 1.5,
         ),
       ),
@@ -1095,7 +1095,7 @@ class ExecutiveBriefingCard extends ConsumerWidget {
                   color: const Color(0xFFEFF6FF),
                   borderRadius: BorderRadius.circular(6),
                 ),
-                child: const Icon(Icons.assessment_rounded, color: Color(0xFF2563EB), size: 18),
+                child: Icon(Icons.assessment_rounded, color: Theme.of(context).colorScheme.primary, size: 18),
               ),
               const SizedBox(width: 8),
               Expanded(
@@ -1150,7 +1150,7 @@ class ExecutiveBriefingCard extends ConsumerWidget {
               icon: const Icon(Icons.picture_as_pdf_outlined, size: 16, color: Colors.white),
               label: const Text('Export Executive Report', style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.bold, color: Colors.white)),
               style: ElevatedButton.styleFrom(
-                backgroundColor: const Color(0xFF2563EB),
+                backgroundColor: Theme.of(context).colorScheme.primary,
                 padding: const EdgeInsets.symmetric(vertical: 10),
                 shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
               ),
@@ -1187,7 +1187,7 @@ class ExecutiveSummaryPreviewDialog extends StatelessWidget {
           children: [
             Row(
               children: [
-                const Icon(Icons.security, color: Color(0xFF2563EB), size: 24),
+                Icon(Icons.security, color: Theme.of(context).colorScheme.primary, size: 24),
                 const SizedBox(width: 10),
                 Expanded(
                   child: Column(
@@ -1229,7 +1229,7 @@ class ExecutiveSummaryPreviewDialog extends StatelessWidget {
                       spacing: 12,
                       runSpacing: 12,
                       children: [
-                        _buildMetricTile('Inside Campus', '${visitsKpis['active_visitors'] ?? 0}', const Color(0xFF2563EB), isDark),
+                        _buildMetricTile('Inside Campus', '${visitsKpis['active_visitors'] ?? 0}', Theme.of(context).colorScheme.primary, isDark),
                         _buildMetricTile('Total Today', '${visitsKpis['total_visitors'] ?? 0}', const Color(0xFF16A34A), isDark),
                         _buildMetricTile('Scheduled Expected', '${scheduledKpis['expected_visitors'] ?? 0}', const Color(0xFF9333EA), isDark),
                         _buildMetricTile('Overstay Alerts', '${visitsKpis['overstay'] ?? 0}', const Color(0xFFDC2626), isDark),
@@ -1256,7 +1256,7 @@ class ExecutiveSummaryPreviewDialog extends StatelessWidget {
                   },
                   icon: const Icon(Icons.print_outlined, size: 16, color: Colors.white),
                   label: const Text('Print / Save PDF', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
-                  style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF2563EB)),
+                  style: ElevatedButton.styleFrom(backgroundColor: Theme.of(context).colorScheme.primary),
                 ),
               ],
             ),

@@ -473,7 +473,7 @@ class _DeviceRegistrySubviewState extends State<DeviceRegistrySubview> {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text('Bulk $commandType executed on $count devices.'),
-            backgroundColor: const Color(0xFF2563EB),
+            backgroundColor: Theme.of(context).colorScheme.primary,
           ),
         );
       } else {
@@ -495,7 +495,7 @@ class _DeviceRegistrySubviewState extends State<DeviceRegistrySubview> {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text('Reboot command sent to "${device.deviceName}".'),
-            backgroundColor: const Color(0xFF2563EB),
+            backgroundColor: Theme.of(context).colorScheme.primary,
           ),
         );
       } else {
@@ -680,7 +680,7 @@ class _DeviceRegistrySubviewState extends State<DeviceRegistrySubview> {
             style: TextStyle(color: Colors.white, fontWeight: FontWeight.w600),
           ),
           style: ElevatedButton.styleFrom(
-            backgroundColor: const Color(0xFF2563EB),
+            backgroundColor: Theme.of(context).colorScheme.primary,
             padding: EdgeInsets.symmetric(
                 horizontal: isMobile ? 12 : 18, vertical: 12),
             shape:
@@ -709,7 +709,7 @@ class _DeviceRegistrySubviewState extends State<DeviceRegistrySubview> {
         value: '${_kpis.totalDevices}',
         subtitle: 'Registered in campus',
         icon: Icons.devices_rounded,
-        color: const Color(0xFF2563EB),
+        color: Theme.of(context).colorScheme.primary,
         isDark: isDark,
       ),
       _buildKpiCard(
@@ -904,7 +904,7 @@ class _DeviceRegistrySubviewState extends State<DeviceRegistrySubview> {
           ),
           focusedBorder: OutlineInputBorder(
             borderRadius: BorderRadius.circular(8),
-            borderSide: const BorderSide(color: Color(0xFF2563EB)),
+            borderSide: BorderSide(color: Theme.of(context).colorScheme.primary),
           ),
         ),
       ),
@@ -1096,13 +1096,13 @@ class _DeviceRegistrySubviewState extends State<DeviceRegistrySubview> {
           const SizedBox(width: 4),
           InkWell(
             onTap: _clearAllFilters,
-            child: const Padding(
+            child: Padding(
               padding: EdgeInsets.symmetric(horizontal: 6, vertical: 4),
               child: Text(
                 'Reset All',
                 style: TextStyle(
                   fontSize: 11,
-                  color: Color(0xFF2563EB),
+                  color: Theme.of(context).colorScheme.primary,
                   fontWeight: FontWeight.w700,
                 ),
               ),
@@ -1118,27 +1118,27 @@ class _DeviceRegistrySubviewState extends State<DeviceRegistrySubview> {
       margin: const EdgeInsets.only(right: 6),
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
       decoration: BoxDecoration(
-        color: const Color(0xFF2563EB).withValues(alpha: 0.12),
+        color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.12),
         borderRadius: BorderRadius.circular(16),
         border:
-            Border.all(color: const Color(0xFF2563EB).withValues(alpha: 0.3)),
+            Border.all(color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.3)),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
           Text(
             label,
-            style: const TextStyle(
+            style: TextStyle(
               fontSize: 11,
               fontWeight: FontWeight.w600,
-              color: Color(0xFF2563EB),
+              color: Theme.of(context).colorScheme.primary,
             ),
           ),
           const SizedBox(width: 4),
           InkWell(
             onTap: onDeleted,
-            child: const Icon(Icons.close_rounded,
-                size: 14, color: Color(0xFF2563EB)),
+            child: Icon(Icons.close_rounded,
+                size: 14, color: Theme.of(context).colorScheme.primary),
           ),
         ],
       ),
@@ -1162,8 +1162,8 @@ class _DeviceRegistrySubviewState extends State<DeviceRegistrySubview> {
       ),
       child: Row(
         children: [
-          const Icon(Icons.check_circle_rounded,
-              color: Color(0xFF2563EB), size: 18),
+          Icon(Icons.check_circle_rounded,
+              color: Theme.of(context).colorScheme.primary, size: 18),
           const SizedBox(width: 8),
           Text(
             '$count Selected',
@@ -1339,7 +1339,7 @@ class _DeviceRegistrySubviewState extends State<DeviceRegistrySubview> {
               value: isAllSelected,
               tristate: true,
               onChanged: (_) => _toggleSelectAllOnPage(),
-              activeColor: const Color(0xFF2563EB),
+              activeColor: Theme.of(context).colorScheme.primary,
             ),
           ),
           const SizedBox(width: 8),
@@ -1436,7 +1436,7 @@ class _DeviceRegistrySubviewState extends State<DeviceRegistrySubview> {
                 fontSize: 12,
                 fontWeight: FontWeight.w700,
                 color: isSelected
-                    ? const Color(0xFF2563EB)
+                    ? Theme.of(context).colorScheme.primary
                     : (isDark
                         ? const Color(0xFF94A3B8)
                         : const Color(0xFF475569)),
@@ -1453,7 +1453,7 @@ class _DeviceRegistrySubviewState extends State<DeviceRegistrySubview> {
                 : Icons.unfold_more_rounded,
             size: 14,
             color: isSelected
-                ? const Color(0xFF2563EB)
+                ? Theme.of(context).colorScheme.primary
                 : (isDark ? const Color(0xFF64748B) : const Color(0xFF94A3B8)),
           ),
         ],
@@ -1489,7 +1489,7 @@ class _DeviceRegistrySubviewState extends State<DeviceRegistrySubview> {
             child: Checkbox(
               value: isSelected,
               onChanged: (_) => _toggleSelectDevice(d.id),
-              activeColor: const Color(0xFF2563EB),
+              activeColor: Theme.of(context).colorScheme.primary,
             ),
           ),
           const SizedBox(width: 8),
@@ -1750,7 +1750,7 @@ class _DeviceRegistrySubviewState extends State<DeviceRegistrySubview> {
                 IconButton(
                   icon: const Icon(Icons.tune_rounded, size: 18),
                   tooltip: 'Control & Telemetry',
-                  color: const Color(0xFF2563EB),
+                  color: Theme.of(context).colorScheme.primary,
                   padding: EdgeInsets.zero,
                   constraints:
                       const BoxConstraints(minWidth: 32, minHeight: 32),
@@ -1865,7 +1865,7 @@ class _DeviceRegistrySubviewState extends State<DeviceRegistrySubview> {
               icon: const Icon(Icons.refresh_rounded, size: 16),
               label: const Text('Clear All Filters'),
               style: ElevatedButton.styleFrom(
-                backgroundColor: const Color(0xFF2563EB),
+                backgroundColor: Theme.of(context).colorScheme.primary,
                 foregroundColor: Colors.white,
               ),
             )
@@ -1875,7 +1875,7 @@ class _DeviceRegistrySubviewState extends State<DeviceRegistrySubview> {
               icon: const Icon(Icons.add_rounded, size: 16),
               label: const Text('Add First Device'),
               style: ElevatedButton.styleFrom(
-                backgroundColor: const Color(0xFF2563EB),
+                backgroundColor: Theme.of(context).colorScheme.primary,
                 foregroundColor: Colors.white,
               ),
             ),

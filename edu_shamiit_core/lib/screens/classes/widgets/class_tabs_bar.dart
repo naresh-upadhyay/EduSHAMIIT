@@ -84,7 +84,7 @@ class ClassTabsBar extends ConsumerWidget {
                       ),
                       decoration: BoxDecoration(
                         color: isSelected
-                            ? (isDark ? const Color(0xFF4F46E5) : Colors.white)
+                            ? (isDark ? Theme.of(context).colorScheme.primary : Colors.white)
                             : Colors.transparent,
                         borderRadius: BorderRadius.circular(8),
                         boxShadow: isSelected
@@ -106,7 +106,7 @@ class ClassTabsBar extends ConsumerWidget {
                             color: isSelected
                                 ? (isDark
                                     ? Colors.white
-                                    : const Color(0xFF4F46E5))
+                                    : Theme.of(context).colorScheme.primary)
                                 : (isDark
                                     ? const Color(0xFF94A3B8)
                                     : const Color(0xFF64748B)),
@@ -150,7 +150,7 @@ class ClassTabsBar extends ConsumerWidget {
                                 color: isSelected
                                     ? (isDark
                                         ? Colors.white
-                                        : const Color(0xFF4F46E5))
+                                        : Theme.of(context).colorScheme.primary)
                                     : (isDark
                                         ? const Color(0xFF94A3B8)
                                         : const Color(0xFF64748B)),

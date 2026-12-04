@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:math';
-import 'dart:html' as html;
+import 'package:edu_shamiit_admin/core/admin_web_helper.dart';
+import 'package:edu_shamiit_admin/core/file_download_helper.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -51,19 +52,17 @@ class _SuperAdminDashboardScreenState extends ConsumerState<SuperAdminDashboardS
   void initState() {
     super.initState();
     final user = ref.read(authProvider).userData;
+    final perm = ref.read(permissionProvider);
     final role = (user?['role'] ?? '').toString().toLowerCase();
     final sid = user?['school_id']?.toString();
-    if (role != 'super_admin' && role != 'superadmin' && sid != null && sid.isNotEmpty) {
+    final hasCrossInst = perm.isLoaded ? perm.hasCrossInstitutionAccess : (role == 'super_admin' || role == 'superadmin');
+    if (!hasCrossInst && sid != null && sid.isNotEmpty) {
       _selectedSchoolId = sid;
     }
     _fetchStats();
     _fetchUnreadNotifications();
     // Prevent browser from intercepting Ctrl+K (Chrome address bar focus)
-    _ctrlKSubscription = html.window.onKeyDown.listen((html.KeyboardEvent event) {
-      if ((event.ctrlKey || event.metaKey) && event.key == 'k') {
-        event.preventDefault();
-      }
-    });
+    _ctrlKSubscription = interceptAdminCtrlK();
   }
 
   @override
@@ -185,10 +184,10 @@ class _SuperAdminDashboardScreenState extends ConsumerState<SuperAdminDashboardS
                         Container(
                           padding: const EdgeInsets.all(6),
                           decoration: BoxDecoration(
-                            color: const Color(0xFF4F46E5).withValues(alpha: 0.1),
+                            color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.1),
                             borderRadius: BorderRadius.circular(8),
                           ),
-                          child: const Icon(Icons.date_range_rounded, color: Color(0xFF4F46E5), size: 18),
+                          child: Icon(Icons.date_range_rounded, color: Theme.of(context).colorScheme.primary, size: 18),
                         ),
                         const SizedBox(width: 10),
                         Text(
@@ -258,7 +257,7 @@ class _SuperAdminDashboardScreenState extends ConsumerState<SuperAdminDashboardS
                         ),
                         IconButton(
                           onPressed: () => Navigator.pop(dialogContext),
-                          icon: const Icon(Icons.close, size: 18),
+                          icon: Icon(Icons.close, size: 18),
                           color: Colors.grey,
                         ),
                       ],
@@ -278,9 +277,9 @@ class _SuperAdminDashboardScreenState extends ConsumerState<SuperAdminDashboardS
                           lastDate: DateTime.now(),
                           builder: (context, child) => Theme(
                             data: isDark ? ThemeData.dark().copyWith(
-                              colorScheme: const ColorScheme.dark(primary: Color(0xFF4F46E5), surface: Color(0xFF1E293B)),
+                              colorScheme: ColorScheme.dark(primary: Theme.of(context).colorScheme.primary, surface: Color(0xFF1E293B)),
                             ) : ThemeData.light().copyWith(
-                              colorScheme: const ColorScheme.light(primary: Color(0xFF4F46E5)),
+                              colorScheme: ColorScheme.light(primary: Theme.of(context).colorScheme.primary),
                             ),
                             child: child!,
                           ),
@@ -305,7 +304,7 @@ class _SuperAdminDashboardScreenState extends ConsumerState<SuperAdminDashboardS
                               startDate == null ? 'Select Date' : "${startDate!.day}/${startDate!.month}/${startDate!.year}",
                               style: GoogleFonts.outfit(fontSize: 13, color: isDark ? Colors.white : const Color(0xFF0F172A)),
                             ),
-                            const Icon(Icons.calendar_today_rounded, size: 14, color: Colors.grey),
+                            Icon(Icons.calendar_today_rounded, size: 14, color: Colors.grey),
                           ],
                         ),
                       ),
@@ -325,9 +324,9 @@ class _SuperAdminDashboardScreenState extends ConsumerState<SuperAdminDashboardS
                           lastDate: DateTime.now(),
                           builder: (context, child) => Theme(
                             data: isDark ? ThemeData.dark().copyWith(
-                              colorScheme: const ColorScheme.dark(primary: Color(0xFF4F46E5), surface: Color(0xFF1E293B)),
+                              colorScheme: ColorScheme.dark(primary: Theme.of(context).colorScheme.primary, surface: Color(0xFF1E293B)),
                             ) : ThemeData.light().copyWith(
-                              colorScheme: const ColorScheme.light(primary: Color(0xFF4F46E5)),
+                              colorScheme: ColorScheme.light(primary: Theme.of(context).colorScheme.primary),
                             ),
                             child: child!,
                           ),
@@ -392,7 +391,7 @@ class _SuperAdminDashboardScreenState extends ConsumerState<SuperAdminDashboardS
                             Navigator.pop(dialogContext);
                           },
                           style: ElevatedButton.styleFrom(
-                            backgroundColor: const Color(0xFF4F46E5),
+                            backgroundColor: Theme.of(context).colorScheme.primary,
                             foregroundColor: Colors.white,
                             shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
                           ),
@@ -446,11 +445,11 @@ class _SuperAdminDashboardScreenState extends ConsumerState<SuperAdminDashboardS
         padding: const EdgeInsets.all(12),
         decoration: BoxDecoration(
           color: isSelected 
-              ? const Color(0xFF4F46E5).withValues(alpha: 0.08) 
+              ? Theme.of(context).colorScheme.primary.withValues(alpha: 0.08) 
               : (isDark ? const Color(0xFF0F172A).withValues(alpha: 0.15) : const Color(0xFFF8FAFC)),
           borderRadius: BorderRadius.circular(10),
           border: Border.all(
-            color: isSelected ? const Color(0xFF4F46E5) : (isDark ? Colors.white10 : const Color(0xFFE2E8F0)),
+            color: isSelected ? Theme.of(context).colorScheme.primary : (isDark ? Colors.white10 : const Color(0xFFE2E8F0)),
             width: isSelected ? 1.5 : 1,
           ),
         ),
@@ -486,7 +485,7 @@ class _SuperAdminDashboardScreenState extends ConsumerState<SuperAdminDashboardS
               ),
             ),
             if (isSelected)
-              const Icon(Icons.check_circle_rounded, color: Color(0xFF4F46E5), size: 18),
+              Icon(Icons.check_circle_rounded, color: Theme.of(context).colorScheme.primary, size: 18),
           ],
         ),
       ),
@@ -543,7 +542,7 @@ class _SuperAdminDashboardScreenState extends ConsumerState<SuperAdminDashboardS
               child: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  const Icon(Icons.domain_rounded, size: 14, color: Color(0xFF4F46E5)),
+                  Icon(Icons.domain_rounded, size: 14, color: Theme.of(context).colorScheme.primary),
                   const SizedBox(width: 8),
                   ConstrainedBox(
                     constraints: const BoxConstraints(maxWidth: 160),
@@ -636,7 +635,7 @@ class _SuperAdminDashboardScreenState extends ConsumerState<SuperAdminDashboardS
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          const Icon(Icons.apartment_rounded, size: 15, color: Color(0xFF4F46E5)),
+          Icon(Icons.apartment_rounded, size: 15, color: Theme.of(context).colorScheme.primary),
           const SizedBox(width: 8),
           ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 200),
@@ -724,8 +723,8 @@ class _SuperAdminDashboardScreenState extends ConsumerState<SuperAdminDashboardS
                 height: 52,
                 decoration: BoxDecoration(
                   gradient: (logoUrl == null || logoUrl.isEmpty)
-                      ? const LinearGradient(
-                          colors: [Color(0xFF4F46E5), Color(0xFF7C3AED)],
+                      ? LinearGradient(
+                          colors: [Theme.of(context).colorScheme.primary, Color(0xFF7C3AED)],
                         )
                       : null,
                   image: (logoUrl != null && logoUrl.isNotEmpty)
@@ -787,7 +786,7 @@ class _SuperAdminDashboardScreenState extends ConsumerState<SuperAdminDashboardS
                         Container(
                           padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
                           decoration: BoxDecoration(
-                            color: const Color(0xFF4F46E5).withValues(alpha: 0.12),
+                            color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.12),
                             borderRadius: BorderRadius.circular(20),
                           ),
                           child: Text(
@@ -795,7 +794,7 @@ class _SuperAdminDashboardScreenState extends ConsumerState<SuperAdminDashboardS
                             style: GoogleFonts.outfit(
                               fontSize: 10,
                               fontWeight: FontWeight.w700,
-                              color: const Color(0xFF6366F1),
+                              color: Theme.of(context).colorScheme.primary,
                             ),
                           ),
                         ),
@@ -892,7 +891,7 @@ class _SuperAdminDashboardScreenState extends ConsumerState<SuperAdminDashboardS
                 'Students',
                 maxStudents > 0 ? '$studentsCount / $maxStudents' : '$studentsCount',
                 Icons.school_outlined,
-                const Color(0xFF4F46E5),
+                Theme.of(context).colorScheme.primary,
               ),
               _buildInstituteStatChip(
                 isDark,
@@ -985,8 +984,8 @@ class _SuperAdminDashboardScreenState extends ConsumerState<SuperAdminDashboardS
     if (_isLoading) {
       return Scaffold(
         backgroundColor: isDark ? const Color(0xFF090B15) : const Color(0xFFF8FAFC),
-        body: const Center(
-          child: CircularProgressIndicator(color: Color(0xFF4F46E5)),
+        body: Center(
+          child: CircularProgressIndicator(color: Theme.of(context).colorScheme.primary),
         ),
       );
     }
@@ -998,7 +997,7 @@ class _SuperAdminDashboardScreenState extends ConsumerState<SuperAdminDashboardS
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              const Icon(Icons.error_outline_rounded, color: Colors.redAccent, size: 48),
+              Icon(Icons.error_outline_rounded, color: Colors.redAccent, size: 48),
               const SizedBox(height: 16),
               Text(
                 'Failed to load dashboard metrics',
@@ -1020,7 +1019,7 @@ class _SuperAdminDashboardScreenState extends ConsumerState<SuperAdminDashboardS
                 icon: const Icon(Icons.refresh_rounded, size: 16),
                 label: const Text('Retry'),
                 style: ElevatedButton.styleFrom(
-                  backgroundColor: const Color(0xFF4F46E5),
+                  backgroundColor: Theme.of(context).colorScheme.primary,
                   foregroundColor: Colors.white,
                   shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
                 ),
@@ -1169,8 +1168,7 @@ class _SuperAdminDashboardScreenState extends ConsumerState<SuperAdminDashboardS
               ),
               const SizedBox(width: 12),
               if (Responsive.isDesktop(context))
-                if (((ref.watch(authProvider).userData?['role'] ?? '').toString().toLowerCase() == 'super_admin') ||
-                    ((ref.watch(authProvider).userData?['role'] ?? '').toString().toLowerCase() == 'superadmin'))
+                if (ref.watch(permissionProvider).hasCrossInstitutionAccess)
                   _buildCampusSelector(isDark)
                 else
                   _buildInstitutePill(isDark),
@@ -1207,7 +1205,7 @@ class _SuperAdminDashboardScreenState extends ConsumerState<SuperAdminDashboardS
                       height: 36,
                       decoration: BoxDecoration(
                         gradient: avatarUrl == null
-                            ? const LinearGradient(colors: [Color(0xFF4F46E5), Color(0xFF6366F1)])
+                            ? LinearGradient(colors: [Theme.of(context).colorScheme.primary, Theme.of(context).colorScheme.primary])
                             : null,
                         image: avatarUrl != null
                             ? DecorationImage(image: NetworkImage(avatarUrl), fit: BoxFit.cover)
@@ -1283,7 +1281,7 @@ class _SuperAdminDashboardScreenState extends ConsumerState<SuperAdminDashboardS
               child: Icon(
                 count > 0 ? Icons.notifications_rounded : Icons.notifications_none_rounded,
                 color: count > 0
-                    ? const Color(0xFF4F46E5)
+                    ? Theme.of(context).colorScheme.primary
                     : (isDark ? Colors.white70 : const Color(0xFF475569)),
                 size: 18,
               ),
@@ -1382,7 +1380,7 @@ class _SuperAdminDashboardScreenState extends ConsumerState<SuperAdminDashboardS
                       padding: const EdgeInsets.fromLTRB(18, 16, 12, 12),
                       child: Row(
                         children: [
-                          const Icon(Icons.notifications_rounded, color: Color(0xFF4F46E5), size: 20),
+                          Icon(Icons.notifications_rounded, color: Theme.of(context).colorScheme.primary, size: 20),
                           const SizedBox(width: 10),
                           Expanded(
                             child: Text(
@@ -1463,7 +1461,7 @@ class _SuperAdminDashboardScreenState extends ConsumerState<SuperAdminDashboardS
                                     ? const Color(0xFFF97316)
                                     : priority == 'warning'
                                         ? const Color(0xFFF59E0B)
-                                        : const Color(0xFF4F46E5);
+                                        : Theme.of(context).colorScheme.primary;
                             final IconData priorityIcon = priority == 'critical'
                                 ? Icons.dangerous_rounded
                                 : priority == 'high'
@@ -1482,7 +1480,7 @@ class _SuperAdminDashboardScreenState extends ConsumerState<SuperAdminDashboardS
                                 color: isRead
                                     ? Colors.transparent
                                     : (isDark
-                                        ? const Color(0xFF4F46E5).withValues(alpha: 0.06)
+                                        ? Theme.of(context).colorScheme.primary.withValues(alpha: 0.06)
                                         : const Color(0xFFEEF2FF)),
                                 child: Row(
                                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -1520,8 +1518,8 @@ class _SuperAdminDashboardScreenState extends ConsumerState<SuperAdminDashboardS
                                                   width: 6,
                                                   height: 6,
                                                   margin: const EdgeInsets.only(left: 6),
-                                                  decoration: const BoxDecoration(
-                                                    color: Color(0xFF4F46E5),
+                                                  decoration: BoxDecoration(
+                                                    color: Theme.of(context).colorScheme.primary,
                                                     shape: BoxShape.circle,
                                                   ),
                                                 ),
@@ -1568,11 +1566,11 @@ class _SuperAdminDashboardScreenState extends ConsumerState<SuperAdminDashboardS
                               style: GoogleFonts.outfit(
                                 fontSize: 12,
                                 fontWeight: FontWeight.w600,
-                                color: const Color(0xFF4F46E5),
+                                color: Theme.of(context).colorScheme.primary,
                               ),
                             ),
                             const SizedBox(width: 6),
-                            const Icon(Icons.arrow_forward_rounded, size: 14, color: Color(0xFF4F46E5)),
+                            Icon(Icons.arrow_forward_rounded, size: 14, color: Theme.of(context).colorScheme.primary),
                           ],
                         ),
                       ),
@@ -1607,10 +1605,10 @@ class _SuperAdminDashboardScreenState extends ConsumerState<SuperAdminDashboardS
                     Container(
                       padding: const EdgeInsets.all(8),
                       decoration: BoxDecoration(
-                        color: const Color(0xFF4F46E5).withValues(alpha: 0.1),
+                        color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.1),
                         borderRadius: BorderRadius.circular(10),
                       ),
-                      child: const Icon(Icons.help_outline_rounded, color: Color(0xFF4F46E5), size: 20),
+                      child: Icon(Icons.help_outline_rounded, color: Theme.of(context).colorScheme.primary, size: 20),
                     ),
                     const SizedBox(width: 12),
                     Expanded(
@@ -1624,7 +1622,7 @@ class _SuperAdminDashboardScreenState extends ConsumerState<SuperAdminDashboardS
                       ),
                     ),
                     IconButton(
-                      icon: const Icon(Icons.close_rounded, size: 18),
+                      icon: Icon(Icons.close_rounded, size: 18),
                       color: Colors.grey,
                       onPressed: () => Navigator.pop(context),
                     ),
@@ -1669,7 +1667,7 @@ class _SuperAdminDashboardScreenState extends ConsumerState<SuperAdminDashboardS
                     icon: const Icon(Icons.check_rounded, size: 16),
                     label: Text('Got it', style: GoogleFonts.outfit(fontWeight: FontWeight.w600)),
                     style: ElevatedButton.styleFrom(
-                      backgroundColor: const Color(0xFF4F46E5),
+                      backgroundColor: Theme.of(context).colorScheme.primary,
                       foregroundColor: Colors.white,
                       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
                       padding: const EdgeInsets.symmetric(vertical: 12),
@@ -1731,7 +1729,7 @@ class _SuperAdminDashboardScreenState extends ConsumerState<SuperAdminDashboardS
         padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 4),
         child: Row(
           children: [
-            Icon(icon, size: 16, color: const Color(0xFF4F46E5)),
+            Icon(icon, size: 16, color: Theme.of(context).colorScheme.primary),
             const SizedBox(width: 12),
             Text(
               label,
@@ -1786,16 +1784,16 @@ class _SuperAdminDashboardScreenState extends ConsumerState<SuperAdminDashboardS
                   Container(
                     padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
                     decoration: BoxDecoration(
-                      color: const Color(0xFF4F46E5).withValues(alpha: 0.15),
+                      color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.15),
                       borderRadius: BorderRadius.circular(6),
-                      border: Border.all(color: const Color(0xFF4F46E5).withValues(alpha: 0.3)),
+                      border: Border.all(color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.3)),
                     ),
                     child: Text(
                       'LIVE TELEMETRY',
                       style: GoogleFonts.outfit(
                         fontSize: 10,
                         fontWeight: FontWeight.bold,
-                        color: const Color(0xFF6366F1),
+                        color: Theme.of(context).colorScheme.primary,
                         letterSpacing: 0.5,
                       ),
                     ),
@@ -1873,13 +1871,13 @@ class _SuperAdminDashboardScreenState extends ConsumerState<SuperAdminDashboardS
             const SizedBox(width: 8),
             ElevatedButton.icon(
               onPressed: () => _showExportPreview(context, isDark),
-              icon: const Icon(Icons.download_rounded, size: 16),
+              icon: Icon(Icons.download_rounded, size: 16),
               label: Text(
                 'Export Brief',
                 style: GoogleFonts.outfit(fontSize: 12, fontWeight: FontWeight.w600),
               ),
               style: ElevatedButton.styleFrom(
-                backgroundColor: const Color(0xFF4F46E5),
+                backgroundColor: Theme.of(context).colorScheme.primary,
                 foregroundColor: Colors.white,
                 padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
                 shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
@@ -1909,7 +1907,7 @@ class _SuperAdminDashboardScreenState extends ConsumerState<SuperAdminDashboardS
         'badge': '${formatNumber((vitals['students_present'] as num?)?.toInt() ?? totalStud)} Present',
         'sub': '${formatNumber((vitals['students_absent'] as num?)?.toInt() ?? 142)} absent today',
         'icon': Icons.school_rounded,
-        'color': const Color(0xFF4F46E5),
+        'color': Theme.of(context).colorScheme.primary,
         'bg': const Color(0xFFEEF2FF),
         'route': '/admin/attendance',
       },
@@ -1939,7 +1937,7 @@ class _SuperAdminDashboardScreenState extends ConsumerState<SuperAdminDashboardS
         'badge': '100% On-Route',
         'sub': '29 corridors • 1,254.8 km',
         'icon': Icons.directions_bus_rounded,
-        'color': const Color(0xFF6366F1),
+        'color': Theme.of(context).colorScheme.primary,
         'bg': const Color(0xFFEEF2FF),
         'route': '/admin/vehicle-dashboard',
       },
@@ -2235,7 +2233,7 @@ class _SuperAdminDashboardScreenState extends ConsumerState<SuperAdminDashboardS
     return _buildChartContainer(
       isDark: isDark,
       icon: Icons.school_rounded,
-      iconColor: const Color(0xFF4F46E5),
+      iconColor: Theme.of(context).colorScheme.primary,
       title: 'Academic & Attendance Pulse',
       actionLabel: 'Attendance Console ➜',
       onAction: () => context.push('/admin/attendance'),
@@ -2252,7 +2250,7 @@ class _SuperAdminDashboardScreenState extends ConsumerState<SuperAdminDashboardS
                   painter: _RadialGaugePainter(
                     percentage: studentPct,
                     targetPercentage: 90.0,
-                    primaryColor: const Color(0xFF4F46E5),
+                    primaryColor: Theme.of(context).colorScheme.primary,
                     isDark: isDark,
                   ),
                   child: Center(
@@ -2317,7 +2315,7 @@ class _SuperAdminDashboardScreenState extends ConsumerState<SuperAdminDashboardS
                         size: const Size(double.infinity, 60),
                         painter: _MiniBarSparklinePainter(
                           data: trend,
-                          barColor: const Color(0xFF4F46E5),
+                          barColor: Theme.of(context).colorScheme.primary,
                           isDark: isDark,
                         ),
                       ),
@@ -2335,7 +2333,7 @@ class _SuperAdminDashboardScreenState extends ConsumerState<SuperAdminDashboardS
             children: [
               _buildMiniIndicator('Students Present', formatNumber((gAtt['present_count'] as num?)?.toInt() ?? 2314), const Color(0xFF10B981), isDark),
               _buildMiniIndicator('Absent', formatNumber((gAtt['absent_count'] as num?)?.toInt() ?? 142), const Color(0xFFEF4444), isDark),
-              _buildMiniIndicator('Faculty Duty', '$facultyPct%', const Color(0xFF6366F1), isDark),
+              _buildMiniIndicator('Faculty Duty', '$facultyPct%', Theme.of(context).colorScheme.primary, isDark),
             ],
           ),
         ],
@@ -2666,7 +2664,7 @@ class _SuperAdminDashboardScreenState extends ConsumerState<SuperAdminDashboardS
     return _buildChartContainer(
       isDark: isDark,
       icon: Icons.people_alt_rounded,
-      iconColor: const Color(0xFF6366F1),
+      iconColor: Theme.of(context).colorScheme.primary,
       title: 'Workforce & Talent Pipeline',
       actionLabel: 'HR Suite ➜',
       onAction: () => context.push('/admin/hr/overview'),
@@ -2686,7 +2684,7 @@ class _SuperAdminDashboardScreenState extends ConsumerState<SuperAdminDashboardS
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    const Icon(Icons.check_circle_outline_rounded, size: 12, color: Color(0xFF10B981)),
+                    Icon(Icons.check_circle_outline_rounded, size: 12, color: Color(0xFF10B981)),
                     const SizedBox(width: 6),
                     Text(
                       'Teacher-Student Ratio: $ratio (Optimal)',
@@ -2721,7 +2719,7 @@ class _SuperAdminDashboardScreenState extends ConsumerState<SuperAdminDashboardS
           const SizedBox(height: 8),
           Row(
             children: [
-              _buildFunnelStage('Openings', '$openings', const Color(0xFF4F46E5), isDark),
+              _buildFunnelStage('Openings', '$openings', Theme.of(context).colorScheme.primary, isDark),
               _buildFunnelArrow(isDark),
               _buildFunnelStage('Applied', '$candidates', const Color(0xFF0EA5E9), isDark),
               _buildFunnelArrow(isDark),
@@ -2737,7 +2735,7 @@ class _SuperAdminDashboardScreenState extends ConsumerState<SuperAdminDashboardS
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
               _buildMiniIndicator('On Duty Today', '97.9%', const Color(0xFF10B981), isDark),
-              _buildMiniIndicator('Open Roles', '$openings Active', const Color(0xFF4F46E5), isDark),
+              _buildMiniIndicator('Open Roles', '$openings Active', Theme.of(context).colorScheme.primary, isDark),
               _buildMiniIndicator('Onboarding', '3 Joining', const Color(0xFFF59E0B), isDark),
             ],
           ),
@@ -2938,7 +2936,7 @@ class _SuperAdminDashboardScreenState extends ConsumerState<SuperAdminDashboardS
                     style: GoogleFonts.outfit(
                       fontSize: 11,
                       fontWeight: FontWeight.w600,
-                      color: const Color(0xFF4F46E5),
+                      color: Theme.of(context).colorScheme.primary,
                     ),
                   ),
                 ),
@@ -3336,7 +3334,7 @@ class _SuperAdminDashboardScreenState extends ConsumerState<SuperAdminDashboardS
               children: [
                 Row(
                   children: [
-                    const Icon(Icons.flash_on_rounded, size: 18, color: Color(0xFF4F46E5)),
+                    Icon(Icons.flash_on_rounded, size: 18, color: Theme.of(context).colorScheme.primary),
                     const SizedBox(width: 8),
                     Text(
                       'Executive Fast Operations',
@@ -3357,7 +3355,7 @@ class _SuperAdminDashboardScreenState extends ConsumerState<SuperAdminDashboardS
                       context: context,
                       label: 'Broadcast Circular',
                       icon: Icons.campaign_rounded,
-                      color: const Color(0xFF4F46E5),
+                      color: Theme.of(context).colorScheme.primary,
                       isDark: isDark,
                       onTap: () => context.push('/admin/announcements'),
                     ),
@@ -4254,13 +4252,7 @@ class _ExportPreviewDialogState extends State<_ExportPreviewDialog> {
             </html>
           ''';
 
-          final bytes = utf8.encode(htmlContent);
-          final blob = html.Blob([bytes], 'text/html');
-          final url = html.Url.createObjectUrlFromBlob(blob);
-          html.window.open(url, '_blank');
-          Future.delayed(const Duration(seconds: 5), () {
-            html.Url.revokeObjectUrl(url);
-          });
+          openHtmlPreviewTab(htmlContent);
         } else {
           final csvText = "Metric,Value,Timeframe\n"
               "Total Institutions,${widget.data['total_institutions'] ?? 0},Global Range\n"
@@ -4272,13 +4264,10 @@ class _ExportPreviewDialogState extends State<_ExportPreviewDialog> {
               "Active Sessions,${widget.data['system_overview']?['active_sessions'] ?? 156},Global Range\n"
               "Server Status,${widget.data['system_overview']?['server_status'] ?? 'Healthy'},Global Range\n";
 
-          final bytes = utf8.encode(csvText);
-          final blob = html.Blob([bytes]);
-          final url = html.Url.createObjectUrlFromBlob(blob);
-          html.AnchorElement(href: url)
-            ..setAttribute("download", "super_admin_report_${DateTime.now().millisecondsSinceEpoch}.csv")
-            ..click();
-          html.Url.revokeObjectUrl(url);
+          downloadFile(
+            csvText,
+            "super_admin_report_${DateTime.now().millisecondsSinceEpoch}.csv",
+          );
         }
       } catch (e) {
         debugPrint("Download error: $e");
@@ -4330,7 +4319,7 @@ class _ExportPreviewDialogState extends State<_ExportPreviewDialog> {
                 if (!_isGenerating)
                   IconButton(
                     onPressed: () => Navigator.pop(context),
-                    icon: const Icon(Icons.close),
+                    icon: Icon(Icons.close),
                     color: Colors.grey,
                   ),
               ],
@@ -4364,7 +4353,7 @@ class _ExportPreviewDialogState extends State<_ExportPreviewDialog> {
                   ElevatedButton(
                     onPressed: _startDownload,
                     style: ElevatedButton.styleFrom(
-                      backgroundColor: const Color(0xFF4F46E5),
+                      backgroundColor: Theme.of(context).colorScheme.primary,
                       foregroundColor: Colors.white,
                       padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
                       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
@@ -4380,7 +4369,7 @@ class _ExportPreviewDialogState extends State<_ExportPreviewDialog> {
                     const SizedBox(height: 20),
                     CircularProgressIndicator(
                       value: _progress,
-                      color: const Color(0xFF4F46E5),
+                      color: Theme.of(context).colorScheme.primary,
                       backgroundColor: widget.isDark ? Colors.white10 : const Color(0xFFE2E8F0),
                     ),
                     const SizedBox(height: 20),
@@ -4419,16 +4408,16 @@ class _ExportPreviewDialogState extends State<_ExportPreviewDialog> {
       child: Container(
         padding: const EdgeInsets.all(14),
         decoration: BoxDecoration(
-          color: isSelected ? const Color(0xFF4F46E5).withValues(alpha: 0.08) : Colors.transparent,
+          color: isSelected ? Theme.of(context).colorScheme.primary.withValues(alpha: 0.08) : Colors.transparent,
           borderRadius: BorderRadius.circular(10),
           border: Border.all(
-            color: isSelected ? const Color(0xFF4F46E5) : (widget.isDark ? Colors.white10 : const Color(0xFFE2E8F0)),
+            color: isSelected ? Theme.of(context).colorScheme.primary : (widget.isDark ? Colors.white10 : const Color(0xFFE2E8F0)),
             width: isSelected ? 1.5 : 1,
           ),
         ),
         child: Row(
           children: [
-            Icon(icon, color: isSelected ? const Color(0xFF4F46E5) : Colors.grey, size: 28),
+            Icon(icon, color: isSelected ? Theme.of(context).colorScheme.primary : Colors.grey, size: 28),
             const SizedBox(width: 16),
             Expanded(
               child: Column(
@@ -4551,7 +4540,7 @@ class _SearchOverlayDialogState extends State<_SearchOverlayDialog> {
               decoration: InputDecoration(
                 hintText: 'Type school, user, or panel name to search...',
                 hintStyle: GoogleFonts.outfit(color: Colors.grey, fontSize: 13),
-                prefixIcon: const Icon(Icons.search_rounded, color: Color(0xFF4F46E5)),
+                prefixIcon: Icon(Icons.search_rounded, color: Theme.of(context).colorScheme.primary),
                 suffixIcon: _queryController.text.isNotEmpty ? IconButton(
                   icon: const Icon(Icons.clear),
                   onPressed: () {
@@ -4566,9 +4555,9 @@ class _SearchOverlayDialogState extends State<_SearchOverlayDialog> {
               onChanged: _onSearchChanged,
             ),
             if (_isLoading)
-              const Padding(
+              Padding(
                 padding: EdgeInsets.symmetric(vertical: 8),
-                child: LinearProgressIndicator(color: Color(0xFF4F46E5), minHeight: 2),
+                child: LinearProgressIndicator(color: Theme.of(context).colorScheme.primary, minHeight: 2),
               )
             else
               const SizedBox(height: 16),

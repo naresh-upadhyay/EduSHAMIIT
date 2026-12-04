@@ -393,7 +393,7 @@ class _EquationEditorDialogState extends State<EquationEditorDialog> {
           Container(
             padding: const EdgeInsets.all(7),
             decoration: BoxDecoration(
-              gradient: const LinearGradient(colors: [Color(0xFF2563EB), Color(0xFF4F46E5)]),
+              gradient: LinearGradient(colors: [Theme.of(context).colorScheme.primary, Theme.of(context).colorScheme.primary]),
               borderRadius: BorderRadius.circular(8),
             ),
             child: const Icon(Icons.functions_rounded, color: Colors.white, size: 20),
@@ -415,7 +415,7 @@ class _EquationEditorDialogState extends State<EquationEditorDialog> {
                       Container(
                         padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                         decoration: BoxDecoration(
-                          color: const Color(0xFF2563EB).withValues(alpha: 0.15),
+                          color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.15),
                           borderRadius: BorderRadius.circular(4),
                         ),
                         child: const Text('LaTeX & Math Engine', style: TextStyle(fontSize: 9.5, fontWeight: FontWeight.bold, color: Color(0xFF3B82F6))),
@@ -551,7 +551,7 @@ class _EquationEditorDialogState extends State<EquationEditorDialog> {
                   contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
                   border: OutlineInputBorder(borderRadius: BorderRadius.circular(8), borderSide: BorderSide(color: borderColor)),
                   enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(8), borderSide: BorderSide(color: borderColor)),
-                  focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(8), borderSide: const BorderSide(color: Color(0xFF2563EB), width: 1.6)),
+                  focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(8), borderSide: BorderSide(color: Theme.of(context).colorScheme.primary, width: 1.6)),
                   suffixIcon: Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
@@ -589,14 +589,14 @@ class _EquationEditorDialogState extends State<EquationEditorDialog> {
                         label: Text(_categories[idx]),
                         selected: isSel,
                         onSelected: (_) => setState(() => _activeCategoryIndex = idx),
-                        selectedColor: const Color(0xFF2563EB),
+                        selectedColor: Theme.of(context).colorScheme.primary,
                         backgroundColor: cardBg,
                         labelStyle: TextStyle(
                           fontSize: 11,
                           fontWeight: isSel ? FontWeight.bold : FontWeight.w500,
                           color: isSel ? Colors.white : textPrimary,
                         ),
-                        side: BorderSide(color: isSel ? const Color(0xFF2563EB) : borderColor),
+                        side: BorderSide(color: isSel ? Theme.of(context).colorScheme.primary : borderColor),
                         visualDensity: VisualDensity.compact,
                       ),
                     );
@@ -626,7 +626,7 @@ class _EquationEditorDialogState extends State<EquationEditorDialog> {
                           color: Color(int.parse(tint['hex']!.replaceFirst('#', 'FF'), radix: 16)),
                           shape: BoxShape.circle,
                           border: Border.all(
-                            color: _selectedBgHex == tint['hex'] ? const Color(0xFF2563EB) : Color(int.parse(tint['border']!.replaceFirst('#', 'FF'), radix: 16)),
+                            color: _selectedBgHex == tint['hex'] ? Theme.of(context).colorScheme.primary : Color(int.parse(tint['border']!.replaceFirst('#', 'FF'), radix: 16)),
                             width: _selectedBgHex == tint['hex'] ? 2.5 : 1,
                           ),
                         ),
@@ -644,9 +644,9 @@ class _EquationEditorDialogState extends State<EquationEditorDialog> {
                         child: Container(
                           padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
                           decoration: BoxDecoration(
-                            color: _selectedFontSize == sz ? const Color(0xFF2563EB) : cardBg,
+                            color: _selectedFontSize == sz ? Theme.of(context).colorScheme.primary : cardBg,
                             borderRadius: BorderRadius.circular(4),
-                            border: Border.all(color: _selectedFontSize == sz ? const Color(0xFF2563EB) : borderColor),
+                            border: Border.all(color: _selectedFontSize == sz ? Theme.of(context).colorScheme.primary : borderColor),
                           ),
                           child: Text(
                             '${sz.toInt()}pt',
@@ -674,7 +674,7 @@ class _EquationEditorDialogState extends State<EquationEditorDialog> {
           icon: const Icon(Icons.check_rounded, size: 16),
           label: const Text('Insert Equation'),
           style: ElevatedButton.styleFrom(
-            backgroundColor: const Color(0xFF2563EB),
+            backgroundColor: Theme.of(context).colorScheme.primary,
             foregroundColor: Colors.white,
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
             shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
@@ -721,12 +721,12 @@ class _EquationEditorDialogState extends State<EquationEditorDialog> {
               final isCurrent = _ctrl.text.trim() == p['latex']!.trim();
               return ActionChip(
                 label: Text(p['label']!, style: const TextStyle(fontSize: 11)),
-                backgroundColor: isCurrent ? const Color(0xFF2563EB) : (isDark ? const Color(0xFF0F172A) : Colors.white),
+                backgroundColor: isCurrent ? Theme.of(context).colorScheme.primary : (isDark ? Color(0xFF0F172A) : Colors.white),
                 labelStyle: TextStyle(
                   color: isCurrent ? Colors.white : textPrimary,
                   fontWeight: isCurrent ? FontWeight.bold : FontWeight.w500,
                 ),
-                side: BorderSide(color: isCurrent ? const Color(0xFF2563EB) : borderColor),
+                side: BorderSide(color: isCurrent ? Theme.of(context).colorScheme.primary : borderColor),
                 padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                 visualDensity: VisualDensity.compact,
                 onPressed: () => setState(() => _ctrl.text = p['latex']!),

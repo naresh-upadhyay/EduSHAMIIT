@@ -441,7 +441,7 @@ class _CampusReportsTabViewState extends ConsumerState<CampusReportsTabView> {
         _buildMetricCard('Total Bookable Spaces', '48 Spaces', 'Across 6 blocks', Icons.meeting_room_rounded, primaryColor, isDark),
         _buildMetricCard('Avg Room Utilization', '74.6%', '+5.2% vs last month', Icons.donut_large_rounded, const Color(0xFF10B981), isDark),
         _buildMetricCard('Peak Demand Windows', '09:00 AM - 11:30 AM', 'Max academic load', Icons.schedule_rounded, const Color(0xFFF59E0B), isDark),
-        _buildMetricCard('Idle Space Capacity', '1,198 Seats', 'Available for booking', Icons.event_seat_rounded, const Color(0xFF6366F1), isDark),
+        _buildMetricCard('Idle Space Capacity', '1,198 Seats', 'Available for booking', Icons.event_seat_rounded, Theme.of(context).colorScheme.primary, isDark),
       ];
     } else if (selectedReportType == 1) {
       cards = [

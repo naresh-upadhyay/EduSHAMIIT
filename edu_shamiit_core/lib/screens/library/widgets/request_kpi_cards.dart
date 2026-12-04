@@ -56,7 +56,7 @@ class RequestKpiCards extends ConsumerWidget {
                 value: kpis.newRequests,
                 icon: Icons.mark_email_unread_rounded,
                 iconBg: const Color(0xFFEFF6FF),
-                iconColor: const Color(0xFF2563EB),
+                iconColor: Theme.of(context).colorScheme.primary,
                 isSelected: state.selectedStatus == 'NEW',
                 width: cardWidth,
                 isDark: isDark,

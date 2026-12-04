@@ -25,14 +25,17 @@ from psycopg2.extras import RealDictCursor, register_uuid
 
 register_uuid()
 
-from app.middleware.auth import get_current_user, require_school_id, require_teacher, require_student, require_any_role
+from app.middleware.auth import get_current_user, require_school_id, require_teacher, require_student, require_permission
 from app.services.supabase_client import get_supabase
 from app.services.minio_client import minio_client
 from app.config import settings
 
-# Live class host permissions: Teachers and authorized academic administrators
-require_live_class_host = require_any_role(
-    "teacher", "admin", "super_admin", "director", "principal", "teacher_admin", "academic_admin"
+# Live class host permissions driven dynamically by RBAC
+require_live_class_host = require_permission(
+    "live_classes.feature.host_control",
+    "live_classes.feature.host_controls",
+    "live_classes.screen.main.create",
+    "academic_teacher_portal.feature.host_live_class",
 )
 
 logger = logging.getLogger(__name__)
@@ -1107,10 +1110,10 @@ async def update_participant_media_state(
     is_cam_off = payload.get("is_cam_off")
     action = payload.get("action")
 
-    # If target_user_id is 'all' or another user, require host/teacher/admin role
+    # If target_user_id is 'all' or another user, require host permission
     if target_user_id and str(target_user_id) != str(user["id"]):
-        role = str(user.get("role") or "").lower()
-        if role not in {"teacher", "admin", "super_admin", "director", "principal", "teacher_admin", "academic_admin", "owner"}:
+        from app.services.rbac_service import has_permission
+        if not (user.get("is_system_root") or has_permission(user, "live_classes.feature.host_control", "live_classes.feature.host_controls", "academic_teacher_portal.feature.host_live_class")):
             raise HTTPException(status_code=403, detail="Only host/teacher can control remote participants")
 
     db_target = None if (target_user_id == "all") else (target_user_id or user["id"])
@@ -2378,10 +2381,10 @@ async def update_participant_media_state(
     is_cam_off = payload.get("is_cam_off")
     action = payload.get("action")
 
-    # If target_user_id is 'all' or another user, require host/teacher/admin role
+    # If target_user_id is 'all' or another user, require host permission
     if target_user_id and str(target_user_id) != str(user["id"]):
-        role = str(user.get("role") or "").lower()
-        if role not in {"teacher", "admin", "super_admin", "director", "principal", "teacher_admin", "academic_admin", "owner"}:
+        from app.services.rbac_service import has_permission
+        if not (user.get("is_system_root") or has_permission(user, "live_classes.feature.host_control", "live_classes.feature.host_controls", "academic_teacher_portal.feature.host_live_class")):
             raise HTTPException(status_code=403, detail="Only host/teacher can control remote participants")
 
     db_target = None if (target_user_id == "all") else (target_user_id or user["id"])
@@ -3142,10 +3145,11 @@ async def preview_join_code(
     school_id: Optional[str] = None,
 ):
     """Public or student preview of meeting information prior to joining."""
-    target_school = school_id or "11111111-1111-1111-1111-111111111111"
+    if not school_id:
+        raise HTTPException(status_code=400, detail="school_id is required to preview meeting code")
     rows = await exec_sql(
         "SELECT public.sp_validate_live_class_code(%s::UUID, NULL, %s::VARCHAR) AS data;",
-        (target_school, code)
+        (school_id, code)
     )
     if not rows or not rows[0].get("data"):
         raise HTTPException(status_code=404, detail="Meeting code not found")
@@ -3208,7 +3212,9 @@ async def request_guest_join(
     purpose = payload.get("purpose", "Guest Speaker")
     organization = payload.get("organization")
     options = payload.get("options", {})
-    school_id = payload.get("school_id", "11111111-1111-1111-1111-111111111111")
+    school_id = payload.get("school_id")
+    if not school_id:
+        raise HTTPException(status_code=400, detail="school_id is required for guest join request")
 
     if not code or not display_name:
         raise HTTPException(status_code=400, detail="Meeting code and guest name are required")
@@ -3253,10 +3259,11 @@ async def get_upcoming_guest_sessions(
     school_id: Optional[str] = None,
 ):
     """Fetch scheduled guest-accessible upcoming lectures and expert talks."""
-    target_school = school_id or "11111111-1111-1111-1111-111111111111"
+    if not school_id:
+        raise HTTPException(status_code=400, detail="school_id is required")
     rows = await exec_sql(
         "SELECT public.sp_get_upcoming_guest_sessions(%s::UUID) AS data;",
-        (target_school,)
+        (school_id,)
     )
     if not rows or not rows[0].get("data"):
         return {"success": True, "data": {"sessions": []}}

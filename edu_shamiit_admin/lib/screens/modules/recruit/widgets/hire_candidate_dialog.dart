@@ -173,10 +173,10 @@ class _HireCandidateDialogState extends State<HireCandidateDialog> {
                   borderRadius: BorderRadius.circular(8),
                   border: Border.all(color: const Color(0xFFBFDBFE)),
                 ),
-                child: const Row(
+                child: Row(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Icon(Icons.info_outline_rounded, color: Color(0xFF2563EB), size: 18),
+                    Icon(Icons.info_outline_rounded, color: Theme.of(context).colorScheme.primary, size: 18),
                     SizedBox(width: 8),
                     Expanded(
                       child: Text(

@@ -6,6 +6,9 @@ from fastapi import APIRouter, Depends, HTTPException, Query, Request, UploadFil
 from pydantic import BaseModel
 from typing import Optional, List, Dict, Any, Tuple
 from datetime import datetime, date, timedelta, time, timezone
+import base64
+import hashlib
+import hmac
 import json
 import uuid
 import logging
@@ -19,6 +22,7 @@ from app.middleware.auth import (
     get_public_supabase_url,
     resolve_school_id as _auth_resolve_school_id,
 )
+from app.services.db_pool import call_sp
 from app.services.supabase_client import get_supabase
 import psycopg2
 from psycopg2.extras import RealDictCursor
@@ -26,6 +30,58 @@ from app.config import settings
 
 logger = logging.getLogger(__name__)
 router = APIRouter()
+
+
+async def _broadcast_and_notify_route(
+    school_id: Optional[str],
+    route_id: Optional[str],
+    event_type: str,
+    ws_payload: Optional[Dict[str, Any]] = None,
+    notif_title: Optional[str] = None,
+    notif_body: Optional[str] = None,
+    notif_category: str = "trip_updates",
+    severity: str = "normal",
+    reference_id: Optional[str] = None,
+    actor_id: Optional[str] = None,
+    target_student_ids: Optional[List[str]] = None,
+):
+    if route_id:
+        try:
+            from app.services.transport_ws import transport_ws_manager
+            await transport_ws_manager.broadcast_event(str(route_id), event_type, ws_payload or {})
+        except Exception as e:
+            logger.debug(f"Transport WS broadcast notice: {e}")
+
+    if not notif_title or not school_id or not route_id:
+        return
+
+    try:
+        sid = _safe_uuid(school_id)
+        rid = _safe_uuid(route_id)
+        if not sid or not rid:
+            return
+        clean_targets = None
+        if target_student_ids:
+            clean_targets = [uid for uid in (_safe_uuid(x) for x in target_student_ids) if uid]
+            if not clean_targets:
+                return
+        await call_sp(
+            "fn_fanout_transport_route_notifications",
+            "%s::UUID, %s::UUID, %s::TEXT, %s::TEXT, %s::TEXT, %s::TEXT, %s::UUID, %s::UUID, %s::UUID[]",
+            (
+                sid,
+                rid,
+                notif_title,
+                notif_body or notif_title,
+                notif_category,
+                severity,
+                _safe_uuid(reference_id),
+                _safe_uuid(actor_id),
+                clean_targets,
+            ),
+        )
+    except Exception as e:
+        logger.debug(f"Transport notification fanout notice: {e}")
 
 class AssignPassengersToStopRequest(BaseModel):
     route_id: str
@@ -167,8 +223,20 @@ def _resolve_school_id(user, payload=None, query_school_id=None):
     return _auth_resolve_school_id(user, explicit_school_id=explicit)
 
 
-require_transport_admin = require_any_role("super_admin", "director", "transport_admin", "admin")
-require_driver_or_admin = require_any_role("super_admin", "director", "transport_admin", "admin", "driver")
+from app.middleware.auth import require_permission
+
+require_transport_admin = require_permission(
+    "bus_tracking.screen.live_dashboard.view",
+    "bus_tracking.screen.vehicles.view",
+    "bus_tracking.screen.drivers.view",
+    "bus_tracking.screen.routes.view",
+)
+require_driver_or_admin = require_permission(
+    "driver_portal.screen.dashboard.view",
+    "driver_portal.screen.timetable.view",
+    "bus_tracking.screen.live_dashboard.view",
+    "bus_tracking.screen.routes.view",
+)
 
 
 def _calculate_duration_mins(start_time_str: Optional[str], end_time_str: Optional[str]) -> int:
@@ -570,8 +638,8 @@ async def update_vehicle(vehicle_id: str, payload: dict, user=Depends(require_tr
             data["driver_name"] = d.get("name")
             data["driver_phone"] = d.get("phone")
             data["driver_license_no"] = d.get("license_no")
-            await exec_raw_sql("UPDATE drivers SET assigned_vehicle_id = NULL WHERE assigned_vehicle_id::text = %s AND id::text != %s;", (vehicle_id, str(d.get("id"))), fetch=False)
-            await exec_raw_sql("UPDATE drivers SET assigned_vehicle_id = %s::uuid WHERE id::text = %s;", (vehicle_id, str(d.get("id"))), fetch=False)
+            await exec_raw_sql("UPDATE drivers SET assigned_vehicle_id = NULL WHERE assigned_vehicle_id::text = %s AND id::text != %s AND school_id = %s::uuid;", (vehicle_id, str(d.get("id")), school_id), fetch=False)
+            await exec_raw_sql("UPDATE drivers SET assigned_vehicle_id = %s::uuid WHERE id::text = %s AND school_id = %s::uuid;", (vehicle_id, str(d.get("id")), school_id), fetch=False)
 
     # 3. Map friendly/legacy aliases to real schema columns
     if data.get("registration_no") or data.get("bus_number"):
@@ -619,8 +687,9 @@ async def update_vehicle(vehicle_id: str, payload: dict, user=Depends(require_tr
     veh_params = list(veh_update_params.values())
     veh_set_clauses.append("updated_at = NOW()")
     veh_params.append(vehicle_id)
+    veh_params.append(school_id)
 
-    sql_veh = f"UPDATE vehicles SET {', '.join(veh_set_clauses)} WHERE id::text = %s;"
+    sql_veh = f"UPDATE vehicles SET {', '.join(veh_set_clauses)} WHERE id::text = %s AND school_id = %s::uuid;"
     try:
         await exec_raw_sql(sql_veh, tuple(veh_params), fetch=False)
     except Exception as e:
@@ -3709,22 +3778,47 @@ async def list_driver_routes(user=Depends(require_driver_or_admin)):
 @router.get("/driver/routes/{route_id}/students")
 async def get_driver_route_students(route_id: str, user=Depends(require_driver_or_admin)):
     sb = get_supabase()
-    st_res = await sb.table("student_transport").select("*, profiles(*)").or_(f"transport_route_id.eq.{route_id},route_id.eq.{route_id}").aexecute()
+    st_res = await sb.table("student_transport").select("*, profiles!student_transport_student_id_fkey(*)").or_(f"transport_route_id.eq.{route_id},route_id.eq.{route_id}").aexecute()
     student_assignments = st_res.data or []
-    
+
+    ctx_map = {}
+    valid_rid = _safe_uuid(route_id)
+    if valid_rid:
+        try:
+            ctx = await call_sp("fn_get_driver_trip_students_context", "%s::UUID, %s::UUID", (None, valid_rid))
+            for item in ((ctx or {}).get("students") or []):
+                ctx_map[str(item.get("student_id"))] = item
+        except Exception:
+            pass
+
     students = []
     for sa in student_assignments:
-        p = sa.get("profiles") or {}
+        p = sa.get("profiles") or sa.get("profiles!student_transport_student_id_fkey") or {}
+        st_id = str(sa.get("student_id") or "")
+        st_ctx = ctx_map.get(st_id) or {}
+        on_leave = bool(st_ctx.get("on_leave", False))
+        avail_status = st_ctx.get("availability_status") or ("not_travelling" if on_leave else "going")
         students.append({
-            "id": sa.get("student_id"),
+            "id": st_id,
             "full_name": p.get("full_name") or "Student",
             "class_name": p.get("class") or p.get("class_name") or "Grade 9",
             "roll_number": p.get("roll_number") or "01",
-            "phone": p.get("phone") or "9876543210",
+            "phone": p.get("phone") or "",
             "avatar_url": p.get("avatar_url"),
             "stop_id": sa.get("transport_stop_id") or sa.get("stop_id"),
             "seat_no": sa.get("seat_no"),
-            "status": "yet_to_pick"
+            "status": "absent" if (on_leave or avail_status == "not_travelling") else "yet_to_pick",
+            "on_leave": on_leave,
+            "leave_type": st_ctx.get("leave_type"),
+            "leave_reason": st_ctx.get("leave_reason"),
+            "leave_start_date": st_ctx.get("leave_start_date"),
+            "leave_end_date": st_ctx.get("leave_end_date"),
+            "availability_status": avail_status,
+            "availability_note": st_ctx.get("availability_note") or "",
+            "share_location": bool(st_ctx.get("share_location", False)),
+            "student_latitude": st_ctx.get("student_latitude"),
+            "student_longitude": st_ctx.get("student_longitude"),
+            "location_updated_at": st_ctx.get("location_updated_at"),
         })
     return {"success": True, "data": students}
 
@@ -4020,6 +4114,18 @@ async def driver_start_trip(payload: StartTripRequest, user=Depends(require_driv
         res = rows[0]["res"]
         if not res.get("success"):
             raise HTTPException(status_code=400, detail=res.get("message", "Failed to start trip"))
+        trip_data = res.get("data") or {}
+        await _broadcast_and_notify_route(
+            school_id=school_id,
+            route_id=payload.route_id,
+            event_type="trip_started",
+            ws_payload={"trip": trip_data, "trip_type": payload.trip_type or "pickup"},
+            notif_title="School Bus Trip Started",
+            notif_body=f"Your school bus has started the {payload.trip_type or 'pickup'} trip.",
+            notif_category="trip_updates",
+            reference_id=trip_data.get("id"),
+            actor_id=user_id,
+        )
         return res
 
     raise HTTPException(status_code=500, detail="Error executing driver start trip procedure")
@@ -4034,7 +4140,7 @@ async def driver_trip_action(trip_id: str, request: UnifiedTripActionRequest, us
     valid_trip_id = _safe_uuid(trip_id)
     if not valid_trip_id:
         raise HTTPException(status_code=400, detail="Invalid trip_id")
-    await _verify_trip_access(valid_trip_id, user)
+    trip = await _verify_trip_access(valid_trip_id, user)
 
     payload_json = json.dumps(payload)
     rows = await exec_raw_sql(
@@ -4045,6 +4151,34 @@ async def driver_trip_action(trip_id: str, request: UnifiedTripActionRequest, us
         res = rows[0]["res"]
         if not res.get("success"):
             raise HTTPException(status_code=400, detail=res.get("message", f"Failed to execute action {action}"))
+        evt = {
+            "pause": "trip_paused",
+            "resume": "trip_resumed",
+            "skip_stop": "stop_skipped",
+            "end": "trip_completed",
+        }.get(action, "trip_action")
+        notif_title = None
+        notif_body = None
+        if action == "end":
+            notif_title = "Bus Trip Completed"
+            notif_body = "Your school bus trip has been completed."
+        elif action == "pause":
+            notif_title = "Bus Temporarily Halted"
+            notif_body = "The driver has temporarily paused the trip."
+        elif action == "resume":
+            notif_title = "Bus Trip Resumed"
+            notif_body = "Your school bus is back on the route."
+        await _broadcast_and_notify_route(
+            school_id=trip.get("school_id"),
+            route_id=trip.get("route_id"),
+            event_type=evt,
+            ws_payload={"trip_id": valid_trip_id, "action": action, "result": res, "payload": payload},
+            notif_title=notif_title,
+            notif_body=notif_body,
+            notif_category="trip_updates",
+            reference_id=valid_trip_id,
+            actor_id=user_id,
+        )
         return res
 
     return {"success": True, "message": f"Action {action} processed"}
@@ -4292,6 +4426,28 @@ async def get_trip_state(trip_id: str, user=Depends(require_driver_or_admin)):
             s["status"] = s_log.get("status", "pending")
             s["actual_arrival"] = s_log.get("actual_arrival")
 
+    ctx_students_map = {}
+    ctx_stops_map = {}
+    try:
+        ctx_res = await call_sp(
+            "fn_get_driver_trip_students_context",
+            "%s::UUID, %s::UUID",
+            (_safe_uuid(actual_trip_id), _safe_uuid(actual_route_id)),
+        )
+        for item in ((ctx_res or {}).get("students") or []):
+            ctx_students_map[str(item.get("student_id"))] = item
+        for s_item in ((ctx_res or {}).get("stops") or []):
+            ctx_stops_map[str(s_item.get("stop_id"))] = s_item
+    except Exception:
+        pass
+
+    for s in stops:
+        s_id = str(s.get("id"))
+        s_ctx = ctx_stops_map.get(s_id) or {}
+        s["total_students"] = s_ctx.get("total_students", 0)
+        s["absent_or_leave_count"] = s_ctx.get("absent_or_leave_count", 0)
+        s["all_students_absent"] = bool(s_ctx.get("all_students_absent", False))
+
     students = []
     if actual_route_id:
         st_res = await sb.table("student_transport").select("*, profiles!student_transport_student_id_fkey(*)").eq("transport_route_id", actual_route_id).aexecute()
@@ -4307,6 +4463,12 @@ async def get_trip_state(trip_id: str, user=Depends(require_driver_or_admin)):
             p = sa.get("profiles") or sa.get("profiles!student_transport_student_id_fkey") or {}
             st_id = str(sa.get("student_id") or sa.get("id"))
             st_log = st_logs_map.get(st_id) or st_logs_map.get(_safe_uuid(st_id)) or {}
+            st_ctx = ctx_students_map.get(st_id) or {}
+            on_leave = bool(st_ctx.get("on_leave", False))
+            avail_status = st_ctx.get("availability_status") or ("not_travelling" if on_leave else "going")
+            raw_status = st_log.get("status", "yet_to_pick")
+            if raw_status == "yet_to_pick" and (on_leave or avail_status == "not_travelling"):
+                raw_status = "absent"
             students.append({
                 "id": st_id,
                 "full_name": p.get("full_name") or "Student",
@@ -4316,8 +4478,19 @@ async def get_trip_state(trip_id: str, user=Depends(require_driver_or_admin)):
                 "avatar_url": p.get("avatar_url"),
                 "stop_id": sa.get("transport_stop_id") or sa.get("stop_id"),
                 "seat_no": sa.get("seat_no"),
-                "status": st_log.get("status", "yet_to_pick"),
-                "drop_stop_id": st_log.get("drop_stop_id")
+                "status": raw_status,
+                "drop_stop_id": st_log.get("drop_stop_id"),
+                "on_leave": on_leave,
+                "leave_type": st_ctx.get("leave_type"),
+                "leave_reason": st_ctx.get("leave_reason"),
+                "leave_start_date": st_ctx.get("leave_start_date"),
+                "leave_end_date": st_ctx.get("leave_end_date"),
+                "availability_status": avail_status,
+                "availability_note": st_ctx.get("availability_note") or "",
+                "share_location": bool(st_ctx.get("share_location", False)),
+                "student_latitude": st_ctx.get("student_latitude"),
+                "student_longitude": st_ctx.get("student_longitude"),
+                "location_updated_at": st_ctx.get("location_updated_at"),
             })
 
     return {
@@ -4403,6 +4576,27 @@ async def update_students_status(trip_id: str, payload: UpdateStudentsStatusRequ
     except Exception:
         pass
 
+    picked_or_dropped = [
+        _safe_uuid(s.student_id)
+        for s in payload.students
+        if s.status in ("picked", "dropped") and _safe_uuid(s.student_id)
+    ]
+    await _broadcast_and_notify_route(
+        school_id=school_id,
+        route_id=trip.get("route_id"),
+        event_type="student_status_updated",
+        ws_payload={
+            "trip_id": valid_trip_id,
+            "students": [s.dict() for s in payload.students],
+        },
+        notif_title="Boarding Status Updated" if picked_or_dropped else None,
+        notif_body="Your boarding/drop status has been updated by the driver." if picked_or_dropped else None,
+        notif_category="trip_updates",
+        reference_id=valid_trip_id,
+        actor_id=user.get("id"),
+        target_student_ids=picked_or_dropped if picked_or_dropped else None,
+    )
+
     return {"success": True, "message": "Student statuses updated"}
 
 
@@ -4430,9 +4624,11 @@ async def complete_stop(trip_id: str, stop_id: str, user=Depends(require_driver_
     }
     await sb.table("trip_stop_logs").upsert(stop_upd, on_conflict="trip_id,stop_id").aexecute()
 
+    completed_stop_name = None
     try:
-        stop_res = await sb.table("transport_route_stops").select("route_id, stop_order").eq("id", real_stop_id).maybe_single().aexecute()
+        stop_res = await sb.table("transport_route_stops").select("route_id, stop_order, stop_name").eq("id", real_stop_id).maybe_single().aexecute()
         if stop_res and stop_res.data:
+            completed_stop_name = stop_res.data.get("stop_name")
             route_id = stop_res.data["route_id"]
             order = stop_res.data["stop_order"]
             next_res = await sb.table("transport_route_stops").select("stop_name, estimated_arrival").eq("route_id", route_id).neq("status", "Deleted").gt("stop_order", order).order("stop_order").limit(1).maybe_single().aexecute()
@@ -4445,6 +4641,23 @@ async def complete_stop(trip_id: str, stop_id: str, user=Depends(require_driver_
                 await sb.table("transport_routes").update(v_upd).eq("id", route_id).aexecute()
     except Exception as ex:
         logger.warning(f"Notice updating next_stop: {ex}")
+
+    await _broadcast_and_notify_route(
+        school_id=school_id,
+        route_id=trip.get("route_id"),
+        event_type="stop_completed",
+        ws_payload={
+            "trip_id": valid_trip_id,
+            "stop_id": real_stop_id,
+            "stop_name": completed_stop_name,
+            "actual_arrival": now_str,
+        },
+        notif_title=f"Bus Reached {completed_stop_name}" if completed_stop_name else None,
+        notif_body=f"School bus arrived at {completed_stop_name}." if completed_stop_name else None,
+        notif_category="trip_updates",
+        reference_id=valid_trip_id,
+        actor_id=user.get("id"),
+    )
 
     return {"success": True, "message": "Stop completed"}
 
@@ -4537,6 +4750,21 @@ async def update_trip_location(trip_id: str, payload: UpdateLocationRequest, use
         except Exception:
             pass
 
+    await _broadcast_and_notify_route(
+        school_id=school_id,
+        route_id=route_id,
+        event_type="bus_location_updated",
+        ws_payload={
+            "trip_id": valid_trip_id,
+            "latitude": payload.latitude,
+            "longitude": payload.longitude,
+            "speed": payload.speed,
+            "heading": payload.heading,
+            "live_status": payload.live_status or "on_route",
+            "recorded_at": now_str,
+        },
+    )
+
     return {"success": True, "message": "Location and states updated"}
 
 
@@ -4562,6 +4790,18 @@ async def raise_emergency(trip_id: str, payload: EmergencyAlertRequest, user=Dep
         "is_resolved": False
     }, user, is_create=True, table_name="vehicle_live_alerts")
     await sb.table("vehicle_live_alerts").insert(alert_data).aexecute()
+    await _broadcast_and_notify_route(
+        school_id=trip.get("school_id"),
+        route_id=trip.get("route_id"),
+        event_type="emergency_alert",
+        ws_payload=alert_data,
+        notif_title=payload.title or "Bus Emergency Alert",
+        notif_body=payload.message,
+        notif_category="emergency",
+        severity="critical",
+        reference_id=alert_data["id"],
+        actor_id=user.get("id"),
+    )
     return {"success": True, "message": "Emergency alert raised", "data": alert_data}
 
 
@@ -4593,6 +4833,19 @@ async def raise_deviation_alert(trip_id: str, payload: DeviationAlertRequest, us
         await sb.table("vehicle_trips").update({"incident_count": curr_inc + 1}).eq("id", valid_trip_id).aexecute()
     except Exception:
         pass
+
+    await _broadcast_and_notify_route(
+        school_id=trip.get("school_id"),
+        route_id=trip.get("route_id"),
+        event_type="route_deviation",
+        ws_payload=alert_data,
+        notif_title="Route Deviation Alert",
+        notif_body=payload.message,
+        notif_category="route_changes",
+        severity="warning",
+        reference_id=alert_data["id"],
+        actor_id=user.get("id"),
+    )
 
     return {"success": True, "message": "Route deviation alert recorded", "data": alert_data}
 
@@ -4653,6 +4906,18 @@ async def driver_end_trip(trip_id: str, user=Depends(require_driver_or_admin)):
             await sb.table("vehicles").update(v_upd).eq("id", vehicle_id).aexecute()
         except Exception:
             pass
+
+    await _broadcast_and_notify_route(
+        school_id=trip.get("school_id"),
+        route_id=route_id,
+        event_type="trip_completed",
+        ws_payload={"trip_id": valid_trip_id, "actual_end": now_str},
+        notif_title="School Bus Trip Completed",
+        notif_body="Your school bus trip has finished safely.",
+        notif_category="trip_updates",
+        reference_id=valid_trip_id,
+        actor_id=user.get("id"),
+    )
 
     return {"success": True, "message": "Trip ended successfully", "trip_status": "completed"}
 
@@ -5061,3 +5326,120 @@ async def get_emergency_current_location(
     except Exception:
         pass
     return {"success": True, "data": None}
+
+
+# ──────────────────────────────────────────────────────────────────────────────
+# Student Bus Pass Verification & Route Change Request Review (Driver / Admin)
+# ──────────────────────────────────────────────────────────────────────────────
+
+class VerifyBusPassRequest(BaseModel):
+    qr_token: str
+    route_id: Optional[str] = None
+
+
+class ReviewChangeRequestBody(BaseModel):
+    status: str  # 'under_review' | 'approved' | 'rejected' | 'completed'
+    remarks: Optional[str] = None
+
+
+@router.post("/bus-pass/verify")
+async def verify_student_bus_pass(
+    payload: VerifyBusPassRequest,
+    user=Depends(require_driver_or_admin),
+):
+    token = (payload.qr_token or "").strip()
+    if "." not in token:
+        return {"success": False, "valid": False, "detail": "Invalid QR token format"}
+
+    b64_part, sig_part = token.rsplit(".", 1)
+    secret = (settings.JWT_SECRET or "edushamiit-bus-pass-secret").encode("utf-8")
+    expected_sig = hmac.new(secret, b64_part.encode("ascii"), hashlib.sha256).hexdigest()
+    if not hmac.compare_digest(sig_part, expected_sig):
+        return {"success": False, "valid": False, "detail": "Invalid or tampered QR signature"}
+
+    try:
+        padded = b64_part + "=" * ((4 - len(b64_part) % 4) % 4)
+        claims = json.loads(base64.urlsafe_b64decode(padded.encode("ascii")).decode("utf-8"))
+    except Exception:
+        return {"success": False, "valid": False, "detail": "Malformed QR payload"}
+
+    exp = int(claims.get("exp") or 0)
+    if exp < int(datetime.now(timezone.utc).timestamp()):
+        return {"success": False, "valid": False, "detail": "Bus pass QR token has expired"}
+
+    school_id = _resolve_school_id(user, query_school_id=claims.get("school_id"))
+    if school_id and str(claims.get("school_id")) != str(school_id):
+        return {"success": False, "valid": False, "detail": "Bus pass belongs to another institution"}
+
+    student_id = _safe_uuid(claims.get("student_id"))
+    if not student_id:
+        return {"success": False, "valid": False, "detail": "Invalid student_id in pass"}
+
+    ov = await call_sp(
+        "fn_get_student_transport_overview",
+        "%s::UUID, %s::UUID, %s::TEXT",
+        (claims.get("school_id"), student_id, None),
+    )
+    if not ov or not ov.get("success") or not ov.get("assigned"):
+        return {"success": False, "valid": False, "detail": "Student does not have an active transport assignment"}
+
+    assigned_route_id = (ov.get("assignment") or {}).get("route_id")
+    route_matches = True
+    if payload.route_id and str(assigned_route_id) != str(payload.route_id):
+        route_matches = False
+
+    return {
+        "success": True,
+        "valid": True,
+        "route_matches": route_matches,
+        "data": {
+            "student": ov.get("student"),
+            "assignment": ov.get("assignment"),
+            "route": ov.get("route"),
+            "my_stop_card": ov.get("my_stop_card"),
+            "on_leave_today": ov.get("on_leave_today"),
+        },
+    }
+
+
+@router.get("/change-requests")
+async def list_transport_change_requests(
+    status: Optional[str] = Query(None),
+    school_id: Optional[str] = Query(None),
+    user=Depends(require_transport_admin),
+):
+    target_school = _resolve_school_id(user, query_school_id=school_id)
+    res = await call_sp(
+        "fn_list_transport_change_requests",
+        "%s::UUID, %s::TEXT",
+        (target_school, status),
+    )
+    return {"success": True, "data": (res or {}).get("data") or []}
+
+
+@router.post("/change-requests/{request_id}/review")
+async def review_transport_change_request(
+    request_id: str,
+    payload: ReviewChangeRequestBody,
+    school_id: Optional[str] = Query(None),
+    user=Depends(require_transport_admin),
+):
+    target_school = _resolve_school_id(user, query_school_id=school_id)
+    valid_req_id = _safe_uuid(request_id)
+    if not valid_req_id:
+        raise HTTPException(status_code=400, detail="Invalid request_id")
+    res = await call_sp(
+        "fn_review_transport_change_request",
+        "%s::UUID, %s::UUID, %s::UUID, %s::TEXT, %s::TEXT",
+        (target_school, valid_req_id, get_audit_user_uuid(user), payload.status, payload.remarks),
+    )
+    if not res or not res.get("success"):
+        raise HTTPException(status_code=400, detail=(res or {}).get("error", "Failed to review change request"))
+
+    await _broadcast_and_notify_route(
+        school_id=target_school,
+        route_id=res.get("route_id"),
+        event_type="change_request_reviewed",
+        ws_payload=res,
+    )
+    return {"success": True, "data": res}

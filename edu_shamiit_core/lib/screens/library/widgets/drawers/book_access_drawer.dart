@@ -56,7 +56,7 @@ class _BookAccessDrawerState extends ConsumerState<BookAccessDrawer> {
                 Container(
                   padding: const EdgeInsets.all(8),
                   decoration: BoxDecoration(
-                    color: const Color(0xFF4F46E5).withValues(alpha: 0.2),
+                    color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.2),
                     borderRadius: BorderRadius.circular(8),
                   ),
                   child: const Icon(Icons.admin_panel_settings,
@@ -254,15 +254,15 @@ class _BookAccessDrawerState extends ConsumerState<BookAccessDrawer> {
             children: [
               CircleAvatar(
                 radius: 18,
-                backgroundColor: const Color(0xFF4F46E5).withValues(alpha: 0.1),
+                backgroundColor: Theme.of(context).colorScheme.primary.withValues(alpha: 0.1),
                 backgroundImage: perm.userAvatar != null
                     ? NetworkImage(perm.userAvatar!)
                     : null,
                 child: perm.userAvatar == null
                     ? Text(
                         (perm.userName ?? 'U').substring(0, 1).toUpperCase(),
-                        style: const TextStyle(
-                            color: Color(0xFF4F46E5),
+                        style: TextStyle(
+                            color: Theme.of(context).colorScheme.primary,
                             fontWeight: FontWeight.w700),
                       )
                     : null,

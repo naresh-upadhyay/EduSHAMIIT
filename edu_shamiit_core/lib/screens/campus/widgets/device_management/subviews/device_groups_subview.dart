@@ -200,7 +200,7 @@ class _DeviceGroupsSubviewState extends ConsumerState<DeviceGroupsSubview> {
                     min: 0,
                     max: 100,
                     divisions: 20,
-                    activeColor: const Color(0xFF2563EB),
+                    activeColor: Theme.of(context).colorScheme.primary,
                     label: '${currentBrightness.toInt()}%',
                     onChanged: (val) => setDialogState(() => currentBrightness = val),
                   ),
@@ -312,8 +312,8 @@ class _DeviceGroupsSubviewState extends ConsumerState<DeviceGroupsSubview> {
             value: '${kpis.totalGroups}',
             subtext: null,
             icon: Icons.hub_rounded,
-            iconBg: const Color(0xFF2563EB).withValues(alpha: 0.12),
-            iconColor: const Color(0xFF2563EB),
+            iconBg: Theme.of(context).colorScheme.primary.withValues(alpha: 0.12),
+            iconColor: Theme.of(context).colorScheme.primary,
             isDark: isDark,
           ),
           _buildKpiCard(
@@ -475,10 +475,10 @@ class _DeviceGroupsSubviewState extends ConsumerState<DeviceGroupsSubview> {
             Container(
               padding: const EdgeInsets.all(9),
               decoration: BoxDecoration(
-                color: const Color(0xFF2563EB).withValues(alpha: 0.12),
+                color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.12),
                 borderRadius: BorderRadius.circular(8),
               ),
-              child: const Icon(Icons.hub_rounded, color: Color(0xFF2563EB), size: 22),
+              child: Icon(Icons.hub_rounded, color: Theme.of(context).colorScheme.primary, size: 22),
             ),
             const SizedBox(width: 12),
             Expanded(
@@ -516,7 +516,7 @@ class _DeviceGroupsSubviewState extends ConsumerState<DeviceGroupsSubview> {
               icon: const Icon(Icons.add_rounded, size: 16),
               label: const Text('Create Group', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13)),
               style: ElevatedButton.styleFrom(
-                backgroundColor: const Color(0xFF2563EB),
+                backgroundColor: Theme.of(context).colorScheme.primary,
                 foregroundColor: Colors.white,
                 padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
                 shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
@@ -596,10 +596,10 @@ class _DeviceGroupsSubviewState extends ConsumerState<DeviceGroupsSubview> {
                 duration: const Duration(milliseconds: 150),
                 padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 9),
                 decoration: BoxDecoration(
-                  color: isSelected ? const Color(0xFF2563EB) : Colors.transparent,
+                  color: isSelected ? Theme.of(context).colorScheme.primary : Colors.transparent,
                   borderRadius: BorderRadius.circular(8),
                   border: Border.all(
-                    color: isSelected ? const Color(0xFF2563EB) : const Color(0xFFCBD5E1).withValues(alpha: 0.5),
+                    color: isSelected ? Theme.of(context).colorScheme.primary : Color(0xFFCBD5E1).withValues(alpha: 0.5),
                   ),
                 ),
                 child: Text(
@@ -760,13 +760,13 @@ class _DeviceGroupsSubviewState extends ConsumerState<DeviceGroupsSubview> {
             children: [
               IconButton(
                 icon: const Icon(Icons.grid_view_rounded, size: 18),
-                color: state.groupsIsGridView ? const Color(0xFF2563EB) : const Color(0xFF94A3B8),
+                color: state.groupsIsGridView ? Theme.of(context).colorScheme.primary : Color(0xFF94A3B8),
                 onPressed: () => notifier.setGroupsViewMode(true),
                 tooltip: 'Grid View',
               ),
               IconButton(
                 icon: const Icon(Icons.format_list_bulleted_rounded, size: 18),
-                color: !state.groupsIsGridView ? const Color(0xFF2563EB) : const Color(0xFF94A3B8),
+                color: !state.groupsIsGridView ? Theme.of(context).colorScheme.primary : Color(0xFF94A3B8),
                 onPressed: () => notifier.setGroupsViewMode(false),
                 tooltip: 'Table View',
               ),
@@ -1258,7 +1258,7 @@ class _DeviceGroupsSubviewState extends ConsumerState<DeviceGroupsSubview> {
                         children: [
                           // Quick Play button
                           IconButton(
-                            icon: const Icon(Icons.play_arrow_outlined, size: 18, color: Color(0xFF2563EB)),
+                            icon: Icon(Icons.play_arrow_outlined, size: 18, color: Theme.of(context).colorScheme.primary),
                             onPressed: () => _openAdvancedControlDialog(g),
                             tooltip: 'Group Commands',
                           ),
@@ -1397,7 +1397,7 @@ class _DeviceGroupsSubviewState extends ConsumerState<DeviceGroupsSubview> {
                   borderRadius: BorderRadius.circular(10),
                   border: Border.all(
                     color: isSelected
-                        ? const Color(0xFF2563EB)
+                        ? Theme.of(context).colorScheme.primary
                         : (isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0)),
                     width: isSelected ? 1.8 : 1,
                   ),
@@ -1488,7 +1488,7 @@ class _DeviceGroupsSubviewState extends ConsumerState<DeviceGroupsSubview> {
                       mainAxisAlignment: MainAxisAlignment.end,
                       children: [
                         IconButton(
-                          icon: const Icon(Icons.play_arrow_outlined, size: 18, color: Color(0xFF2563EB)),
+                          icon: Icon(Icons.play_arrow_outlined, size: 18, color: Theme.of(context).colorScheme.primary),
                           onPressed: () => _openAdvancedControlDialog(g),
                           tooltip: 'Run Group Commands',
                         ),
@@ -1575,7 +1575,7 @@ class _DeviceGroupsSubviewState extends ConsumerState<DeviceGroupsSubview> {
               children: [
                 Row(
                   children: [
-                    const Icon(Icons.tune_rounded, size: 18, color: Color(0xFF2563EB)),
+                    Icon(Icons.tune_rounded, size: 18, color: Theme.of(context).colorScheme.primary),
                     const SizedBox(width: 8),
                     Text(
                       'Group Details',
@@ -1709,12 +1709,12 @@ class _DeviceGroupsSubviewState extends ConsumerState<DeviceGroupsSubview> {
                     const SizedBox(width: 8),
                     InkWell(
                       onTap: () => _openMembersDialog(group),
-                      child: const Text(
+                      child: Text(
                         'View All →',
                         style: TextStyle(
                           fontSize: 12,
                           fontWeight: FontWeight.w700,
-                          color: Color(0xFF2563EB),
+                          color: Theme.of(context).colorScheme.primary,
                         ),
                       ),
                     ),
@@ -1797,7 +1797,7 @@ class _DeviceGroupsSubviewState extends ConsumerState<DeviceGroupsSubview> {
                       if (group.memberCount > 4) ...[
                         const Divider(height: 1),
                         // Row 2 (e.g. Smart Switch 4)
-                        const Padding(
+                        Padding(
                           padding: EdgeInsets.symmetric(horizontal: 10, vertical: 7),
                           child: Row(
                             children: [
@@ -1805,7 +1805,7 @@ class _DeviceGroupsSubviewState extends ConsumerState<DeviceGroupsSubview> {
                                 flex: 3,
                                 child: Row(
                                   children: [
-                                    Icon(Icons.toggle_on_outlined, size: 14, color: Color(0xFF2563EB)),
+                                    Icon(Icons.toggle_on_outlined, size: 14, color: Theme.of(context).colorScheme.primary),
                                     SizedBox(width: 4),
                                     Expanded(
                                       child: Text(
@@ -1929,7 +1929,7 @@ class _DeviceGroupsSubviewState extends ConsumerState<DeviceGroupsSubview> {
           _buildAccordionTile(
             title: 'Schedules (${group.schedulesCount})',
             icon: Icons.calendar_today_rounded,
-            iconColor: const Color(0xFF2563EB),
+            iconColor: Theme.of(context).colorScheme.primary,
             isExpanded: _isSchedulesExpanded,
             onToggle: () => setState(() => _isSchedulesExpanded = !_isSchedulesExpanded),
             isDark: isDark,
@@ -2179,14 +2179,14 @@ class _DeviceGroupsSubviewState extends ConsumerState<DeviceGroupsSubview> {
   Color _getGroupTypeColor(String groupType) {
     final t = groupType.toLowerCase();
     if (t.contains('lighting')) return const Color(0xFFD97706); // Amber
-    if (t.contains('hvac') || t.contains('ac')) return const Color(0xFF2563EB); // Blue
+    if (t.contains('hvac') || t.contains('ac')) return Theme.of(context).colorScheme.primary; // Blue
     if (t.contains('av') || t.contains('projector')) return const Color(0xFF7C3AED); // Purple
     if (t.contains('security') || t.contains('cctv')) return const Color(0xFFDC2626); // Red
     if (t.contains('network') || t.contains('wi-fi')) return const Color(0xFF0891B2); // Cyan
     if (t.contains('environment') || t.contains('fan') || t.contains('sensor')) return const Color(0xFF059669); // Green
     if (t.contains('access') || t.contains('door')) return const Color(0xFF4338CA); // Indigo
-    if (t.contains('composite')) return const Color(0xFF4F46E5); // Blue-Violet
-    return const Color(0xFF2563EB);
+    if (t.contains('composite')) return Theme.of(context).colorScheme.primary; // Blue-Violet
+    return Theme.of(context).colorScheme.primary;
   }
 
   String _formatNumber(int n) {

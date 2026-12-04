@@ -213,12 +213,12 @@ class _CirculationFilterSearchCardState extends ConsumerState<CirculationFilterS
                       padding: const EdgeInsets.symmetric(horizontal: 10),
                       decoration: BoxDecoration(
                         color: hasDateFilter
-                            ? const Color(0xFF6366F1).withValues(alpha: 0.08)
+                            ? Theme.of(context).colorScheme.primary.withValues(alpha: 0.08)
                             : (isDark ? const Color(0xFF1E293B) : const Color(0xFFF8FAFC)),
                         borderRadius: BorderRadius.circular(8),
                         border: Border.all(
                           color: hasDateFilter
-                              ? const Color(0xFF6366F1)
+                              ? Theme.of(context).colorScheme.primary
                               : (isDark ? const Color(0xFF334155) : const Color(0xFFCBD5E1)),
                         ),
                       ),
@@ -235,7 +235,7 @@ class _CirculationFilterSearchCardState extends ConsumerState<CirculationFilterS
                                 fontSize: 11.5,
                                 fontWeight: hasDateFilter ? FontWeight.w700 : FontWeight.w500,
                                 color: hasDateFilter
-                                    ? const Color(0xFF6366F1)
+                                    ? Theme.of(context).colorScheme.primary
                                     : (isDark ? Colors.white : const Color(0xFF0F172A)),
                               ),
                             ),
@@ -243,7 +243,7 @@ class _CirculationFilterSearchCardState extends ConsumerState<CirculationFilterS
                           if (hasDateFilter) ...[
                             GestureDetector(
                               onTap: () => notifier.setDateRange(null, null),
-                              child: const Icon(Icons.close_rounded, size: 14, color: Color(0xFF6366F1)),
+                              child: Icon(Icons.close_rounded, size: 14, color: Theme.of(context).colorScheme.primary),
                             ),
                           ] else ...[
                             Icon(Icons.calendar_today_rounded, size: 14, color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B)),
@@ -263,8 +263,8 @@ class _CirculationFilterSearchCardState extends ConsumerState<CirculationFilterS
             mainAxisAlignment: MainAxisAlignment.end,
             children: [
               TextButton.icon(
-                icon: const Icon(Icons.filter_list_rounded, size: 14, color: Color(0xFF6366F1)),
-                label: const Text('More Filters', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600, color: Color(0xFF6366F1))),
+                icon: Icon(Icons.filter_list_rounded, size: 14, color: Theme.of(context).colorScheme.primary),
+                label: Text('More Filters', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600, color: Theme.of(context).colorScheme.primary)),
                 onPressed: () {
                   AdvancedCirculationFiltersDialog.show(context);
                 },

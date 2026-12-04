@@ -396,7 +396,7 @@ class _AdminSchoolsScreenState extends State<AdminSchoolsScreen> {
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
         decoration: BoxDecoration(
-          color: isSelected ? const Color(0xFF4F46E5) : Colors.transparent,
+          color: isSelected ? Theme.of(context).colorScheme.primary : Colors.transparent,
           borderRadius: BorderRadius.circular(20),
         ),
         child: Row(
@@ -501,7 +501,7 @@ class _AdminSchoolsScreenState extends State<AdminSchoolsScreen> {
               }
             },
             backgroundColor: theme.cardColor,
-            selectedColor: const Color(0xFF4F46E5),
+            selectedColor: Theme.of(context).colorScheme.primary,
             labelStyle: TextStyle(
               color: isSelected
                   ? Colors.white
@@ -553,11 +553,11 @@ class _AdminSchoolsScreenState extends State<AdminSchoolsScreen> {
 
     final addTenantBtn = ElevatedButton.icon(
       onPressed: () => _showSchoolForm(),
-      icon: const Icon(Icons.add_rounded, size: 14),
+      icon: Icon(Icons.add_rounded, size: 14),
       label: Text(isMobile ? 'Add' : 'Add Tenant',
           style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold)),
       style: ElevatedButton.styleFrom(
-        backgroundColor: const Color(0xFF4F46E5),
+        backgroundColor: Theme.of(context).colorScheme.primary,
         foregroundColor: Colors.white,
         shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(8)),
@@ -733,7 +733,7 @@ class _AdminSchoolsScreenState extends State<AdminSchoolsScreen> {
                 child: Container(
                   width: 40,
                   height: 40,
-                  color: const Color(0xFF4F46E5).withValues(alpha: 0.1),
+                  color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.1),
                   child: logoUrl != null &&
                           logoUrl.isNotEmpty &&
                           (logoUrl.startsWith('http://') ||
@@ -747,8 +747,8 @@ class _AdminSchoolsScreenState extends State<AdminSchoolsScreen> {
                                 name
                                     .substring(0, name.length > 2 ? 2 : name.length)
                                     .toUpperCase(),
-                                style: const TextStyle(
-                                    color: Color(0xFF4F46E5),
+                                style: TextStyle(
+                                    color: Theme.of(context).colorScheme.primary,
                                     fontWeight: FontWeight.bold,
                                     fontSize: 13),
                               ),
@@ -760,8 +760,8 @@ class _AdminSchoolsScreenState extends State<AdminSchoolsScreen> {
                             name
                                 .substring(0, name.length > 2 ? 2 : name.length)
                                 .toUpperCase(),
-                            style: const TextStyle(
-                                color: Color(0xFF4F46E5),
+                            style: TextStyle(
+                                color: Theme.of(context).colorScheme.primary,
                                 fontWeight: FontWeight.bold,
                                 fontSize: 13),
                           ),
@@ -786,7 +786,7 @@ class _AdminSchoolsScreenState extends State<AdminSchoolsScreen> {
                     const SizedBox(height: 2),
                     Text(
                       school['address'] ?? 'No address',
-                      style: const TextStyle(
+                      style: TextStyle(
                           color: Color(0xFF64748B), fontSize: 10),
                       overflow: TextOverflow.ellipsis,
                     ),
@@ -858,8 +858,8 @@ class _AdminSchoolsScreenState extends State<AdminSchoolsScreen> {
             children: [
               Text(
                 tier.toUpperCase(),
-                style: const TextStyle(
-                    color: Color(0xFF4F46E5),
+                style: TextStyle(
+                    color: Theme.of(context).colorScheme.primary,
                     fontSize: 10,
                     fontWeight: FontWeight.bold),
               ),
@@ -867,7 +867,7 @@ class _AdminSchoolsScreenState extends State<AdminSchoolsScreen> {
                 children: [
                   IconButton(
                     onPressed: () => _sendReminder(school['id'], name),
-                    icon: const Icon(Icons.notification_important_outlined,
+                    icon: Icon(Icons.notification_important_outlined,
                         color: Colors.orange, size: 18),
                     tooltip: 'Send Renewal Warning Email',
                     constraints: isMobile ? const BoxConstraints() : null,
@@ -885,8 +885,8 @@ class _AdminSchoolsScreenState extends State<AdminSchoolsScreen> {
                   if (isMobile) const SizedBox(width: 4),
                   IconButton(
                     onPressed: () => _showSchoolForm(school: school),
-                    icon: const Icon(Icons.edit_rounded,
-                        color: Color(0xFF4F46E5), size: 18),
+                    icon: Icon(Icons.edit_rounded,
+                        color: Theme.of(context).colorScheme.primary, size: 18),
                     tooltip: 'Edit Subscription Details',
                     constraints: isMobile ? const BoxConstraints() : null,
                     padding: isMobile ? const EdgeInsets.all(4) : const EdgeInsets.all(8),
@@ -1016,7 +1016,7 @@ class _AdminSchoolsScreenState extends State<AdminSchoolsScreen> {
               }
             },
             backgroundColor: theme.cardColor,
-            selectedColor: const Color(0xFF4F46E5),
+            selectedColor: Theme.of(context).colorScheme.primary,
             labelStyle: TextStyle(
               color: isSelected
                   ? Colors.white
@@ -1042,11 +1042,11 @@ class _AdminSchoolsScreenState extends State<AdminSchoolsScreen> {
 
     final configureSmtpBtn = ElevatedButton.icon(
       onPressed: () => _showMailConfigForm({}),
-      icon: const Icon(Icons.settings_outlined, size: 14),
+      icon: Icon(Icons.settings_outlined, size: 14),
       label: Text(isMobile ? 'Configure' : 'Configure SMTP',
           style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold)),
       style: ElevatedButton.styleFrom(
-        backgroundColor: const Color(0xFF4F46E5),
+        backgroundColor: Theme.of(context).colorScheme.primary,
         foregroundColor: Colors.white,
         shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(8)),
@@ -1244,7 +1244,7 @@ class _AdminSchoolsScreenState extends State<AdminSchoolsScreen> {
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              const Text('Email Sent Relay',
+              Text('Email Sent Relay',
                   style: TextStyle(color: Color(0xFF64748B), fontSize: 10)),
               Text('$sent / $limit sent',
                   style: const TextStyle(
@@ -1258,7 +1258,7 @@ class _AdminSchoolsScreenState extends State<AdminSchoolsScreen> {
               value: percent,
               backgroundColor:
                   isDark ? Colors.white10 : const Color(0xFFF1F5F9),
-              color: const Color(0xFF4F46E5),
+              color: Theme.of(context).colorScheme.primary,
               minHeight: 4,
             ),
           ),
@@ -1268,7 +1268,7 @@ class _AdminSchoolsScreenState extends State<AdminSchoolsScreen> {
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              const Text('Mail Storage Space',
+              Text('Mail Storage Space',
                   style: TextStyle(color: Color(0xFF64748B), fontSize: 10)),
               Text(
                   '${sizeUsed.toStringAsFixed(1)} / ${sizeLimit.toStringAsFixed(0)} MB',
@@ -1330,8 +1330,8 @@ class _AdminSchoolsScreenState extends State<AdminSchoolsScreen> {
                         TextStyle(fontSize: 10, fontWeight: FontWeight.bold)),
                 style: ElevatedButton.styleFrom(
                   backgroundColor:
-                      const Color(0xFF4F46E5).withValues(alpha: 0.08),
-                  foregroundColor: const Color(0xFF4F46E5),
+                      Theme.of(context).colorScheme.primary.withValues(alpha: 0.08),
+                  foregroundColor: Theme.of(context).colorScheme.primary,
                   elevation: 0,
                   shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(8)),
@@ -1423,7 +1423,7 @@ class _AdminSchoolsScreenState extends State<AdminSchoolsScreen> {
                 }
               },
               backgroundColor: theme.cardColor,
-              selectedColor: const Color(0xFF4F46E5),
+              selectedColor: Theme.of(context).colorScheme.primary,
               labelStyle: TextStyle(
                 color: isSelected
                     ? Colors.white
@@ -1593,7 +1593,7 @@ class _AdminSchoolsScreenState extends State<AdminSchoolsScreen> {
                   ),
                   child: Text(
                     '${discount.toInt()}% OFF',
-                    style: const TextStyle(
+                    style: TextStyle(
                         color: Color(0xFF10B981),
                         fontSize: 9,
                         fontWeight: FontWeight.bold),
@@ -1635,10 +1635,10 @@ class _AdminSchoolsScreenState extends State<AdminSchoolsScreen> {
                   const Text('Annual (Save)',
                       style: TextStyle(color: Color(0xFF64748B), fontSize: 9)),
                   Text('₹${priceYear.toStringAsFixed(0)}',
-                      style: const TextStyle(
+                      style: TextStyle(
                           fontWeight: FontWeight.bold,
                           fontSize: 16,
-                          color: Color(0xFF4F46E5),
+                          color: Theme.of(context).colorScheme.primary,
                           fontFamily: 'Outfit')),
                 ],
               ),
@@ -1651,19 +1651,19 @@ class _AdminSchoolsScreenState extends State<AdminSchoolsScreen> {
               margin: EdgeInsets.only(top: isMobile ? 4 : 8),
               padding: const EdgeInsets.all(6),
               decoration: BoxDecoration(
-                color: const Color(0xFF4F46E5).withValues(alpha: 0.08),
+                color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.08),
                 borderRadius: BorderRadius.circular(6),
               ),
               child: Row(
                 children: [
-                  const Icon(Icons.local_offer_outlined,
-                      color: Color(0xFF4F46E5), size: 12),
+                  Icon(Icons.local_offer_outlined,
+                      color: Theme.of(context).colorScheme.primary, size: 12),
                   const SizedBox(width: 6),
                   Expanded(
                     child: Text(
                       offerText,
-                      style: const TextStyle(
-                          color: Color(0xFF4F46E5),
+                      style: TextStyle(
+                          color: Theme.of(context).colorScheme.primary,
                           fontSize: 9,
                           fontWeight: FontWeight.bold),
                       overflow: TextOverflow.ellipsis,
@@ -1723,7 +1723,7 @@ class _AdminSchoolsScreenState extends State<AdminSchoolsScreen> {
             children: [
               IconButton(
                 onPressed: () => _deletePlan(plan['id'], name),
-                icon: const Icon(Icons.delete_outline_rounded,
+                icon: Icon(Icons.delete_outline_rounded,
                     color: Colors.redAccent, size: 18),
                 tooltip: 'Delete Plan',
               ),
@@ -1736,8 +1736,8 @@ class _AdminSchoolsScreenState extends State<AdminSchoolsScreen> {
                         TextStyle(fontSize: 10, fontWeight: FontWeight.bold)),
                 style: ElevatedButton.styleFrom(
                   backgroundColor:
-                      const Color(0xFF4F46E5).withValues(alpha: 0.08),
-                  foregroundColor: const Color(0xFF4F46E5),
+                      Theme.of(context).colorScheme.primary.withValues(alpha: 0.08),
+                  foregroundColor: Theme.of(context).colorScheme.primary,
                   elevation: 0,
                   shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(8)),
@@ -2031,7 +2031,7 @@ class _SchoolFormDialogState extends State<SchoolFormDialog> {
       backgroundColor: theme.colorScheme.surface,
       surfaceTintColor: Colors.transparent,
       title: Text(title,
-          style: const TextStyle(
+          style: TextStyle(
               fontWeight: FontWeight.bold, fontFamily: 'Outfit')),
       content: SizedBox(
         width: 700,
@@ -2044,11 +2044,11 @@ class _SchoolFormDialogState extends State<SchoolFormDialog> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 // Section 1: Brand Info
-                const Text('1. Institute Details',
+                Text('1. Institute Details',
                     style: TextStyle(
                         fontWeight: FontWeight.bold,
                         fontSize: 12,
-                        color: Color(0xFF4F46E5))),
+                        color: Theme.of(context).colorScheme.primary)),
                 const SizedBox(height: 10),
                 TextFormField(
                   controller: _nameController,
@@ -2095,7 +2095,7 @@ class _SchoolFormDialogState extends State<SchoolFormDialog> {
                       child: Container(
                         width: 56,
                         height: 56,
-                        color: const Color(0xFF4F46E5).withValues(alpha: 0.1),
+                        color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.1),
                         child: _logoController.text.isNotEmpty &&
                                 (_logoController.text.startsWith('http://') ||
                                     _logoController.text.startsWith('https://'))
@@ -2103,15 +2103,15 @@ class _SchoolFormDialogState extends State<SchoolFormDialog> {
                                 _logoController.text,
                                 fit: BoxFit.cover,
                                 errorBuilder: (context, error, stackTrace) {
-                                  return const Center(
+                                  return Center(
                                     child: Icon(Icons.business_rounded,
-                                        color: Color(0xFF4F46E5), size: 28),
+                                        color: Theme.of(context).colorScheme.primary, size: 28),
                                   );
                                 },
                               )
-                            : const Center(
+                            : Center(
                                 child: Icon(Icons.business_rounded,
-                                    color: Color(0xFF4F46E5), size: 28),
+                                    color: Theme.of(context).colorScheme.primary, size: 28),
                               ),
                       ),
                     ),
@@ -2128,7 +2128,7 @@ class _SchoolFormDialogState extends State<SchoolFormDialog> {
                                   child: CircularProgressIndicator(
                                       strokeWidth: 1.5, color: Colors.white),
                                 )
-                              : const Icon(Icons.cloud_upload_outlined,
+                              : Icon(Icons.cloud_upload_outlined,
                                   size: 14),
                           label: Text(
                               _isUploadingLogo
@@ -2136,7 +2136,7 @@ class _SchoolFormDialogState extends State<SchoolFormDialog> {
                                   : 'Upload Logo Icon',
                               style: const TextStyle(fontSize: 11)),
                           style: ElevatedButton.styleFrom(
-                            backgroundColor: const Color(0xFF4F46E5),
+                            backgroundColor: Theme.of(context).colorScheme.primary,
                             foregroundColor: Colors.white,
                             shape: RoundedRectangleBorder(
                                 borderRadius: BorderRadius.circular(8)),
@@ -2174,11 +2174,11 @@ class _SchoolFormDialogState extends State<SchoolFormDialog> {
                 const SizedBox(height: 20),
 
                 // Section 2: Owner Details
-                const Text('2. Owner & Contact Information',
+                Text('2. Owner & Contact Information',
                     style: TextStyle(
                         fontWeight: FontWeight.bold,
                         fontSize: 12,
-                        color: Color(0xFF4F46E5))),
+                        color: Theme.of(context).colorScheme.primary)),
                 const SizedBox(height: 10),
                 Row(
                   children: [
@@ -2215,10 +2215,10 @@ class _SchoolFormDialogState extends State<SchoolFormDialog> {
                 CheckboxListTile(
                   contentPadding: EdgeInsets.zero,
                   value: _sendRenewalReminders,
-                  title: const Text(
+                  title: Text(
                       'Shoot renewal alert warnings to owner before expiry',
                       style: TextStyle(fontSize: 12)),
-                  activeColor: const Color(0xFF4F46E5),
+                  activeColor: Theme.of(context).colorScheme.primary,
                   onChanged: (val) {
                     if (val != null) {
                       setState(() {
@@ -2230,11 +2230,11 @@ class _SchoolFormDialogState extends State<SchoolFormDialog> {
                 const SizedBox(height: 16),
 
                 // Section 3: Subscription Parameters
-                const Text('3. SaaS Subscription Parameters',
+                Text('3. SaaS Subscription Parameters',
                     style: TextStyle(
                         fontWeight: FontWeight.bold,
                         fontSize: 12,
-                        color: Color(0xFF4F46E5))),
+                        color: Theme.of(context).colorScheme.primary)),
                 const SizedBox(height: 10),
                 Row(
                   children: [
@@ -2317,12 +2317,12 @@ class _SchoolFormDialogState extends State<SchoolFormDialog> {
                   decoration: BoxDecoration(
                     border: Border.all(
                       color: _enableMailServer
-                          ? const Color(0xFF4F46E5)
+                          ? Theme.of(context).colorScheme.primary
                           : const Color(0xFFE2E8F0),
                     ),
                     borderRadius: BorderRadius.circular(8),
                     color: _enableMailServer
-                        ? const Color(0xFF4F46E5).withValues(alpha: 0.05)
+                        ? Theme.of(context).colorScheme.primary.withValues(alpha: 0.05)
                         : (isDark
                             ? const Color(0xFF1E293B)
                             : const Color(0xFFF8FAFC)),
@@ -2330,8 +2330,8 @@ class _SchoolFormDialogState extends State<SchoolFormDialog> {
                   padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
                   child: Row(
                     children: [
-                      const Icon(Icons.mail_outline_rounded,
-                          size: 20, color: Color(0xFF4F46E5)),
+                      Icon(Icons.mail_outline_rounded,
+                          size: 20, color: Theme.of(context).colorScheme.primary),
                       const SizedBox(width: 10),
                       Expanded(
                         child: Column(
@@ -2348,7 +2348,7 @@ class _SchoolFormDialogState extends State<SchoolFormDialog> {
                               ),
                             ),
                             const SizedBox(height: 2),
-                            const Text(
+                            Text(
                               'Optional — activate SMTP mail subscription for this tenant',
                               style: TextStyle(
                                   fontSize: 11, color: Color(0xFF64748B)),
@@ -2358,7 +2358,7 @@ class _SchoolFormDialogState extends State<SchoolFormDialog> {
                       ),
                       Switch(
                         value: _enableMailServer,
-                        activeThumbColor: const Color(0xFF4F46E5),
+                        activeThumbColor: Theme.of(context).colorScheme.primary,
                         onChanged: (val) =>
                             setState(() => _enableMailServer = val),
                       ),
@@ -2530,11 +2530,11 @@ class _SchoolFormDialogState extends State<SchoolFormDialog> {
 
                 // Section 4: Initial Mail Server configs (Only for new schools with mail enabled)
                 if (widget.school == null && _enableMailServer) ...[
-                  const Text('4. Initial Transactional Mail Configurations',
+                  Text('4. Initial Transactional Mail Configurations',
                       style: TextStyle(
                           fontWeight: FontWeight.bold,
                           fontSize: 12,
-                          color: Color(0xFF4F46E5))),
+                          color: Theme.of(context).colorScheme.primary)),
                   const SizedBox(height: 10),
                   Row(
                     children: [
@@ -2612,12 +2612,12 @@ class _SchoolFormDialogState extends State<SchoolFormDialog> {
         TextButton(
           onPressed: _isSaving ? null : () => Navigator.pop(context),
           child:
-              const Text('Cancel', style: TextStyle(color: Color(0xFF64748B))),
+              Text('Cancel', style: TextStyle(color: Color(0xFF64748B))),
         ),
         ElevatedButton(
           onPressed: _isSaving ? null : _save,
           style: ElevatedButton.styleFrom(
-            backgroundColor: const Color(0xFF4F46E5),
+            backgroundColor: Theme.of(context).colorScheme.primary,
             foregroundColor: Colors.white,
           ),
           child: _isSaving
@@ -2826,7 +2826,7 @@ class _MailConfigDialogState extends State<MailConfigDialog> {
     return AlertDialog(
       backgroundColor: theme.colorScheme.surface,
       surfaceTintColor: Colors.transparent,
-      title: const Text('Configure Transactional Mail Limits',
+      title: Text('Configure Transactional Mail Limits',
           style: TextStyle(fontWeight: FontWeight.bold, fontFamily: 'Outfit')),
       content: SizedBox(
         width: 500,
@@ -2840,11 +2840,11 @@ class _MailConfigDialogState extends State<MailConfigDialog> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 if (widget.mailSub == null || widget.mailSub!.isEmpty) ...[
-                  const Text('Select Tenant / School',
+                  Text('Select Tenant / School',
                       style: TextStyle(
                           fontWeight: FontWeight.bold,
                           fontSize: 11,
-                          color: Color(0xFF4F46E5))),
+                          color: Theme.of(context).colorScheme.primary)),
                   const SizedBox(height: 10),
                   AppSearchableDropdownFormField<String>.fromMenuItems(
                     initialValue: _selectedSchoolId,
@@ -2877,19 +2877,19 @@ class _MailConfigDialogState extends State<MailConfigDialog> {
                 ] else ...[
                   Text(
                     'School: ${widget.mailSub!['school_name'] ?? 'Unnamed School'}',
-                    style: const TextStyle(
+                    style: TextStyle(
                         fontWeight: FontWeight.bold,
                         fontSize: 13,
-                        color: Color(0xFF4F46E5)),
+                        color: Theme.of(context).colorScheme.primary),
                   ),
                   const SizedBox(height: 20),
                 ],
                 // Mail Plan Selection
-                const Text('Mail Subscription Plan',
+                Text('Mail Subscription Plan',
                     style: TextStyle(
                         fontWeight: FontWeight.bold,
                         fontSize: 11,
-                        color: Color(0xFF4F46E5))),
+                        color: Theme.of(context).colorScheme.primary)),
                 const SizedBox(height: 10),
                 AppSearchableDropdownFormField<String>.fromMenuItems(
                   initialValue: _mailPlanCode,
@@ -2944,11 +2944,11 @@ class _MailConfigDialogState extends State<MailConfigDialog> {
                 const SizedBox(height: 20),
 
                 // Billing
-                const Text('Billing Settings',
+                Text('Billing Settings',
                     style: TextStyle(
                         fontWeight: FontWeight.bold,
                         fontSize: 11,
-                        color: Color(0xFF4F46E5))),
+                        color: Theme.of(context).colorScheme.primary)),
                 const SizedBox(height: 10),
                 AppSearchableDropdownFormField<String>.fromMenuItems(
                   initialValue: _pricingModel,
@@ -3006,11 +3006,11 @@ class _MailConfigDialogState extends State<MailConfigDialog> {
                 const SizedBox(height: 20),
 
                 // SMTP Configs
-                const Text('SMTP Mail Server Settings',
+                Text('SMTP Mail Server Settings',
                     style: TextStyle(
                         fontWeight: FontWeight.bold,
                         fontSize: 11,
-                        color: Color(0xFF4F46E5))),
+                        color: Theme.of(context).colorScheme.primary)),
                 const SizedBox(height: 10),
                 Row(
                   children: [
@@ -3072,11 +3072,11 @@ class _MailConfigDialogState extends State<MailConfigDialog> {
                 const SizedBox(height: 20),
 
                 // Storage Capacity Space
-                const Text('Mail Storage Limits & Counters',
+                Text('Mail Storage Limits & Counters',
                     style: TextStyle(
                         fontWeight: FontWeight.bold,
                         fontSize: 11,
-                        color: Color(0xFF4F46E5))),
+                        color: Theme.of(context).colorScheme.primary)),
                 const SizedBox(height: 10),
                 Row(
                   children: [
@@ -3129,12 +3129,12 @@ class _MailConfigDialogState extends State<MailConfigDialog> {
         TextButton(
           onPressed: _isSaving ? null : () => Navigator.pop(context),
           child:
-              const Text('Cancel', style: TextStyle(color: Color(0xFF64748B))),
+              Text('Cancel', style: TextStyle(color: Color(0xFF64748B))),
         ),
         ElevatedButton(
           onPressed: _isSaving ? null : _save,
           style: ElevatedButton.styleFrom(
-            backgroundColor: const Color(0xFF4F46E5),
+            backgroundColor: Theme.of(context).colorScheme.primary,
             foregroundColor: Colors.white,
           ),
           child: _isSaving
@@ -3412,12 +3412,12 @@ class _PlanFormDialogState extends State<PlanFormDialog> {
         TextButton(
           onPressed: _isSaving ? null : () => Navigator.pop(context),
           child:
-              const Text('Cancel', style: TextStyle(color: Color(0xFF64748B))),
+              Text('Cancel', style: TextStyle(color: Color(0xFF64748B))),
         ),
         ElevatedButton(
           onPressed: _isSaving ? null : _save,
           style: ElevatedButton.styleFrom(
-            backgroundColor: const Color(0xFF4F46E5),
+            backgroundColor: Theme.of(context).colorScheme.primary,
             foregroundColor: Colors.white,
           ),
           child: _isSaving

@@ -218,8 +218,8 @@ class _AutoRecordingRulesDialogState
                   Container(
                     padding: const EdgeInsets.all(10),
                     decoration: BoxDecoration(
-                      gradient: const LinearGradient(
-                        colors: [Color(0xFF2563EB), Color(0xFF7C3AED)],
+                      gradient: LinearGradient(
+                        colors: [Theme.of(context).colorScheme.primary, Color(0xFF7C3AED)],
                       ),
                       borderRadius: BorderRadius.circular(10),
                     ),
@@ -245,11 +245,11 @@ class _AutoRecordingRulesDialogState
                               padding: const EdgeInsets.symmetric(
                                   horizontal: 8, vertical: 2.5),
                               decoration: BoxDecoration(
-                                color: const Color(0xFF2563EB)
+                                color: Theme.of(context).colorScheme.primary
                                     .withValues(alpha: 0.15),
                                 borderRadius: BorderRadius.circular(12),
                                 border: Border.all(
-                                    color: const Color(0xFF2563EB)
+                                    color: Theme.of(context).colorScheme.primary
                                         .withValues(alpha: 0.4)),
                               ),
                               child: const Text('SHAMIIT Rules Engine',
@@ -289,7 +289,7 @@ class _AutoRecordingRulesDialogState
                 child: TabBar(
                   controller: _tabController,
                   indicator: BoxDecoration(
-                    color: const Color(0xFF2563EB),
+                    color: Theme.of(context).colorScheme.primary,
                     borderRadius: BorderRadius.circular(6),
                   ),
                   labelColor: Colors.white,
@@ -365,7 +365,7 @@ class _AutoRecordingRulesDialogState
                   const SizedBox(width: 8),
                   ElevatedButton.icon(
                     style: ElevatedButton.styleFrom(
-                      backgroundColor: const Color(0xFF2563EB),
+                      backgroundColor: Theme.of(context).colorScheme.primary,
                       foregroundColor: Colors.white,
                       padding: const EdgeInsets.symmetric(
                           horizontal: 18, vertical: 10),

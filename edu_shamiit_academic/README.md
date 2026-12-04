@@ -1,4 +1,4 @@
-# edu_shamiit_ai
+# edu_shamiit_academic
 
 A new Flutter project.
 

@@ -143,7 +143,7 @@ class SpaceConflictWarningDialog extends StatelessWidget {
                   icon: const Icon(Icons.edit_calendar_rounded, size: 16, color: Colors.white),
                   label: const Text('Change Time / Room', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w600)),
                   style: ElevatedButton.styleFrom(
-                    backgroundColor: const Color(0xFF2563EB),
+                    backgroundColor: Theme.of(context).colorScheme.primary,
                     padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
                     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
                   ),

@@ -340,7 +340,7 @@ class _InventoryManagementScreenState extends ConsumerState<InventoryManagementS
         title: 'Inventory — Bulk Upload & Export',
         subtitle: 'Download templates, import items/stores, or export inventory tagged to your institute.',
         icon: Icons.inventory_2_rounded,
-        accentColor: const Color(0xFF2563EB),
+        accentColor: Theme.of(context).colorScheme.primary,
         entities: const [
           BulkTransferEntityConfig(
             key: 'items',

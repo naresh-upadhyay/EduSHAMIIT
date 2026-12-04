@@ -168,7 +168,7 @@ class _RoomEquipmentDialogState extends State<RoomEquipmentDialog> {
                 Expanded(
                   child: Row(
                     children: [
-                      const Icon(Icons.build_circle_outlined, color: Color(0xFF2563EB)),
+                      Icon(Icons.build_circle_outlined, color: Theme.of(context).colorScheme.primary),
                       const SizedBox(width: 8),
                       Expanded(
                         child: Text(
@@ -208,7 +208,7 @@ class _RoomEquipmentDialogState extends State<RoomEquipmentDialog> {
                   onPressed: () => setState(() => _isAdding = !_isAdding),
                   icon: Icon(_isAdding ? Icons.close : Icons.add, size: 15, color: Colors.white),
                   label: Text(_isAdding ? 'Cancel' : 'Add Equipment', style: const TextStyle(fontSize: 12, color: Colors.white)),
-                  style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF2563EB), elevation: 0),
+                  style: ElevatedButton.styleFrom(backgroundColor: Theme.of(context).colorScheme.primary, elevation: 0),
                 ),
               ],
             ),
@@ -222,7 +222,7 @@ class _RoomEquipmentDialogState extends State<RoomEquipmentDialog> {
                 decoration: BoxDecoration(
                   color: isDark ? const Color(0xFF0F172A) : const Color(0xFFF8FAFC),
                   borderRadius: BorderRadius.circular(8),
-                  border: Border.all(color: const Color(0xFF2563EB).withValues(alpha: 0.4)),
+                  border: Border.all(color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.4)),
                 ),
                 child: LayoutBuilder(
                   builder: (context, formConstraints) {
@@ -329,7 +329,7 @@ class _RoomEquipmentDialogState extends State<RoomEquipmentDialog> {
                           children: [
                             ElevatedButton(
                               onPressed: _saveNewEquipment,
-                              style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF2563EB), foregroundColor: Colors.white),
+                              style: ElevatedButton.styleFrom(backgroundColor: Theme.of(context).colorScheme.primary, foregroundColor: Colors.white),
                               child: const Text('Save Item'),
                             ),
                           ],
@@ -365,10 +365,10 @@ class _RoomEquipmentDialogState extends State<RoomEquipmentDialog> {
                               leading: Container(
                                 padding: const EdgeInsets.all(8),
                                 decoration: BoxDecoration(
-                                  color: const Color(0xFF2563EB).withValues(alpha: 0.1),
+                                  color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.1),
                                   borderRadius: BorderRadius.circular(8),
                                 ),
-                                child: const Icon(Icons.devices_other_rounded, color: Color(0xFF2563EB), size: 20),
+                                child: Icon(Icons.devices_other_rounded, color: Theme.of(context).colorScheme.primary, size: 20),
                               ),
                               title: Row(
                                 children: [

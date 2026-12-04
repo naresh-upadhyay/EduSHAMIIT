@@ -61,7 +61,7 @@ class InventoryKpiCards extends ConsumerWidget {
         _KpiData(
           icon: Icons.shopping_bag_rounded,
           iconBg: isDark ? const Color(0xFF1E3A8A).withValues(alpha: 0.4) : const Color(0xFFEFF6FF),
-          iconColor: const Color(0xFF2563EB),
+          iconColor: Theme.of(context).colorScheme.primary,
           title: 'Total Purchase Orders',
           value: '$poTotalStatic',
           badgeText: isAllSelected ? 'All POs' : 'All Orders',
@@ -156,7 +156,7 @@ class InventoryKpiCards extends ConsumerWidget {
         _KpiData(
           icon: Icons.shopping_cart_rounded,
           iconBg: isDark ? const Color(0xFF1E3A8A).withValues(alpha: 0.4) : const Color(0xFFEFF6FF),
-          iconColor: const Color(0xFF2563EB),
+          iconColor: Theme.of(context).colorScheme.primary,
           title: 'Total Sales Orders',
           value: '$soTotalStatic',
           badgeText: isAllSelected ? 'All SOs' : 'All Orders',
@@ -238,7 +238,7 @@ class InventoryKpiCards extends ConsumerWidget {
         _KpiData(
           icon: Icons.swap_horiz_rounded,
           iconBg: isDark ? const Color(0xFF1E3A8A).withValues(alpha: 0.4) : const Color(0xFFEFF6FF),
-          iconColor: const Color(0xFF2563EB),
+          iconColor: Theme.of(context).colorScheme.primary,
           title: 'Total Movements',
           value: '$txTotalStatic',
           badgeText: 'All Events',
@@ -303,7 +303,7 @@ class InventoryKpiCards extends ConsumerWidget {
         _KpiData(
           icon: Icons.inventory_2_rounded,
           iconBg: isDark ? const Color(0xFF1E3A8A).withValues(alpha: 0.4) : const Color(0xFFEFF6FF),
-          iconColor: const Color(0xFF2563EB),
+          iconColor: Theme.of(context).colorScheme.primary,
           title: 'Total Items',
           value: '$totalItemsStatic',
           badgeText: isAllSelected ? 'All Items' : 'Active Catalog',

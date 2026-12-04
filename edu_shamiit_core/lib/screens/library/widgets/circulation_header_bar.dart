@@ -82,23 +82,23 @@ class CirculationHeaderBar extends ConsumerWidget {
                   padding:
                       const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
                   decoration: BoxDecoration(
-                    color: const Color(0xFF6366F1).withValues(alpha: 0.1),
+                    color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.1),
                     borderRadius: BorderRadius.circular(8),
                     border: Border.all(
-                        color: const Color(0xFF6366F1).withValues(alpha: 0.3)),
+                        color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.3)),
                   ),
-                  child: const Row(
+                  child: Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
                       Icon(Icons.storefront_rounded,
-                          size: 16, color: Color(0xFF6366F1)),
+                          size: 16, color: Theme.of(context).colorScheme.primary),
                       SizedBox(width: 6),
                       Text(
                         'Physical Returns at Library Desk',
                         style: TextStyle(
                             fontSize: 12,
                             fontWeight: FontWeight.w700,
-                            color: Color(0xFF6366F1)),
+                            color: Theme.of(context).colorScheme.primary),
                       ),
                     ],
                   ),
@@ -120,7 +120,7 @@ class CirculationHeaderBar extends ConsumerWidget {
                       style: TextStyle(
                           fontWeight: FontWeight.w700, fontSize: 13.5)),
                   style: ElevatedButton.styleFrom(
-                    backgroundColor: const Color(0xFF6366F1),
+                    backgroundColor: Theme.of(context).colorScheme.primary,
                     foregroundColor: Colors.white,
                     elevation: 0,
                     padding: const EdgeInsets.symmetric(
@@ -223,12 +223,12 @@ class CirculationHeaderBar extends ConsumerWidget {
                     }
                   },
                   itemBuilder: (ctx) => [
-                    const PopupMenuItem(
+                    PopupMenuItem(
                       value: 'requests',
                       child: Row(
                         children: [
                           Icon(Icons.assignment_outlined,
-                              size: 18, color: Color(0xFF6366F1)),
+                              size: 18, color: Theme.of(context).colorScheme.primary),
                           SizedBox(width: 10),
                           Text('Pending Requests'),
                         ],

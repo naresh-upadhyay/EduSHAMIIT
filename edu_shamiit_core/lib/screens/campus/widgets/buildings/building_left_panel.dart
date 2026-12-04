@@ -45,7 +45,7 @@ class BuildingLeftPanel extends StatelessWidget {
                 Expanded(
                   child: Row(
                     children: [
-                      const Icon(Icons.apartment_rounded, size: 20, color: Color(0xFF2563EB)),
+                      Icon(Icons.apartment_rounded, size: 20, color: Theme.of(context).colorScheme.primary),
                       const SizedBox(width: 8),
                       Flexible(
                         child: Text(
@@ -67,7 +67,7 @@ class BuildingLeftPanel extends StatelessWidget {
                   icon: const Icon(Icons.add, size: 14, color: Colors.white),
                   label: const Text('Add', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600, color: Colors.white)),
                   style: ElevatedButton.styleFrom(
-                    backgroundColor: const Color(0xFF2563EB),
+                    backgroundColor: Theme.of(context).colorScheme.primary,
                     elevation: 0,
                     padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
                     minimumSize: Size.zero,
@@ -105,7 +105,7 @@ class BuildingLeftPanel extends StatelessWidget {
                 ),
                 focusedBorder: OutlineInputBorder(
                   borderRadius: BorderRadius.circular(8),
-                  borderSide: const BorderSide(color: Color(0xFF2563EB)),
+                  borderSide: BorderSide(color: Theme.of(context).colorScheme.primary),
                 ),
               ),
               style: TextStyle(
@@ -151,7 +151,7 @@ class BuildingLeftPanel extends StatelessWidget {
                             borderRadius: BorderRadius.circular(10),
                             border: Border.all(
                               color: isSelected
-                                  ? const Color(0xFF2563EB)
+                                  ? Theme.of(context).colorScheme.primary
                                   : (isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0)),
                               width: isSelected ? 1.5 : 1.0,
                             ),
@@ -230,15 +230,15 @@ class BuildingLeftPanel extends StatelessWidget {
                                         Container(
                                           padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                                           decoration: BoxDecoration(
-                                            color: const Color(0xFF2563EB).withValues(alpha: 0.1),
+                                            color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.1),
                                             borderRadius: BorderRadius.circular(4),
                                           ),
                                           child: Text(
                                             '${bld.totalRooms} Rooms',
-                                            style: const TextStyle(
+                                            style: TextStyle(
                                               fontSize: 10,
                                               fontWeight: FontWeight.w600,
-                                              color: Color(0xFF2563EB),
+                                              color: Theme.of(context).colorScheme.primary,
                                             ),
                                           ),
                                         ),
@@ -269,7 +269,7 @@ class BuildingLeftPanel extends StatelessWidget {
                                 Icons.chevron_right,
                                 size: 18,
                                 color: isSelected
-                                    ? const Color(0xFF2563EB)
+                                    ? Theme.of(context).colorScheme.primary
                                     : (isDark ? const Color(0xFF64748B) : const Color(0xFF94A3B8)),
                               ),
                             ],

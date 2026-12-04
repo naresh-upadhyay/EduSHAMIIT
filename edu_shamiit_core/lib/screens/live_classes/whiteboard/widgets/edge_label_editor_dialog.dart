@@ -78,10 +78,10 @@ class _EdgeLabelEditorDialogState extends State<EdgeLabelEditorDialog> {
           Container(
             padding: const EdgeInsets.all(7),
             decoration: BoxDecoration(
-              color: const Color(0xFF2563EB).withValues(alpha: 0.15),
+              color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.15),
               borderRadius: BorderRadius.circular(8),
             ),
-            child: const Icon(Icons.alt_route_rounded, color: Color(0xFF2563EB), size: 20),
+            child: Icon(Icons.alt_route_rounded, color: Theme.of(context).colorScheme.primary, size: 20),
           ),
           const SizedBox(width: 10),
           Expanded(
@@ -209,7 +209,7 @@ class _EdgeLabelEditorDialogState extends State<EdgeLabelEditorDialog> {
                   contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
                   border: OutlineInputBorder(borderRadius: BorderRadius.circular(8), borderSide: BorderSide(color: borderColor)),
                   enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(8), borderSide: BorderSide(color: borderColor)),
-                  focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(8), borderSide: const BorderSide(color: Color(0xFF2563EB), width: 1.6)),
+                  focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(8), borderSide: BorderSide(color: Theme.of(context).colorScheme.primary, width: 1.6)),
                   suffixIcon: _labelCtrl.text.isNotEmpty
                       ? IconButton(
                           icon: Icon(Icons.clear, size: 16, color: textSecondary),
@@ -235,9 +235,9 @@ class _EdgeLabelEditorDialogState extends State<EdgeLabelEditorDialog> {
                     final isSelected = _labelCtrl.text.trim().toLowerCase() == preset.toLowerCase();
                     return ActionChip(
                       label: Text(preset, style: TextStyle(fontSize: 11, fontWeight: isSelected ? FontWeight.bold : FontWeight.w500)),
-                      backgroundColor: isSelected ? const Color(0xFF2563EB) : cardBg,
+                      backgroundColor: isSelected ? Theme.of(context).colorScheme.primary : cardBg,
                       labelStyle: TextStyle(color: isSelected ? Colors.white : textPrimary),
-                      side: BorderSide(color: isSelected ? const Color(0xFF2563EB) : borderColor),
+                      side: BorderSide(color: isSelected ? Theme.of(context).colorScheme.primary : borderColor),
                       padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                       visualDensity: VisualDensity.compact,
                       onPressed: () => setState(() => _labelCtrl.text = preset),
@@ -369,7 +369,7 @@ class _EdgeLabelEditorDialogState extends State<EdgeLabelEditorDialog> {
           icon: const Icon(Icons.check_rounded, size: 16),
           label: const Text('Apply Changes'),
           style: ElevatedButton.styleFrom(
-            backgroundColor: const Color(0xFF2563EB),
+            backgroundColor: Theme.of(context).colorScheme.primary,
             foregroundColor: Colors.white,
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
             shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
@@ -403,10 +403,10 @@ class _EdgeLabelEditorDialogState extends State<EdgeLabelEditorDialog> {
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
         decoration: BoxDecoration(
-          color: selected ? const Color(0xFF2563EB).withValues(alpha: 0.15) : cardBg,
+          color: selected ? Theme.of(context).colorScheme.primary.withValues(alpha: 0.15) : cardBg,
           borderRadius: BorderRadius.circular(6),
           border: Border.all(
-            color: selected ? const Color(0xFF2563EB) : borderColor,
+            color: selected ? Theme.of(context).colorScheme.primary : borderColor,
             width: selected ? 1.6 : 1.0,
           ),
         ),
@@ -415,7 +415,7 @@ class _EdgeLabelEditorDialogState extends State<EdgeLabelEditorDialog> {
           style: TextStyle(
             fontSize: 11,
             fontWeight: selected ? FontWeight.bold : FontWeight.w500,
-            color: selected ? const Color(0xFF2563EB) : textPrimary,
+            color: selected ? Theme.of(context).colorScheme.primary : textPrimary,
           ),
         ),
       ),

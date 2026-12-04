@@ -95,7 +95,7 @@ class MemberHeaderBar extends ConsumerWidget {
                   icon: const Icon(Icons.add_rounded, size: 18),
                   label: const Text('Add Member', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13.5)),
                   style: ElevatedButton.styleFrom(
-                    backgroundColor: const Color(0xFF6366F1),
+                    backgroundColor: Theme.of(context).colorScheme.primary,
                     foregroundColor: Colors.white,
                     elevation: 0,
                     padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
@@ -171,11 +171,11 @@ class MemberHeaderBar extends ConsumerWidget {
                     }
                   },
                   itemBuilder: (ctx) => [
-                    const PopupMenuItem(
+                    PopupMenuItem(
                       value: 'bulk',
                       child: Row(
                         children: [
-                          Icon(Icons.checklist_rounded, size: 18, color: Color(0xFF6366F1)),
+                          Icon(Icons.checklist_rounded, size: 18, color: Theme.of(context).colorScheme.primary),
                           SizedBox(width: 10),
                           Text('Bulk Member Actions', style: TextStyle(fontSize: 13)),
                         ],

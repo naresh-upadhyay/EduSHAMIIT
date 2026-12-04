@@ -27,8 +27,8 @@ class SafetyComplianceKpisBar extends ConsumerWidget {
         badge: '${kpis.expiringCertificates} Expiring',
         badgeColor: kpis.expiringCertificates > 0 ? const Color(0xFFF59E0B) : const Color(0xFF10B981),
         icon: Icons.article_rounded,
-        iconColor: const Color(0xFF2563EB),
-        iconBg: const Color(0xFF2563EB).withValues(alpha: 0.15),
+        iconColor: Theme.of(context).colorScheme.primary,
+        iconBg: Theme.of(context).colorScheme.primary.withValues(alpha: 0.15),
       ),
       _KpiCardData(
         title: 'Safety Inspections',

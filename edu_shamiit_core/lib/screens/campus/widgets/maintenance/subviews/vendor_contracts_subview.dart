@@ -110,7 +110,7 @@ class _VendorContractsSubviewState extends ConsumerState<VendorContractsSubview>
                     _buildDocMetaRow('Contract Reference', v.contractRefNo ?? 'AMC-2026-N/A', textPrimary, textMuted),
                     _buildDocMetaRow('Agreement Period', '${v.contractStart != null ? DateFormat('dd MMM yyyy').format(v.contractStart!) : "N/A"} to ${v.contractEnd != null ? DateFormat('dd MMM yyyy').format(v.contractEnd!) : "N/A"}', textPrimary, textMuted),
                     _buildDocMetaRow('Contract Annual Value', '₹ ${NumberFormat('#,##,###').format(v.contractValue)}', const Color(0xFF10B981), textMuted),
-                    _buildDocMetaRow('Guaranteed SLA', '${v.slaResponseHours}h Response / ${v.slaResolutionHours}h Resolution', const Color(0xFF2563EB), textMuted),
+                    _buildDocMetaRow('Guaranteed SLA', '${v.slaResponseHours}h Response / ${v.slaResolutionHours}h Resolution', Theme.of(context).colorScheme.primary, textMuted),
                   ],
                 ),
               ),
@@ -119,7 +119,7 @@ class _VendorContractsSubviewState extends ConsumerState<VendorContractsSubview>
               const SizedBox(height: 4),
               SelectableText(
                 v.agreementUrl ?? 'https://assets.edushamiit.org/contracts/Vendor_Contract.pdf',
-                style: const TextStyle(fontSize: 11.5, color: Color(0xFF2563EB), decoration: TextDecoration.underline),
+                style: TextStyle(fontSize: 11.5, color: Theme.of(context).colorScheme.primary, decoration: TextDecoration.underline),
               ),
               if (v.notes != null && v.notes!.isNotEmpty) ...[
                 const SizedBox(height: 12),
@@ -145,13 +145,13 @@ class _VendorContractsSubviewState extends ConsumerState<VendorContractsSubview>
               ScaffoldMessenger.of(context).showSnackBar(
                 SnackBar(
                   content: Text('Downloading contract "${v.contractDocumentName ?? "agreement.pdf"}"...'),
-                  backgroundColor: const Color(0xFF2563EB),
+                  backgroundColor: Theme.of(context).colorScheme.primary,
                 ),
               );
             },
             icon: const Icon(Icons.download, size: 14, color: Colors.white),
             label: const Text('Download Contract', style: TextStyle(fontSize: 11.5, color: Colors.white)),
-            style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF2563EB)),
+            style: ElevatedButton.styleFrom(backgroundColor: Theme.of(context).colorScheme.primary),
           ),
         ],
       ),
@@ -223,7 +223,7 @@ class _VendorContractsSubviewState extends ConsumerState<VendorContractsSubview>
                     'Total Vendors',
                     '$totalVendors Partners',
                     Icons.store_mall_directory_outlined,
-                    const Color(0xFF2563EB),
+                    Theme.of(context).colorScheme.primary,
                     isDark,
                   ),
                 ),
@@ -287,10 +287,10 @@ class _VendorContractsSubviewState extends ConsumerState<VendorContractsSubview>
                           Container(
                             padding: const EdgeInsets.all(6),
                             decoration: BoxDecoration(
-                              color: const Color(0xFF2563EB).withValues(alpha: 0.15),
+                              color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.15),
                               borderRadius: BorderRadius.circular(6),
                             ),
-                            child: const Icon(Icons.handshake_outlined, size: 16, color: Color(0xFF2563EB)),
+                            child: Icon(Icons.handshake_outlined, size: 16, color: Theme.of(context).colorScheme.primary),
                           ),
                           const SizedBox(width: 8),
                           Text(
@@ -304,7 +304,7 @@ class _VendorContractsSubviewState extends ConsumerState<VendorContractsSubview>
                         icon: const Icon(Icons.add, size: 15, color: Colors.white),
                         label: const Text('Add Vendor / Contract', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: Colors.white)),
                         style: ElevatedButton.styleFrom(
-                          backgroundColor: const Color(0xFF2563EB),
+                          backgroundColor: Theme.of(context).colorScheme.primary,
                           elevation: 0,
                           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
                           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(6)),
@@ -467,7 +467,7 @@ class _VendorContractsSubviewState extends ConsumerState<VendorContractsSubview>
                                     Row(
                                       mainAxisSize: MainAxisSize.min,
                                       children: [
-                                        const Icon(Icons.email_outlined, size: 12, color: Color(0xFF2563EB)),
+                                        Icon(Icons.email_outlined, size: 12, color: Theme.of(context).colorScheme.primary),
                                         const SizedBox(width: 4),
                                         ConstrainedBox(
                                           constraints: const BoxConstraints(maxWidth: 130),
@@ -480,10 +480,10 @@ class _VendorContractsSubviewState extends ConsumerState<VendorContractsSubview>
                                     Container(
                                       padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2.5),
                                       decoration: BoxDecoration(
-                                        color: const Color(0xFF2563EB).withValues(alpha: 0.12),
+                                        color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.12),
                                         borderRadius: BorderRadius.circular(4),
                                       ),
-                                      child: Text('${v.serviceCategory} • ${v.contractType}', style: const TextStyle(fontSize: 10.5, fontWeight: FontWeight.w600, color: Color(0xFF2563EB))),
+                                      child: Text('${v.serviceCategory} • ${v.contractType}', style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w600, color: Theme.of(context).colorScheme.primary)),
                                     ),
                                   ),
                                   DataCell(
@@ -508,7 +508,7 @@ class _VendorContractsSubviewState extends ConsumerState<VendorContractsSubview>
                                               constraints: const BoxConstraints(maxWidth: 90),
                                               child: Text(
                                                 v.contractDocumentName ?? 'View PDF',
-                                                style: const TextStyle(fontSize: 10.5, fontWeight: FontWeight.w600, color: Color(0xFF2563EB)),
+                                                style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w600, color: Theme.of(context).colorScheme.primary),
                                                 overflow: TextOverflow.ellipsis,
                                               ),
                                             ),
@@ -541,7 +541,7 @@ class _VendorContractsSubviewState extends ConsumerState<VendorContractsSubview>
                                         IconButton(
                                           icon: const Icon(Icons.edit_outlined, size: 15),
                                           tooltip: 'Edit Vendor Contract',
-                                          color: const Color(0xFF2563EB),
+                                          color: Theme.of(context).colorScheme.primary,
                                           onPressed: () => _openAddEditModal(v),
                                           constraints: const BoxConstraints(),
                                           padding: const EdgeInsets.all(4),

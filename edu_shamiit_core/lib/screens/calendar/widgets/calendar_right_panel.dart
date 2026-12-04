@@ -8,11 +8,13 @@ import '../providers/calendar_provider.dart';
 class CalendarRightPanelWidget extends ConsumerWidget {
   final Function(ScheduleModel schedule) onSelectSchedule;
   final VoidCallback onOpenCreate;
+  final VoidCallback? onClose;
 
   const CalendarRightPanelWidget({
     super.key,
     required this.onSelectSchedule,
     required this.onOpenCreate,
+    this.onClose,
   });
 
   @override
@@ -35,6 +37,32 @@ class CalendarRightPanelWidget extends ConsumerWidget {
       child: ListView(
         padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
         children: [
+          if (onClose != null) ...[
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Text(
+                  'Schedule Overview',
+                  style: TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w700,
+                    color: isDark ? const Color(0xFFCBD5E1) : const Color(0xFF475569),
+                  ),
+                ),
+                IconButton(
+                  onPressed: onClose,
+                  icon: Icon(
+                    Icons.close_rounded,
+                    size: 18,
+                    color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B),
+                  ),
+                  tooltip: 'Hide Schedule Sidebar',
+                  visualDensity: VisualDensity.compact,
+                ),
+              ],
+            ),
+            const SizedBox(height: 8),
+          ],
           // 1. Mini Month Calendar Picker
           _buildMiniCalendar(context, ref, state, notifier),
 

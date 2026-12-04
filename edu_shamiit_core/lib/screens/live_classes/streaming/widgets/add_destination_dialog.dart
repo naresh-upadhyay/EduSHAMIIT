@@ -100,9 +100,9 @@ class _AddDestinationDialogState extends State<AddDestinationDialog> {
                   Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
-                      const Row(
+                      Row(
                         children: [
-                          Icon(Icons.add_to_queue, color: Color(0xFF2563EB)),
+                          Icon(Icons.add_to_queue, color: Theme.of(context).colorScheme.primary),
                           SizedBox(width: 8),
                           Text('Add Broadcast Destination', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
                         ],
@@ -183,7 +183,7 @@ class _AddDestinationDialogState extends State<AddDestinationDialog> {
                       ElevatedButton(
                         onPressed: _isSubmitting ? null : _submit,
                         style: ElevatedButton.styleFrom(
-                          backgroundColor: const Color(0xFF2563EB),
+                          backgroundColor: Theme.of(context).colorScheme.primary,
                           foregroundColor: Colors.white,
                           padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
                           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),

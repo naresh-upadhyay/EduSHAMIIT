@@ -26,15 +26,26 @@ router = APIRouter()
 
 
 def _resolve_school(user: dict, header_school_id: str, requested_school_id: Optional[str]) -> str:
-    role = (user.get("role") or "").strip().lower()
+    from app.services.rbac_service import has_permission
+    is_cross = bool(user.get("is_system_root")) or has_permission(user, "platform.feature.switch_institution")
     if requested_school_id and requested_school_id.lower() not in ("all", "all institutions", ""):
-        if role in ("super_admin", "superadmin", "director") or requested_school_id == header_school_id:
+        if is_cross or requested_school_id == header_school_id:
             return requested_school_id
         raise HTTPException(status_code=403, detail="Cross-institution access denied.")
     return header_school_id
 
 
 async def _require_perm(user: dict, school_id: str, module: str, action: str):
+    from app.services.rbac_service import has_permission
+
+    if user.get("is_system_root") or has_permission(
+        user,
+        f"results_assessment.screen.main.{action}",
+        f"results_assessment.feature.{module}",
+        f"results_assessment.feature.{action}",
+        "results_assessment.screen.main.view" if action == "view" else "",
+    ):
+        return
     if not await check_ra_permission(school_id, user.get("role") or "", module, action):
         raise HTTPException(
             status_code=403,

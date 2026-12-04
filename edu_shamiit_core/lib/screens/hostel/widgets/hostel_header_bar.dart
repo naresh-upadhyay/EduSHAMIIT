@@ -66,9 +66,9 @@ class HostelHeaderBar extends ConsumerWidget {
                         color: isDark ? const Color(0xFF334155) : const Color(0xFFEFF6FF),
                         borderRadius: BorderRadius.circular(8),
                       ),
-                      child: const Icon(
+                      child: Icon(
                         Icons.apartment_rounded,
-                        color: Color(0xFF2563EB),
+                        color: Theme.of(context).colorScheme.primary,
                         size: 20,
                       ),
                     ),
@@ -154,9 +154,9 @@ class HostelHeaderBar extends ConsumerWidget {
                         color: isDark ? const Color(0xFF334155) : const Color(0xFFEFF6FF),
                         borderRadius: BorderRadius.circular(10),
                       ),
-                      child: const Icon(
+                      child: Icon(
                         Icons.apartment_rounded,
-                        color: Color(0xFF2563EB),
+                        color: Theme.of(context).colorScheme.primary,
                         size: 24,
                       ),
                     ),
@@ -195,7 +195,7 @@ class HostelHeaderBar extends ConsumerWidget {
                               title: 'Hostel Management — Bulk Upload & Export',
                               subtitle: 'Download templates, import Hostel Buildings & Rooms, or export occupancy setup.',
                               icon: Icons.apartment_rounded,
-                              accentColor: const Color(0xFF2563EB),
+                              accentColor: Theme.of(context).colorScheme.primary,
                               entities: const [
                                 BulkTransferEntityConfig(
                                   key: 'buildings',
@@ -226,13 +226,13 @@ class HostelHeaderBar extends ConsumerWidget {
                             ),
                           );
                         },
-                        icon: const Icon(Icons.cloud_upload_outlined, size: 16, color: Color(0xFF4F46E5)),
-                        label: const Text(
+                        icon: Icon(Icons.cloud_upload_outlined, size: 16, color: Theme.of(context).colorScheme.primary),
+                        label: Text(
                           'Bulk Upload',
-                          style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600, color: Color(0xFF4F46E5)),
+                          style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600, color: Theme.of(context).colorScheme.primary),
                         ),
                         style: OutlinedButton.styleFrom(
-                          side: const BorderSide(color: Color(0xFF4F46E5)),
+                          side: BorderSide(color: Theme.of(context).colorScheme.primary),
                           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
                           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
                         ),
@@ -312,11 +312,11 @@ class HostelHeaderBar extends ConsumerWidget {
                             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
                             decoration: BoxDecoration(
                               color: isSelected
-                                  ? const Color(0xFF4F46E5).withValues(alpha: isDark ? 0.15 : 0.08)
+                                  ? Theme.of(context).colorScheme.primary.withValues(alpha: isDark ? 0.15 : 0.08)
                                   : Colors.transparent,
                               border: Border(
                                 bottom: BorderSide(
-                                  color: isSelected ? const Color(0xFF4F46E5) : Colors.transparent,
+                                  color: isSelected ? Theme.of(context).colorScheme.primary : Colors.transparent,
                                   width: 2.5,
                                 ),
                               ),
@@ -328,7 +328,7 @@ class HostelHeaderBar extends ConsumerWidget {
                                   icon,
                                   size: 16,
                                   color: isSelected
-                                      ? const Color(0xFF4F46E5)
+                                      ? Theme.of(context).colorScheme.primary
                                       : (isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B)),
                                 ),
                                 const SizedBox(width: 8),
@@ -338,7 +338,7 @@ class HostelHeaderBar extends ConsumerWidget {
                                     fontSize: 13,
                                     fontWeight: isSelected ? FontWeight.w600 : FontWeight.w500,
                                     color: isSelected
-                                        ? (isDark ? Colors.white : const Color(0xFF4F46E5))
+                                        ? (isDark ? Colors.white : Theme.of(context).colorScheme.primary)
                                         : (isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B)),
                                   ),
                                 ),

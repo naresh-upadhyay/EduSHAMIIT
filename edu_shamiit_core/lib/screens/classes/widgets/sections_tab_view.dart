@@ -204,7 +204,7 @@ class _SectionsTabViewState extends ConsumerState<SectionsTabView> {
         value: '$totalSections',
         subtitle: 'All sections in school',
         icon: Icons.grid_view_rounded,
-        color: const Color(0xFF4F46E5),
+        color: Theme.of(context).colorScheme.primary,
         isDark: isDark,
       ),
       _buildKpiCard(
@@ -664,7 +664,7 @@ class _SectionsTabViewState extends ConsumerState<SectionsTabView> {
                 icon: const Icon(Icons.filter_alt_rounded, size: 16),
                 label: const Text('Apply Filters'),
                 style: ElevatedButton.styleFrom(
-                  backgroundColor: const Color(0xFF4F46E5),
+                  backgroundColor: Theme.of(context).colorScheme.primary,
                   foregroundColor: Colors.white,
                   padding:
                       const EdgeInsets.symmetric(horizontal: 18, vertical: 10),
@@ -874,7 +874,7 @@ class _SectionsTabViewState extends ConsumerState<SectionsTabView> {
                     icon: const Icon(Icons.add_rounded, size: 16),
                     label: const Text('Add Section'),
                     style: ElevatedButton.styleFrom(
-                      backgroundColor: const Color(0xFF4F46E5),
+                      backgroundColor: Theme.of(context).colorScheme.primary,
                       foregroundColor: Colors.white,
                       padding: const EdgeInsets.symmetric(
                           horizontal: 14, vertical: 8),
@@ -1100,10 +1100,10 @@ class _SectionsTabViewState extends ConsumerState<SectionsTabView> {
                                             const SizedBox(width: 6),
                                             Text(
                                               '$students',
-                                              style: const TextStyle(
+                                              style: TextStyle(
                                                 fontSize: 12.5,
                                                 fontWeight: FontWeight.w700,
-                                                color: Color(0xFF2563EB),
+                                                color: Theme.of(context).colorScheme.primary,
                                               ),
                                             ),
                                           ],
@@ -1186,7 +1186,7 @@ class _SectionsTabViewState extends ConsumerState<SectionsTabView> {
                                             CircleAvatar(
                                               radius: 12,
                                               backgroundColor:
-                                                  const Color(0xFF4F46E5)
+                                                  Theme.of(context).colorScheme.primary
                                                       .withValues(alpha: 0.15),
                                               backgroundImage:
                                                   teacher.avatarUrl != null
@@ -1452,7 +1452,7 @@ class _SectionsTabViewState extends ConsumerState<SectionsTabView> {
     rawClassItems
         .sort((a, b) => (b['count'] as int).compareTo(a['count'] as int));
 
-    const colorPalette = [
+    final colorPalette = [
       Color(0xFF3B82F6), // Blue
       Color(0xFF10B981), // Emerald
       Color(0xFFF59E0B), // Amber
@@ -1461,7 +1461,7 @@ class _SectionsTabViewState extends ConsumerState<SectionsTabView> {
       Color(0xFF06B6D4), // Cyan
       Color(0xFFF97316), // Orange
       Color(0xFF14B8A6), // Teal
-      Color(0xFF6366F1), // Indigo
+      Theme.of(context).colorScheme.primary, // Indigo
       Color(0xFFEAB308), // Yellow
     ];
 
@@ -1750,8 +1750,8 @@ class _SectionsTabViewState extends ConsumerState<SectionsTabView> {
                           backgroundColor: isDark
                               ? const Color(0xFF334155)
                               : const Color(0xFFF1F5F9),
-                          valueColor: const AlwaysStoppedAnimation<Color>(
-                              Color(0xFF4F46E5)),
+                          valueColor: AlwaysStoppedAnimation<Color>(
+                              Theme.of(context).colorScheme.primary),
                           minHeight: 6,
                         ),
                       ),

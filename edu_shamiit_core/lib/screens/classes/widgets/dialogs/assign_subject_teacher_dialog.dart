@@ -249,11 +249,11 @@ class _AssignSubjectTeacherDialogState
                   Container(
                     padding: const EdgeInsets.all(8),
                     decoration: BoxDecoration(
-                      color: const Color(0xFF4F46E5).withValues(alpha: 0.1),
+                      color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.1),
                       borderRadius: BorderRadius.circular(8),
                     ),
-                    child: const Icon(Icons.person_pin_rounded,
-                        color: Color(0xFF4F46E5), size: 22),
+                    child: Icon(Icons.person_pin_rounded,
+                        color: Theme.of(context).colorScheme.primary, size: 22),
                   ),
                   const SizedBox(width: 14),
                   Expanded(
@@ -332,8 +332,8 @@ class _AssignSubjectTeacherDialogState
                         ),
                         child: Row(
                           children: [
-                            const Icon(Icons.school_outlined,
-                                size: 18, color: Color(0xFF4F46E5)),
+                            Icon(Icons.school_outlined,
+                                size: 18, color: Theme.of(context).colorScheme.primary),
                             const SizedBox(width: 8),
                             Text(
                               '$displayClassName • Section $displaySectionName',
@@ -440,7 +440,7 @@ class _AssignSubjectTeacherDialogState
                                       fontSize: 12,
                                       color: isChecked ? Colors.white : null)),
                               selected: isChecked,
-                              selectedColor: const Color(0xFF4F46E5),
+                              selectedColor: Theme.of(context).colorScheme.primary,
                               checkmarkColor: Colors.white,
                               onSelected: (val) {
                                 setState(() {
@@ -775,7 +775,7 @@ class _AssignSubjectTeacherDialogState
                                             horizontal: 14, vertical: 8),
                                         color: isSelected
                                             ? (isDark
-                                                ? const Color(0xFF4F46E5)
+                                                ? Theme.of(context).colorScheme.primary
                                                     .withValues(alpha: 0.18)
                                                 : const Color(0xFFEEF2FF))
                                             : Colors.transparent,
@@ -786,7 +786,7 @@ class _AssignSubjectTeacherDialogState
                                               backgroundColor: isInitial
                                                   ? const Color(0xFF10B981)
                                                       .withValues(alpha: 0.2)
-                                                  : const Color(0xFF4F46E5)
+                                                  : Theme.of(context).colorScheme.primary
                                                       .withValues(alpha: 0.15),
                                               backgroundImage: t.avatarUrl !=
                                                       null
@@ -887,7 +887,7 @@ class _AssignSubjectTeacherDialogState
                                               value: t.id,
                                               groupValue: _selectedTeacherId,
                                               activeColor:
-                                                  const Color(0xFF4F46E5),
+                                                  Theme.of(context).colorScheme.primary,
                                               onChanged: (val) => setState(() =>
                                                   _selectedTeacherId = val),
                                             ),
@@ -994,7 +994,7 @@ class _AssignSubjectTeacherDialogState
                         style: ElevatedButton.styleFrom(
                           backgroundColor: isUnassignSelected
                               ? const Color(0xFFEF4444)
-                              : const Color(0xFF4F46E5),
+                              : Theme.of(context).colorScheme.primary,
                           foregroundColor: Colors.white,
                           elevation: 0,
                           padding: const EdgeInsets.symmetric(

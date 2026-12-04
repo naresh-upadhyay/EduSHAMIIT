@@ -81,10 +81,10 @@ class _ChangeStaffPayoutStatusDialogState extends ConsumerState<ChangeStaffPayou
                       Container(
                         padding: const EdgeInsets.all(8),
                         decoration: BoxDecoration(
-                          color: const Color(0xFF2563EB).withValues(alpha: 0.12),
+                          color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.12),
                           borderRadius: BorderRadius.circular(8),
                         ),
-                        child: const Icon(Icons.rule_folder_rounded, color: Color(0xFF2563EB), size: 20),
+                        child: Icon(Icons.rule_folder_rounded, color: Theme.of(context).colorScheme.primary, size: 20),
                       ),
                       const SizedBox(width: 10),
                       Column(
@@ -141,7 +141,7 @@ class _ChangeStaffPayoutStatusDialogState extends ConsumerState<ChangeStaffPayou
                           Color color = const Color(0xFF16A34A);
                           if (s == 'Pending') color = const Color(0xFFD97706);
                           if (s == 'On Hold') color = const Color(0xFFDC2626);
-                          if (s == 'Approved') color = const Color(0xFF2563EB);
+                          if (s == 'Approved') color = Theme.of(context).colorScheme.primary;
                           if (s == 'Processing') color = const Color(0xFF8B5CF6);
 
                           return DropdownMenuItem(
@@ -274,7 +274,7 @@ class _ChangeStaffPayoutStatusDialogState extends ConsumerState<ChangeStaffPayou
                   const SizedBox(width: 12),
                   ElevatedButton(
                     style: ElevatedButton.styleFrom(
-                      backgroundColor: const Color(0xFF2563EB),
+                      backgroundColor: Theme.of(context).colorScheme.primary,
                       foregroundColor: Colors.white,
                       padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
                       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),

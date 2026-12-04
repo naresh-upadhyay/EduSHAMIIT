@@ -147,15 +147,15 @@ class _NoticeDetailDialogState extends ConsumerState<NoticeDetailDialog> {
                 padding:
                     const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                 decoration: BoxDecoration(
-                  color: const Color(0xFF4F46E5).withValues(alpha: 0.1),
+                  color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.1),
                   borderRadius: BorderRadius.circular(6),
                 ),
                 child: Text(
                   notice.category.toUpperCase(),
-                  style: const TextStyle(
+                  style: TextStyle(
                       fontSize: 10,
                       fontWeight: FontWeight.w800,
-                      color: Color(0xFF4F46E5)),
+                      color: Theme.of(context).colorScheme.primary),
                 ),
               ),
               if (notice.isUrgent || notice.priority == 'urgent') ...[
@@ -304,8 +304,8 @@ class _NoticeDetailDialogState extends ConsumerState<NoticeDetailDialog> {
                     ),
                     child: Row(
                       children: [
-                        const Icon(Icons.attach_file_rounded,
-                            size: 16, color: Color(0xFF4F46E5)),
+                        Icon(Icons.attach_file_rounded,
+                            size: 16, color: Theme.of(context).colorScheme.primary),
                         const SizedBox(width: 8),
                         Expanded(
                           child: Text(
@@ -324,8 +324,8 @@ class _NoticeDetailDialogState extends ConsumerState<NoticeDetailDialog> {
                                       : const Color(0xFF64748B))),
                         const SizedBox(width: 8),
                         IconButton(
-                          icon: const Icon(Icons.download_rounded,
-                              size: 16, color: Color(0xFF4F46E5)),
+                          icon: Icon(Icons.download_rounded,
+                              size: 16, color: Theme.of(context).colorScheme.primary),
                           onPressed: () {
                             Clipboard.setData(ClipboardData(text: att.url));
                             ScaffoldMessenger.of(context).showSnackBar(

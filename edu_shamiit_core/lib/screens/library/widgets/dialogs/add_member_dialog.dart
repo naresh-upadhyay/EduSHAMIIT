@@ -97,11 +97,11 @@ class _AddMemberDialogState extends ConsumerState<AddMemberDialog> {
                   Container(
                     padding: const EdgeInsets.all(8),
                     decoration: BoxDecoration(
-                      color: const Color(0xFF6366F1).withValues(alpha: 0.12),
+                      color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.12),
                       borderRadius: BorderRadius.circular(8),
                     ),
-                    child: const Icon(Icons.person_add_alt_1_rounded,
-                        color: Color(0xFF6366F1), size: 20),
+                    child: Icon(Icons.person_add_alt_1_rounded,
+                        color: Theme.of(context).colorScheme.primary, size: 20),
                   ),
                   const SizedBox(width: 12),
                   Expanded(
@@ -186,7 +186,7 @@ class _AddMemberDialogState extends ConsumerState<AddMemberDialog> {
                       label: const Text('Create Member',
                           style: TextStyle(fontWeight: FontWeight.w700)),
                       style: ElevatedButton.styleFrom(
-                        backgroundColor: const Color(0xFF6366F1),
+                        backgroundColor: Theme.of(context).colorScheme.primary,
                         foregroundColor: Colors.white,
                         padding: const EdgeInsets.symmetric(
                             horizontal: 18, vertical: 12),
@@ -311,19 +311,19 @@ class _AddMemberDialogState extends ConsumerState<AddMemberDialog> {
           border: Border.all(
             color: p.isAlreadyMember
                 ? (isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0))
-                : const Color(0xFF6366F1).withValues(alpha: 0.3),
+                : Theme.of(context).colorScheme.primary.withValues(alpha: 0.3),
           ),
         ),
         child: Row(
           children: [
             CircleAvatar(
               radius: 18,
-              backgroundColor: const Color(0xFF6366F1)
+              backgroundColor: Theme.of(context).colorScheme.primary
                   .withValues(alpha: isDark ? 0.2 : 0.12),
               child: Text(
                 p.fullName.isNotEmpty ? p.fullName[0].toUpperCase() : 'U',
-                style: const TextStyle(
-                    fontWeight: FontWeight.w700, color: Color(0xFF6366F1)),
+                style: TextStyle(
+                    fontWeight: FontWeight.w700, color: Theme.of(context).colorScheme.primary),
               ),
             ),
             const SizedBox(width: 12),
@@ -348,15 +348,15 @@ class _AddMemberDialogState extends ConsumerState<AddMemberDialog> {
                             horizontal: 6, vertical: 2),
                         decoration: BoxDecoration(
                           color:
-                              const Color(0xFF6366F1).withValues(alpha: 0.12),
+                              Theme.of(context).colorScheme.primary.withValues(alpha: 0.12),
                           borderRadius: BorderRadius.circular(4),
                         ),
                         child: Text(
                           p.role.toUpperCase(),
-                          style: const TextStyle(
+                          style: TextStyle(
                               fontSize: 9.5,
                               fontWeight: FontWeight.w700,
-                              color: Color(0xFF6366F1)),
+                              color: Theme.of(context).colorScheme.primary),
                         ),
                       ),
                     ],
@@ -398,8 +398,8 @@ class _AddMemberDialogState extends ConsumerState<AddMemberDialog> {
                 ),
               )
             else
-              const Icon(Icons.arrow_forward_ios_rounded,
-                  size: 14, color: Color(0xFF6366F1)),
+              Icon(Icons.arrow_forward_ios_rounded,
+                  size: 14, color: Theme.of(context).colorScheme.primary),
           ],
         ),
       ),
@@ -428,17 +428,17 @@ class _AddMemberDialogState extends ConsumerState<AddMemberDialog> {
           Container(
             padding: const EdgeInsets.all(14),
             decoration: BoxDecoration(
-              color: const Color(0xFF6366F1)
+              color: Theme.of(context).colorScheme.primary
                   .withValues(alpha: isDark ? 0.15 : 0.08),
               borderRadius: BorderRadius.circular(10),
               border: Border.all(
-                  color: const Color(0xFF6366F1).withValues(alpha: 0.3)),
+                  color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.3)),
             ),
             child: Row(
               children: [
                 CircleAvatar(
                   radius: 20,
-                  backgroundColor: const Color(0xFF6366F1),
+                  backgroundColor: Theme.of(context).colorScheme.primary,
                   child: Text(
                     _selectedProfile!.fullName.isNotEmpty
                         ? _selectedProfile!.fullName[0].toUpperCase()
@@ -463,9 +463,9 @@ class _AddMemberDialogState extends ConsumerState<AddMemberDialog> {
                       ),
                       Text(
                         '${_selectedProfile!.role.toUpperCase()} • ${_selectedProfile!.classOrDeptSubtitle}',
-                        style: const TextStyle(
+                        style: TextStyle(
                             fontSize: 11.5,
-                            color: Color(0xFF6366F1),
+                            color: Theme.of(context).colorScheme.primary,
                             fontWeight: FontWeight.w500),
                       ),
                     ],

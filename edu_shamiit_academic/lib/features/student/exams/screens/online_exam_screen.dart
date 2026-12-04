@@ -1,14 +1,14 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:edu_shamiit_core/utils/l10n.dart';
+import 'package:edu_shamiit_core/edu_shamiit_core.dart';
+import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
-import 'package:edu_shamiit_core/constants/student_colors.dart';
-import 'package:edu_shamiit_core/constants/app_fonts.dart';
 import 'dart:async';
 
 /// Online Exam Screen - Interactive exam interface with timer and question navigation
 class OnlineExamScreen extends ConsumerStatefulWidget {
-  const OnlineExamScreen({super.key});
+  final String? examId;
+  const OnlineExamScreen({super.key, this.examId});
 
   @override
   ConsumerState<OnlineExamScreen> createState() => _OnlineExamScreenState();
@@ -20,71 +20,52 @@ class _OnlineExamScreenState extends ConsumerState<OnlineExamScreen> {
   int _currentQuestion = 0;
   final Map<int, String?> _answers = {};
   final Map<int, bool> _reviewMarked = {};
-
-  // Mock questions data
-  final List<Map<String, dynamic>> _questions = [
-    {
-      'id': 1,
-      'question': 'If f(x) = x² + 3x + 2, find f\'(x).',
-      'options': ['2x + 3', '2x + 2', 'x + 3', '2x² + 3'],
-      'correct': 0,
-      'section': 'Calculus',
-    },
-    {
-      'id': 2,
-      'question': 'Evaluate: ∫(2x + 1)dx',
-      'options': ['x² + x + C', '2x² + x + C', 'x² + 2x + C', '2x + x² + C'],
-      'correct': 0,
-      'section': 'Calculus',
-    },
-    {
-      'id': 3,
-      'question': 'The value of sin²θ + cos²θ is:',
-      'options': ['0', '1', '2', 'sin 2θ'],
-      'correct': 1,
-      'section': 'Trigonometry',
-    },
-    {
-      'id': 4,
-      'question': 'If A = {1, 2, 3} and B = {3, 4, 5}, then A ∩ B is:',
-      'options': ['{1, 2, 3, 4, 5}', '{3}', '{1, 2, 4, 5}', '∅'],
-      'correct': 1,
-      'section': 'Sets',
-    },
-    {
-      'id': 5,
-      'question': 'The slope of line passing through (2, 3) and (4, 7) is:',
-      'options': ['1', '2', '3', '4'],
-      'correct': 1,
-      'section': 'Coordinate Geometry',
-    },
-    {
-      'id': 6,
-      'question': 'lim(x→0) sin(x)/x equals:',
-      'options': ['0', '1', '∞', 'undefined'],
-      'correct': 1,
-      'section': 'Calculus',
-    },
-    {
-      'id': 7,
-      'question': 'The determinant of [[2, 3], [1, 4]] is:',
-      'options': ['5', '11', '8', '3'],
-      'correct': ['11', '5', '8', '3'].indexOf('5'),
-      'section': 'Matrices',
-    },
-    {
-      'id': 8,
-      'question': 'If P(A) = 0.4 and P(B) = 0.6, and A, B are independent, P(A∩B) =',
-      'options': ['1.0', '0.24', '0.5', '0.8'],
-      'correct': 1,
-      'section': 'Probability',
-    },
-  ];
+  List<Map<String, dynamic>> _questions = [];
+  bool _isLoadingQuestions = true;
 
   @override
   void initState() {
     super.initState();
-    _startTimer();
+    _loadQuestions();
+  }
+
+  Future<void> _loadQuestions() async {
+    if (widget.examId == null || widget.examId!.isEmpty) {
+      if (mounted) {
+        setState(() => _isLoadingQuestions = false);
+      }
+      return;
+    }
+    try {
+      final res = await ApiService().get('/exams/${widget.examId}/preview');
+      final data = res['data'] as Map<String, dynamic>? ?? {};
+      final sections = (data['sections'] as List?) ?? [];
+      final loaded = <Map<String, dynamic>>[];
+      for (final sec in sections) {
+        final secName = (sec as Map)['name']?.toString() ?? 'General';
+        final qs = (sec['questions'] as List?) ?? [];
+        for (final q in qs) {
+          final qMap = Map<String, dynamic>.from(q as Map);
+          qMap['section'] ??= secName;
+          qMap['question'] ??= qMap['question_text'] ?? '';
+          loaded.add(qMap);
+        }
+      }
+      final durationMins = (data['exam']?['duration_minutes'] as int?) ?? 90;
+      if (mounted) {
+        setState(() {
+          _questions = loaded;
+          _timeRemaining = Duration(minutes: durationMins > 0 ? durationMins : 90);
+          _isLoadingQuestions = false;
+        });
+        if (loaded.isNotEmpty) _startTimer();
+      }
+    } catch (e) {
+      debugPrint('[OnlineExamScreen] Failed to load exam questions: $e');
+      if (mounted) {
+        setState(() => _isLoadingQuestions = false);
+      }
+    }
   }
 
   @override
@@ -137,6 +118,33 @@ class _OnlineExamScreenState extends ConsumerState<OnlineExamScreen> {
 
   @override
   Widget build(BuildContext context) {
+    if (_isLoadingQuestions) {
+      return const Scaffold(
+        backgroundColor: Color(0xFFF8FAFC),
+        body: Center(child: CircularProgressIndicator()),
+      );
+    }
+    if (_questions.isEmpty) {
+      return Scaffold(
+        backgroundColor: const Color(0xFFF8FAFC),
+        appBar: AppBar(title: Text('Online Exam'.tr(ref))),
+        body: Center(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const Icon(Icons.assignment_outlined, size: 56, color: Colors.grey),
+              const SizedBox(height: 12),
+              Text('No exam questions loaded.'.tr(ref), style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600)),
+              const SizedBox(height: 16),
+              ElevatedButton(
+                onPressed: () => context.go('/student/exams'),
+                child: Text('Back to Exams'.tr(ref)),
+              ),
+            ],
+          ),
+        ),
+      );
+    }
     final currentQ = _questions[_currentQuestion];
 
     return PopScope(
@@ -476,7 +484,18 @@ class _OnlineExamScreenState extends ConsumerState<OnlineExamScreen> {
                 Align(
                   alignment: Alignment.centerRight,
                   child: TextButton.icon(
-                    onPressed: () {},
+                    onPressed: () async {
+                      final picked = await FilePicker.platform.pickFiles(type: FileType.image);
+                      if (picked != null && picked.files.isNotEmpty && mounted) {
+                        final fileName = picked.files.first.name;
+                        setState(() {
+                          _answers[_currentQuestion] = 'Attached image: $fileName';
+                        });
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          SnackBar(content: Text('Attached $fileName')),
+                        );
+                      }
+                    },
                     icon: const Icon(Icons.attach_file, size: 16),
                     label: const Text(
                       'Attach Image',

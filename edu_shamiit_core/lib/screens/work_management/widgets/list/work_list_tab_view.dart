@@ -4,6 +4,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../providers/auth_provider.dart';
+import '../../../../providers/role_provider.dart';
 import '../../models/work_models.dart';
 import '../../providers/work_management_provider.dart';
 import '../../services/work_api_service.dart';
@@ -198,7 +199,7 @@ class _WorkListTabViewState extends ConsumerState<WorkListTabView> {
       case 'BUG':
         return const Color(0xFFEF4444);
       case 'EPIC':
-        return const Color(0xFF2563EB);
+        return Theme.of(context).colorScheme.primary;
       case 'TASK':
       default:
         return const Color(0xFF3B82F6);
@@ -430,7 +431,9 @@ class _WorkListTabViewState extends ConsumerState<WorkListTabView> {
           const SizedBox(height: 16),
 
           // Floating / Inline Multiselect Action Bar
-          if (_selectedItemIds.isNotEmpty) ...[
+          if (_selectedItemIds.isNotEmpty &&
+              ref.watch(authProvider).role != UserRole.student &&
+              ref.watch(authProvider).role != UserRole.parent) ...[
             _buildMultiselectActionBar(filteredItems, isDark),
             const SizedBox(height: 16),
           ],
@@ -541,7 +544,7 @@ class _WorkListTabViewState extends ConsumerState<WorkListTabView> {
           fillColor: isDark ? const Color(0xFF0B0F19) : const Color(0xFFF8FAFC),
           border: OutlineInputBorder(borderRadius: BorderRadius.circular(8), borderSide: BorderSide(color: borderColor)),
           enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(8), borderSide: BorderSide(color: borderColor)),
-          focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(8), borderSide: const BorderSide(color: Color(0xFF2563EB), width: 1.5)),
+          focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(8), borderSide: BorderSide(color: Theme.of(context).colorScheme.primary, width: 1.5)),
         ),
       ),
     );
@@ -621,12 +624,12 @@ class _WorkListTabViewState extends ConsumerState<WorkListTabView> {
                 padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
                 decoration: BoxDecoration(
                   color: _isFilterBarOpen || _extraFiltersCount > 0
-                      ? const Color(0xFF2563EB)
+                      ? Theme.of(context).colorScheme.primary
                       : (isDark ? const Color(0xFF13182C) : Colors.white),
                   borderRadius: BorderRadius.circular(8),
                   border: Border.all(
                     color: _isFilterBarOpen || _extraFiltersCount > 0
-                        ? const Color(0xFF2563EB)
+                        ? Theme.of(context).colorScheme.primary
                         : (isDark ? const Color(0xFF1F293D) : const Color(0xFFE2E8F0)),
                   ),
                 ),
@@ -661,7 +664,7 @@ class _WorkListTabViewState extends ConsumerState<WorkListTabView> {
                         ),
                         child: Text(
                           '$_extraFiltersCount',
-                          style: const TextStyle(fontSize: 10.5, fontWeight: FontWeight.w800, color: Color(0xFF2563EB)),
+                          style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w800, color: Theme.of(context).colorScheme.primary),
                         ),
                       ),
                     ],
@@ -683,7 +686,7 @@ class _WorkListTabViewState extends ConsumerState<WorkListTabView> {
               icon: const Icon(Icons.add, size: 16),
               label: const Text('Add Item', style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600)),
               style: ElevatedButton.styleFrom(
-                backgroundColor: const Color(0xFF2563EB),
+                backgroundColor: Theme.of(context).colorScheme.primary,
                 foregroundColor: Colors.white,
                 padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
                 shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
@@ -706,12 +709,12 @@ class _WorkListTabViewState extends ConsumerState<WorkListTabView> {
                   ref.read(workListProvider.notifier).setSort('created_at');
                 }
               },
-              itemBuilder: (ctx) => const [
+              itemBuilder: (ctx) => [
                 PopupMenuItem(
                   value: 'REFRESH',
                   child: Row(
                     children: [
-                      Icon(Icons.refresh_rounded, size: 16, color: Color(0xFF2563EB)),
+                      Icon(Icons.refresh_rounded, size: 16, color: Theme.of(context).colorScheme.primary),
                       SizedBox(width: 8),
                       Text('Refresh List', style: TextStyle(fontSize: 12.5)),
                     ],
@@ -855,7 +858,7 @@ class _WorkListTabViewState extends ConsumerState<WorkListTabView> {
                 }),
                 isDark: isDark,
                 prefixIcon: Icons.groups_rounded,
-                accentColor: const Color(0xFF6366F1),
+                accentColor: Theme.of(context).colorScheme.primary,
               ),
 
               // 6. Cascaded Class Filter (Visible when Role is Student)
@@ -873,7 +876,7 @@ class _WorkListTabViewState extends ConsumerState<WorkListTabView> {
                   },
                   isDark: isDark,
                   prefixIcon: Icons.school_outlined,
-                  accentColor: const Color(0xFF2563EB),
+                  accentColor: Theme.of(context).colorScheme.primary,
                 ),
 
                 // Cascaded Section Filter (Visible when Class is chosen)
@@ -1117,21 +1120,21 @@ class _WorkListTabViewState extends ConsumerState<WorkListTabView> {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
       decoration: BoxDecoration(
-        color: const Color(0xFF2563EB).withValues(alpha: 0.15),
+        color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.15),
         borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: const Color(0xFF2563EB).withValues(alpha: 0.35)),
+        border: Border.all(color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.35)),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
           Text(
             label,
-            style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: Color(0xFF2563EB)),
+            style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: Theme.of(context).colorScheme.primary),
           ),
           const SizedBox(width: 4),
           InkWell(
             onTap: onRemove,
-            child: const Icon(Icons.close_rounded, size: 13, color: Color(0xFF2563EB)),
+            child: Icon(Icons.close_rounded, size: 13, color: Theme.of(context).colorScheme.primary),
           ),
         ],
       ),
@@ -1180,7 +1183,7 @@ class _WorkListTabViewState extends ConsumerState<WorkListTabView> {
                 color: const Color(0xFFEFF6FF),
                 borderRadius: BorderRadius.circular(8),
               ),
-              child: const Icon(Icons.list_alt_rounded, size: 18, color: Color(0xFF2563EB)),
+              child: Icon(Icons.list_alt_rounded, size: 18, color: Theme.of(context).colorScheme.primary),
             ),
             isDark: isDark,
           ),
@@ -1315,7 +1318,7 @@ class _WorkListTabViewState extends ConsumerState<WorkListTabView> {
               : (isDark ? const Color(0xFF13182C) : Colors.white),
           borderRadius: BorderRadius.circular(10),
           border: Border.all(
-            color: isSelected ? const Color(0xFF2563EB) : (isDark ? const Color(0xFF1F293D) : const Color(0xFFE2E8F0)),
+            color: isSelected ? Theme.of(context).colorScheme.primary : (isDark ? Color(0xFF1F293D) : Color(0xFFE2E8F0)),
             width: isSelected ? 2 : 1,
           ),
         ),
@@ -1364,10 +1367,12 @@ class _WorkListTabViewState extends ConsumerState<WorkListTabView> {
   }
 
   Widget _buildTable(BuildContext context, WorkListState listState, List<WorkItemModel> items, bool isDark) {
+    final role = ref.watch(authProvider).role;
+    final isRestricted = role == UserRole.student || role == UserRole.parent;
     return Column(
       children: [
         if (listState.isLoading)
-          const LinearProgressIndicator(minHeight: 2.5, color: Color(0xFF2563EB), backgroundColor: Color(0xFFEFF6FF)),
+          LinearProgressIndicator(minHeight: 2.5, color: Theme.of(context).colorScheme.primary, backgroundColor: Color(0xFFEFF6FF)),
         LayoutBuilder(
           builder: (context, constraints) {
             const minTableWidth = 1040.0;
@@ -1381,16 +1386,18 @@ class _WorkListTabViewState extends ConsumerState<WorkListTabView> {
               child: ConstrainedBox(
                 constraints: BoxConstraints(minWidth: targetWidth),
                 child: DataTable(
-                  showCheckboxColumn: true,
-                  onSelectAll: (val) {
-                    setState(() {
-                      if (val == true) {
-                        _selectedItemIds.addAll(items.map((i) => i.id));
-                      } else {
-                        _selectedItemIds.removeAll(items.map((i) => i.id));
-                      }
-                    });
-                  },
+                  showCheckboxColumn: !isRestricted,
+                  onSelectAll: isRestricted
+                      ? null
+                      : (val) {
+                          setState(() {
+                            if (val == true) {
+                              _selectedItemIds.addAll(items.map((i) => i.id));
+                            } else {
+                              _selectedItemIds.removeAll(items.map((i) => i.id));
+                            }
+                          });
+                        },
                   horizontalMargin: 16,
                   columnSpacing: dynamicSpacing,
               headingRowHeight: 44,
@@ -1407,14 +1414,14 @@ class _WorkListTabViewState extends ConsumerState<WorkListTabView> {
                   label: Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      Text('ID', style: TextStyle(color: listState.sortCol == 'item_number' ? const Color(0xFF4F46E5) : null)),
+                      Text('ID', style: TextStyle(color: listState.sortCol == 'item_number' ? Theme.of(context).colorScheme.primary : null)),
                       const SizedBox(width: 4),
                       Icon(
                         listState.sortCol == 'item_number'
                             ? (listState.sortDir == 'ASC' ? Icons.arrow_upward : Icons.arrow_downward)
                             : Icons.unfold_more,
                         size: 14,
-                        color: listState.sortCol == 'item_number' ? const Color(0xFF4F46E5) : const Color(0xFF94A3B8),
+                        color: listState.sortCol == 'item_number' ? Theme.of(context).colorScheme.primary : Color(0xFF94A3B8),
                       ),
                     ],
                   ),
@@ -1462,15 +1469,17 @@ class _WorkListTabViewState extends ConsumerState<WorkListTabView> {
             color: isActiveRow
                 ? WidgetStateProperty.all(isDark ? const Color(0xFF1E3A8A).withValues(alpha: 0.25) : const Color(0xFFEFF6FF))
                 : null,
-            onSelectChanged: (val) {
-              setState(() {
-                if (val == true) {
-                  _selectedItemIds.add(item.id);
-                } else {
-                  _selectedItemIds.remove(item.id);
-                }
-              });
-            },
+            onSelectChanged: isRestricted
+                ? null
+                : (val) {
+                    setState(() {
+                      if (val == true) {
+                        _selectedItemIds.add(item.id);
+                      } else {
+                        _selectedItemIds.remove(item.id);
+                      }
+                    });
+                  },
             cells: [
               // ID
               DataCell(
@@ -1484,10 +1493,10 @@ class _WorkListTabViewState extends ConsumerState<WorkListTabView> {
                     softWrap: false,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontSize: 12.5,
                       fontWeight: FontWeight.w600,
-                      color: Color(0xFF2563EB),
+                      color: Theme.of(context).colorScheme.primary,
                     ),
                   ),
                 ),
@@ -1623,7 +1632,7 @@ class _WorkListTabViewState extends ConsumerState<WorkListTabView> {
                                 padding: const EdgeInsets.only(left: 3),
                                 child: Text(
                                   '+${item.assignees.length - 2}',
-                                  style: const TextStyle(fontSize: 10.5, fontWeight: FontWeight.bold, color: Color(0xFF2563EB)),
+                                  style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.bold, color: Theme.of(context).colorScheme.primary),
                                 ),
                               ),
                           ],
@@ -1659,7 +1668,7 @@ class _WorkListTabViewState extends ConsumerState<WorkListTabView> {
                             value: item.progressPercentage / 100,
                             backgroundColor: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0),
                             valueColor: AlwaysStoppedAnimation<Color>(
-                              item.progressPercentage >= 100 ? const Color(0xFF10B981) : const Color(0xFF2563EB),
+                              item.progressPercentage >= 100 ? Color(0xFF10B981) : Theme.of(context).colorScheme.primary,
                             ),
                             minHeight: 5,
                           ),
@@ -1706,13 +1715,13 @@ class _WorkListTabViewState extends ConsumerState<WorkListTabView> {
       Container(
         height: 220,
         alignment: Alignment.center,
-        child: const Column(
+        child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
             SizedBox(
               width: 24,
               height: 24,
-              child: CircularProgressIndicator(strokeWidth: 2.5, color: Color(0xFF2563EB)),
+              child: CircularProgressIndicator(strokeWidth: 2.5, color: Theme.of(context).colorScheme.primary),
             ),
             SizedBox(height: 12),
             Text('Loading work items...', style: TextStyle(color: Color(0xFF64748B), fontSize: 13)),
@@ -1729,18 +1738,20 @@ class _WorkListTabViewState extends ConsumerState<WorkListTabView> {
             Icon(Icons.inventory_2_outlined, size: 36, color: isDark ? const Color(0xFF64748B) : const Color(0xFF94A3B8)),
             const SizedBox(height: 10),
             const Text('No work items found matching current filters', style: TextStyle(color: Color(0xFF64748B), fontSize: 13)),
-            const SizedBox(height: 12),
-            OutlinedButton.icon(
-              onPressed: () => _handleCreateItem(),
-              icon: const Icon(Icons.add, size: 14),
-              label: const Text('Create Work Item', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
-              style: OutlinedButton.styleFrom(
-                foregroundColor: const Color(0xFF2563EB),
-                side: const BorderSide(color: Color(0xFF2563EB)),
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(6)),
-                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+            if (!isRestricted) ...[
+              const SizedBox(height: 12),
+              OutlinedButton.icon(
+                onPressed: () => _handleCreateItem(),
+                icon: const Icon(Icons.add, size: 14),
+                label: const Text('Create Work Item', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
+                style: OutlinedButton.styleFrom(
+                  foregroundColor: Theme.of(context).colorScheme.primary,
+                  side: BorderSide(color: Theme.of(context).colorScheme.primary),
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(6)),
+                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                ),
               ),
-            ),
+            ],
           ],
         ),
       ),
@@ -1816,7 +1827,7 @@ class _WorkListTabViewState extends ConsumerState<WorkListTabView> {
                   children: [
                     IconButton(
                       icon: const Icon(Icons.first_page_rounded, size: 18),
-                      color: currentPage > 1 ? const Color(0xFF2563EB) : const Color(0xFFCBD5E1),
+                      color: currentPage > 1 ? Theme.of(context).colorScheme.primary : Color(0xFFCBD5E1),
                       padding: EdgeInsets.zero,
                       constraints: const BoxConstraints(),
                       onPressed: currentPage > 1 ? () => setState(() => _clientPage = 1) : null,
@@ -1824,7 +1835,7 @@ class _WorkListTabViewState extends ConsumerState<WorkListTabView> {
                     const SizedBox(width: 6),
                     IconButton(
                       icon: const Icon(Icons.chevron_left_rounded, size: 18),
-                      color: currentPage > 1 ? const Color(0xFF2563EB) : const Color(0xFFCBD5E1),
+                      color: currentPage > 1 ? Theme.of(context).colorScheme.primary : Color(0xFFCBD5E1),
                       padding: EdgeInsets.zero,
                       constraints: const BoxConstraints(),
                       onPressed: currentPage > 1 ? () => setState(() => _clientPage = currentPage - 1) : null,
@@ -1840,7 +1851,7 @@ class _WorkListTabViewState extends ConsumerState<WorkListTabView> {
                           margin: const EdgeInsets.symmetric(horizontal: 3),
                           padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
                           decoration: BoxDecoration(
-                            color: isCurrent ? const Color(0xFF2563EB) : Colors.transparent,
+                            color: isCurrent ? Theme.of(context).colorScheme.primary : Colors.transparent,
                             borderRadius: BorderRadius.circular(4),
                           ),
                           child: Text(
@@ -1859,7 +1870,7 @@ class _WorkListTabViewState extends ConsumerState<WorkListTabView> {
                     const SizedBox(width: 6),
                     IconButton(
                       icon: const Icon(Icons.chevron_right_rounded, size: 18),
-                      color: currentPage < totalPages ? const Color(0xFF2563EB) : const Color(0xFFCBD5E1),
+                      color: currentPage < totalPages ? Theme.of(context).colorScheme.primary : Color(0xFFCBD5E1),
                       padding: EdgeInsets.zero,
                       constraints: const BoxConstraints(),
                       onPressed: currentPage < totalPages ? () => setState(() => _clientPage = currentPage + 1) : null,
@@ -1867,7 +1878,7 @@ class _WorkListTabViewState extends ConsumerState<WorkListTabView> {
                     const SizedBox(width: 6),
                     IconButton(
                       icon: const Icon(Icons.last_page_rounded, size: 18),
-                      color: currentPage < totalPages ? const Color(0xFF2563EB) : const Color(0xFFCBD5E1),
+                      color: currentPage < totalPages ? Theme.of(context).colorScheme.primary : Color(0xFFCBD5E1),
                       padding: EdgeInsets.zero,
                       constraints: const BoxConstraints(),
                       onPressed: currentPage < totalPages ? () => setState(() => _clientPage = totalPages) : null,
@@ -1908,7 +1919,7 @@ class _WorkListTabViewState extends ConsumerState<WorkListTabView> {
       decoration: BoxDecoration(
         color: isDark ? const Color(0xFF1E293B) : const Color(0xFFEFF6FF),
         borderRadius: BorderRadius.circular(10),
-        border: Border.all(color: const Color(0xFF2563EB).withValues(alpha: 0.3)),
+        border: Border.all(color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.3)),
       ),
       child: Wrap(
         spacing: 10,
@@ -1921,7 +1932,7 @@ class _WorkListTabViewState extends ConsumerState<WorkListTabView> {
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
                 decoration: BoxDecoration(
-                  color: const Color(0xFF2563EB),
+                  color: Theme.of(context).colorScheme.primary,
                   borderRadius: BorderRadius.circular(12),
                 ),
                 child: Text(
@@ -1937,16 +1948,16 @@ class _WorkListTabViewState extends ConsumerState<WorkListTabView> {
               const SizedBox(width: 8),
               InkWell(
                 onTap: () => setState(() => _selectedItemIds.clear()),
-                child: const Text(
+                child: Text(
                   'Clear',
-                  style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600, color: Color(0xFF2563EB), decoration: TextDecoration.underline),
+                  style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600, color: Theme.of(context).colorScheme.primary, decoration: TextDecoration.underline),
                 ),
               ),
             ],
           ),
           OutlinedButton.icon(
             onPressed: () => _openBulkChangeStatusDialog(_selectedItemIds.toList()),
-            icon: const Icon(Icons.sync_alt_rounded, size: 14, color: Color(0xFF2563EB)),
+            icon: Icon(Icons.sync_alt_rounded, size: 14, color: Theme.of(context).colorScheme.primary),
             label: const Text('Change Status', style: TextStyle(fontSize: 11.5, color: Color(0xFF1E3A8A))),
             style: OutlinedButton.styleFrom(
               padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
@@ -1956,7 +1967,7 @@ class _WorkListTabViewState extends ConsumerState<WorkListTabView> {
           ),
           OutlinedButton.icon(
             onPressed: () => _openBulkChangePriorityDialog(_selectedItemIds.toList()),
-            icon: const Icon(Icons.priority_high_rounded, size: 14, color: Color(0xFF2563EB)),
+            icon: Icon(Icons.priority_high_rounded, size: 14, color: Theme.of(context).colorScheme.primary),
             label: const Text('Change Priority', style: TextStyle(fontSize: 11.5, color: Color(0xFF1E3A8A))),
             style: OutlinedButton.styleFrom(
               padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
@@ -1966,7 +1977,7 @@ class _WorkListTabViewState extends ConsumerState<WorkListTabView> {
           ),
           OutlinedButton.icon(
             onPressed: () => _openBulkMoveSprintDialog(_selectedItemIds.toList()),
-            icon: const Icon(Icons.arrow_forward_rounded, size: 14, color: Color(0xFF2563EB)),
+            icon: Icon(Icons.arrow_forward_rounded, size: 14, color: Theme.of(context).colorScheme.primary),
             label: const Text('Move to Sprint', style: TextStyle(fontSize: 11.5, color: Color(0xFF1E3A8A))),
             style: OutlinedButton.styleFrom(
               padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
@@ -1976,7 +1987,7 @@ class _WorkListTabViewState extends ConsumerState<WorkListTabView> {
           ),
           OutlinedButton.icon(
             onPressed: () => _openBulkAssignDialog(_selectedItemIds.toList()),
-            icon: const Icon(Icons.person_outline_rounded, size: 14, color: Color(0xFF2563EB)),
+            icon: Icon(Icons.person_outline_rounded, size: 14, color: Theme.of(context).colorScheme.primary),
             label: const Text('Assign', style: TextStyle(fontSize: 11.5, color: Color(0xFF1E3A8A))),
             style: OutlinedButton.styleFrom(
               padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
@@ -1986,7 +1997,7 @@ class _WorkListTabViewState extends ConsumerState<WorkListTabView> {
           ),
           OutlinedButton.icon(
             onPressed: () => _openBulkTagTeamDialog(_selectedItemIds.toList()),
-            icon: const Icon(Icons.groups_rounded, size: 14, color: Color(0xFF6366F1)),
+            icon: Icon(Icons.groups_rounded, size: 14, color: Theme.of(context).colorScheme.primary),
             label: const Text('Tag Team', style: TextStyle(fontSize: 11.5, color: Color(0xFF4338CA))),
             style: OutlinedButton.styleFrom(
               padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
@@ -2036,7 +2047,7 @@ class _WorkListTabViewState extends ConsumerState<WorkListTabView> {
             TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
             ElevatedButton(
               style: ElevatedButton.styleFrom(
-                backgroundColor: const Color(0xFF2563EB),
+                backgroundColor: Theme.of(context).colorScheme.primary,
                 shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
               ),
               onPressed: () async {
@@ -2086,7 +2097,7 @@ class _WorkListTabViewState extends ConsumerState<WorkListTabView> {
             TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
             ElevatedButton(
               style: ElevatedButton.styleFrom(
-                backgroundColor: const Color(0xFF2563EB),
+                backgroundColor: Theme.of(context).colorScheme.primary,
                 shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
               ),
               onPressed: () async {
@@ -2138,7 +2149,7 @@ class _WorkListTabViewState extends ConsumerState<WorkListTabView> {
             TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
             ElevatedButton(
               style: ElevatedButton.styleFrom(
-                backgroundColor: const Color(0xFF2563EB),
+                backgroundColor: Theme.of(context).colorScheme.primary,
                 shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
               ),
               onPressed: () async {

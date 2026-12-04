@@ -276,16 +276,17 @@ class _AiChatScreenState extends ConsumerState<AiChatScreen>
     bool showLeftMenuButton = false,
     bool showRightMenuButton = false,
   }) {
-    final canPop = Navigator.of(context).canPop();
+    final isLaunchedOverlay = widget.launchedFrom != null && widget.launchedFrom!.trim().isNotEmpty;
+    final showBack = shouldShowScreenBackButton(context, isNestedScreen: isLaunchedOverlay);
     return Container(
-      padding: EdgeInsets.fromLTRB(16, Responsive.headerTopPadding(context) + 4, 16, 12),
+      padding: EdgeInsets.fromLTRB(16, hasShellTopBar(context) ? 10 : Responsive.headerTopPadding(context) + 4, 16, 12),
       decoration: BoxDecoration(
         color: _cardBg,
         border: Border(bottom: BorderSide(color: _borderCol)),
       ),
       child: Row(
         children: [
-          if (canPop || !Responsive.isDesktop(context)) ...[
+          if (showBack) ...[
             IconButton(
               icon: Icon(Icons.arrow_back_rounded, color: _textPrimary, size: 20),
               onPressed: () => safeGoBack(context, dashboardFallback(context)),
@@ -2531,18 +2532,18 @@ class _AttachButton extends StatelessWidget {
         }
       },
       itemBuilder: (_) => [
-        const PopupMenuItem(
+        PopupMenuItem(
           value: 'document',
           child: Row(children: [
-            Icon(Icons.description_outlined, size: 18, color: Color(0xFF2563EB)),
+            Icon(Icons.description_outlined, size: 18, color: Theme.of(context).colorScheme.primary),
             SizedBox(width: 8),
             Text('Document (PDF, Excel, Word)'),
           ]),
         ),
-        const PopupMenuItem(
+        PopupMenuItem(
           value: 'image',
           child: Row(children: [
-            Icon(Icons.image_outlined, size: 18, color: Color(0xFF2563EB)),
+            Icon(Icons.image_outlined, size: 18, color: Theme.of(context).colorScheme.primary),
             SizedBox(width: 8),
             Text('Photo or Image'),
           ]),
@@ -2693,7 +2694,7 @@ class _ScratchpadCardState extends State<_ScratchpadCard> with SingleTickerProvi
     final isStreaming = widget.msg.isStreaming;
     final cardBg = widget.isDark ? const Color(0xFF131D31) : const Color(0xFFF8FAFC);
     final borderColor = widget.isDark
-        ? const Color(0xFF2563EB).withValues(alpha: 0.25)
+        ? Theme.of(context).colorScheme.primary.withValues(alpha: 0.25)
         : const Color(0xFFDBEAFE);
     final textPrimary = widget.isDark ? const Color(0xFFE2E8F0) : const Color(0xFF1E293B);
     final textMuted = widget.isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B);

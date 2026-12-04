@@ -23,7 +23,7 @@ class MemberKpiCards extends ConsumerWidget {
         value: formatter.format(stats.totalMembers),
         subtitle: 'All library members',
         icon: Icons.people_alt_rounded,
-        color: const Color(0xFF6366F1), // Royal Indigo / Purple
+        color: Theme.of(context).colorScheme.primary, // Royal Indigo / Purple
         filterStatus: 'Status: All',
         membershipFilter: 'Membership: All',
         isSelected: state.selectedStatus == 'Status: All' && state.selectedMembershipFilter == 'Membership: All',

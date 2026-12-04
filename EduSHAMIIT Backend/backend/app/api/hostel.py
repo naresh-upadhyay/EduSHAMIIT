@@ -25,7 +25,7 @@ from psycopg2.extras import RealDictCursor, register_uuid
 register_uuid()
 
 from app.config import settings
-from app.middleware.auth import get_current_user, require_bulk_admin
+from app.middleware.auth import get_current_user, require_bulk_admin, require_school_id
 from app.api.visitors import generate_qr_bytes, generate_qr_base64
 
 logger = logging.getLogger(__name__)
@@ -75,13 +75,9 @@ def _serialize_val(val: Any) -> Any:
 
 
 def _get_school_id(current_user: dict, school_id_override: Optional[str] = None) -> str:
-    """Extract school_id from session or default to baseline institution for super_admin."""
-    if school_id_override and str(school_id_override).strip():
-        return str(school_id_override).strip()
-    user_school = current_user.get("school_id")
-    if user_school:
-        return str(user_school)
-    return "11111111-1111-1111-1111-111111111111"
+    """Strictly resolve school_id from authenticated user session (only super_admin may override)."""
+    from app.middleware.auth import resolve_school_id
+    return resolve_school_id(current_user, explicit_school_id=school_id_override)
 
 
 # ============================================================================
@@ -4967,7 +4963,11 @@ async def list_gate_passes_endpoint(
 # Crisp 300x300 PNG QR Code Image Stream for Gate Passes
 @router.get("/leave-outing/gate-passes/{pass_number}/qr.png")
 @router.get("/gate-passes/{pass_number}/qr.png")
-async def get_hostel_gate_pass_qr_png(pass_number: str):
+async def get_hostel_gate_pass_qr_png(
+    pass_number: str,
+    user=Depends(get_current_user),
+    school_id=Depends(require_school_id),
+):
     """Crisp high-resolution 300x300 PNG QR Code Image stream for physical printing and camera scanning."""
     try:
         clean_pass = (pass_number or "").strip()

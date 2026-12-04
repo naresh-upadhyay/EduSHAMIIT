@@ -150,7 +150,7 @@ class _CreateEditSubjectDialogState extends State<CreateEditSubjectDialog> {
       ),
       focusedBorder: OutlineInputBorder(
         borderRadius: BorderRadius.circular(8),
-        borderSide: const BorderSide(color: Color(0xFF4F46E5), width: 1.5),
+        borderSide: BorderSide(color: Theme.of(context).colorScheme.primary, width: 1.5),
       ),
       errorBorder: OutlineInputBorder(
         borderRadius: BorderRadius.circular(8),
@@ -215,11 +215,11 @@ class _CreateEditSubjectDialogState extends State<CreateEditSubjectDialog> {
                   Container(
                     padding: const EdgeInsets.all(8),
                     decoration: BoxDecoration(
-                      color: const Color(0xFF6366F1).withValues(alpha: 0.1),
+                      color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.1),
                       borderRadius: BorderRadius.circular(8),
                     ),
-                    child: const Icon(Icons.menu_book_rounded,
-                        color: Color(0xFF6366F1), size: 22),
+                    child: Icon(Icons.menu_book_rounded,
+                        color: Theme.of(context).colorScheme.primary, size: 22),
                   ),
                   const SizedBox(width: 14),
                   Expanded(
@@ -519,7 +519,7 @@ class _CreateEditSubjectDialogState extends State<CreateEditSubjectDialog> {
                               ),
                               value: false,
                               groupValue: _isOptional,
-                              activeColor: const Color(0xFF4F46E5),
+                              activeColor: Theme.of(context).colorScheme.primary,
                               contentPadding: EdgeInsets.zero,
                               onChanged: (val) =>
                                   setState(() => _isOptional = val ?? false),
@@ -559,7 +559,7 @@ class _CreateEditSubjectDialogState extends State<CreateEditSubjectDialog> {
                               ),
                               value: true,
                               groupValue: _isOptional,
-                              activeColor: const Color(0xFF4F46E5),
+                              activeColor: Theme.of(context).colorScheme.primary,
                               contentPadding: EdgeInsets.zero,
                               onChanged: (val) =>
                                   setState(() => _isOptional = val ?? true),
@@ -679,7 +679,7 @@ class _CreateEditSubjectDialogState extends State<CreateEditSubjectDialog> {
                   ElevatedButton(
                     onPressed: _isSaving ? null : _submit,
                     style: ElevatedButton.styleFrom(
-                      backgroundColor: const Color(0xFF4F46E5),
+                      backgroundColor: Theme.of(context).colorScheme.primary,
                       foregroundColor: Colors.white,
                       elevation: 0,
                       padding: const EdgeInsets.symmetric(

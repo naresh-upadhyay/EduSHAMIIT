@@ -63,7 +63,7 @@ class CirculationKpiCards extends ConsumerWidget {
                 value: stats.booksIssuedToday.toString(),
                 icon: Icons.assignment_turned_in_rounded,
                 iconBg: const Color(0xFFEEF2FF),
-                iconColor: const Color(0xFF6366F1),
+                iconColor: Theme.of(context).colorScheme.primary,
                 isSelected: state.subtab == 'ISSUED_TODAY',
                 width: cardWidth,
                 isDark: isDark,

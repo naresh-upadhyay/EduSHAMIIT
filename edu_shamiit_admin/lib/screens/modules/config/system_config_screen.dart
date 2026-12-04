@@ -26,7 +26,7 @@ class _AdminSystemConfigScreenState
   bool _isLoading = true;
   bool _isSaving = false;
   int _activeTab =
-      0; // 0: General, 1: Security, 2: Email & SMS, 3: Modules, 4: Appearance, 5: Payments, 6: Integrations, 7: Backup, 8: Advanced
+      0; // 0: General, 1: Security, 2: Email & SMS, 3: Modules, 4: Payments, 5: Integrations, 6: Backup, 7: Advanced, 8: Login Page, 9: Footer Settings
 
   bool get _isMobile => MediaQuery.of(context).size.width < 1024;
 
@@ -1566,7 +1566,6 @@ class _AdminSystemConfigScreenState
       {"label": "Security", "icon": Icons.security_rounded},
       {"label": "Email & SMS", "icon": Icons.mail_outline_rounded},
       {"label": "Modules", "icon": Icons.dashboard_customize_rounded},
-      {"label": "Appearance", "icon": Icons.palette_outlined},
       {"label": "Payments", "icon": Icons.payment_rounded},
       {
         "label": "Integrations",
@@ -1622,7 +1621,7 @@ class _AdminSystemConfigScreenState
                   border: Border(
                     bottom: BorderSide(
                       color: isActive
-                          ? const Color(0xFF4F46E5)
+                          ? Theme.of(context).colorScheme.primary
                           : Colors.transparent,
                       width: 2.5,
                     ),
@@ -1635,7 +1634,7 @@ class _AdminSystemConfigScreenState
                       item["icon"] as IconData,
                       size: 15,
                       color: isActive
-                          ? const Color(0xFF4F46E5)
+                          ? Theme.of(context).colorScheme.primary
                           : (isDark
                               ? const Color(0xFF94A3B8)
                               : const Color(0xFF64748B)),
@@ -1675,18 +1674,16 @@ class _AdminSystemConfigScreenState
       case 3:
         return _buildModulesTab(isDark);
       case 4:
-        return _buildAppearanceTab(isDark);
-      case 5:
         return _buildPaymentsTab(isDark);
-      case 6:
+      case 5:
         return _buildIntegrationsTab(isDark);
-      case 7:
+      case 6:
         return _buildBackupRestoreTab(isDark);
-      case 8:
+      case 7:
         return _buildAdvancedTab(isDark);
-      case 9:
+      case 8:
         return _buildLoginPageTab(isDark);
-      case 10:
+      case 9:
         return _buildFooterTab(isDark);
       default:
         return _buildGeneralSettingsTab(isDark);
@@ -2903,14 +2900,14 @@ class _AdminSystemConfigScreenState
                 children: [
                   OutlinedButton.icon(
                     onPressed: _testingSmtp ? null : () => _testSmtpConnection(sendEmail: false),
-                    icon: const Icon(Icons.verified_outlined, size: 16),
+                    icon: Icon(Icons.verified_outlined, size: 16),
                     label: Text(_testingSmtp ? 'Testing...' : 'Test SMTP Connection'),
                   ),
                   ElevatedButton.icon(
                     onPressed: _testingSmtp ? null : () => _testSmtpConnection(sendEmail: true),
                     icon: const Icon(Icons.mark_email_read_outlined, size: 16),
                     label: const Text('Send Test Email'),
-                    style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF4F46E5), foregroundColor: Colors.white),
+                    style: ElevatedButton.styleFrom(backgroundColor: Theme.of(context).colorScheme.primary, foregroundColor: Colors.white),
                   ),
                 ],
               ),
@@ -2951,10 +2948,10 @@ class _AdminSystemConfigScreenState
                     const SizedBox(width: 10),
                     ElevatedButton.icon(
                       onPressed: _verifyingSim ? null : () => _verifyGatewaySim(_smsSenderNumberController.text),
-                      icon: const Icon(Icons.sim_card_outlined, size: 16),
+                      icon: Icon(Icons.sim_card_outlined, size: 16),
                       label: Text(_verifyingSim ? 'Checking...' : 'Verify SIM'),
                       style: ElevatedButton.styleFrom(
-                        backgroundColor: const Color(0xFF4F46E5),
+                        backgroundColor: Theme.of(context).colorScheme.primary,
                         foregroundColor: Colors.white,
                         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
                       ),
@@ -3141,75 +3138,6 @@ class _AdminSystemConfigScreenState
               _modulesSettings['transport'] ?? true, (val) {
             setState(() => _modulesSettings['transport'] = val);
           }, isDark),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildAppearanceTab(bool isDark) {
-    return _buildConfigCard(
-      isDark,
-      title: "Appearance Settings",
-      subtitle:
-          "Customize standard primary colors, styles, layouts and dashboard looks.",
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          _buildDropdownField(
-            "Default Visual Mode",
-            _appearanceSettings['theme'] ?? "Dark",
-            ["Light", "Dark", "System Mode"],
-            (val) {
-              if (val != null) {
-                setState(() {
-                  _appearanceSettings['theme'] = val;
-                });
-              }
-            },
-            isDark,
-          ),
-          const SizedBox(height: 16),
-          const Text("Primary Color Theme",
-              style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold)),
-          const SizedBox(height: 8),
-          Wrap(
-            spacing: 10,
-            runSpacing: 10,
-            children: [
-              Colors.indigo,
-              Colors.blue,
-              Colors.green,
-              Colors.teal,
-              Colors.orange,
-              Colors.purple
-            ].map((c) {
-              final hex =
-                  '#${c.toARGB32().toRadixString(16).substring(2).toUpperCase()}';
-              final isSel = _appearanceSettings['primary_color'] == hex ||
-                  (_appearanceSettings['primary_color'] == null &&
-                      c == Colors.indigo);
-              return GestureDetector(
-                onTap: () {
-                  setState(() {
-                    _appearanceSettings['primary_color'] = hex;
-                  });
-                },
-                child: Container(
-                  width: 32,
-                  height: 32,
-                  decoration: BoxDecoration(
-                    color: c,
-                    shape: BoxShape.circle,
-                    border: isSel
-                        ? Border.all(
-                            color: isDark ? Colors.black : Colors.white,
-                            width: 2)
-                        : null,
-                  ),
-                ),
-              );
-            }).toList(),
-          ),
         ],
       ),
     );
@@ -3885,7 +3813,7 @@ class _AdminSystemConfigScreenState
         return const Color(0xFF1DA1F2);
       case 'email':
       case 'mail':
-        return const Color(0xFF6366F1);
+        return Theme.of(context).colorScheme.primary;
       case 'youtube':
       case 'play':
         return const Color(0xFFFF0000);
@@ -4222,7 +4150,7 @@ class _AdminSystemConfigScreenState
                       }
                     },
                     style: ElevatedButton.styleFrom(
-                      backgroundColor: const Color(0xFF6366F1),
+                      backgroundColor: Theme.of(context).colorScheme.primary,
                       padding: const EdgeInsets.symmetric(
                           horizontal: 12, vertical: 12),
                       shape: RoundedRectangleBorder(
@@ -4456,10 +4384,10 @@ class _AdminSystemConfigScreenState
           children: [
             Text(
               "$title (${links.length})",
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 13,
                 fontWeight: FontWeight.bold,
-                color: Color(0xFF6366F1),
+                color: Theme.of(context).colorScheme.primary,
               ),
             ),
           ],
@@ -4596,7 +4524,7 @@ class _AdminSystemConfigScreenState
                 border:
                     OutlineInputBorder(borderRadius: BorderRadius.circular(6)),
               ),
-              style: const TextStyle(fontSize: 11),
+              style: TextStyle(fontSize: 11),
             ),
             const SizedBox(height: 8),
             Row(
@@ -4619,7 +4547,7 @@ class _AdminSystemConfigScreenState
                 ElevatedButton(
                   onPressed: onAdd,
                   style: ElevatedButton.styleFrom(
-                    backgroundColor: const Color(0xFF6366F1),
+                    backgroundColor: Theme.of(context).colorScheme.primary,
                     padding: const EdgeInsets.symmetric(
                         horizontal: 12, vertical: 12),
                     shape: RoundedRectangleBorder(

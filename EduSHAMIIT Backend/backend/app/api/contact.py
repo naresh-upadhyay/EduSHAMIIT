@@ -151,18 +151,9 @@ def _render_placeholders(template_str: str, values: Dict[str, Any]) -> tuple[str
 
 
 def _check_contact_permission(user: dict, permission: str):
-    role = (user.get("role") or "").lower()
-    if role in ("super_admin", "admin", "director", "principal"):
-        return
-    perms = user.get("permissions") or []
-    if "*" in perms or permission in perms:
-        return
-    if role in ("staff", "hr", "accountant") and permission in (
-        "contact_queries.view",
-        "contact_queries.reply",
-        "contact_queries.manage_status",
-        "contact_queries.internal_notes",
-    ):
+    from app.services.rbac_service import has_permission
+
+    if user.get("is_system_root") or has_permission(user, permission):
         return
     raise HTTPException(status_code=403, detail=f"Missing required permission: {permission}")
 
@@ -988,13 +979,11 @@ async def get_contact_query_detail(
     if not res.get("success"):
         raise HTTPException(status_code=404, detail=res.get("error") or "Enquiry not found")
 
-    role = (user.get("role") or "").lower()
-    if role not in ("super_admin", "admin", "director", "principal"):
+    from app.services.rbac_service import has_permission
+    if not (user.get("is_system_root") or has_permission(user, "contact_queries.view_all", "contact_management.feature.assign")):
         enq = res["enquiry"]
         if str(enq.get("assigned_to") or "") != str(user["id"]):
-            perms = user.get("permissions") or []
-            if "*" not in perms and "contact_queries.view_all" not in perms:
-                raise HTTPException(status_code=403, detail="You can only inspect enquiries assigned to you.")
+            raise HTTPException(status_code=403, detail="You can only inspect enquiries assigned to you.")
 
     return res
 

@@ -137,38 +137,43 @@ async def resolve_school_id(
     x_school_id: Optional[str] = None,
     x_device_id: Optional[str] = None,
 ) -> str:
-    """Resolves the school_id from headers, auth token, or device lookup."""
-    if x_school_id and isinstance(x_school_id, str):
-        return x_school_id
-
+    """Resolves the school_id from auth token, device lookup, or super_admin header."""
     if request:
-        hdr_school = request.headers.get("x-school-id") or request.headers.get("X-School-ID")
-        if hdr_school:
-            return hdr_school
+        try:
+            user = await get_current_user_optional(request)
+            if user:
+                role_lower = str(user.get("role") or "").lower()
+                if role_lower != "super_admin" and user.get("school_id"):
+                    return str(user["school_id"])
+                if role_lower == "super_admin":
+                    hdr = x_school_id or request.headers.get("x-school-id") or request.headers.get("X-School-ID")
+                    if hdr:
+                        return str(hdr)
+                    if user.get("school_id"):
+                        return str(user["school_id"])
+        except Exception:
+            pass
 
         hdr_device = request.headers.get("x-device-id") or request.headers.get("X-Device-ID")
         if hdr_device and not x_device_id:
             x_device_id = hdr_device
 
-        # Check if request has authenticated user with school_id
-        try:
-            user = await get_current_user_optional(request)
-            if user and user.get("school_id"):
-                return str(user["school_id"])
-        except Exception:
-            pass
-
-    # Check device ID lookup
     if x_device_id and isinstance(x_device_id, str):
         rows = await exec_sql(
             "SELECT school_id FROM public.payment_bridge_devices WHERE device_id = %s LIMIT 1",
             (x_device_id,),
         )
-        if rows:
+        if rows and rows[0].get("school_id"):
             return str(rows[0]["school_id"])
 
-    # Fallback to primary Shami Innovation Academy
-    return DEFAULT_SCHOOL_ID
+    if x_school_id and isinstance(x_school_id, str):
+        return x_school_id
+    if request:
+        hdr_school = request.headers.get("x-school-id") or request.headers.get("X-School-ID")
+        if hdr_school:
+            return hdr_school
+
+    raise HTTPException(status_code=403, detail="Institute context (school_id) is required")
 
 
 # ============================================================================
@@ -275,8 +280,12 @@ class CustomParserConfig(BaseModel):
 # ============================================================================
 @router.post("/devices/register", tags=["Device Management"])
 async def register_device(req: DeviceRegisterRequest, request: Request):
-    """Enrolls an Android device and provisions API keys."""
-    school_id = req.school_id or await resolve_school_id(request)
+    """Enrolls an Android device and provisions API keys (requires authenticated admin)."""
+    from app.middleware.auth import get_current_user, resolve_school_id as _auth_resolve_school_id
+    user = await get_current_user(request)
+    if str(user.get("role") or "").lower() not in ("admin", "super_admin", "director", "principal", "finance"):
+        raise HTTPException(status_code=403, detail="Admin privileges required to register payment bridge device")
+    school_id = _auth_resolve_school_id(user, explicit_school_id=req.school_id)
 
     # Generate device secret key
     api_key_plain = f"pb_{secrets.token_hex(16)}"
@@ -285,11 +294,13 @@ async def register_device(req: DeviceRegisterRequest, request: Request):
     secret_token_hash = hashlib.sha256(secret_token_plain.encode()).hexdigest()
 
     existing = await exec_sql(
-        "SELECT id FROM public.payment_bridge_devices WHERE device_id = %s",
+        "SELECT id, school_id FROM public.payment_bridge_devices WHERE device_id = %s",
         (req.device_id,),
     )
 
     if existing:
+        if str(existing[0].get("school_id") or "") != str(school_id):
+            raise HTTPException(status_code=403, detail="Device ID is already registered to another institute")
         device_pk = existing[0]["id"]
         await exec_sql(
             """
@@ -650,13 +661,18 @@ async def get_device_status(request: Request):
 
 
 @router.post("/devices/rotate-credentials", tags=["Device Management"])
-async def rotate_device_credentials(device_id: str = Query(...)):
+async def rotate_device_credentials(request: Request, device_id: str = Query(...)):
+    from app.middleware.auth import get_current_user, resolve_school_id as _auth_resolve_school_id
+    user = await get_current_user(request)
+    if str(user.get("role") or "").lower() not in ("admin", "super_admin", "director", "principal", "finance"):
+        raise HTTPException(status_code=403, detail="Admin privileges required")
+    school_id = _auth_resolve_school_id(user)
     devs = await exec_sql(
-        "SELECT id FROM public.payment_bridge_devices WHERE device_id = %s",
-        (device_id,),
+        "SELECT id FROM public.payment_bridge_devices WHERE device_id = %s AND school_id = %s::uuid",
+        (device_id, school_id),
     )
     if not devs:
-        raise HTTPException(status_code=404, detail="Device not found")
+        raise HTTPException(status_code=404, detail="Device not found in your institute")
     device_pk = devs[0]["id"]
 
     new_api_key = f"pb_{secrets.token_hex(16)}"
@@ -689,10 +705,15 @@ async def rotate_device_credentials(device_id: str = Query(...)):
 
 
 @router.post("/devices/revoke", tags=["Device Management"])
-async def revoke_device(device_id: str = Query(...)):
+async def revoke_device(request: Request, device_id: str = Query(...)):
+    from app.middleware.auth import get_current_user, resolve_school_id as _auth_resolve_school_id
+    user = await get_current_user(request)
+    if str(user.get("role") or "").lower() not in ("admin", "super_admin", "director", "principal", "finance"):
+        raise HTTPException(status_code=403, detail="Admin privileges required")
+    school_id = _auth_resolve_school_id(user)
     await exec_sql(
-        "UPDATE public.payment_bridge_devices SET status = 'REVOKED', is_online = FALSE, updated_at = NOW() WHERE device_id = %s",
-        (device_id,),
+        "UPDATE public.payment_bridge_devices SET status = 'REVOKED', is_online = FALSE, updated_at = NOW() WHERE device_id = %s AND school_id = %s::uuid",
+        (device_id, school_id),
         fetch=False,
     )
     return {"success": True, "message": f"Device {device_id} revoked"}
@@ -1025,119 +1046,28 @@ async def associate_candidate(
     )
     tx_id = tx_rows[0]["id"] if tx_rows else None
 
-    # 5. Settle Invoice in ERP if linked
+    # 5. Atomic Stored Procedure Settlement: single/multi invoice allocation, excess -> Student Wallet,
+    #    payment receipt creation/promotion, intent VERIFIED_SUCCESS, and audit logging.
     paid_decimal = Decimal(amount_paise) / Decimal(100)
-    if invoice_id:
-        await exec_sql(
-            """
-            UPDATE public.student_fee_invoices
-            SET paid_amount = paid_amount + %s,
-                balance_amount = GREATEST(0.0, total_billed - (paid_amount + %s)),
-                status = CASE WHEN (total_billed - (paid_amount + %s)) <= 0 THEN 'Paid' ELSE 'Partial' END,
-                updated_at = NOW()
-            WHERE id = %s
-            """,
-            (paid_decimal, paid_decimal, paid_decimal, invoice_id),
-            fetch=False,
-        )
-
-    # 6. Issue Student Fee Payment Receipt / Update WAITING_CONFIRMATION payment
-    if student_id:
-        existing_pay = await exec_sql(
-            """
-            SELECT id FROM public.student_fee_payments
-            WHERE school_id = %s::UUID AND (
-                transaction_reference = %s
-                OR (invoice_id = %s::UUID AND status = 'WAITING_CONFIRMATION')
-            )
-            ORDER BY created_at DESC LIMIT 1;
-            """,
-            (school_id, intent_ref, invoice_id),
-        )
-        pay_id = None
-        if existing_pay:
-            pay_id = existing_pay[0]["id"]
-            await exec_sql(
-                """
-                UPDATE public.student_fee_payments
-                SET status = 'SUCCESS',
-                    receipt_number = %s,
-                    amount_paid = %s,
-                    transaction_reference = %s,
-                    payment_date = NOW(),
-                    status_remarks = 'Auto-verified via EduSHAMIIT Payment Bridge UPI notification',
-                    status_updated_at = NOW(),
-                    updated_at = NOW()
-                WHERE id = %s::UUID;
-                """,
-                (receipt_num, paid_decimal, utr_val, pay_id),
-                fetch=False,
-            )
-        else:
-            pay_rows = await exec_sql(
-                """
-                INSERT INTO public.student_fee_payments (
-                    school_id, student_id, invoice_id, receipt_number, amount_paid,
-                    payment_method, transaction_reference, payment_date, status, remarks
-                ) VALUES (
-                    %s::UUID, %s::UUID, %s::UUID, %s, %s, 'UPI', %s, NOW(), 'SUCCESS',
-                    'Auto-verified via EduSHAMIIT Payment Bridge UPI notification'
-                )
-                ON CONFLICT (school_id, receipt_number) DO UPDATE
-                SET status = 'SUCCESS',
-                    amount_paid = EXCLUDED.amount_paid,
-                    transaction_reference = EXCLUDED.transaction_reference,
-                    payment_date = NOW(),
-                    status_remarks = 'Auto-verified via EduSHAMIIT Payment Bridge UPI notification',
-                    updated_at = NOW()
-                RETURNING id;
-                """,
-                (school_id, student_id, invoice_id, receipt_num, paid_decimal, utr_val),
-            )
-            pay_id = pay_rows[0]["id"] if pay_rows else None
-
-        # Insert official audit history so Admin Drawer History tab reflects PAYMENT_CONFIRMED (SUCCESS)!
-        try:
-            await exec_sql(
-                """
-                INSERT INTO public.student_fee_audit_logs (
-                    school_id, student_id, entity_type, entity_id, action,
-                    description, old_status, new_status, amount,
-                    performed_by_id, performed_by_name, performed_by_role, created_at
-                ) VALUES (
-                    %s::UUID, %s::UUID, 'PAYMENT', %s::UUID, 'PAYMENT_CONFIRMED',
-                    %s, 'WAITING_CONFIRMATION', 'SUCCESS', %s,
-                    NULL, 'EduSHAMIIT Payment Bridge', 'Automated Gateway', NOW()
-                );
-                """,
-                (
-                    school_id,
-                    student_id,
-                    pay_id or intent_id,
-                    f"UPI payment {receipt_num} verified and settled for ₹{float(paid_decimal):.2f} (Ref: {utr_val})",
-                    paid_decimal,
-                ),
-                fetch=False,
-            )
-        except Exception as e:
-            logger.warning(f"[Matcher] Student fee audit log insertion notice: {e}")
-
-    # 7. Update Payment Intent to VERIFIED_SUCCESS so QR screen transitions instantly!
-    await exec_sql(
+    sp_rows = await exec_sql(
         """
-        UPDATE public.payment_intents
-        SET status = 'VERIFIED_SUCCESS',
-            receipt_number = %s,
-            utr_number = %s,
-            paid_at = NOW(),
-            updated_at = NOW()
-        WHERE id = %s
+        SELECT public.fn_settle_payment_intent_from_bridge(
+            %s::UUID, %s::UUID, %s::BIGINT, %s, %s, %s, 'EduSHAMIIT Payment Bridge'
+        ) AS result;
         """,
-        (receipt_num, utr_val, intent_id),
-        fetch=False,
+        (school_id, intent_id, amount_paise, utr_val, receipt_num, source_app),
     )
+    sp_res = (sp_rows[0].get("result") if sp_rows else None) or {}
+    if sp_res.get("receipt_number"):
+        receipt_num = str(sp_res["receipt_number"])
+        if tx_id:
+            await exec_sql(
+                "UPDATE public.payment_transactions SET receipt_number = %s, updated_at = NOW() WHERE id = %s;",
+                (receipt_num, tx_id),
+                fetch=False,
+            )
 
-    # 8. Log audit trail
+    # 8. Log bridge notification audit trail
     await exec_sql(
         """
         INSERT INTO public.payment_audit_logs (
@@ -1163,6 +1093,8 @@ async def associate_candidate(
                 "amount_paise": amount_paise,
                 "receipt_number": receipt_num,
                 "utr": utr_val,
+                "wallet_credited": float(sp_res.get("wallet_credited") or 0.0),
+                "new_wallet_balance": float(sp_res.get("new_wallet_balance") or 0.0),
                 "status": "VERIFIED_SUCCESS",
                 "timestamp": datetime.now(timezone.utc).isoformat(),
             },
@@ -2241,35 +2173,36 @@ async def verify_transaction_with_bank_evidence(
         fetch=False,
     )
 
-    # 4. Integrate with ERP Student Fee Management (student_fee_invoices & student_fee_payments)
-    paid_decimal = Decimal(amount_paise) / Decimal(100)
-    if invoice_id:
-        await exec_sql(
+    # 4. Integrate with ERP Student Fee Management via Stored Procedure (idempotent + handles Wallet excess)
+    payment_intent_id = tx.get("payment_intent_id")
+    if payment_intent_id:
+        sp_rows = await exec_sql(
             """
-            UPDATE public.student_fee_invoices
-            SET paid_amount = paid_amount + %s,
-                balance_amount = GREATEST(0.0, balance_amount - %s),
-                status = CASE WHEN (balance_amount - %s) <= 0 THEN 'Paid' ELSE 'Partial' END,
-                updated_at = NOW()
-            WHERE id = %s
+            SELECT public.fn_settle_payment_intent_from_bridge(
+                %s::UUID, %s::UUID, %s::BIGINT, %s, %s, 'Bank Statement', 'Bank Reconciliation Engine'
+            ) AS result;
             """,
-            (paid_decimal, paid_decimal, paid_decimal, invoice_id),
-            fetch=False,
+            (school_id, payment_intent_id, amount_paise, utr, receipt_num),
         )
-
-    if student_id:
+        sp_res = (sp_rows[0].get("result") if sp_rows else None) or {}
+        if sp_res.get("receipt_number"):
+            receipt_num = str(sp_res["receipt_number"])
+            await exec_sql(
+                "UPDATE public.payment_transactions SET receipt_number = %s, updated_at = NOW() WHERE id = %s;",
+                (receipt_num, transaction_id),
+                fetch=False,
+            )
+    elif student_id:
+        paid_decimal = Decimal(amount_paise) / Decimal(100)
         await exec_sql(
             """
-            INSERT INTO public.student_fee_payments (
-                school_id, student_id, invoice_id, receipt_number, amount_paid,
-                payment_method, transaction_reference, payment_date, status, remarks
-            ) VALUES (
-                %s, %s, %s, %s, %s, 'UPI', %s, NOW(), 'COMPLETED',
-                'Reconciled authoritative UPI receipt via EduSHAMIIT Payment Bridge'
-            )
-            ON CONFLICT DO NOTHING
+            SELECT public.fn_collect_student_fee_payment(
+                %s::UUID, %s::UUID, %s::UUID, %s::NUMERIC, 'UPI', %s,
+                'Reconciled authoritative UPI receipt via EduSHAMIIT Payment Bridge',
+                NULL, 'Bank Reconciliation Engine', 'Automated Gateway'
+            );
             """,
-            (school_id, student_id, invoice_id, receipt_num, paid_decimal, utr),
+            (school_id, student_id, invoice_id, paid_decimal, utr),
             fetch=False,
         )
 

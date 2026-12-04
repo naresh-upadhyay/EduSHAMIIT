@@ -767,7 +767,7 @@ class _AddEditBookDialogState extends ConsumerState<AddEditBookDialog>
                     isEdit
                         ? Icons.edit_note_rounded
                         : Icons.auto_stories_rounded,
-                    color: const Color(0xFF6366F1),
+                    color: Theme.of(context).colorScheme.primary,
                     size: 24,
                   ),
                   const SizedBox(width: 12),
@@ -812,8 +812,8 @@ class _AddEditBookDialogState extends ConsumerState<AddEditBookDialog>
               color: isDark ? const Color(0xFF0F172A) : const Color(0xFFF8FAFC),
               child: TabBar(
                 controller: _tabController,
-                indicatorColor: const Color(0xFF6366F1),
-                labelColor: const Color(0xFF6366F1),
+                indicatorColor: Theme.of(context).colorScheme.primary,
+                labelColor: Theme.of(context).colorScheme.primary,
                 unselectedLabelColor:
                     isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B),
                 labelStyle:
@@ -1154,7 +1154,7 @@ class _AddEditBookDialogState extends ConsumerState<AddEditBookDialog>
                             subtitle: const Text(
                                 'Enable multi-asset reading, audio listening, video lectures, and live streaming.'),
                             value: _isDigital,
-                            activeThumbColor: const Color(0xFF6366F1),
+                            activeThumbColor: Theme.of(context).colorScheme.primary,
                             onChanged: (v) => setState(() => _isDigital = v),
                           ),
                           const Divider(),
@@ -1314,17 +1314,17 @@ class _AddEditBookDialogState extends ConsumerState<AddEditBookDialog>
                                 padding: const EdgeInsets.symmetric(
                                     horizontal: 14, vertical: 11),
                                 decoration: BoxDecoration(
-                                  color: const Color(0xFF6366F1)
+                                  color: Theme.of(context).colorScheme.primary
                                       .withValues(alpha: isDark ? 0.15 : 0.08),
                                   borderRadius: BorderRadius.circular(8),
                                   border: Border.all(
-                                      color: const Color(0xFF6366F1)
+                                      color: Theme.of(context).colorScheme.primary
                                           .withValues(alpha: 0.3)),
                                 ),
                                 child: Row(
                                   children: [
-                                    const Icon(Icons.verified_user_outlined,
-                                        color: Color(0xFF6366F1), size: 20),
+                                    Icon(Icons.verified_user_outlined,
+                                        color: Theme.of(context).colorScheme.primary, size: 20),
                                     const SizedBox(width: 10),
                                     Expanded(
                                       child: Column(
@@ -1333,10 +1333,10 @@ class _AddEditBookDialogState extends ConsumerState<AddEditBookDialog>
                                         children: [
                                           Text(
                                             'Internal Role Access (${roleDisplayMap[_selectedTargetRole] ?? _selectedTargetRole})',
-                                            style: const TextStyle(
+                                            style: TextStyle(
                                                 fontWeight: FontWeight.w700,
                                                 fontSize: 12.5,
-                                                color: Color(0xFF6366F1)),
+                                                color: Theme.of(context).colorScheme.primary),
                                           ),
                                           Text(
                                             'Members matching the selected role can read immediately inside the school. No request or approval workflow required.',
@@ -1403,11 +1403,11 @@ class _AddEditBookDialogState extends ConsumerState<AddEditBookDialog>
                               padding: const EdgeInsets.symmetric(
                                   horizontal: 16, vertical: 12),
                               decoration: BoxDecoration(
-                                color: const Color(0xFF6366F1)
+                                color: Theme.of(context).colorScheme.primary
                                     .withValues(alpha: isDark ? 0.15 : 0.06),
                                 borderRadius: BorderRadius.circular(10),
                                 border: Border.all(
-                                    color: const Color(0xFF6366F1)
+                                    color: Theme.of(context).colorScheme.primary
                                         .withValues(alpha: 0.3)),
                               ),
                               child: Row(
@@ -1431,7 +1431,7 @@ class _AddEditBookDialogState extends ConsumerState<AddEditBookDialog>
                                                       horizontal: 7,
                                                       vertical: 2),
                                               decoration: BoxDecoration(
-                                                color: const Color(0xFF6366F1),
+                                                color: Theme.of(context).colorScheme.primary,
                                                 borderRadius:
                                                     BorderRadius.circular(10),
                                               ),
@@ -1464,7 +1464,7 @@ class _AddEditBookDialogState extends ConsumerState<AddEditBookDialog>
                                       ElevatedButton.icon(
                                         style: ElevatedButton.styleFrom(
                                           backgroundColor:
-                                              const Color(0xFF6366F1),
+                                              Theme.of(context).colorScheme.primary,
                                           foregroundColor: Colors.white,
                                           padding: const EdgeInsets.symmetric(
                                               horizontal: 12, vertical: 8),
@@ -1482,9 +1482,9 @@ class _AddEditBookDialogState extends ConsumerState<AddEditBookDialog>
                                       OutlinedButton.icon(
                                         style: OutlinedButton.styleFrom(
                                           foregroundColor:
-                                              const Color(0xFF6366F1),
-                                          side: const BorderSide(
-                                              color: Color(0xFF6366F1)),
+                                              Theme.of(context).colorScheme.primary,
+                                          side: BorderSide(
+                                              color: Theme.of(context).colorScheme.primary),
                                           padding: const EdgeInsets.symmetric(
                                               horizontal: 12, vertical: 8),
                                         ),
@@ -1560,10 +1560,10 @@ class _AddEditBookDialogState extends ConsumerState<AddEditBookDialog>
                               ),
 
                             const SizedBox(height: 22),
-                            const Row(
+                            Row(
                               children: [
                                 Icon(Icons.shield_outlined,
-                                    size: 17, color: Color(0xFF6366F1)),
+                                    size: 17, color: Theme.of(context).colorScheme.primary),
                                 SizedBox(width: 6),
                                 Text('DRM Security & Interaction Rules',
                                     style: TextStyle(
@@ -1582,7 +1582,7 @@ class _AddEditBookDialogState extends ConsumerState<AddEditBookDialog>
                                         subtitle:
                                             'Enable note-taking tool in reader',
                                         icon: Icons.note_alt_outlined,
-                                        color: const Color(0xFF6366F1),
+                                        color: Theme.of(context).colorScheme.primary,
                                         value: _allowNotes,
                                         onChanged: (v) =>
                                             setState(() => _allowNotes = v),
@@ -1680,7 +1680,7 @@ class _AddEditBookDialogState extends ConsumerState<AddEditBookDialog>
                   const SizedBox(width: 12),
                   ElevatedButton.icon(
                     style: ElevatedButton.styleFrom(
-                      backgroundColor: const Color(0xFF6366F1),
+                      backgroundColor: Theme.of(context).colorScheme.primary,
                       foregroundColor: Colors.white,
                       padding: const EdgeInsets.symmetric(
                           horizontal: 20, vertical: 12),

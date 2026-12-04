@@ -45,9 +45,7 @@ BEGIN
     SELECT lc.*
     INTO v_session
     FROM public.live_classes lc
-    WHERE (v_target_school_id IS NULL 
-           OR v_target_school_id = '11111111-1111-1111-1111-111111111111'::UUID 
-           OR lc.school_id = v_target_school_id)
+    WHERE (v_target_school_id IS NULL OR lc.school_id = v_target_school_id)
       AND (UPPER(TRIM(lc.room_code)) = v_clean_code OR lc.id::text = p_code)
       AND lc.status != 'cancelled'
     ORDER BY lc.created_at DESC

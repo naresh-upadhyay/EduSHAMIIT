@@ -369,7 +369,7 @@ class _LiveChatSupportScreenState extends ConsumerState<LiveChatSupportScreen> {
             onPressed: () => Navigator.pop(ctx, true),
             icon: const Icon(Icons.smart_toy_outlined, size: 16),
             label: const Text('Handover to AI'),
-            style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF4F46E5), foregroundColor: Colors.white),
+            style: ElevatedButton.styleFrom(backgroundColor: Theme.of(context).colorScheme.primary, foregroundColor: Colors.white),
           ),
         ],
       ),
@@ -473,7 +473,7 @@ class _LiveChatSupportScreenState extends ConsumerState<LiveChatSupportScreen> {
           children: [
             Container(
               padding: const EdgeInsets.all(10),
-              decoration: BoxDecoration(color: const Color(0xFF6366F1), borderRadius: BorderRadius.circular(12)),
+              decoration: BoxDecoration(color: Theme.of(context).colorScheme.primary, borderRadius: BorderRadius.circular(12)),
               child: const Icon(Icons.forum_outlined, color: Colors.white, size: 22),
             ),
             const SizedBox(width: 12),
@@ -506,7 +506,7 @@ class _LiveChatSupportScreenState extends ConsumerState<LiveChatSupportScreen> {
               onPressed: () => _switchSection(10),
               icon: const Icon(Icons.settings_outlined, size: 16),
               label: const Text('Chat Settings'),
-              style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF6366F1), foregroundColor: Colors.white),
+              style: ElevatedButton.styleFrom(backgroundColor: Theme.of(context).colorScheme.primary, foregroundColor: Colors.white),
             ),
           ],
         ),
@@ -562,7 +562,7 @@ class _LiveChatSupportScreenState extends ConsumerState<LiveChatSupportScreen> {
       spacing: 10,
       runSpacing: 10,
       children: [
-        card('Total Conversations', '${_kpis.totalConversations}', Icons.chat_outlined, const Color(0xFF6366F1), 'ALL'),
+        card('Total Conversations', '${_kpis.totalConversations}', Icons.chat_outlined, Theme.of(context).colorScheme.primary, 'ALL'),
         card('Handled by Agents', '${_kpis.handledByAgents}', Icons.headset_mic_outlined, Colors.green, 'AGENT_HANDLED'),
         card('Handled by AI', '${_kpis.handledByAi}', Icons.smart_toy_outlined, Colors.blue, 'AI_HANDLED'),
         card('Active Visitors', '${_kpis.activeVisitors}', Icons.people_outline, Colors.pink, 'OPEN'),
@@ -588,9 +588,9 @@ class _LiveChatSupportScreenState extends ConsumerState<LiveChatSupportScreen> {
               child: Container(
                 padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 8),
                 decoration: BoxDecoration(
-                  color: active ? const Color(0xFF6366F1) : (isDark ? const Color(0xFF15192B) : Colors.white),
+                  color: active ? Theme.of(context).colorScheme.primary : (isDark ? Color(0xFF15192B) : Colors.white),
                   borderRadius: BorderRadius.circular(10),
-                  border: Border.all(color: active ? const Color(0xFF6366F1) : (isDark ? Colors.white12 : const Color(0xFFE2E8F0))),
+                  border: Border.all(color: active ? Theme.of(context).colorScheme.primary : (isDark ? Colors.white12 : Color(0xFFE2E8F0))),
                 ),
                 child: Text(
                   _sectionLabels[i],
@@ -717,7 +717,7 @@ class _LiveChatSupportScreenState extends ConsumerState<LiveChatSupportScreen> {
                           visualDensity: VisualDensity.compact,
                           label: Text(t.$2, style: TextStyle(fontSize: 11, color: active ? Colors.white : null)),
                           selected: active,
-                          selectedColor: const Color(0xFF6366F1),
+                          selectedColor: Theme.of(context).colorScheme.primary,
                           onSelected: (_) {
                             setState(() {
                               _inboxTab = t.$1;
@@ -759,12 +759,12 @@ class _LiveChatSupportScreenState extends ConsumerState<LiveChatSupportScreen> {
                           final selected = _detailConv?['id']?.toString() == c.id;
                           return ListTile(
                             selected: selected,
-                            selectedTileColor: const Color(0xFF6366F1).withValues(alpha: 0.1),
+                            selectedTileColor: Theme.of(context).colorScheme.primary.withValues(alpha: 0.1),
                             onTap: () => _selectConversation(c.id),
                             leading: CircleAvatar(
                               radius: 17,
-                              backgroundColor: const Color(0xFF6366F1).withValues(alpha: 0.18),
-                              child: Text(c.visitorName.isNotEmpty ? c.visitorName[0].toUpperCase() : 'V', style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13, color: Color(0xFF6366F1))),
+                              backgroundColor: Theme.of(context).colorScheme.primary.withValues(alpha: 0.18),
+                              child: Text(c.visitorName.isNotEmpty ? c.visitorName[0].toUpperCase() : 'V', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13, color: Theme.of(context).colorScheme.primary)),
                             ),
                             title: Row(
                               children: [
@@ -772,7 +772,7 @@ class _LiveChatSupportScreenState extends ConsumerState<LiveChatSupportScreen> {
                                 if (c.unreadAgentCount > 0)
                                   Container(
                                     padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
-                                    decoration: BoxDecoration(color: const Color(0xFF6366F1), borderRadius: BorderRadius.circular(8)),
+                                    decoration: BoxDecoration(color: Theme.of(context).colorScheme.primary, borderRadius: BorderRadius.circular(8)),
                                     child: Text('${c.unreadAgentCount}', style: const TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.bold)),
                                   ),
                               ],
@@ -820,24 +820,14 @@ class _LiveChatSupportScreenState extends ConsumerState<LiveChatSupportScreen> {
     final conv = _detailConv!;
     final handover = conv['handover_status']?.toString() ?? 'AI_ACTIVE';
     final status = conv['status']?.toString() ?? 'Open';
-    final userData = ref.watch(authProvider).userData;
-    final roleLower = (userData?['role']?.toString() ?? '').toLowerCase();
-    final perms = (userData?['permissions'] as List? ?? []).map((e) => e.toString()).toList();
-    final canHandoverAi = userData == null ||
-        const {
-          'super_admin',
-          'admin',
-          'director',
-          'principal',
-          'staff',
-          'support',
-          'support_agent',
-          'hr',
-          'accountant',
-        }.contains(roleLower) ||
-        perms.contains('*') ||
-        perms.contains('live_chat.handover_ai') ||
-        perms.contains('live_chat.reply');
+    final perm = ref.watch(permissionProvider);
+    final canHandoverAi = perm.isLoaded
+        ? perm.hasAnyPermission(const [
+            'live_chat.feature.ai_handover',
+            'live_chat.feature.reply',
+            'live_chat.screen.main.update',
+          ])
+        : true;
 
     return _panelBox(
       child: Column(
@@ -884,7 +874,7 @@ class _LiveChatSupportScreenState extends ConsumerState<LiveChatSupportScreen> {
                   },
                   icon: const Icon(Icons.check_circle_outline, size: 15),
                   label: const Text('Resolve', style: TextStyle(fontSize: 12)),
-                  style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF6366F1), foregroundColor: Colors.white),
+                  style: ElevatedButton.styleFrom(backgroundColor: Theme.of(context).colorScheme.primary, foregroundColor: Colors.white),
                 ),
               ],
             ),
@@ -943,7 +933,7 @@ class _LiveChatSupportScreenState extends ConsumerState<LiveChatSupportScreen> {
                             ? Colors.amber.withValues(alpha: 0.16)
                             : isVis
                                 ? (Theme.of(context).brightness == Brightness.dark ? Colors.white10 : const Color(0xFFF1F5F9))
-                                : const Color(0xFF6366F1).withValues(alpha: 0.14),
+                                : Theme.of(context).colorScheme.primary.withValues(alpha: 0.14),
                         borderRadius: BorderRadius.circular(12),
                         border: m.isInternal ? Border.all(color: Colors.amber) : null,
                       ),
@@ -1025,7 +1015,7 @@ class _LiveChatSupportScreenState extends ConsumerState<LiveChatSupportScreen> {
                           onPressed: _sending ? null : () => _sendReply(resolve: false),
                           icon: const Icon(Icons.send, size: 15),
                           label: const Text('Send'),
-                          style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF6366F1), foregroundColor: Colors.white),
+                          style: ElevatedButton.styleFrom(backgroundColor: Theme.of(context).colorScheme.primary, foregroundColor: Colors.white),
                         ),
                         const SizedBox(height: 6),
                         if (!_isInternalNote)
@@ -1205,7 +1195,7 @@ class _LiveChatSupportScreenState extends ConsumerState<LiveChatSupportScreen> {
                             onPressed: _convertToEnquiry,
                             icon: const Icon(Icons.forward_to_inbox, size: 15),
                             label: const Text('Create Formal Enquiry', style: TextStyle(fontSize: 12)),
-                            style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF4F46E5), foregroundColor: Colors.white),
+                            style: ElevatedButton.styleFrom(backgroundColor: Theme.of(context).colorScheme.primary, foregroundColor: Colors.white),
                           ),
                       ],
                     )

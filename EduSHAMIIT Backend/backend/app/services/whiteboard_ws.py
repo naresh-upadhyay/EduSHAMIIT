@@ -74,16 +74,16 @@ def authenticate_whiteboard_ws_jwt(websocket: WebSocket) -> Optional[Dict[str, A
             user_id = payload.get("sub") or payload.get("user_id")
             if not user_id:
                 continue
-            school_id = (
-                payload.get("school_id")
-                or websocket.headers.get("x-school-id")
-                or websocket.query_params.get("school_id")
-                or DEFAULT_SCHOOL_ID
-            )
+            role_str = str(payload.get("role") or payload.get("user_role") or "student")
+            school_id = payload.get("school_id")
+            if role_str.lower() == "super_admin":
+                school_id = school_id or websocket.headers.get("x-school-id") or websocket.query_params.get("school_id")
+            if not school_id:
+                return None
             return {
                 "id": str(user_id),
                 "school_id": str(school_id),
-                "role": str(payload.get("role") or payload.get("user_role") or "student"),
+                "role": role_str,
                 "full_name": payload.get("full_name") or payload.get("name") or payload.get("email") or "User",
             }
         except JWTError:

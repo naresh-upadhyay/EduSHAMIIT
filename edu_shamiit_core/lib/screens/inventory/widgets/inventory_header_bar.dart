@@ -97,38 +97,38 @@ class InventoryHeaderBar extends ConsumerWidget {
                 IconButton(
                   icon: const Icon(Icons.campaign_outlined, size: 22),
                   color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B),
-                  onPressed: () {},
+                  onPressed: () {
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      const SnackBar(content: Text('No new inventory announcements')),
+                    );
+                  },
                   tooltip: 'Announcements',
                 ),
-                Stack(
-                  children: [
-                    IconButton(
-                      icon: const Icon(Icons.notifications_none_rounded, size: 22),
-                      color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B),
-                      onPressed: () {},
-                      tooltip: 'Notifications',
-                    ),
-                    Positioned(
-                      top: 6,
-                      right: 6,
-                      child: Container(
-                        padding: const EdgeInsets.all(4),
-                        decoration: const BoxDecoration(
-                          color: Color(0xFFEF4444),
-                          shape: BoxShape.circle,
-                        ),
-                        child: const Text(
-                          '3',
-                          style: TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.bold),
-                        ),
-                      ),
-                    ),
-                  ],
+                IconButton(
+                  icon: const Icon(Icons.notifications_none_rounded, size: 22),
+                  color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B),
+                  onPressed: () {
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      const SnackBar(content: Text('No unread inventory notifications')),
+                    );
+                  },
+                  tooltip: 'Notifications',
                 ),
                 IconButton(
                   icon: const Icon(Icons.help_outline_rounded, size: 22),
                   color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B),
-                  onPressed: () {},
+                  onPressed: () {
+                    showDialog(
+                      context: context,
+                      builder: (ctx) => AlertDialog(
+                        title: const Text('Inventory Management Help'),
+                        content: const Text('Use the tabs above to manage stock items, purchase orders, suppliers, and asset issuance for your institute.'),
+                        actions: [
+                          TextButton(onPressed: () => Navigator.of(ctx).pop(), child: const Text('Close')),
+                        ],
+                      ),
+                    );
+                  },
                   tooltip: 'Help',
                 ),
                 const SizedBox(width: 8),
@@ -139,9 +139,9 @@ class InventoryHeaderBar extends ConsumerWidget {
                 padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
                 child: Row(
                   children: [
-                    const CircleAvatar(
+                    CircleAvatar(
                       radius: 17,
-                      backgroundColor: Color(0xFF2563EB),
+                      backgroundColor: Theme.of(context).colorScheme.primary,
                       child: Text(
                         'A',
                         style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 14),
@@ -199,7 +199,7 @@ class InventoryHeaderBar extends ConsumerWidget {
                   borderRadius: BorderRadius.circular(12),
                   boxShadow: [
                     BoxShadow(
-                      color: const Color(0xFF2563EB).withValues(alpha: 0.3),
+                      color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.3),
                       blurRadius: 10,
                       offset: const Offset(0, 4),
                     ),
@@ -245,13 +245,13 @@ class InventoryHeaderBar extends ConsumerWidget {
               if (onBulkTransfer != null && ref.watch(isBulkAdminProvider)) ...[
                 OutlinedButton.icon(
                   onPressed: onBulkTransfer,
-                  icon: const Icon(Icons.cloud_upload_outlined, size: 17, color: Color(0xFF4F46E5)),
-                  label: const Text(
+                  icon: Icon(Icons.cloud_upload_outlined, size: 17, color: Theme.of(context).colorScheme.primary),
+                  label: Text(
                     'Bulk Upload / Templates',
-                    style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600, color: Color(0xFF4F46E5)),
+                    style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600, color: Theme.of(context).colorScheme.primary),
                   ),
                   style: OutlinedButton.styleFrom(
-                    side: const BorderSide(color: Color(0xFF4F46E5)),
+                    side: BorderSide(color: Theme.of(context).colorScheme.primary),
                     padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
                     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
                   ),
@@ -282,7 +282,7 @@ class InventoryHeaderBar extends ConsumerWidget {
           ),
         ),
         style: ElevatedButton.styleFrom(
-          backgroundColor: const Color(0xFF2563EB),
+          backgroundColor: Theme.of(context).colorScheme.primary,
           foregroundColor: Colors.white,
           padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
@@ -304,7 +304,7 @@ class InventoryHeaderBar extends ConsumerWidget {
           ),
         ),
         style: ElevatedButton.styleFrom(
-          backgroundColor: const Color(0xFF2563EB),
+          backgroundColor: Theme.of(context).colorScheme.primary,
           foregroundColor: Colors.white,
           padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
@@ -322,11 +322,11 @@ class InventoryHeaderBar extends ConsumerWidget {
           if (val == 'transfer') onTransferStock?.call();
         },
         itemBuilder: (ctx) => [
-          const PopupMenuItem(
+          PopupMenuItem(
             value: 'new_po',
             child: Row(
               children: [
-                Icon(Icons.shopping_cart_outlined, size: 18, color: Color(0xFF2563EB)),
+                Icon(Icons.shopping_cart_outlined, size: 18, color: Theme.of(context).colorScheme.primary),
                 SizedBox(width: 10),
                 Text('New Purchase Order', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w500)),
               ],
@@ -376,11 +376,11 @@ class InventoryHeaderBar extends ConsumerWidget {
         child: Container(
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
           decoration: BoxDecoration(
-            color: const Color(0xFF2563EB),
+            color: Theme.of(context).colorScheme.primary,
             borderRadius: BorderRadius.circular(8),
             boxShadow: [
               BoxShadow(
-                color: const Color(0xFF2563EB).withValues(alpha: 0.25),
+                color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.25),
                 blurRadius: 8,
                 offset: const Offset(0, 3),
               ),

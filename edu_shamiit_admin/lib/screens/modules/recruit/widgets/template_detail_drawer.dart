@@ -149,7 +149,7 @@ class _TemplateDetailDrawerState extends State<TemplateDetailDrawer> with Single
     final t = type.toLowerCase();
     if (t.contains('warn')) return const Color(0xFFEF4444);
     if (t.contains('offer')) return const Color(0xFF3B82F6);
-    if (t.contains('appoint')) return const Color(0xFF6366F1);
+    if (t.contains('appoint')) return Theme.of(context).colorScheme.primary;
     if (t.contains('exp') || t.contains('cert')) return const Color(0xFF10B981);
     if (t.contains('reliev')) return const Color(0xFFF59E0B);
     if (t.contains('nda') || t.contains('confid')) return const Color(0xFF8B5CF6);
@@ -317,13 +317,13 @@ class _TemplateDetailDrawerState extends State<TemplateDetailDrawer> with Single
                               Container(
                                 padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                                 decoration: BoxDecoration(
-                                  color: const Color(0xFF4F46E5).withValues(alpha: 0.08),
+                                  color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.08),
                                   borderRadius: BorderRadius.circular(4),
                                 ),
                                 child: Text(
                                   code,
-                                  style: const TextStyle(
-                                    color: Color(0xFF4F46E5),
+                                  style: TextStyle(
+                                    color: Theme.of(context).colorScheme.primary,
                                     fontWeight: FontWeight.bold,
                                     fontSize: 11,
                                   ),
@@ -366,7 +366,7 @@ class _TemplateDetailDrawerState extends State<TemplateDetailDrawer> with Single
                       icon: const Icon(Icons.edit_note_rounded, size: 16, color: Colors.white),
                       label: const Text('Edit in Studio', style: TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.bold)),
                       style: ElevatedButton.styleFrom(
-                        backgroundColor: const Color(0xFF4F46E5),
+                        backgroundColor: Theme.of(context).colorScheme.primary,
                         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
                         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(6)),
                       ),
@@ -427,9 +427,9 @@ class _TemplateDetailDrawerState extends State<TemplateDetailDrawer> with Single
                   controller: _tabController,
                   isScrollable: true,
                   tabAlignment: TabAlignment.start,
-                  labelColor: const Color(0xFF4F46E5),
+                  labelColor: Theme.of(context).colorScheme.primary,
                   unselectedLabelColor: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B),
-                  indicatorColor: const Color(0xFF4F46E5),
+                  indicatorColor: Theme.of(context).colorScheme.primary,
                   tabs: const [
                     Tab(icon: Icon(Icons.remove_red_eye_outlined, size: 16), text: 'Document Preview'),
                     Tab(icon: Icon(Icons.code_rounded, size: 16), text: 'Template Source & Tags'),
@@ -470,13 +470,13 @@ class _TemplateDetailDrawerState extends State<TemplateDetailDrawer> with Single
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
             decoration: BoxDecoration(
-              color: const Color(0xFF4F46E5).withValues(alpha: 0.08),
+              color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.08),
               borderRadius: BorderRadius.circular(8),
-              border: Border.all(color: const Color(0xFF4F46E5).withValues(alpha: 0.2)),
+              border: Border.all(color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.2)),
             ),
             child: Row(
               children: [
-                const Icon(Icons.auto_awesome_rounded, color: Color(0xFF4F46E5), size: 18),
+                Icon(Icons.auto_awesome_rounded, color: Theme.of(context).colorScheme.primary, size: 18),
                 const SizedBox(width: 8),
                 Expanded(
                   child: Text(
@@ -538,15 +538,15 @@ class _TemplateDetailDrawerState extends State<TemplateDetailDrawer> with Single
                     Container(
                       padding: const EdgeInsets.all(6),
                       decoration: BoxDecoration(
-                        color: const Color(0xFF4F46E5).withValues(alpha: 0.1),
+                        color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.1),
                         borderRadius: BorderRadius.circular(6),
                       ),
-                      child: const Icon(Icons.school_rounded, color: Color(0xFF4F46E5), size: 24),
+                      child: Icon(Icons.school_rounded, color: Theme.of(context).colorScheme.primary, size: 24),
                     ),
                   ],
                 ),
                 const SizedBox(height: 12),
-                Divider(color: const Color(0xFF4F46E5).withValues(alpha: 0.4), thickness: 1.5),
+                Divider(color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.4), thickness: 1.5),
                 const SizedBox(height: 14),
 
                 // Meta Info
@@ -689,12 +689,12 @@ class _TemplateDetailDrawerState extends State<TemplateDetailDrawer> with Single
                 avatar: Icon(
                   isPresent ? Icons.check_circle_rounded : Icons.label_outline_rounded,
                   size: 14,
-                  color: isPresent ? const Color(0xFF10B981) : const Color(0xFF4F46E5),
+                  color: isPresent ? Color(0xFF10B981) : Theme.of(context).colorScheme.primary,
                 ),
                 label: Text(tag, style: TextStyle(fontSize: 11, fontWeight: isPresent ? FontWeight.bold : FontWeight.normal)),
                 backgroundColor: isPresent
                     ? const Color(0xFF10B981).withValues(alpha: 0.1)
-                    : const Color(0xFF4F46E5).withValues(alpha: 0.06),
+                    : Theme.of(context).colorScheme.primary.withValues(alpha: 0.06),
                 onPressed: () => _copyToClipboard(tag, 'Variable tag $tag copied!'),
               );
             }).toList(),
@@ -755,7 +755,7 @@ class _TemplateDetailDrawerState extends State<TemplateDetailDrawer> with Single
                 final v = vars[index];
                 return ListTile(
                   dense: true,
-                  title: Text('{{${v.tag}}}', style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 12, color: Color(0xFF4F46E5))),
+                  title: Text('{{${v.tag}}}', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12, color: Theme.of(context).colorScheme.primary)),
                   subtitle: Text('${v.label} · Example: "${v.sampleValue}"', style: const TextStyle(fontSize: 11)),
                   trailing: IconButton(
                     icon: const Icon(Icons.copy_rounded, size: 14),

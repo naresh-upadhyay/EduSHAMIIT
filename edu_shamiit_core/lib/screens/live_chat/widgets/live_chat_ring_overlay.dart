@@ -96,12 +96,12 @@ class _LiveChatRingOverlayState extends State<LiveChatRingOverlay> with SingleTi
                       elevation: 16,
                       borderRadius: BorderRadius.circular(18),
                       color: const Color(0xFF0F172A),
-                      shadowColor: const Color(0xFF4F46E5).withValues(alpha: 0.45),
+                      shadowColor: Theme.of(context).colorScheme.primary.withValues(alpha: 0.45),
                       child: Container(
                         padding: const EdgeInsets.all(14),
                         decoration: BoxDecoration(
                           borderRadius: BorderRadius.circular(18),
-                          border: Border.all(color: const Color(0xFF6366F1), width: 1.5),
+                          border: Border.all(color: Theme.of(context).colorScheme.primary, width: 1.5),
                           gradient: const LinearGradient(
                             colors: [Color(0xFF0F172A), Color(0xFF1E1B4B)],
                             begin: Alignment.topLeft,

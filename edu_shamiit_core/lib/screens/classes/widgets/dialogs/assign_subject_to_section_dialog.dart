@@ -364,10 +364,10 @@ class _AssignSubjectToSectionDialogState
                               allSectionsSelected
                                   ? 'Deselect All'
                                   : 'Select All Sections',
-                              style: const TextStyle(
+                              style: TextStyle(
                                   fontSize: 12,
                                   fontWeight: FontWeight.w600,
-                                  color: Color(0xFF4F46E5)),
+                                  color: Theme.of(context).colorScheme.primary),
                             ),
                           ),
                       ],
@@ -440,7 +440,7 @@ class _AssignSubjectToSectionDialogState
                                       fontSize: 12.5,
                                       color: isChecked ? Colors.white : null)),
                               selected: isChecked,
-                              selectedColor: const Color(0xFF4F46E5),
+                              selectedColor: Theme.of(context).colorScheme.primary,
                               checkmarkColor: Colors.white,
                               onSelected: (val) {
                                 setState(() {
@@ -590,8 +590,8 @@ class _AssignSubjectToSectionDialogState
                         ),
                         focusedBorder: OutlineInputBorder(
                           borderRadius: BorderRadius.circular(8),
-                          borderSide: const BorderSide(
-                              color: Color(0xFF4F46E5), width: 1.5),
+                          borderSide: BorderSide(
+                              color: Theme.of(context).colorScheme.primary, width: 1.5),
                         ),
                       ),
                     ),
@@ -649,7 +649,7 @@ class _AssignSubjectToSectionDialogState
                                             horizontal: 10, vertical: 6),
                                         decoration: BoxDecoration(
                                           color: isSelected
-                                              ? const Color(0xFF4F46E5)
+                                              ? Theme.of(context).colorScheme.primary
                                                   .withValues(alpha: 0.12)
                                               : Colors.transparent,
                                           borderRadius:
@@ -660,7 +660,7 @@ class _AssignSubjectToSectionDialogState
                                             CircleAvatar(
                                               radius: 16,
                                               backgroundColor:
-                                                  const Color(0xFF4F46E5)
+                                                  Theme.of(context).colorScheme.primary
                                                       .withValues(alpha: 0.15),
                                               backgroundImage: t.avatarUrl !=
                                                       null
@@ -720,7 +720,7 @@ class _AssignSubjectToSectionDialogState
                                               value: t.id,
                                               groupValue: _selectedTeacherId,
                                               activeColor:
-                                                  const Color(0xFF4F46E5),
+                                                  Theme.of(context).colorScheme.primary,
                                               onChanged: (val) => setState(() =>
                                                   _selectedTeacherId = val),
                                             ),
@@ -762,7 +762,7 @@ class _AssignSubjectToSectionDialogState
                       fontSize: 13,
                       fontWeight: FontWeight.w600,
                       color: _selectedSectionIds.isNotEmpty
-                          ? const Color(0xFF4F46E5)
+                          ? Theme.of(context).colorScheme.primary
                           : (isDark
                               ? const Color(0xFF94A3B8)
                               : const Color(0xFF64748B)),
@@ -796,7 +796,7 @@ class _AssignSubjectToSectionDialogState
                       ElevatedButton(
                         onPressed: _isSaving ? null : _submit,
                         style: ElevatedButton.styleFrom(
-                          backgroundColor: const Color(0xFF4F46E5),
+                          backgroundColor: Theme.of(context).colorScheme.primary,
                           foregroundColor: Colors.white,
                           elevation: 0,
                           padding: const EdgeInsets.symmetric(

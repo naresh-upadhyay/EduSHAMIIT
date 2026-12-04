@@ -81,7 +81,7 @@ class _CirculationTableState extends ConsumerState<CirculationTable> {
                   Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      const Icon(Icons.checklist_rounded, size: 18, color: Color(0xFF4F46E5)),
+                      Icon(Icons.checklist_rounded, size: 18, color: Theme.of(context).colorScheme.primary),
                       const SizedBox(width: 8),
                       Text(
                         '${state.selectedBorrowIds.length} transaction(s) selected',
@@ -111,7 +111,7 @@ class _CirculationTableState extends ConsumerState<CirculationTable> {
                         icon: const Icon(Icons.notifications_active_outlined, size: 16),
                         label: const Text('Send Reminders', style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600)),
                         style: ElevatedButton.styleFrom(
-                          backgroundColor: const Color(0xFF4F46E5),
+                          backgroundColor: Theme.of(context).colorScheme.primary,
                           foregroundColor: Colors.white,
                           elevation: 0,
                           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
@@ -143,10 +143,10 @@ class _CirculationTableState extends ConsumerState<CirculationTable> {
 
           // 2. Table or Loader/Empty State
           if (state.isLoading && state.transactions.isEmpty)
-            const Padding(
+            Padding(
               padding: EdgeInsets.symmetric(vertical: 60),
               child: Center(
-                child: CircularProgressIndicator(color: Color(0xFF6366F1)),
+                child: CircularProgressIndicator(color: Theme.of(context).colorScheme.primary),
               ),
             )
           else if (state.transactions.isEmpty)
@@ -285,7 +285,7 @@ class _CirculationTableState extends ConsumerState<CirculationTable> {
 
       decoration: BoxDecoration(
         color: isSelected
-            ? const Color(0xFF6366F1).withValues(alpha: isDark ? 0.16 : 0.06)
+            ? Theme.of(context).colorScheme.primary.withValues(alpha: isDark ? 0.16 : 0.06)
             : Colors.transparent,
         border: Border(bottom: BorderSide(color: isDark ? const Color(0xFF1E293B) : const Color(0xFFF1F5F9))),
       ),
@@ -332,7 +332,7 @@ class _CirculationTableState extends ConsumerState<CirculationTable> {
                   children: [
                     CircleAvatar(
                       radius: 14,
-                      backgroundColor: const Color(0xFF6366F1),
+                      backgroundColor: Theme.of(context).colorScheme.primary,
                       child: Text(
                         tx.memberName.isNotEmpty ? tx.memberName[0].toUpperCase() : 'M',
                         style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: Colors.white),
@@ -600,7 +600,7 @@ class _CirculationTableState extends ConsumerState<CirculationTable> {
                     ],
                     // View Details
                     IconButton(
-                      icon: const Icon(Icons.visibility_outlined, size: 16, color: Color(0xFF6366F1)),
+                      icon: Icon(Icons.visibility_outlined, size: 16, color: Theme.of(context).colorScheme.primary),
                       tooltip: 'View Details',
                       padding: EdgeInsets.zero,
                       constraints: const BoxConstraints(minWidth: 30, minHeight: 30),
@@ -683,7 +683,7 @@ class _CirculationTableState extends ConsumerState<CirculationTable> {
                       decoration: BoxDecoration(
                         border: Border(
                           bottom: BorderSide(
-                            color: isActive ? const Color(0xFF6366F1) : Colors.transparent,
+                            color: isActive ? Theme.of(context).colorScheme.primary : Colors.transparent,
                             width: 2,
                           ),
                         ),
@@ -707,7 +707,7 @@ class _CirculationTableState extends ConsumerState<CirculationTable> {
                               padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1.5),
                               decoration: BoxDecoration(
                                 color: isActive
-                                    ? const Color(0xFF6366F1).withValues(alpha: 0.15)
+                                    ? Theme.of(context).colorScheme.primary.withValues(alpha: 0.15)
                                     : (isDark ? const Color(0xFF1E293B) : const Color(0xFFF1F5F9)),
                                 borderRadius: BorderRadius.circular(10),
                               ),
@@ -717,7 +717,7 @@ class _CirculationTableState extends ConsumerState<CirculationTable> {
                                   fontSize: 11,
                                   fontWeight: FontWeight.w700,
                                   color: isActive
-                                      ? const Color(0xFF6366F1)
+                                      ? Theme.of(context).colorScheme.primary
                                       : (isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B)),
                                 ),
                               ),
@@ -789,7 +789,7 @@ class _CirculationTableState extends ConsumerState<CirculationTable> {
               style: TextStyle(
                 fontWeight: FontWeight.w700,
                 fontSize: 12,
-                color: isCurrent ? const Color(0xFF6366F1) : const Color(0xFF64748B),
+                color: isCurrent ? Theme.of(context).colorScheme.primary : Color(0xFF64748B),
               ),
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
@@ -799,7 +799,7 @@ class _CirculationTableState extends ConsumerState<CirculationTable> {
           Icon(
             isCurrent ? (isAsc ? Icons.arrow_upward_rounded : Icons.arrow_downward_rounded) : Icons.unfold_more_rounded,
             size: 13,
-            color: isCurrent ? const Color(0xFF6366F1) : const Color(0xFF94A3B8),
+            color: isCurrent ? Theme.of(context).colorScheme.primary : Color(0xFF94A3B8),
           ),
         ],
       ),

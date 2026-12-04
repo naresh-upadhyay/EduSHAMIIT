@@ -112,7 +112,7 @@ class _EditCopyDialogState extends ConsumerState<EditCopyDialog> {
               ),
               child: Row(
                 children: [
-                  const Icon(Icons.edit_note_rounded, color: Color(0xFF6366F1), size: 24),
+                  Icon(Icons.edit_note_rounded, color: Theme.of(context).colorScheme.primary, size: 24),
                   const SizedBox(width: 10),
                   Expanded(
                     child: Column(
@@ -287,7 +287,7 @@ class _EditCopyDialogState extends ConsumerState<EditCopyDialog> {
                   const SizedBox(width: 12),
                   ElevatedButton(
                     style: ElevatedButton.styleFrom(
-                      backgroundColor: const Color(0xFF6366F1),
+                      backgroundColor: Theme.of(context).colorScheme.primary,
                       foregroundColor: Colors.white,
                       elevation: 0,
                       padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 11),
@@ -347,7 +347,7 @@ class _EditCopyDialogState extends ConsumerState<EditCopyDialog> {
             ),
             focusedBorder: OutlineInputBorder(
               borderRadius: BorderRadius.circular(8),
-              borderSide: const BorderSide(color: Color(0xFF6366F1), width: 1.5),
+              borderSide: BorderSide(color: Theme.of(context).colorScheme.primary, width: 1.5),
             ),
             contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
           ),

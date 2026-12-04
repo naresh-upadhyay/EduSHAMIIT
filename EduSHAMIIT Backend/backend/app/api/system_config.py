@@ -14,13 +14,13 @@ except ImportError:
 import httpx
 from pydantic import BaseModel
 
-from app.middleware.auth import get_current_user, require_any_role
+from app.middleware.auth import get_current_user, require_permission
 from app.services.supabase_client import get_supabase
 from app.config import settings
 
 router = APIRouter()
 
-require_super_admin_or_director = require_any_role("super_admin", "director")
+require_super_admin_or_director = require_permission("system_config.screen.main.view", "system_config.screen.main.read")
 
 
 async def _exec_cfg_sql(sql: str, params: tuple = (), fetch: bool = True):
@@ -609,7 +609,8 @@ async def get_system_config_communication_lookups(
     user=Depends(require_super_admin_or_director),
 ):
     """Fetch Email/SMS provider and encryption dropdowns from lookup tables (zero hardcoding)."""
-    target_sid = school_id if school_id and school_id != "All Institutions" else "11111111-1111-1111-1111-111111111111"
+    from app.middleware.auth import resolve_school_id
+    target_sid = resolve_school_id(user, explicit_school_id=None if (not school_id or school_id == "All Institutions") else school_id)
     lookups = {}
     for code in ("COMM_EMAIL_PROVIDER", "COMM_SMS_PROVIDER", "COMM_SMTP_ENCRYPTION"):
         rows = await _exec_cfg_sql("SELECT public.fn_get_lookup_by_code(%s::UUID, %s, FALSE) AS res;", (target_sid, code))
@@ -713,7 +714,8 @@ async def send_test_sms_via_queue(
     user=Depends(require_super_admin_or_director),
 ):
     """Queue a controlled test SMS to verify System Config sender -> shamiit_sms_gateway -> Message Queue flow."""
-    target_sid = payload.school_id if (payload.school_id and payload.school_id != "All Institutions") else "11111111-1111-1111-1111-111111111111"
+    from app.middleware.auth import resolve_school_id
+    target_sid = resolve_school_id(user, explicit_school_id=None if (not payload.school_id or payload.school_id == "All Institutions") else payload.school_id)
     # Save/verify sender number on channel config first
     await _exec_cfg_sql(
         "SELECT public.fn_mq_save_channel_config(%s::UUID, %s::UUID, %s::JSONB) AS res;",

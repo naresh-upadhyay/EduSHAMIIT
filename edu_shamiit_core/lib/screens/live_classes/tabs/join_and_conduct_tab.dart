@@ -353,7 +353,7 @@ class _JoinAndConductTabState extends ConsumerState<JoinAndConductTab> {
                                   child: Container(
                                     padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
                                     decoration: BoxDecoration(
-                                      color: isSelected ? const Color(0xFF2563EB).withValues(alpha: 0.25) : const Color(0xFF2A2E3D),
+                                      color: isSelected ? Theme.of(context).colorScheme.primary.withValues(alpha: 0.25) : Color(0xFF2A2E3D),
                                       borderRadius: BorderRadius.circular(8),
                                       border: Border.all(
                                         color: isSelected ? const Color(0xFF3B82F6) : Colors.white12,
@@ -434,7 +434,7 @@ class _JoinAndConductTabState extends ConsumerState<JoinAndConductTab> {
                                     icon: const Icon(Icons.add_rounded, size: 16),
                                     label: const Text('Create Poll Now'),
                                     style: ElevatedButton.styleFrom(
-                                      backgroundColor: const Color(0xFF2563EB),
+                                      backgroundColor: Theme.of(context).colorScheme.primary,
                                       foregroundColor: Colors.white,
                                     ),
                                     onPressed: () {
@@ -575,7 +575,7 @@ class _JoinAndConductTabState extends ConsumerState<JoinAndConductTab> {
                 else if (activePoll != null)
                   ElevatedButton(
                     style: ElevatedButton.styleFrom(
-                      backgroundColor: const Color(0xFF2563EB),
+                      backgroundColor: Theme.of(context).colorScheme.primary,
                       foregroundColor: Colors.white,
                       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
                     ),
@@ -655,7 +655,7 @@ class _JoinAndConductTabState extends ConsumerState<JoinAndConductTab> {
                         ),
                         const SizedBox(width: 8),
                         ElevatedButton(
-                          style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF2563EB), foregroundColor: Colors.white),
+                          style: ElevatedButton.styleFrom(backgroundColor: Theme.of(context).colorScheme.primary, foregroundColor: Colors.white),
                           onPressed: () async {
                             final text = qCtrl.text.trim();
                             if (text.isNotEmpty) {
@@ -1429,7 +1429,7 @@ class _JoinAndConductTabState extends ConsumerState<JoinAndConductTab> {
               title: 'My Classes (Today)',
               value: '${dash?.myClassesToday ?? 4}',
               icon: Icons.calendar_month_outlined,
-              iconColor: const Color(0xFF2563EB),
+              iconColor: Theme.of(context).colorScheme.primary,
               onTap: () => ref.read(liveClassManagementProvider.notifier).setMyClassesDateFilter('Today'),
             ),
           ),
@@ -1478,7 +1478,7 @@ class _JoinAndConductTabState extends ConsumerState<JoinAndConductTab> {
               title: 'Teaching Duration (Today)',
               value: dash?.teachingDurationToday ?? '2 h 15 min',
               icon: Icons.schedule_rounded,
-              iconColor: const Color(0xFF2563EB),
+              iconColor: Theme.of(context).colorScheme.primary,
             ),
           ),
         ];
@@ -1564,7 +1564,7 @@ class _JoinAndConductTabState extends ConsumerState<JoinAndConductTab> {
             title: "Today's Classes",
             value: '$totalClassesToday',
             icon: Icons.calendar_today_rounded,
-            iconColor: const Color(0xFF2563EB),
+            iconColor: Theme.of(context).colorScheme.primary,
           ),
           LiveClassStatCard(
             title: 'Total Participants (Live)',
@@ -1666,10 +1666,10 @@ class _JoinAndConductTabState extends ConsumerState<JoinAndConductTab> {
               setState(() => _selectedSubnav = 'Join via Code');
               ref.read(liveClassManagementProvider.notifier).loadJoinViaCodeData();
             },
-            icon: Icon(Icons.link_rounded, size: 16, color: isDark ? const Color(0xFF60A5FA) : const Color(0xFF2563EB)),
-            label: Text('Join a Class', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: isDark ? const Color(0xFF60A5FA) : const Color(0xFF2563EB))),
+            icon: Icon(Icons.link_rounded, size: 16, color: isDark ? Color(0xFF60A5FA) : Theme.of(context).colorScheme.primary),
+            label: Text('Join a Class', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: isDark ? Color(0xFF60A5FA) : Theme.of(context).colorScheme.primary)),
             style: OutlinedButton.styleFrom(
-              side: BorderSide(color: isDark ? const Color(0xFF2563EB) : const Color(0xFF93C5FD)),
+              side: BorderSide(color: isDark ? Theme.of(context).colorScheme.primary : Color(0xFF93C5FD)),
               padding: const EdgeInsets.symmetric(vertical: 10),
               shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
             ),
@@ -1775,7 +1775,7 @@ class _JoinAndConductTabState extends ConsumerState<JoinAndConductTab> {
         decoration: BoxDecoration(
           color: isSelected ? (isDark ? const Color(0xFF1E3A5F) : const Color(0xFFEFF6FF)) : Colors.transparent,
           borderRadius: BorderRadius.circular(8),
-          border: isSelected ? Border.all(color: isDark ? const Color(0xFF2563EB) : const Color(0xFFBFDBFE), width: 1) : null,
+          border: isSelected ? Border.all(color: isDark ? Theme.of(context).colorScheme.primary : Color(0xFFBFDBFE), width: 1) : null,
         ),
         child: Row(
           children: [
@@ -1865,9 +1865,9 @@ class _JoinAndConductTabState extends ConsumerState<JoinAndConductTab> {
                 width: 80,
                 height: 80,
                 decoration: BoxDecoration(
-                  color: const Color(0xFF2563EB).withValues(alpha: 0.1),
+                  color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.1),
                   shape: BoxShape.circle,
-                  border: Border.all(color: const Color(0xFF2563EB).withValues(alpha: 0.25), width: 1.5),
+                  border: Border.all(color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.25), width: 1.5),
                 ),
                 child: const Icon(Icons.meeting_room_outlined, size: 40, color: Color(0xFF38BDF8)),
               ),
@@ -1912,7 +1912,7 @@ class _JoinAndConductTabState extends ConsumerState<JoinAndConductTab> {
                     icon: const Icon(Icons.calendar_month_outlined, size: 16),
                     label: const Text("Check Today's Schedule", style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13)),
                     style: ElevatedButton.styleFrom(
-                      backgroundColor: const Color(0xFF2563EB),
+                      backgroundColor: Theme.of(context).colorScheme.primary,
                       foregroundColor: Colors.white,
                       padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
                       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
@@ -1936,14 +1936,14 @@ class _JoinAndConductTabState extends ConsumerState<JoinAndConductTab> {
                       setState(() => _selectedSubnav = 'Join via Code');
                       ref.read(liveClassManagementProvider.notifier).loadJoinViaCodeData();
                     },
-                    icon: Icon(Icons.code_rounded, size: 16, color: isDark ? const Color(0xFF60A5FA) : const Color(0xFF2563EB)),
+                    icon: Icon(Icons.code_rounded, size: 16, color: isDark ? Color(0xFF60A5FA) : Theme.of(context).colorScheme.primary),
                     label: Text(
                       'Join via Code',
-                      style: TextStyle(fontWeight: FontWeight.w600, fontSize: 13, color: isDark ? const Color(0xFF60A5FA) : const Color(0xFF2563EB)),
+                      style: TextStyle(fontWeight: FontWeight.w600, fontSize: 13, color: isDark ? Color(0xFF60A5FA) : Theme.of(context).colorScheme.primary),
                     ),
                     style: OutlinedButton.styleFrom(
                       padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
-                      side: BorderSide(color: isDark ? const Color(0xFF2563EB) : const Color(0xFF93C5FD)),
+                      side: BorderSide(color: isDark ? Theme.of(context).colorScheme.primary : Color(0xFF93C5FD)),
                       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
                     ),
                   ),
@@ -1967,10 +1967,10 @@ class _JoinAndConductTabState extends ConsumerState<JoinAndConductTab> {
                         width: 44,
                         height: 44,
                         decoration: BoxDecoration(
-                          color: const Color(0xFF2563EB).withValues(alpha: 0.15),
+                          color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.15),
                           borderRadius: BorderRadius.circular(8),
                         ),
-                        child: const Icon(Icons.schedule_rounded, color: Color(0xFF2563EB), size: 22),
+                        child: Icon(Icons.schedule_rounded, color: Theme.of(context).colorScheme.primary, size: 22),
                       ),
                       const SizedBox(width: 14),
                       Expanded(
@@ -2002,7 +2002,7 @@ class _JoinAndConductTabState extends ConsumerState<JoinAndConductTab> {
                         icon: const Icon(Icons.play_arrow_rounded, size: 14),
                         label: const Text('Start Now', style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold)),
                         style: ElevatedButton.styleFrom(
-                          backgroundColor: const Color(0xFF2563EB),
+                          backgroundColor: Theme.of(context).colorScheme.primary,
                           foregroundColor: Colors.white,
                           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
                           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
@@ -2078,7 +2078,7 @@ class _JoinAndConductTabState extends ConsumerState<JoinAndConductTab> {
                     color: const Color(0xFFEFF6FF),
                     borderRadius: BorderRadius.circular(8),
                   ),
-                  child: const Icon(Icons.video_call_rounded, color: Color(0xFF2563EB), size: 22),
+                  child: Icon(Icons.video_call_rounded, color: Theme.of(context).colorScheme.primary, size: 22),
                 ),
                 const SizedBox(width: 12),
                 Expanded(
@@ -2154,7 +2154,7 @@ class _JoinAndConductTabState extends ConsumerState<JoinAndConductTab> {
                               children: [
                                 CircleAvatar(
                                   radius: 4,
-                                  backgroundColor: session.isLive ? const Color(0xFF16A34A) : const Color(0xFF2563EB),
+                                  backgroundColor: session.isLive ? Color(0xFF16A34A) : Theme.of(context).colorScheme.primary,
                                 ),
                                 const SizedBox(width: 6),
                                 Text(
@@ -2840,7 +2840,7 @@ class _JoinAndConductTabState extends ConsumerState<JoinAndConductTab> {
               color: isDark ? const Color(0xFF1E293B) : const Color(0xFFEFF6FF),
               borderRadius: BorderRadius.circular(8),
             ),
-            child: Icon(icon, color: const Color(0xFF2563EB), size: 20),
+            child: Icon(icon, color: Theme.of(context).colorScheme.primary, size: 20),
           ),
           const SizedBox(width: 12),
           Expanded(
@@ -2864,7 +2864,7 @@ class _JoinAndConductTabState extends ConsumerState<JoinAndConductTab> {
             icon: const Icon(Icons.calendar_today_outlined, size: 14),
             label: const Text('Schedule Class', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
             style: ElevatedButton.styleFrom(
-              backgroundColor: const Color(0xFF2563EB),
+              backgroundColor: Theme.of(context).colorScheme.primary,
               foregroundColor: Colors.white,
               padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
               shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
@@ -2911,7 +2911,7 @@ class _JoinAndConductTabState extends ConsumerState<JoinAndConductTab> {
             textCapitalization: TextCapitalization.characters,
             style: TextStyle(fontSize: 14, fontWeight: FontWeight.bold, letterSpacing: 1.0, color: textPrimary),
             decoration: InputDecoration(
-              prefixIcon: const Icon(Icons.code_rounded, color: Color(0xFF2563EB), size: 18),
+              prefixIcon: Icon(Icons.code_rounded, color: Theme.of(context).colorScheme.primary, size: 18),
               suffixIcon: Tooltip(
                 message: 'Enter code given by teacher, e.g. 10A-MATH',
                 child: Icon(Icons.info_outline_rounded, color: textSecondary, size: 18),
@@ -2923,7 +2923,7 @@ class _JoinAndConductTabState extends ConsumerState<JoinAndConductTab> {
               contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
               border: OutlineInputBorder(borderRadius: BorderRadius.circular(8), borderSide: BorderSide(color: cardBorder)),
               enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(8), borderSide: BorderSide(color: cardBorder)),
-              focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(8), borderSide: const BorderSide(color: Color(0xFF2563EB), width: 1.5)),
+              focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(8), borderSide: BorderSide(color: Theme.of(context).colorScheme.primary, width: 1.5)),
             ),
             onSubmitted: (val) => _handleJoinViaCode(val),
           ),
@@ -2977,7 +2977,7 @@ class _JoinAndConductTabState extends ConsumerState<JoinAndConductTab> {
         children: [
           Row(
             children: [
-              const Icon(Icons.settings_outlined, size: 16, color: Color(0xFF2563EB)),
+              Icon(Icons.settings_outlined, size: 16, color: Theme.of(context).colorScheme.primary),
               const SizedBox(width: 8),
               Text(
                 'Join Options',
@@ -3069,7 +3069,7 @@ class _JoinAndConductTabState extends ConsumerState<JoinAndConductTab> {
         children: [
           Row(
             children: [
-              const Icon(Icons.info_outline_rounded, size: 16, color: Color(0xFF2563EB)),
+              Icon(Icons.info_outline_rounded, size: 16, color: Theme.of(context).colorScheme.primary),
               const SizedBox(width: 8),
               Text(
                 'How to Join a Class',
@@ -3173,7 +3173,7 @@ class _JoinAndConductTabState extends ConsumerState<JoinAndConductTab> {
             children: [
               Row(
                 children: [
-                  const Icon(Icons.access_time_rounded, size: 16, color: Color(0xFF2563EB)),
+                  Icon(Icons.access_time_rounded, size: 16, color: Theme.of(context).colorScheme.primary),
                   const SizedBox(width: 8),
                   Text(
                     'Recent / Saved Meeting Codes',
@@ -3310,7 +3310,7 @@ class _JoinAndConductTabState extends ConsumerState<JoinAndConductTab> {
                             icon: const Icon(Icons.play_arrow_rounded, size: 14),
                             label: const Text('Join', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600)),
                             style: OutlinedButton.styleFrom(
-                              foregroundColor: const Color(0xFF2563EB),
+                              foregroundColor: Theme.of(context).colorScheme.primary,
                               side: const BorderSide(color: Color(0xFFBFDBFE)),
                               padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
                               minimumSize: Size.zero,
@@ -3388,7 +3388,7 @@ class _JoinAndConductTabState extends ConsumerState<JoinAndConductTab> {
           // Header
           Row(
             children: [
-              const Icon(Icons.person_add_alt_1_rounded, size: 18, color: Color(0xFF2563EB)),
+              Icon(Icons.person_add_alt_1_rounded, size: 18, color: Theme.of(context).colorScheme.primary),
               const SizedBox(width: 8),
               Text(
                 'Join as Guest',
@@ -3405,7 +3405,7 @@ class _JoinAndConductTabState extends ConsumerState<JoinAndConductTab> {
             controller: _guestCodeCtrl,
             style: TextStyle(fontSize: 13, color: textPrimary),
             decoration: InputDecoration(
-              prefixIcon: const Icon(Icons.code_rounded, color: Color(0xFF2563EB), size: 18),
+              prefixIcon: Icon(Icons.code_rounded, color: Theme.of(context).colorScheme.primary, size: 18),
               suffixIcon: IconButton(
                 icon: Icon(Icons.paste_rounded, color: textSecondary, size: 18),
                 tooltip: 'Paste from clipboard',
@@ -3425,7 +3425,7 @@ class _JoinAndConductTabState extends ConsumerState<JoinAndConductTab> {
               contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
               border: OutlineInputBorder(borderRadius: BorderRadius.circular(8), borderSide: BorderSide(color: cardBorder)),
               enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(8), borderSide: BorderSide(color: cardBorder)),
-              focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(8), borderSide: const BorderSide(color: Color(0xFF2563EB), width: 1.5)),
+              focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(8), borderSide: BorderSide(color: Theme.of(context).colorScheme.primary, width: 1.5)),
             ),
           ),
           const SizedBox(height: 14),
@@ -3452,7 +3452,7 @@ class _JoinAndConductTabState extends ConsumerState<JoinAndConductTab> {
                         contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
                         border: OutlineInputBorder(borderRadius: BorderRadius.circular(8), borderSide: BorderSide(color: cardBorder)),
                         enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(8), borderSide: BorderSide(color: cardBorder)),
-                        focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(8), borderSide: const BorderSide(color: Color(0xFF2563EB), width: 1.5)),
+                        focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(8), borderSide: BorderSide(color: Theme.of(context).colorScheme.primary, width: 1.5)),
                       ),
                     ),
                   ],
@@ -3478,7 +3478,7 @@ class _JoinAndConductTabState extends ConsumerState<JoinAndConductTab> {
                         contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
                         border: OutlineInputBorder(borderRadius: BorderRadius.circular(8), borderSide: BorderSide(color: cardBorder)),
                         enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(8), borderSide: BorderSide(color: cardBorder)),
-                        focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(8), borderSide: const BorderSide(color: Color(0xFF2563EB), width: 1.5)),
+                        focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(8), borderSide: BorderSide(color: Theme.of(context).colorScheme.primary, width: 1.5)),
                       ),
                     ),
                   ],
@@ -3504,13 +3504,13 @@ class _JoinAndConductTabState extends ConsumerState<JoinAndConductTab> {
                       dropdownColor: isDark ? const Color(0xFF1E293B) : Colors.white,
                       style: TextStyle(fontSize: 12, color: textPrimary),
                       decoration: InputDecoration(
-                        prefixIcon: const Icon(Icons.stars_outlined, color: Color(0xFF2563EB), size: 18),
+                        prefixIcon: Icon(Icons.stars_outlined, color: Theme.of(context).colorScheme.primary, size: 18),
                         filled: true,
                         fillColor: inputBg,
                         contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
                         border: OutlineInputBorder(borderRadius: BorderRadius.circular(8), borderSide: BorderSide(color: cardBorder)),
                         enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(8), borderSide: BorderSide(color: cardBorder)),
-                        focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(8), borderSide: const BorderSide(color: Color(0xFF2563EB), width: 1.5)),
+                        focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(8), borderSide: BorderSide(color: Theme.of(context).colorScheme.primary, width: 1.5)),
                       ),
                       items: const [
                         DropdownMenuItem(value: 'Guest Speaker', child: Text('Guest Speaker', style: TextStyle(fontSize: 12))),
@@ -3546,7 +3546,7 @@ class _JoinAndConductTabState extends ConsumerState<JoinAndConductTab> {
                         contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
                         border: OutlineInputBorder(borderRadius: BorderRadius.circular(8), borderSide: BorderSide(color: cardBorder)),
                         enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(8), borderSide: BorderSide(color: cardBorder)),
-                        focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(8), borderSide: const BorderSide(color: Color(0xFF2563EB), width: 1.5)),
+                        focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(8), borderSide: BorderSide(color: Theme.of(context).colorScheme.primary, width: 1.5)),
                       ),
                     ),
                   ],
@@ -3606,7 +3606,7 @@ class _JoinAndConductTabState extends ConsumerState<JoinAndConductTab> {
         children: [
           Row(
             children: [
-              const Icon(Icons.info_outline_rounded, size: 16, color: Color(0xFF2563EB)),
+              Icon(Icons.info_outline_rounded, size: 16, color: Theme.of(context).colorScheme.primary),
               const SizedBox(width: 8),
               Text(
                 'Guest Join Guidelines',
@@ -3688,7 +3688,7 @@ class _JoinAndConductTabState extends ConsumerState<JoinAndConductTab> {
             children: [
               Row(
                 children: [
-                  const Icon(Icons.calendar_month_outlined, size: 16, color: Color(0xFF2563EB)),
+                  Icon(Icons.calendar_month_outlined, size: 16, color: Theme.of(context).colorScheme.primary),
                   const SizedBox(width: 8),
                   Text(
                     'Upcoming Guest Sessions (Invited)',
@@ -3700,11 +3700,11 @@ class _JoinAndConductTabState extends ConsumerState<JoinAndConductTab> {
                 onTap: () {
                   ref.read(liveClassManagementProvider.notifier).loadGuestJoinData();
                 },
-                child: const Row(
+                child: Row(
                   children: [
                     Text(
                       'View All →',
-                      style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: Color(0xFF2563EB)),
+                      style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: Theme.of(context).colorScheme.primary),
                     ),
                   ],
                 ),
@@ -3748,7 +3748,7 @@ class _JoinAndConductTabState extends ConsumerState<JoinAndConductTab> {
                       flex: 3,
                       child: Row(
                         children: [
-                          const Icon(Icons.calendar_today_outlined, size: 14, color: Color(0xFF2563EB)),
+                          Icon(Icons.calendar_today_outlined, size: 14, color: Theme.of(context).colorScheme.primary),
                           const SizedBox(width: 6),
                           Expanded(
                             child: Text(
@@ -3809,7 +3809,7 @@ class _JoinAndConductTabState extends ConsumerState<JoinAndConductTab> {
                             icon: const Icon(Icons.play_arrow_rounded, size: 14),
                             label: const Text('Join', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600)),
                             style: OutlinedButton.styleFrom(
-                              foregroundColor: const Color(0xFF2563EB),
+                              foregroundColor: Theme.of(context).colorScheme.primary,
                               side: const BorderSide(color: Color(0xFFBFDBFE)),
                               padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
                               minimumSize: Size.zero,
@@ -3897,7 +3897,7 @@ class _JoinAndConductTabState extends ConsumerState<JoinAndConductTab> {
                   child: Container(
                     margin: const EdgeInsets.all(3),
                     decoration: BoxDecoration(
-                      color: const Color(0xFF2563EB),
+                      color: Theme.of(context).colorScheme.primary,
                       borderRadius: BorderRadius.circular(3),
                     ),
                     child: Center(
@@ -3905,17 +3905,17 @@ class _JoinAndConductTabState extends ConsumerState<JoinAndConductTab> {
                           ? Row(
                               mainAxisAlignment: MainAxisAlignment.center,
                               children: [
-                                CircleAvatar(radius: 5, backgroundColor: Colors.white.withValues(alpha: 0.9), child: const Icon(Icons.person, size: 7, color: Color(0xFF2563EB))),
+                                CircleAvatar(radius: 5, backgroundColor: Colors.white.withValues(alpha: 0.9), child: Icon(Icons.person, size: 7, color: Theme.of(context).colorScheme.primary)),
                                 const SizedBox(width: 2),
                                 CircleAvatar(radius: 5, backgroundColor: Colors.white.withValues(alpha: 0.9), child: const Icon(Icons.person, size: 7, color: Color(0xFF10B981))),
                                 const SizedBox(width: 2),
                                 CircleAvatar(radius: 5, backgroundColor: Colors.white.withValues(alpha: 0.9), child: const Icon(Icons.person, size: 7, color: Color(0xFFF59E0B))),
                               ],
                             )
-                          : const CircleAvatar(
+                          : CircleAvatar(
                               radius: 9,
                               backgroundColor: Colors.white,
-                              child: Icon(Icons.person, size: 12, color: Color(0xFF2563EB)),
+                              child: Icon(Icons.person, size: 12, color: Theme.of(context).colorScheme.primary),
                             ),
                     ),
                   ),
@@ -3970,7 +3970,7 @@ class _JoinAndConductTabState extends ConsumerState<JoinAndConductTab> {
               icon: const Icon(Icons.play_arrow_rounded, size: 14),
               label: const Text('Test Now', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600)),
               style: OutlinedButton.styleFrom(
-                foregroundColor: const Color(0xFF2563EB),
+                foregroundColor: Theme.of(context).colorScheme.primary,
                 side: const BorderSide(color: Color(0xFFBFDBFE)),
                 padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
                 minimumSize: Size.zero,
@@ -4022,7 +4022,7 @@ class _JoinAndConductTabState extends ConsumerState<JoinAndConductTab> {
               icon: const Icon(Icons.play_arrow_rounded, size: 14),
               label: const Text('Test Now', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600)),
               style: OutlinedButton.styleFrom(
-                foregroundColor: const Color(0xFF2563EB),
+                foregroundColor: Theme.of(context).colorScheme.primary,
                 side: const BorderSide(color: Color(0xFFBFDBFE)),
                 padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
                 minimumSize: Size.zero,
@@ -4090,7 +4090,7 @@ class _JoinAndConductTabState extends ConsumerState<JoinAndConductTab> {
               color: isDark ? const Color(0xFF1E293B) : const Color(0xFFEFF6FF),
               borderRadius: BorderRadius.circular(8),
             ),
-            child: Icon(icon, color: const Color(0xFF2563EB), size: 18),
+            child: Icon(icon, color: Theme.of(context).colorScheme.primary, size: 18),
           ),
           const SizedBox(width: 10),
           Expanded(
@@ -4155,7 +4155,7 @@ class _JoinAndConductTabState extends ConsumerState<JoinAndConductTab> {
                 Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    const Icon(Icons.calendar_month_rounded, color: Color(0xFF2563EB), size: 20),
+                    Icon(Icons.calendar_month_rounded, color: Theme.of(context).colorScheme.primary, size: 20),
                     const SizedBox(width: 8),
                     Text(
                       'My Classes',
@@ -4414,17 +4414,17 @@ class _JoinAndConductTabState extends ConsumerState<JoinAndConductTab> {
               margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
               padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
               decoration: BoxDecoration(
-                color: const Color(0xFF2563EB).withValues(alpha: isDark ? 0.2 : 0.08),
+                color: Theme.of(context).colorScheme.primary.withValues(alpha: isDark ? 0.2 : 0.08),
                 borderRadius: BorderRadius.circular(8),
-                border: Border.all(color: const Color(0xFF2563EB).withValues(alpha: 0.3)),
+                border: Border.all(color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.3)),
               ),
               child: Row(
                 children: [
-                  const Icon(Icons.check_circle_rounded, size: 16, color: Color(0xFF2563EB)),
+                  Icon(Icons.check_circle_rounded, size: 16, color: Theme.of(context).colorScheme.primary),
                   const SizedBox(width: 8),
                   Text(
                     '${state.selectedMyClassIds.length} classes selected',
-                    style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: Color(0xFF2563EB)),
+                    style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: Theme.of(context).colorScheme.primary),
                   ),
                   const Spacer(),
                   TextButton.icon(
@@ -4491,7 +4491,7 @@ class _JoinAndConductTabState extends ConsumerState<JoinAndConductTab> {
                                   : Icons.check_box_outline_blank),
                           size: 16,
                           color: state.selectedMyClassIds.isNotEmpty
-                              ? const Color(0xFF2563EB)
+                              ? Theme.of(context).colorScheme.primary
                               : (isDark ? const Color(0xFF64748B) : const Color(0xFF94A3B8)),
                         ),
                       ),
@@ -4596,7 +4596,7 @@ class _JoinAndConductTabState extends ConsumerState<JoinAndConductTab> {
                                   child: Icon(
                                     isCheckedInSet ? Icons.check_box_rounded : Icons.check_box_outline_blank,
                                     size: 16,
-                                    color: isCheckedInSet ? const Color(0xFF2563EB) : (isDark ? const Color(0xFF64748B) : const Color(0xFF94A3B8)),
+                                    color: isCheckedInSet ? Theme.of(context).colorScheme.primary : (isDark ? Color(0xFF64748B) : Color(0xFF94A3B8)),
                                   ),
                                 ),
                               ),
@@ -4675,7 +4675,7 @@ class _JoinAndConductTabState extends ConsumerState<JoinAndConductTab> {
                                       Row(
                                         mainAxisSize: MainAxisSize.min,
                                         children: [
-                                          const Icon(Icons.calendar_today_rounded, size: 11, color: Color(0xFF2563EB)),
+                                          Icon(Icons.calendar_today_rounded, size: 11, color: Theme.of(context).colorScheme.primary),
                                           const SizedBox(width: 4),
                                           Expanded(
                                             child: Text(
@@ -4847,7 +4847,7 @@ class _JoinAndConductTabState extends ConsumerState<JoinAndConductTab> {
                             height: 26,
                             alignment: Alignment.center,
                             decoration: BoxDecoration(
-                              color: currentPage == p ? const Color(0xFF2563EB) : Colors.transparent,
+                              color: currentPage == p ? Theme.of(context).colorScheme.primary : Colors.transparent,
                               borderRadius: BorderRadius.circular(4),
                             ),
                             child: Text(
@@ -4953,7 +4953,7 @@ class _JoinAndConductTabState extends ConsumerState<JoinAndConductTab> {
             style: TextStyle(
               fontSize: 12,
               fontWeight: FontWeight.bold,
-              color: isActive ? const Color(0xFF2563EB) : textSecondary,
+              color: isActive ? Theme.of(context).colorScheme.primary : textSecondary,
             ),
           ),
           const SizedBox(width: 4),
@@ -4962,7 +4962,7 @@ class _JoinAndConductTabState extends ConsumerState<JoinAndConductTab> {
                 ? (currentSortOrder == 'ASC' ? Icons.arrow_upward_rounded : Icons.arrow_downward_rounded)
                 : Icons.unfold_more_rounded,
             size: 14,
-            color: isActive ? const Color(0xFF2563EB) : textSecondary.withValues(alpha: 0.5),
+            color: isActive ? Theme.of(context).colorScheme.primary : textSecondary.withValues(alpha: 0.5),
           ),
         ],
       ),
@@ -4977,7 +4977,7 @@ class _JoinAndConductTabState extends ConsumerState<JoinAndConductTab> {
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
         decoration: BoxDecoration(
-          color: isSelected ? const Color(0xFF2563EB) : (isDark ? const Color(0xFF1E293B) : const Color(0xFFF1F5F9)),
+          color: isSelected ? Theme.of(context).colorScheme.primary : (isDark ? Color(0xFF1E293B) : Color(0xFFF1F5F9)),
           borderRadius: BorderRadius.circular(6),
         ),
         child: Text(
@@ -5098,7 +5098,7 @@ class _JoinAndConductTabState extends ConsumerState<JoinAndConductTab> {
         icon: const Icon(Icons.play_arrow_rounded, size: 14),
         label: const Text('Join', style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold)),
         style: ElevatedButton.styleFrom(
-          backgroundColor: const Color(0xFF2563EB),
+          backgroundColor: Theme.of(context).colorScheme.primary,
           foregroundColor: Colors.white,
           padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
           minimumSize: const Size(58, 26),
@@ -5109,8 +5109,8 @@ class _JoinAndConductTabState extends ConsumerState<JoinAndConductTab> {
     } else if (status == 'upcoming') {
       return OutlinedButton.icon(
         onPressed: () => _launchAuthorizedMeeting(item, startIfHost: true),
-        icon: const Icon(Icons.play_arrow_rounded, size: 14, color: Color(0xFF2563EB)),
-        label: const Text('Start', style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Color(0xFF2563EB))),
+        icon: Icon(Icons.play_arrow_rounded, size: 14, color: Theme.of(context).colorScheme.primary),
+        label: Text('Start', style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Theme.of(context).colorScheme.primary)),
         style: OutlinedButton.styleFrom(
           side: const BorderSide(color: Color(0xFF93C5FD)),
           padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
@@ -5125,8 +5125,8 @@ class _JoinAndConductTabState extends ConsumerState<JoinAndConductTab> {
           // Switch to tab 1 (Recordings)
           ref.read(liveClassManagementProvider.notifier).setTab(1);
         },
-        icon: const Icon(Icons.visibility_outlined, size: 14, color: Color(0xFF2563EB)),
-        label: const Text('View', style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Color(0xFF2563EB))),
+        icon: Icon(Icons.visibility_outlined, size: 14, color: Theme.of(context).colorScheme.primary),
+        label: Text('View', style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Theme.of(context).colorScheme.primary)),
         style: OutlinedButton.styleFrom(
           side: const BorderSide(color: Color(0xFF93C5FD)),
           padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
@@ -5141,7 +5141,7 @@ class _JoinAndConductTabState extends ConsumerState<JoinAndConductTab> {
         icon: const Icon(Icons.info_outline, size: 14),
         label: const Text('Details', style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold)),
         style: ElevatedButton.styleFrom(
-          backgroundColor: const Color(0xFF2563EB),
+          backgroundColor: Theme.of(context).colorScheme.primary,
           foregroundColor: Colors.white,
           padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
           minimumSize: const Size(58, 26),
@@ -5187,21 +5187,21 @@ class _JoinAndConductTabState extends ConsumerState<JoinAndConductTab> {
         }
       },
       itemBuilder: (ctx) => [
-        const PopupMenuItem(
+        PopupMenuItem(
           value: 'edit',
           child: Row(
             children: [
-              Icon(Icons.edit_calendar_rounded, size: 16, color: Color(0xFF2563EB)),
+              Icon(Icons.edit_calendar_rounded, size: 16, color: Theme.of(context).colorScheme.primary),
               SizedBox(width: 8),
               Text('Edit / Reschedule', style: TextStyle(fontSize: 12)),
             ],
           ),
         ),
-        const PopupMenuItem(
+        PopupMenuItem(
           value: 'duplicate',
           child: Row(
             children: [
-              Icon(Icons.copy_rounded, size: 16, color: Color(0xFF2563EB)),
+              Icon(Icons.copy_rounded, size: 16, color: Theme.of(context).colorScheme.primary),
               SizedBox(width: 8),
               Text('Duplicate for Next Week', style: TextStyle(fontSize: 12)),
             ],
@@ -5287,7 +5287,7 @@ class _JoinAndConductTabState extends ConsumerState<JoinAndConductTab> {
                   color: isDark ? const Color(0xFF1E293B) : const Color(0xFFEFF6FF),
                   shape: BoxShape.circle,
                 ),
-                child: const Icon(Icons.touch_app_rounded, size: 32, color: Color(0xFF2563EB)),
+                child: Icon(Icons.touch_app_rounded, size: 32, color: Theme.of(context).colorScheme.primary),
               ),
               const SizedBox(height: 14),
               Text(
@@ -5360,7 +5360,7 @@ class _JoinAndConductTabState extends ConsumerState<JoinAndConductTab> {
             children: [
               Row(
                 children: [
-                  const Icon(Icons.dashboard_customize_rounded, color: Color(0xFF2563EB), size: 18),
+                  Icon(Icons.dashboard_customize_rounded, color: Theme.of(context).colorScheme.primary, size: 18),
                   const SizedBox(width: 8),
                   Text(
                     'Class Details',
@@ -5399,7 +5399,7 @@ class _JoinAndConductTabState extends ConsumerState<JoinAndConductTab> {
                   width: 52,
                   height: 52,
                   color: isDark ? const Color(0xFF1E293B) : const Color(0xFFEFF6FF),
-                  child: const Icon(Icons.person, size: 34, color: Color(0xFF2563EB)),
+                  child: Icon(Icons.person, size: 34, color: Theme.of(context).colorScheme.primary),
                 ),
               ),
               const SizedBox(width: 12),
@@ -5440,9 +5440,9 @@ class _JoinAndConductTabState extends ConsumerState<JoinAndConductTab> {
                             child: Row(
                               mainAxisSize: MainAxisSize.min,
                               children: [
-                                Icon(Icons.schedule_rounded, size: 9, color: isDark ? const Color(0xFF93C5FD) : const Color(0xFF2563EB)),
+                                Icon(Icons.schedule_rounded, size: 9, color: isDark ? Color(0xFF93C5FD) : Theme.of(context).colorScheme.primary),
                                 const SizedBox(width: 4),
-                                Text('Upcoming', style: TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: isDark ? const Color(0xFF93C5FD) : const Color(0xFF2563EB))),
+                                Text('Upcoming', style: TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: isDark ? Color(0xFF93C5FD) : Theme.of(context).colorScheme.primary)),
                               ],
                             ),
                           )
@@ -5508,7 +5508,7 @@ class _JoinAndConductTabState extends ConsumerState<JoinAndConductTab> {
           // Quick Actions Header
           Row(
             children: [
-              const Icon(Icons.bolt_rounded, color: Color(0xFF2563EB), size: 16),
+              Icon(Icons.bolt_rounded, color: Theme.of(context).colorScheme.primary, size: 16),
               const SizedBox(width: 6),
               Text('Quick Actions', style: TextStyle(fontSize: 13, fontWeight: FontWeight.bold, color: textPrimary)),
             ],
@@ -5526,7 +5526,7 @@ class _JoinAndConductTabState extends ConsumerState<JoinAndConductTab> {
             icon: const Icon(Icons.videocam_rounded, size: 16),
             label: const Text('Join Class', style: TextStyle(fontSize: 13, fontWeight: FontWeight.bold)),
             style: ElevatedButton.styleFrom(
-              backgroundColor: const Color(0xFF2563EB),
+              backgroundColor: Theme.of(context).colorScheme.primary,
               foregroundColor: Colors.white,
               padding: const EdgeInsets.symmetric(vertical: 10),
               shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
@@ -5619,7 +5619,7 @@ class _JoinAndConductTabState extends ConsumerState<JoinAndConductTab> {
             style: TextStyle(
               fontSize: 12,
               fontWeight: FontWeight.w600,
-              color: isDark ? const Color(0xFF60A5FA) : const Color(0xFF2563EB),
+              color: isDark ? Color(0xFF60A5FA) : Theme.of(context).colorScheme.primary,
               decoration: TextDecoration.underline,
             ),
             overflow: TextOverflow.ellipsis,
@@ -5667,7 +5667,7 @@ class _JoinAndConductTabState extends ConsumerState<JoinAndConductTab> {
               Icon(
                 icon,
                 size: 16,
-                color: isDanger ? const Color(0xFFEF4444) : const Color(0xFF2563EB),
+                color: isDanger ? Color(0xFFEF4444) : Theme.of(context).colorScheme.primary,
               ),
               const SizedBox(height: 2),
               Text(
@@ -5772,7 +5772,7 @@ class _JoinAndConductTabState extends ConsumerState<JoinAndConductTab> {
         children: [
           Row(
             children: [
-              const Icon(Icons.settings_suggest_rounded, color: Color(0xFF2563EB), size: 16),
+              Icon(Icons.settings_suggest_rounded, color: Theme.of(context).colorScheme.primary, size: 16),
               const SizedBox(width: 6),
               Text(
                 "Today's Class Progress",
@@ -5879,7 +5879,7 @@ class _JoinAndConductTabState extends ConsumerState<JoinAndConductTab> {
         children: [
           Row(
             children: [
-              const Icon(Icons.access_time_rounded, color: Color(0xFF2563EB), size: 16),
+              Icon(Icons.access_time_rounded, color: Theme.of(context).colorScheme.primary, size: 16),
               const SizedBox(width: 6),
               Text(
                 'Teaching Summary (Today)',
@@ -5953,7 +5953,7 @@ class _JoinAndConductTabState extends ConsumerState<JoinAndConductTab> {
         children: [
           Row(
             children: [
-              const Icon(Icons.bar_chart_rounded, color: Color(0xFF2563EB), size: 16),
+              Icon(Icons.bar_chart_rounded, color: Theme.of(context).colorScheme.primary, size: 16),
               const SizedBox(width: 6),
               Text(
                 'Class Trend (This Week)',
@@ -5974,13 +5974,13 @@ class _JoinAndConductTabState extends ConsumerState<JoinAndConductTab> {
                 return Column(
                   mainAxisAlignment: MainAxisAlignment.end,
                   children: [
-                    Text('${d.count}', style: TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: isDark ? const Color(0xFF60A5FA) : const Color(0xFF2563EB))),
+                    Text('${d.count}', style: TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: isDark ? Color(0xFF60A5FA) : Theme.of(context).colorScheme.primary)),
                     const SizedBox(height: 4),
                     Container(
                       width: 18,
                       height: barHeight > 4 ? barHeight : 4,
                       decoration: BoxDecoration(
-                        color: isPeak ? const Color(0xFF2563EB) : (isDark ? const Color(0xFF1E3A8A) : const Color(0xFF93C5FD)),
+                        color: isPeak ? Theme.of(context).colorScheme.primary : (isDark ? Color(0xFF1E3A8A) : Color(0xFF93C5FD)),
                         borderRadius: const BorderRadius.vertical(top: Radius.circular(4)),
                       ),
                     ),
@@ -6070,7 +6070,7 @@ class _JoinAndConductTabState extends ConsumerState<JoinAndConductTab> {
         children: [
           Row(
             children: [
-              const Icon(Icons.settings_suggest_rounded, color: Color(0xFF2563EB), size: 18),
+              Icon(Icons.settings_suggest_rounded, color: Theme.of(context).colorScheme.primary, size: 18),
               const SizedBox(width: 8),
               Text('Class Controls', style: TextStyle(fontSize: 14, fontWeight: FontWeight.bold, color: textPrimary)),
             ],
@@ -6189,11 +6189,11 @@ class _JoinAndConductTabState extends ConsumerState<JoinAndConductTab> {
           padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 8),
           decoration: BoxDecoration(
             color: isPrimary
-                ? const Color(0xFF2563EB)
+                ? Theme.of(context).colorScheme.primary
                 : (isDark ? const Color(0xFF1E293B) : const Color(0xFFF8FAFC)),
             borderRadius: BorderRadius.circular(8),
             border: Border.all(
-              color: isPrimary ? const Color(0xFF2563EB) : cardBorder,
+              color: isPrimary ? Theme.of(context).colorScheme.primary : cardBorder,
             ),
           ),
           child: Column(
@@ -6246,7 +6246,7 @@ class _JoinAndConductTabState extends ConsumerState<JoinAndConductTab> {
         children: [
           Row(
             children: [
-              const Icon(Icons.info_outline_rounded, color: Color(0xFF2563EB), size: 18),
+              Icon(Icons.info_outline_rounded, color: Theme.of(context).colorScheme.primary, size: 18),
               const SizedBox(width: 8),
               Text('Current Class Info', style: TextStyle(fontSize: 14, fontWeight: FontWeight.bold, color: textPrimary)),
             ],
@@ -6294,7 +6294,7 @@ class _JoinAndConductTabState extends ConsumerState<JoinAndConductTab> {
             children: [
               Row(
                 children: [
-                  const Icon(Icons.event_note_rounded, color: Color(0xFF2563EB), size: 18),
+                  Icon(Icons.event_note_rounded, color: Theme.of(context).colorScheme.primary, size: 18),
                   const SizedBox(width: 8),
                   Text("Upcoming / Today's Classes", style: TextStyle(fontSize: 14, fontWeight: FontWeight.bold, color: textPrimary)),
                 ],
@@ -6303,10 +6303,10 @@ class _JoinAndConductTabState extends ConsumerState<JoinAndConductTab> {
                 onTap: () {
                   setState(() => _selectedSubnav = 'My Classes (Today)');
                 },
-                child: const Row(
+                child: Row(
                   children: [
-                    Text('View All', style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: Color(0xFF2563EB))),
-                    Icon(Icons.arrow_forward_rounded, size: 14, color: Color(0xFF2563EB)),
+                    Text('View All', style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: Theme.of(context).colorScheme.primary)),
+                    Icon(Icons.arrow_forward_rounded, size: 14, color: Theme.of(context).colorScheme.primary),
                   ],
                 ),
               ),
@@ -6385,7 +6385,7 @@ class _JoinAndConductTabState extends ConsumerState<JoinAndConductTab> {
           Icon(
             isNext ? Icons.play_arrow_rounded : Icons.calendar_today_rounded,
             size: 16,
-            color: isNext ? const Color(0xFF16A34A) : const Color(0xFF2563EB),
+            color: isNext ? Color(0xFF16A34A) : Theme.of(context).colorScheme.primary,
           ),
           const SizedBox(width: 8),
           Expanded(
@@ -6596,7 +6596,7 @@ class _WaitingRoomPollingDialogState extends State<_WaitingRoomPollingDialog> {
               ),
               child: Row(
                 children: [
-                  const Icon(Icons.badge_outlined, color: Color(0xFF2563EB), size: 20),
+                  Icon(Icons.badge_outlined, color: Theme.of(context).colorScheme.primary, size: 20),
                   const SizedBox(width: 8),
                   Expanded(
                     child: Column(
@@ -6611,7 +6611,7 @@ class _WaitingRoomPollingDialogState extends State<_WaitingRoomPollingDialog> {
                     ),
                   ),
                   IconButton(
-                    icon: const Icon(Icons.copy_rounded, size: 16, color: Color(0xFF2563EB)),
+                    icon: Icon(Icons.copy_rounded, size: 16, color: Theme.of(context).colorScheme.primary),
                     onPressed: () {
                       Clipboard.setData(ClipboardData(text: widget.res.guestReference));
                       ScaffoldMessenger.of(context).showSnackBar(
@@ -6625,10 +6625,10 @@ class _WaitingRoomPollingDialogState extends State<_WaitingRoomPollingDialog> {
             const SizedBox(height: 16),
             Row(
               children: [
-                const SizedBox(
+                SizedBox(
                   width: 20,
                   height: 20,
-                  child: CircularProgressIndicator(strokeWidth: 2, color: Color(0xFF2563EB)),
+                  child: CircularProgressIndicator(strokeWidth: 2, color: Theme.of(context).colorScheme.primary),
                 ),
                 const SizedBox(width: 12),
                 Expanded(

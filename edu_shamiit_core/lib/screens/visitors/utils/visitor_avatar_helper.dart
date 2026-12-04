@@ -70,7 +70,7 @@ class VisitorAvatar extends StatelessWidget {
               style: TextStyle(
                 fontSize: fontSize,
                 fontWeight: FontWeight.bold,
-                color: const Color(0xFF2563EB),
+                color: Theme.of(context).colorScheme.primary,
               ),
             )
           : null,

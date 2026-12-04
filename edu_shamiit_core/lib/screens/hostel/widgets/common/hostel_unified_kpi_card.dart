@@ -137,14 +137,14 @@ class HostelUnifiedKpiCard extends StatelessWidget {
         borderRadius: BorderRadius.circular(12),
         border: Border.all(
           color: isSelected
-              ? const Color(0xFF2563EB)
+              ? Theme.of(context).colorScheme.primary
               : (isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0)),
           width: isSelected ? 1.5 : 1.0,
         ),
         boxShadow: [
           if (isSelected)
             BoxShadow(
-              color: const Color(0xFF2563EB).withValues(alpha: 0.18),
+              color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.18),
               blurRadius: 6,
               offset: const Offset(0, 2),
             )

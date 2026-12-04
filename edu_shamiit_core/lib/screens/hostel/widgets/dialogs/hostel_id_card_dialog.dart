@@ -42,15 +42,15 @@ class HostelIdCardDialog extends StatelessWidget {
               Container(
                 width: double.infinity,
                 decoration: BoxDecoration(
-                  gradient: const LinearGradient(
-                    colors: [Color(0xFF1E3A8A), Color(0xFF2563EB)],
+                  gradient: LinearGradient(
+                    colors: [Color(0xFF1E3A8A), Theme.of(context).colorScheme.primary],
                     begin: Alignment.topLeft,
                     end: Alignment.bottomRight,
                   ),
                   borderRadius: BorderRadius.circular(14),
                   boxShadow: [
                     BoxShadow(
-                      color: const Color(0xFF2563EB).withValues(alpha: 0.3),
+                      color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.3),
                       blurRadius: 12,
                       offset: const Offset(0, 6),
                     ),
@@ -131,10 +131,10 @@ class HostelIdCardDialog extends StatelessWidget {
                                 student.studentName.isNotEmpty
                                     ? student.studentName[0]
                                     : 'S',
-                                style: const TextStyle(
+                                style: TextStyle(
                                     fontSize: 32,
                                     fontWeight: FontWeight.w800,
-                                    color: Color(0xFF2563EB)),
+                                    color: Theme.of(context).colorScheme.primary),
                               ),
                             ),
                           ),
@@ -238,7 +238,7 @@ class HostelIdCardDialog extends StatelessWidget {
                     label: const Text('Print Card',
                         style: TextStyle(color: Colors.white)),
                     style: ElevatedButton.styleFrom(
-                        backgroundColor: const Color(0xFF2563EB)),
+                        backgroundColor: Theme.of(context).colorScheme.primary),
                   ),
                 ],
               ),

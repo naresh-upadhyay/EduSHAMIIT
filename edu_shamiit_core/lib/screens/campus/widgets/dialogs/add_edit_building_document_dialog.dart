@@ -210,10 +210,10 @@ class _AddEditBuildingDocumentDialogState extends State<AddEditBuildingDocumentD
                 Container(
                   padding: const EdgeInsets.all(8),
                   decoration: BoxDecoration(
-                    color: const Color(0xFF2563EB).withValues(alpha: 0.1),
+                    color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.1),
                     borderRadius: BorderRadius.circular(8),
                   ),
-                  child: const Icon(Icons.description_rounded, color: Color(0xFF2563EB), size: 22),
+                  child: Icon(Icons.description_rounded, color: Theme.of(context).colorScheme.primary, size: 22),
                 ),
                 const SizedBox(width: 10),
                 Expanded(
@@ -391,7 +391,7 @@ class _AddEditBuildingDocumentDialogState extends State<AddEditBuildingDocumentD
                                       : const Icon(Icons.attach_file, size: 16),
                                   label: Text(_isUploadingFile ? 'Uploading...' : 'Choose File (PDF/Image)'),
                                   style: ElevatedButton.styleFrom(
-                                    backgroundColor: const Color(0xFF2563EB),
+                                    backgroundColor: Theme.of(context).colorScheme.primary,
                                     foregroundColor: Colors.white,
                                     padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
                                   ),
@@ -437,7 +437,7 @@ class _AddEditBuildingDocumentDialogState extends State<AddEditBuildingDocumentD
                 ElevatedButton(
                   onPressed: _isSaving ? null : _submit,
                   style: ElevatedButton.styleFrom(
-                    backgroundColor: const Color(0xFF2563EB),
+                    backgroundColor: Theme.of(context).colorScheme.primary,
                     foregroundColor: Colors.white,
                     padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 10),
                   ),

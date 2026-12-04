@@ -424,7 +424,7 @@ class _AssignStudentsDialogState extends State<AssignStudentsDialog> {
                                       backgroundColor: isCurrentlyHere
                                           ? const Color(0xFF10B981)
                                               .withValues(alpha: 0.18)
-                                          : const Color(0xFF4F46E5)
+                                          : Theme.of(context).colorScheme.primary
                                               .withValues(alpha: 0.12),
                                       backgroundImage: s.avatarUrl != null
                                           ? NetworkImage(s.avatarUrl!)
@@ -437,7 +437,7 @@ class _AssignStudentsDialogState extends State<AssignStudentsDialog> {
                                               style: TextStyle(
                                                 color: isCurrentlyHere
                                                     ? const Color(0xFF10B981)
-                                                    : const Color(0xFF4F46E5),
+                                                    : Theme.of(context).colorScheme.primary,
                                                 fontWeight: FontWeight.w700,
                                                 fontSize: 13,
                                               ),

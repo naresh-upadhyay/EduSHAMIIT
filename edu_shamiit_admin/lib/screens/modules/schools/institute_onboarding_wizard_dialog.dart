@@ -237,10 +237,10 @@ class _InstituteOnboardingWizardDialogState
                   Container(
                     padding: const EdgeInsets.all(10),
                     decoration: BoxDecoration(
-                      color: const Color(0xFF4F46E5).withValues(alpha: 0.12),
+                      color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.12),
                       borderRadius: BorderRadius.circular(10),
                     ),
-                    child: const Icon(Icons.rocket_launch_rounded, color: Color(0xFF4F46E5), size: 22),
+                    child: Icon(Icons.rocket_launch_rounded, color: Theme.of(context).colorScheme.primary, size: 22),
                   ),
                   const SizedBox(width: 12),
                   Expanded(
@@ -328,7 +328,7 @@ class _InstituteOnboardingWizardDialogState
                           : const Icon(Icons.arrow_forward_rounded, size: 16),
                       label: const Text('Create Institute & Continue'),
                       style: ElevatedButton.styleFrom(
-                        backgroundColor: const Color(0xFF4F46E5),
+                        backgroundColor: Theme.of(context).colorScheme.primary,
                         foregroundColor: Colors.white,
                       ),
                     ),

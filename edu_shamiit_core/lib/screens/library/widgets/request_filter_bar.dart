@@ -91,7 +91,7 @@ class _RequestFilterBarState extends ConsumerState<RequestFilterBar> {
                   label: 'Needs Review',
                   count: state.kpis.newRequests > 0 ? state.kpis.newRequests : null,
                   countBg: const Color(0xFFEFF6FF),
-                  countColor: const Color(0xFF2563EB),
+                  countColor: Theme.of(context).colorScheme.primary,
                   isActive: state.activeSubtab == 'NEEDS_REVIEW',
                   isDark: isDark,
                   onTap: () => notifier.setSubtab('NEEDS_REVIEW'),
@@ -262,7 +262,7 @@ class _RequestFilterBarState extends ConsumerState<RequestFilterBar> {
           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
           decoration: BoxDecoration(
             color: isActive
-                ? (isDark ? const Color(0xFF6366F1) : const Color(0xFF1E293B))
+                ? (isDark ? Theme.of(context).colorScheme.primary : Color(0xFF1E293B))
                 : (isDark ? const Color(0xFF1E293B) : const Color(0xFFF1F5F9)),
             borderRadius: BorderRadius.circular(8),
           ),
@@ -439,7 +439,7 @@ class _RequestFilterBarState extends ConsumerState<RequestFilterBar> {
               Icon(
                 Icons.calendar_today_rounded,
                 size: 16,
-                color: hasDateRange ? const Color(0xFF2563EB) : const Color(0xFF64748B),
+                color: hasDateRange ? Theme.of(context).colorScheme.primary : Color(0xFF64748B),
               ),
               const SizedBox(width: 8),
               Text(
@@ -456,7 +456,7 @@ class _RequestFilterBarState extends ConsumerState<RequestFilterBar> {
                 const SizedBox(width: 6),
                 GestureDetector(
                   onTap: () => notifier.setDateRange(null),
-                  child: const Icon(Icons.close_rounded, size: 15, color: Color(0xFF2563EB)),
+                  child: Icon(Icons.close_rounded, size: 15, color: Theme.of(context).colorScheme.primary),
                 ),
               ] else ...[
                 const SizedBox(width: 4),

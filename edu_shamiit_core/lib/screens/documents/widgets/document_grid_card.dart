@@ -52,7 +52,7 @@ class DocumentGridCard extends StatelessWidget {
         : (isSelected ? const Color(0xFFF0F7FF) : Colors.white);
 
     final borderCol = isSelected
-        ? const Color(0xFF2563EB)
+        ? Theme.of(context).colorScheme.primary
         : (isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0));
 
     final textPrimary = isDark ? Colors.white : const Color(0xFF0F172A);
@@ -70,7 +70,7 @@ class DocumentGridCard extends StatelessWidget {
           border: Border.all(color: borderCol, width: isSelected ? 2 : 1),
           boxShadow: [
             BoxShadow(
-              color: isSelected ? const Color(0xFF2563EB).withValues(alpha: 0.1) : Colors.black.withValues(alpha: 0.02),
+              color: isSelected ? Theme.of(context).colorScheme.primary.withValues(alpha: 0.1) : Colors.black.withValues(alpha: 0.02),
               blurRadius: isSelected ? 8 : 4,
               offset: const Offset(0, 2),
             ),
@@ -118,7 +118,7 @@ class DocumentGridCard extends StatelessWidget {
                       child: Checkbox(
                         value: isBulkSelected,
                         onChanged: onSelectCheckbox,
-                        activeColor: const Color(0xFF2563EB),
+                        activeColor: Theme.of(context).colorScheme.primary,
                         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(4)),
                         materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
                       ),
@@ -174,7 +174,7 @@ class DocumentGridCard extends StatelessWidget {
                                 color: (document.fileType == 'PPTX' || document.fileType == 'PPT')
                                     ? const Color(0xFFF59E0B)
                                     : ((document.fileType == 'XLSX' || document.fileType == 'XLS' || document.fileType == 'CSV' || document.fileType == 'DOCX' || document.fileType == 'DOC')
-                                        ? const Color(0xFF2563EB)
+                                        ? Theme.of(context).colorScheme.primary
                                         : null),
                               ),
                               const SizedBox(width: 8),
@@ -189,7 +189,7 @@ class DocumentGridCard extends StatelessWidget {
                                 style: (document.fileType == 'PPTX' || document.fileType == 'PPT')
                                     ? const TextStyle(color: Color(0xFFF59E0B), fontWeight: FontWeight.w600)
                                     : ((document.fileType == 'XLSX' || document.fileType == 'XLS' || document.fileType == 'CSV' || document.fileType == 'DOCX' || document.fileType == 'DOC')
-                                        ? const TextStyle(color: Color(0xFF2563EB), fontWeight: FontWeight.w600)
+                                        ? TextStyle(color: Theme.of(context).colorScheme.primary, fontWeight: FontWeight.w600)
                                         : null),
                               ),
                             ]),

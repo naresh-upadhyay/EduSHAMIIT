@@ -130,8 +130,8 @@ class _NoticeFilterBarState extends ConsumerState<NoticeFilterBar> {
                           ),
                           focusedBorder: OutlineInputBorder(
                             borderRadius: BorderRadius.circular(8),
-                            borderSide: const BorderSide(
-                                color: Color(0xFF4F46E5), width: 1.5),
+                            borderSide: BorderSide(
+                                color: Theme.of(context).colorScheme.primary, width: 1.5),
                           ),
                         ),
                       ),
@@ -151,7 +151,7 @@ class _NoticeFilterBarState extends ConsumerState<NoticeFilterBar> {
                                 fontSize: 12, fontWeight: FontWeight.w600)),
                         style: OutlinedButton.styleFrom(
                           foregroundColor: state.hasActiveFilters
-                              ? const Color(0xFF4F46E5)
+                              ? Theme.of(context).colorScheme.primary
                               : (isDark
                                   ? Colors.white
                                   : const Color(0xFF334155)),
@@ -162,7 +162,7 @@ class _NoticeFilterBarState extends ConsumerState<NoticeFilterBar> {
                               : Colors.transparent,
                           side: BorderSide(
                             color: state.hasActiveFilters
-                                ? const Color(0xFF4F46E5)
+                                ? Theme.of(context).colorScheme.primary
                                 : (isDark
                                     ? const Color(0xFF334155)
                                     : const Color(0xFFE2E8F0)),
@@ -215,7 +215,7 @@ class _NoticeFilterBarState extends ConsumerState<NoticeFilterBar> {
                                 color: state.isTableView
                                     ? (isDark
                                         ? const Color(0xFF818CF8)
-                                        : const Color(0xFF4F46E5))
+                                        : Theme.of(context).colorScheme.primary)
                                     : (isDark
                                         ? const Color(0xFF64748B)
                                         : const Color(0xFF94A3B8)),
@@ -236,7 +236,7 @@ class _NoticeFilterBarState extends ConsumerState<NoticeFilterBar> {
                                 color: !state.isTableView
                                     ? (isDark
                                         ? const Color(0xFF818CF8)
-                                        : const Color(0xFF4F46E5))
+                                        : Theme.of(context).colorScheme.primary)
                                     : (isDark
                                         ? const Color(0xFF64748B)
                                         : const Color(0xFF94A3B8)),

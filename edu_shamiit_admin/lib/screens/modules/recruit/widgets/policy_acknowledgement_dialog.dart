@@ -172,12 +172,12 @@ class _PolicyAcknowledgementDialogState extends State<PolicyAcknowledgementDialo
                       Container(
                         padding: const EdgeInsets.all(10),
                         decoration: BoxDecoration(
-                          color: (isAcknowledged ? const Color(0xFF10B981) : const Color(0xFF4F46E5)).withValues(alpha: 0.1),
+                          color: (isAcknowledged ? Color(0xFF10B981) : Theme.of(context).colorScheme.primary).withValues(alpha: 0.1),
                           borderRadius: BorderRadius.circular(10),
                         ),
                         child: Icon(
                           isAcknowledged ? Icons.verified_rounded : Icons.verified_user_rounded,
-                          color: isAcknowledged ? const Color(0xFF10B981) : const Color(0xFF4F46E5),
+                          color: isAcknowledged ? Color(0xFF10B981) : Theme.of(context).colorScheme.primary,
                           size: 24,
                         ),
                       ),
@@ -204,12 +204,12 @@ class _PolicyAcknowledgementDialogState extends State<PolicyAcknowledgementDialo
                                 Container(
                                   padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                                   decoration: BoxDecoration(
-                                    color: const Color(0xFF4F46E5).withValues(alpha: 0.1),
+                                    color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.1),
                                     borderRadius: BorderRadius.circular(4),
                                   ),
                                   child: Text(
                                     'v${ack['version_number'] ?? '1.0'}',
-                                    style: const TextStyle(color: Color(0xFF4F46E5), fontSize: 11, fontWeight: FontWeight.bold),
+                                    style: TextStyle(color: Theme.of(context).colorScheme.primary, fontSize: 11, fontWeight: FontWeight.bold),
                                   ),
                                 ),
                                 const SizedBox(width: 8),

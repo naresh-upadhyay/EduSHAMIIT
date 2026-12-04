@@ -46,7 +46,7 @@ class _LookupAuditLogDrawerState extends ConsumerState<LookupAuditLogDrawer> {
     if (action.contains('CREATE') || action.contains('ADD')) return const Color(0xFF10B981);
     if (action.contains('UPDATE') || action.contains('REORDER')) return const Color(0xFF3B82F6);
     if (action.contains('DELETE') || action.contains('DEACTIVATE')) return const Color(0xFFEF4444);
-    return const Color(0xFF6366F1);
+    return Theme.of(context).colorScheme.primary;
   }
 
   @override
@@ -84,10 +84,10 @@ class _LookupAuditLogDrawerState extends ConsumerState<LookupAuditLogDrawer> {
               Container(
                 padding: const EdgeInsets.all(8),
                 decoration: BoxDecoration(
-                  color: const Color(0xFF6366F1).withValues(alpha: 0.1),
+                  color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.1),
                   borderRadius: BorderRadius.circular(8),
                 ),
-                child: const Icon(Icons.history_rounded, color: Color(0xFF6366F1), size: 22),
+                child: Icon(Icons.history_rounded, color: Theme.of(context).colorScheme.primary, size: 22),
               ),
               const SizedBox(width: 12),
               Expanded(
@@ -123,7 +123,7 @@ class _LookupAuditLogDrawerState extends ConsumerState<LookupAuditLogDrawer> {
           // Content
           Expanded(
             child: _isLoading
-                ? const Center(child: CircularProgressIndicator(color: Color(0xFF6366F1)))
+                ? Center(child: CircularProgressIndicator(color: Theme.of(context).colorScheme.primary))
                 : _logs.isEmpty
                     ? Center(
                         child: Text(

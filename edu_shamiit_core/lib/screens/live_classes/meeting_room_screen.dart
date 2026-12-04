@@ -356,7 +356,7 @@ class _MeetingRoomScreenState extends ConsumerState<MeetingRoomScreen> {
                       icon: const Icon(Icons.arrow_back_rounded, size: 16),
                       label: const Text('Go Back'),
                       style: ElevatedButton.styleFrom(
-                        backgroundColor: const Color(0xFF2563EB),
+                        backgroundColor: Theme.of(context).colorScheme.primary,
                         foregroundColor: Colors.white,
                         padding: const EdgeInsets.symmetric(
                             horizontal: 18, vertical: 11),
@@ -402,7 +402,7 @@ class _MeetingRoomScreenState extends ConsumerState<MeetingRoomScreen> {
                   Container(
                     padding: const EdgeInsets.all(8),
                     decoration: BoxDecoration(
-                      color: const Color(0xFF2563EB).withValues(alpha: 0.18),
+                      color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.18),
                       borderRadius: BorderRadius.circular(8),
                     ),
                     child: const Icon(Icons.videocam_rounded,

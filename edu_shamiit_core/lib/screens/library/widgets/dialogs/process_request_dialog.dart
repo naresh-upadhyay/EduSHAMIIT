@@ -91,8 +91,8 @@ class _ProcessRequestDialogState extends ConsumerState<ProcessRequestDialog> {
                     color: const Color(0xFFEFF6FF),
                     borderRadius: BorderRadius.circular(8),
                   ),
-                  child: const Icon(Icons.tune_rounded,
-                      color: Color(0xFF2563EB), size: 20),
+                  child: Icon(Icons.tune_rounded,
+                      color: Theme.of(context).colorScheme.primary, size: 20),
                 ),
                 const SizedBox(width: 12),
                 Expanded(

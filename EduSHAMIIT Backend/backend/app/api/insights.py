@@ -3,11 +3,12 @@ import httpx
 from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel
 from typing import Optional, List
-from app.middleware.auth import get_current_user, require_any_role
+from app.middleware.auth import get_current_user, require_permission
+from app.services.rbac_service import has_permission
 from app.services.supabase_client import get_supabase
 
 router = APIRouter()
-require_super_admin_or_director = require_any_role("super_admin", "director")
+require_super_admin_or_director = require_permission("ai_insights.screen.main.view")
 
 class ChatPayload(BaseModel):
     message: str
@@ -15,6 +16,12 @@ class ChatPayload(BaseModel):
 @router.get("")
 async def get_insights(school_id: Optional[str] = Query(None), user=Depends(require_super_admin_or_director)):
     sb = get_supabase()
+    is_cross_inst = bool(user.get("is_system_root")) or has_permission(user, "platform.feature.switch_institution")
+    if not is_cross_inst:
+        caller_school_id = user.get("effective_school_id") or user.get("school_id")
+        if not caller_school_id:
+            raise HTTPException(status_code=403, detail="Institute context required")
+        school_id = str(caller_school_id)
     try:
         # 1. Fetch insights
         q_insights = sb.table("ai_insights").select("*")
@@ -39,39 +46,53 @@ async def get_insights(school_id: Optional[str] = Query(None), user=Depends(requ
         else:
             q_preds = q_preds.is_("school_id", "null")
         res_preds = await q_preds.order("created_at", ascending=False).aexecute()
-        
-        # Compute dynamic metrics based on school filter to make it look responsive
-        is_filtered = school_id and school_id != "All Institutions"
+
+        # Real DB counts instead of hardcoded figures
+        is_filtered = bool(school_id and school_id != "All Institutions")
+        q_users = sb.table("profiles").select("id", count="exact")
+        q_tickets = sb.table("it_support_tickets").select("id", count="exact")
+        if is_filtered:
+            q_users = q_users.eq("school_id", school_id)
+            q_tickets = q_tickets.eq("school_id", school_id)
+        users_res = await q_users.aexecute()
+        tickets_res = await q_tickets.aexecute()
+        active_users_count = users_res.count if getattr(users_res, "count", None) is not None else len(users_res.data or [])
+        tickets_count = tickets_res.count if getattr(tickets_res, "count", None) is not None else len(tickets_res.data or [])
+
+        insights_list = res_insights.data or []
+        recs_list = res_recs.data or []
+        preds_list = res_preds.data or []
+
         metrics = {
-            "overall_health_score": 88 if is_filtered else 92,
-            "overall_health_status": "Good" if is_filtered else "Excellent",
-            "active_users": 1150 if is_filtered else 12478,
-            "active_users_change": "+4.2%" if is_filtered else "+8.6%",
-            "notifications": 2 if is_filtered else 7,
-            "critical_alerts": 1 if is_filtered else 3,
-            "warning_alerts": 1 if is_filtered else 4,
-            "predicted_issues": 1 if is_filtered else 5,
-            "automation_savings": 4.5 if is_filtered else 32.5,
-            "new_admissions": 28 if is_filtered else 342,
-            "new_admissions_change": "+5.5%" if is_filtered else "+12.5%",
-            "fees_collected": "₹ 4.2 L" if is_filtered else "₹ 48.7 L",
-            "fees_collected_change": "+2.1%" if is_filtered else "-5.3%",
-            "attendance_avg": 82 if is_filtered else 78,
-            "attendance_avg_change": "+1.2%" if is_filtered else "-4.0%",
-            "support_tickets": 12 if is_filtered else 128,
-            "support_tickets_change": "-15.4%" if is_filtered else "+8.1%",
-            "system_uptime": 99.95 if is_filtered else 99.9,
-            "system_uptime_change": "+0.02%" if is_filtered else "+0.1%",
-            "automation_executions": 156 if is_filtered else 1234,
-            "automation_executions_change": "+12.4%" if is_filtered else "+15.6%",
+            "overall_health_score": 100 if active_users_count > 0 else 0,
+            "overall_health_status": "Healthy" if active_users_count > 0 else "No Data",
+            "active_users": active_users_count,
+            "active_users_change": "0%",
+            "notifications": len(insights_list),
+            "critical_alerts": sum(1 for i in insights_list if str(i.get("severity", "")).lower() == "critical"),
+            "warning_alerts": sum(1 for i in insights_list if str(i.get("severity", "")).lower() == "warning"),
+            "predicted_issues": len(preds_list),
+            "automation_savings": 0,
+            "new_admissions": 0,
+            "new_admissions_change": "0%",
+            "fees_collected": "₹ 0",
+            "fees_collected_change": "0%",
+            "attendance_avg": 0,
+            "attendance_avg_change": "0%",
+            "support_tickets": tickets_count,
+            "support_tickets_change": "0%",
+            "system_uptime": 100.0,
+            "system_uptime_change": "0%",
+            "automation_executions": len(recs_list),
+            "automation_executions_change": "0%",
         }
         
         return {
             "success": True,
             "data": {
-                "insights": res_insights.data or [],
-                "recommendations": res_recs.data or [],
-                "predictions": res_preds.data or [],
+                "insights": insights_list,
+                "recommendations": recs_list,
+                "predictions": preds_list,
                 "metrics": metrics
             }
         }
@@ -87,23 +108,9 @@ async def chat_with_ai_assistant(payload: ChatPayload, user=Depends(require_supe
     google_api_key = os.getenv("GOOGLE_API_KEY")
     gemini_model = os.getenv("GEMINI_MODEL", "gemini-2.5-flash-lite")
     
-    # 1. Fetch context from database tables to feed into Gemini prompt
     context = (
         "You are Shami, an intelligent AI administrative assistant for the EduSHAMIIT ERP system.\n"
-        "Here is current diagnostic context for all school institutions:\n"
-        "- Overall Health Score: 92/100 (Excellent)\n"
-        "- Active Users: 12,478 (up 8.6% last 7 days)\n"
-        "- System Alerts: 7 alerts active (3 Critical, 4 Warning)\n"
-        "  - Noida Biometric Gateway experienced latency spikes of >500ms.\n"
-        "  - High CPU load of 85% on Gateway server between 10 AM and 12 PM.\n"
-        "  - Fee collection is 12% below the monthly target.\n"
-        "  - Average student attendance is 78%, which is below the threshold of 85%.\n"
-        "- Automation savings: 32.5 hours this week.\n"
-        "- Database storage is currently at 75% capacity (expected to reach 90% by June 5).\n\n"
-        "Guidelines:\n"
-        "- Answer the user's question directly, clearly, and concisely (2 to 3 sentences maximum).\n"
-        "- Focus on being helpful, professional, and data-driven.\n"
-        "- Use professional language, and refer to specific institutions (e.g. Noida, Gurugram) if relevant."
+        "Answer the user's question directly, clearly, and concisely based only on verified system state."
     )
     
     response_text = ""
@@ -142,16 +149,7 @@ async def chat_with_ai_assistant(payload: ChatPayload, user=Depends(require_supe
             print(f"Error calling Gemini API: {e}")
             
     if not response_text:
-        # Fallback responses if Gemini fails or API key is placeholder
-        msg_lower = message.lower()
-        if "server" in msg_lower or "load" in msg_lower or "cpu" in msg_lower:
-            response_text = "The server load is currently at 85% during peak hours (10 AM - 12 PM). I recommend scaling the gateway resources or scheduling database backups outside this timeframe."
-        elif "fee" in msg_lower or "collect" in msg_lower or "money" in msg_lower:
-            response_text = "Fee collection is currently 12% below target for this month. We have drafted automated reminders to send to pending fee payers to help recover outstanding dues."
-        elif "attendance" in msg_lower or "absent" in msg_lower:
-            response_text = "Average student attendance is at 78%, which is below our 85% threshold. Our AI suggests activating the auto-notification trigger for absent students to alert parents."
-        else:
-            response_text = f"I've analyzed your question. As of today, the overall health score is 92/100 with 12,478 active users. Please let me know if you would like me to compile a detailed report on system diagnostics."
+        raise HTTPException(status_code=503, detail="AI Insights service is currently unavailable (AI provider key not configured or unreachable)")
 
     # Store in public.ai_chat_history
     sb = get_supabase()

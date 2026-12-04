@@ -36,10 +36,10 @@ class CirculationQuickActionCards extends ConsumerWidget {
               ),
               const SizedBox(height: 12),
               OutlinedButton.icon(
-                icon: const Icon(Icons.qr_code_scanner_rounded, size: 15, color: Color(0xFF6366F1)),
-                label: const Text('Scan Barcode / ISBN', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: Color(0xFF6366F1))),
+                icon: Icon(Icons.qr_code_scanner_rounded, size: 15, color: Theme.of(context).colorScheme.primary),
+                label: Text('Scan Barcode / ISBN', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: Theme.of(context).colorScheme.primary)),
                 style: OutlinedButton.styleFrom(
-                  side: const BorderSide(color: Color(0xFF6366F1)),
+                  side: BorderSide(color: Theme.of(context).colorScheme.primary),
                   padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
                   shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
                 ),
@@ -87,7 +87,7 @@ class CirculationRightPanel extends ConsumerWidget {
                   ),
                   InkWell(
                     onTap: () => notifier.fetchActivities(),
-                    child: const Text('View All', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600, color: Color(0xFF6366F1))),
+                    child: Text('View All', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600, color: Theme.of(context).colorScheme.primary)),
                   ),
                 ],
               ),
@@ -128,7 +128,7 @@ class CirculationRightPanel extends ConsumerWidget {
                   ),
                   InkWell(
                     onTap: () => notifier.setSubtab('OVERDUE'),
-                    child: const Text('View All', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600, color: Color(0xFF6366F1))),
+                    child: Text('View All', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600, color: Theme.of(context).colorScheme.primary)),
                   ),
                 ],
               ),

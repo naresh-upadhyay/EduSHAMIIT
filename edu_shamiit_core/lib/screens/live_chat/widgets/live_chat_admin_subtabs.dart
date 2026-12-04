@@ -234,7 +234,7 @@ class _LiveChatVisitorsSubtabState extends State<LiveChatVisitorsSubtab> {
             label: 'Total Tracked Visitors',
             value: '$total',
             icon: Icons.people_alt_outlined,
-            accent: const Color(0xFF6366F1),
+            accent: Theme.of(context).colorScheme.primary,
             active: _filter == 'ALL',
             onTap: () => setState(() {
               _filter = 'ALL';
@@ -344,7 +344,7 @@ class _LiveChatVisitorsSubtabState extends State<LiveChatVisitorsSubtab> {
                               children: [
                                 CircleAvatar(
                                   radius: 17,
-                                  backgroundColor: const Color(0xFF6366F1).withValues(alpha: 0.16),
+                                  backgroundColor: Theme.of(context).colorScheme.primary.withValues(alpha: 0.16),
                                   child: Text(displayName[0].toUpperCase(), style: const TextStyle(color: Color(0xFF818CF8), fontWeight: FontWeight.bold)),
                                 ),
                                 const SizedBox(width: 10),
@@ -376,7 +376,7 @@ class _LiveChatVisitorsSubtabState extends State<LiveChatVisitorsSubtab> {
                                 if (activeConv != null && activeConv.isNotEmpty)
                                   ElevatedButton(
                                     onPressed: () => widget.onOpenConversation(activeConv),
-                                    style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF6366F1), foregroundColor: Colors.white),
+                                    style: ElevatedButton.styleFrom(backgroundColor: Theme.of(context).colorScheme.primary, foregroundColor: Colors.white),
                                     child: const Text('Open Chat'),
                                   ),
                               ],
@@ -406,7 +406,7 @@ class _LiveChatVisitorsSubtabState extends State<LiveChatVisitorsSubtab> {
                       : Container(
                           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
                           decoration: BoxDecoration(
-                            color: const Color(0xFF6366F1).withValues(alpha: 0.14),
+                            color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.14),
                             borderRadius: BorderRadius.circular(10),
                           ),
                           child: Row(
@@ -487,7 +487,7 @@ class _LiveChatVisitorsSubtabState extends State<LiveChatVisitorsSubtab> {
                           children: [
                             CircleAvatar(
                               radius: 15,
-                              backgroundColor: const Color(0xFF6366F1).withValues(alpha: 0.16),
+                              backgroundColor: Theme.of(context).colorScheme.primary.withValues(alpha: 0.16),
                               child: Text(displayName[0].toUpperCase(), style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: Color(0xFF818CF8))),
                             ),
                             const SizedBox(width: 9),
@@ -536,7 +536,7 @@ class _LiveChatVisitorsSubtabState extends State<LiveChatVisitorsSubtab> {
                           ],
                         )),
                         DataCell(Text('${v['duration_minutes'] ?? 0} mins', style: const TextStyle(fontSize: 12))),
-                        DataCell(LcStatusPill(label: '${v['conversation_count'] ?? 0}', color: const Color(0xFF6366F1))),
+                        DataCell(LcStatusPill(label: '${v['conversation_count'] ?? 0}', color: Theme.of(context).colorScheme.primary)),
                         DataCell(Row(
                           mainAxisSize: MainAxisSize.min,
                           children: [
@@ -742,7 +742,7 @@ class _LiveChatAiAssistantSubtabState extends State<LiveChatAiAssistantSubtab> {
                       onPressed: _saving ? null : () => _saveAndPublish(true),
                       icon: const Icon(Icons.publish, size: 16),
                       label: const Text('Publish Prompt & AI Config'),
-                      style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF6366F1), foregroundColor: Colors.white),
+                      style: ElevatedButton.styleFrom(backgroundColor: Theme.of(context).colorScheme.primary, foregroundColor: Colors.white),
                     ),
                   ],
                 ),
@@ -787,7 +787,7 @@ class _LiveChatAiAssistantSubtabState extends State<LiveChatAiAssistantSubtab> {
                   onPressed: _testingAi ? null : _runPlayground,
                   icon: _testingAi ? const SizedBox(width: 14, height: 14, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white)) : const Icon(Icons.play_arrow, size: 17),
                   label: Text(_testingAi ? 'Running Shared AI Engine...' : 'Test Public AI Response'),
-                  style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF4F46E5), foregroundColor: Colors.white),
+                  style: ElevatedButton.styleFrom(backgroundColor: Theme.of(context).colorScheme.primary, foregroundColor: Colors.white),
                 ),
                 if (_playgroundResult != null) ...[
                   const Divider(height: 22),
@@ -1202,7 +1202,7 @@ class _LiveChatAgentsTeamsSubtabState extends State<LiveChatAgentsTeamsSubtab> {
                       },
                 icon: const Icon(Icons.person_add_alt_1_rounded, size: 16),
                 label: Text('Assign (${selectedPids.length})'),
-                style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF6366F1), foregroundColor: Colors.white),
+                style: ElevatedButton.styleFrom(backgroundColor: Theme.of(context).colorScheme.primary, foregroundColor: Colors.white),
               ),
             ],
           );
@@ -1312,7 +1312,7 @@ class _LiveChatAgentsTeamsSubtabState extends State<LiveChatAgentsTeamsSubtab> {
                 if (ctx.mounted) Navigator.pop(ctx);
                 _load();
               },
-              style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF6366F1), foregroundColor: Colors.white),
+              style: ElevatedButton.styleFrom(backgroundColor: Theme.of(context).colorScheme.primary, foregroundColor: Colors.white),
               child: const Text('Save Responder'),
             ),
           ],
@@ -1487,7 +1487,7 @@ class _LiveChatAgentsTeamsSubtabState extends State<LiveChatAgentsTeamsSubtab> {
                   if (ctx.mounted) Navigator.pop(ctx);
                   _load();
                 },
-                style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF6366F1), foregroundColor: Colors.white),
+                style: ElevatedButton.styleFrom(backgroundColor: Theme.of(context).colorScheme.primary, foregroundColor: Colors.white),
                 child: const Text('Save Team'),
               ),
             ],
@@ -1526,7 +1526,7 @@ class _LiveChatAgentsTeamsSubtabState extends State<LiveChatAgentsTeamsSubtab> {
             value: '${_agents.length}',
             subtitle: '${_instituteStaff.length} total institute staff',
             icon: Icons.badge_outlined,
-            accent: const Color(0xFF6366F1),
+            accent: Theme.of(context).colorScheme.primary,
             active: _filter == 'ALL',
             onTap: () => setState(() {
               _filter = 'ALL';
@@ -1567,9 +1567,9 @@ class _LiveChatAgentsTeamsSubtabState extends State<LiveChatAgentsTeamsSubtab> {
         Container(
           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
           decoration: BoxDecoration(
-            color: const Color(0xFF6366F1).withValues(alpha: 0.1),
+            color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.1),
             borderRadius: BorderRadius.circular(12),
-            border: Border.all(color: const Color(0xFF6366F1).withValues(alpha: 0.3)),
+            border: Border.all(color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.3)),
           ),
           child: const Row(
             children: [
@@ -1640,7 +1640,7 @@ class _LiveChatAgentsTeamsSubtabState extends State<LiveChatAgentsTeamsSubtab> {
                     onPressed: () => _openTeamDialog(),
                     icon: const Icon(Icons.group_add_rounded, size: 16),
                     label: const Text('Create Team'),
-                    style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF6366F1), foregroundColor: Colors.white),
+                    style: ElevatedButton.styleFrom(backgroundColor: Theme.of(context).colorScheme.primary, foregroundColor: Colors.white),
                   ),
                 ],
               ),
@@ -1673,7 +1673,7 @@ class _LiveChatAgentsTeamsSubtabState extends State<LiveChatAgentsTeamsSubtab> {
                       : Container(
                           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
                           decoration: BoxDecoration(
-                            color: const Color(0xFF6366F1).withValues(alpha: 0.14),
+                            color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.14),
                             borderRadius: BorderRadius.circular(10),
                           ),
                           child: Wrap(
@@ -1754,7 +1754,7 @@ class _LiveChatAgentsTeamsSubtabState extends State<LiveChatAgentsTeamsSubtab> {
                           children: [
                             CircleAvatar(
                               radius: 15,
-                              backgroundColor: (enabled ? const Color(0xFF10B981) : const Color(0xFF6366F1)).withValues(alpha: 0.16),
+                              backgroundColor: (enabled ? Color(0xFF10B981) : Theme.of(context).colorScheme.primary).withValues(alpha: 0.16),
                               child: Text(displayName[0].toUpperCase(), style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: enabled ? const Color(0xFF34D399) : const Color(0xFF818CF8))),
                             ),
                             const SizedBox(width: 9),
@@ -1768,7 +1768,7 @@ class _LiveChatAgentsTeamsSubtabState extends State<LiveChatAgentsTeamsSubtab> {
                             ),
                           ],
                         )),
-                        DataCell(LcStatusPill(label: roleLabel, color: roleCode == 'super_admin' ? const Color(0xFF8B5CF6) : const Color(0xFF6366F1))),
+                        DataCell(LcStatusPill(label: roleLabel, color: roleCode == 'super_admin' ? Color(0xFF8B5CF6) : Theme.of(context).colorScheme.primary)),
                         DataCell(Switch(
                           value: enabled,
                           onChanged: (v) async {
@@ -1924,7 +1924,7 @@ class _LiveChatAgentsTeamsSubtabState extends State<LiveChatAgentsTeamsSubtab> {
                               spacing: 6,
                               runSpacing: 6,
                               children: [
-                                LcStatusPill(label: '${t['department_code'] ?? 'GENERAL'}', color: const Color(0xFF6366F1)),
+                                LcStatusPill(label: '${t['department_code'] ?? 'GENERAL'}', color: Theme.of(context).colorScheme.primary),
                                 LcStatusPill(label: 'SLA: ${t['sla_response_minutes']}m', color: Colors.amber.shade700),
                                 LcStatusPill(label: 'Cap: ${t['max_capacity']}', color: const Color(0xFF06B6D4)),
                               ],
@@ -2165,7 +2165,7 @@ class _LiveChatWidgetSetupSubtabState extends State<LiveChatWidgetSetupSubtab> {
                               },
                         icon: const Icon(Icons.publish, size: 15),
                         label: const Text('Publish Live'),
-                        style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF6366F1), foregroundColor: Colors.white),
+                        style: ElevatedButton.styleFrom(backgroundColor: Theme.of(context).colorScheme.primary, foregroundColor: Colors.white),
                       ),
                     ),
                   ],
@@ -2307,7 +2307,7 @@ class _LiveChatCannedResponsesSubtabState extends State<LiveChatCannedResponsesS
         title: Row(
           children: [
             Expanded(child: Text(c['template_name']?.toString() ?? 'Canned Response')),
-            LcStatusPill(label: c['subject']?.toString() ?? '/shortcut', color: const Color(0xFF6366F1)),
+            LcStatusPill(label: c['subject']?.toString() ?? '/shortcut', color: Theme.of(context).colorScheme.primary),
           ],
         ),
         content: SizedBox(
@@ -2332,9 +2332,9 @@ class _LiveChatCannedResponsesSubtabState extends State<LiveChatCannedResponsesS
               Container(
                 padding: const EdgeInsets.all(12),
                 decoration: BoxDecoration(
-                  color: const Color(0xFF6366F1).withValues(alpha: 0.1),
+                  color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.1),
                   borderRadius: BorderRadius.circular(10),
-                  border: Border.all(color: const Color(0xFF6366F1).withValues(alpha: 0.3)),
+                  border: Border.all(color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.3)),
                 ),
                 child: Text(body, style: const TextStyle(fontSize: 13, height: 1.4)),
               ),
@@ -2466,7 +2466,7 @@ class _LiveChatCannedResponsesSubtabState extends State<LiveChatCannedResponsesS
               },
               icon: const Icon(Icons.save, size: 16),
               label: const Text('Save Response'),
-              style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF6366F1), foregroundColor: Colors.white),
+              style: ElevatedButton.styleFrom(backgroundColor: Theme.of(context).colorScheme.primary, foregroundColor: Colors.white),
             ),
           ],
         ),
@@ -2491,7 +2491,7 @@ class _LiveChatCannedResponsesSubtabState extends State<LiveChatCannedResponsesS
             label: 'Total Canned Snippets',
             value: '${_items.length}',
             icon: Icons.quickreply_outlined,
-            accent: const Color(0xFF6366F1),
+            accent: Theme.of(context).colorScheme.primary,
             active: _filter == 'ALL',
             onTap: () => setState(() {
               _filter = 'ALL';
@@ -2557,7 +2557,7 @@ class _LiveChatCannedResponsesSubtabState extends State<LiveChatCannedResponsesS
                     onPressed: () => _openDialog(),
                     icon: const Icon(Icons.add, size: 16),
                     label: const Text('New Canned Response'),
-                    style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF6366F1), foregroundColor: Colors.white),
+                    style: ElevatedButton.styleFrom(backgroundColor: Theme.of(context).colorScheme.primary, foregroundColor: Colors.white),
                   ),
                 ],
               ),
@@ -2587,7 +2587,7 @@ class _LiveChatCannedResponsesSubtabState extends State<LiveChatCannedResponsesS
                           children: [
                             Row(
                               children: [
-                                LcStatusPill(label: c['subject']?.toString() ?? '/reply', color: const Color(0xFF6366F1)),
+                                LcStatusPill(label: c['subject']?.toString() ?? '/reply', color: Theme.of(context).colorScheme.primary),
                                 const SizedBox(width: 6),
                                 Expanded(
                                   child: Text(c['template_name']?.toString() ?? '', style: GoogleFonts.outfit(fontWeight: FontWeight.bold, fontSize: 14), overflow: TextOverflow.ellipsis),
@@ -2649,7 +2649,7 @@ class _LiveChatCannedResponsesSubtabState extends State<LiveChatCannedResponsesS
                   rows: pageRows.map((c) {
                     final active = c['is_active'] != false;
                     return DataRow(cells: [
-                      DataCell(LcStatusPill(label: c['subject']?.toString() ?? '/reply', color: const Color(0xFF6366F1))),
+                      DataCell(LcStatusPill(label: c['subject']?.toString() ?? '/reply', color: Theme.of(context).colorScheme.primary)),
                       DataCell(Column(
                         mainAxisAlignment: MainAxisAlignment.center,
                         crossAxisAlignment: CrossAxisAlignment.start,
@@ -2871,7 +2871,7 @@ class _LiveChatKnowledgeBaseSubtabState extends State<LiveChatKnowledgeBaseSubta
                 Wrap(
                   spacing: 8,
                   children: [
-                    LcStatusPill(label: a['content_type']?.toString() ?? 'FAQ', color: const Color(0xFF6366F1)),
+                    LcStatusPill(label: a['content_type']?.toString() ?? 'FAQ', color: Theme.of(context).colorScheme.primary),
                     LcStatusPill(label: a['status']?.toString() ?? 'PUBLISHED', color: const Color(0xFF06B6D4)),
                     LcStatusPill(label: 'v${a['version'] ?? 1}', color: Colors.grey),
                   ],
@@ -3008,7 +3008,7 @@ class _LiveChatKnowledgeBaseSubtabState extends State<LiveChatKnowledgeBaseSubta
               },
               icon: const Icon(Icons.save, size: 16),
               label: const Text('Save Article'),
-              style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF6366F1), foregroundColor: Colors.white),
+              style: ElevatedButton.styleFrom(backgroundColor: Theme.of(context).colorScheme.primary, foregroundColor: Colors.white),
             ),
           ],
         ),
@@ -3035,7 +3035,7 @@ class _LiveChatKnowledgeBaseSubtabState extends State<LiveChatKnowledgeBaseSubta
             label: 'Total KB Articles',
             value: '${_articles.length}',
             icon: Icons.menu_book_outlined,
-            accent: const Color(0xFF6366F1),
+            accent: Theme.of(context).colorScheme.primary,
             active: _visFilter == 'ALL',
             onTap: () => setState(() {
               _visFilter = 'ALL';
@@ -3150,7 +3150,7 @@ class _LiveChatKnowledgeBaseSubtabState extends State<LiveChatKnowledgeBaseSubta
                         ? const SizedBox(width: 14, height: 14, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
                         : const Icon(Icons.play_arrow_rounded, size: 17),
                     label: const Text('Test Public Retrieval'),
-                    style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF4F46E5), foregroundColor: Colors.white),
+                    style: ElevatedButton.styleFrom(backgroundColor: Theme.of(context).colorScheme.primary, foregroundColor: Colors.white),
                   ),
                 ],
               ),
@@ -3224,7 +3224,7 @@ class _LiveChatKnowledgeBaseSubtabState extends State<LiveChatKnowledgeBaseSubta
                     onPressed: () => _openArticleDialog(),
                     icon: const Icon(Icons.add, size: 16),
                     label: const Text('Add Article'),
-                    style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF6366F1), foregroundColor: Colors.white),
+                    style: ElevatedButton.styleFrom(backgroundColor: Theme.of(context).colorScheme.primary, foregroundColor: Colors.white),
                   ),
                 ],
               ),
@@ -3255,7 +3255,7 @@ class _LiveChatKnowledgeBaseSubtabState extends State<LiveChatKnowledgeBaseSubta
                           children: [
                             Row(
                               children: [
-                                LcStatusPill(label: a['content_type']?.toString() ?? 'FAQ', color: const Color(0xFF6366F1)),
+                                LcStatusPill(label: a['content_type']?.toString() ?? 'FAQ', color: Theme.of(context).colorScheme.primary),
                                 const SizedBox(width: 6),
                                 LcStatusPill(label: status, color: status == 'PUBLISHED' ? const Color(0xFF06B6D4) : Colors.grey),
                                 const Spacer(),
@@ -3301,7 +3301,7 @@ class _LiveChatKnowledgeBaseSubtabState extends State<LiveChatKnowledgeBaseSubta
                       ? null
                       : Container(
                           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                          decoration: BoxDecoration(color: const Color(0xFF6366F1).withValues(alpha: 0.14), borderRadius: BorderRadius.circular(10)),
+                          decoration: BoxDecoration(color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.14), borderRadius: BorderRadius.circular(10)),
                           child: Row(
                             children: [
                               Text('${_selectedIds.length} articles selected', style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 12.5)),
@@ -3352,7 +3352,7 @@ class _LiveChatKnowledgeBaseSubtabState extends State<LiveChatKnowledgeBaseSubta
                             ],
                           ),
                         )),
-                        DataCell(LcStatusPill(label: a['content_type']?.toString() ?? 'FAQ', color: const Color(0xFF6366F1))),
+                        DataCell(LcStatusPill(label: a['content_type']?.toString() ?? 'FAQ', color: Theme.of(context).colorScheme.primary)),
                         DataCell(LcStatusPill(
                           label: status,
                           color: status == 'PUBLISHED' ? const Color(0xFF06B6D4) : Colors.grey,
@@ -3612,7 +3612,7 @@ class _LiveChatSettingsSubtabState extends State<LiveChatSettingsSubtab> {
                     children: [
                       Container(
                         padding: const EdgeInsets.all(9),
-                        decoration: BoxDecoration(color: const Color(0xFF6366F1).withValues(alpha: 0.14), borderRadius: BorderRadius.circular(10)),
+                        decoration: BoxDecoration(color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.14), borderRadius: BorderRadius.circular(10)),
                         child: const Icon(Icons.settings_phone_rounded, color: Color(0xFF818CF8), size: 20),
                       ),
                       const SizedBox(width: 10),
@@ -3796,7 +3796,7 @@ class _LiveChatSettingsSubtabState extends State<LiveChatSettingsSubtab> {
                         },
                         icon: const Icon(Icons.add, size: 16),
                         label: const Text('Add'),
-                        style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF6366F1), foregroundColor: Colors.white),
+                        style: ElevatedButton.styleFrom(backgroundColor: Theme.of(context).colorScheme.primary, foregroundColor: Colors.white),
                       ),
                     ],
                   ),
@@ -4032,7 +4032,7 @@ class _LiveChatSettingsSubtabState extends State<LiveChatSettingsSubtab> {
                     icon: const Icon(Icons.publish_rounded, size: 16),
                     label: Text(_saving ? 'Publishing...' : 'Save & Publish All Settings'),
                     style: ElevatedButton.styleFrom(
-                      backgroundColor: const Color(0xFF6366F1),
+                      backgroundColor: Theme.of(context).colorScheme.primary,
                       foregroundColor: Colors.white,
                       padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 14),
                     ),
@@ -4204,7 +4204,7 @@ class _LiveChatAuditLogSubtabState extends State<LiveChatAuditLogSubtab> {
             label: 'Total Audit Events',
             value: '${_logs.length}',
             icon: Icons.receipt_long_outlined,
-            accent: const Color(0xFF6366F1),
+            accent: Theme.of(context).colorScheme.primary,
             active: _categoryFilter == 'ALL',
             onTap: () {
               setState(() {
@@ -4347,7 +4347,7 @@ class _LiveChatAuditLogSubtabState extends State<LiveChatAuditLogSubtab> {
                         ? const Color(0xFF06B6D4)
                         : (cat == 'Settings & Security'
                             ? Colors.amber.shade700
-                            : (cat == 'Automation' ? const Color(0xFF8B5CF6) : const Color(0xFF6366F1)));
+                            : (cat == 'Automation' ? Color(0xFF8B5CF6) : Theme.of(context).colorScheme.primary));
 
                     return DataRow(cells: [
                       DataCell(Text(ts, style: const TextStyle(fontSize: 11.5, color: Colors.grey))),

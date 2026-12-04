@@ -108,8 +108,8 @@ def _get_school_id(current_user: Any) -> str:
 def _get_user_id(current_user: Any) -> Optional[str]:
     """Resolve active profile UUID."""
     if not isinstance(current_user, dict):
-        return "11111111-1111-1111-1111-111111111111"
-    return current_user.get("id") or current_user.get("user_id") or "11111111-1111-1111-1111-111111111111"
+        return None
+    return current_user.get("id") or current_user.get("user_id")
 
 
 # ============================================================================

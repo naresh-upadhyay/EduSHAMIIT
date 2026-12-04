@@ -207,14 +207,14 @@ class _MemberDetailsDrawerState extends ConsumerState<MemberDetailsDrawer> with 
       width: 72,
       height: 72,
       decoration: BoxDecoration(
-        color: const Color(0xFF6366F1).withValues(alpha: isDark ? 0.2 : 0.12),
+        color: Theme.of(context).colorScheme.primary.withValues(alpha: isDark ? 0.2 : 0.12),
         borderRadius: BorderRadius.circular(10),
         border: Border.all(color: isDark ? const Color(0xFF334155) : const Color(0xFFCBD5E1)),
       ),
       child: Center(
         child: Text(
           initials,
-          style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w800, color: Color(0xFF6366F1)),
+          style: TextStyle(fontSize: 22, fontWeight: FontWeight.w800, color: Theme.of(context).colorScheme.primary),
         ),
       ),
     );
@@ -279,7 +279,7 @@ class _MemberDetailsDrawerState extends ConsumerState<MemberDetailsDrawer> with 
                   minimumSize: const Size(50, 24),
                   tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                 ),
-                child: const Text('View All', style: TextStyle(fontSize: 11.5, color: Color(0xFF6366F1))),
+                child: Text('View All', style: TextStyle(fontSize: 11.5, color: Theme.of(context).colorScheme.primary)),
               ),
           ],
         ),
@@ -358,10 +358,10 @@ class _MemberDetailsDrawerState extends ConsumerState<MemberDetailsDrawer> with 
             width: 28,
             height: 38,
             decoration: BoxDecoration(
-              color: const Color(0xFF6366F1).withValues(alpha: 0.1),
+              color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.1),
               borderRadius: BorderRadius.circular(4),
             ),
-            child: const Icon(Icons.auto_stories_rounded, size: 16, color: Color(0xFF6366F1)),
+            child: Icon(Icons.auto_stories_rounded, size: 16, color: Theme.of(context).colorScheme.primary),
           ),
           const SizedBox(width: 8),
 
@@ -540,14 +540,14 @@ class _MemberDetailsDrawerState extends ConsumerState<MemberDetailsDrawer> with 
 
         InkWell(
           onTap: () {},
-          child: const Padding(
+          child: Padding(
             padding: EdgeInsets.symmetric(vertical: 4),
             child: Text(
               'View Fine History >',
               style: TextStyle(
                 fontSize: 11.5,
                 fontWeight: FontWeight.w600,
-                color: Color(0xFF6366F1),
+                color: Theme.of(context).colorScheme.primary,
               ),
             ),
           ),
@@ -584,14 +584,14 @@ class _MemberDetailsDrawerState extends ConsumerState<MemberDetailsDrawer> with 
                     builder: (_) => EditMemberDialog(member: member),
                   );
                 },
-                child: const Row(
+                child: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    Icon(Icons.edit_outlined, size: 14, color: Color(0xFF6366F1)),
+                    Icon(Icons.edit_outlined, size: 14, color: Theme.of(context).colorScheme.primary),
                     SizedBox(width: 4),
                     Text(
                       'Edit',
-                      style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: Color(0xFF6366F1)),
+                      style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: Theme.of(context).colorScheme.primary),
                     ),
                   ],
                 ),
@@ -658,7 +658,7 @@ class _MemberDetailsDrawerState extends ConsumerState<MemberDetailsDrawer> with 
               icon: const Icon(Icons.autorenew_rounded, size: 17),
               label: const Text('Renew Member', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 13)),
               style: ElevatedButton.styleFrom(
-                backgroundColor: const Color(0xFF6366F1),
+                backgroundColor: Theme.of(context).colorScheme.primary,
                 foregroundColor: Colors.white,
                 elevation: 0,
                 padding: const EdgeInsets.symmetric(vertical: 12),

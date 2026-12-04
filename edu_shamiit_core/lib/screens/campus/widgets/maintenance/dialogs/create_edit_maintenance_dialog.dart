@@ -248,10 +248,10 @@ class _CreateEditMaintenanceDialogState extends ConsumerState<CreateEditMaintena
                   Container(
                     padding: const EdgeInsets.all(8),
                     decoration: BoxDecoration(
-                      color: const Color(0xFF2563EB).withValues(alpha: 0.15),
+                      color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.15),
                       borderRadius: BorderRadius.circular(8),
                     ),
-                    child: const Icon(Icons.build_circle_outlined, size: 20, color: Color(0xFF2563EB)),
+                    child: Icon(Icons.build_circle_outlined, size: 20, color: Theme.of(context).colorScheme.primary),
                   ),
                   const SizedBox(width: 12),
                   Expanded(
@@ -339,7 +339,7 @@ class _CreateEditMaintenanceDialogState extends ConsumerState<CreateEditMaintena
                           Row(
                             mainAxisSize: MainAxisSize.min,
                             children: [
-                              Text('Bulk Multi-Location', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: _allowMultiLocation ? const Color(0xFF2563EB) : textMuted)),
+                              Text('Bulk Multi-Location', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: _allowMultiLocation ? Theme.of(context).colorScheme.primary : textMuted)),
                               const SizedBox(width: 4),
                               Switch(
                                 value: _allowMultiLocation,
@@ -438,7 +438,7 @@ class _CreateEditMaintenanceDialogState extends ConsumerState<CreateEditMaintena
                               style: TextStyle(fontSize: 12, color: textPrimary),
                               decoration: InputDecoration(
                                 labelText: 'Vendor Dispatch Email ID',
-                                prefixIcon: const Icon(Icons.email_outlined, size: 14, color: Color(0xFF2563EB)),
+                                prefixIcon: Icon(Icons.email_outlined, size: 14, color: Theme.of(context).colorScheme.primary),
                                 border: OutlineInputBorder(borderRadius: BorderRadius.circular(6)),
                                 contentPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
                               ),
@@ -556,7 +556,7 @@ class _CreateEditMaintenanceDialogState extends ConsumerState<CreateEditMaintena
   Widget _buildSectionHeader(String title, IconData icon, Color textColor) {
     return Row(
       children: [
-        Icon(icon, size: 16, color: const Color(0xFF2563EB)),
+        Icon(icon, size: 16, color: Theme.of(context).colorScheme.primary),
         const SizedBox(width: 8),
         Expanded(
           child: Text(

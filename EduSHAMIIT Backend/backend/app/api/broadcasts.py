@@ -8,6 +8,7 @@ viewer analytics, encoder settings, and LiveKit Egress/FFmpeg relay integration.
 import asyncio
 import json
 import logging
+import uuid
 from typing import Any, Dict, List, Optional
 from datetime import datetime
 
@@ -17,9 +18,30 @@ from fastapi import APIRouter, Body, Depends, HTTPException, Query, status
 from pydantic import BaseModel, Field
 
 from app.config import settings
+from app.middleware.auth import get_current_user, require_school_id
 
 logger = logging.getLogger("broadcasts_api")
 router = APIRouter()
+
+
+def _resolve_institute_int(school_id: str, requested_institute_id: Optional[int] = None, user: Optional[dict] = None) -> int:
+    role = str((user or {}).get("role") or "").lower()
+    if role == "super_admin" and requested_institute_id is not None:
+        return requested_institute_id
+    try:
+        return (uuid.UUID(str(school_id)).int % 2147483646) + 1
+    except Exception:
+        raise HTTPException(status_code=400, detail="Invalid school_id for broadcast context")
+
+
+async def _verify_broadcast_ownership(broadcast_id: int, inst_id: int, user: dict):
+    if str(user.get("role") or "").lower() == "super_admin":
+        return
+    rows = await exec_sql("SELECT institute_id FROM live_broadcasts WHERE id = %s;", (broadcast_id,))
+    if not rows:
+        raise HTTPException(status_code=404, detail="Broadcast not found")
+    if rows[0].get("institute_id") is not None and int(rows[0]["institute_id"]) != int(inst_id):
+        raise HTTPException(status_code=403, detail="Access denied: Broadcast belongs to another institute")
 
 
 async def exec_sql(sql: str, params: tuple = (), fetch: bool = True) -> List[Dict[str, Any]]:
@@ -89,10 +111,15 @@ class UpdateSettingsRequest(BaseModel):
 
 
 @router.get("/overview")
-async def get_streaming_overview(institute_id: int = Query(default=1)):
-    """Fetch complete live streaming overview matching mockup layout."""
+async def get_streaming_overview(
+    institute_id: Optional[int] = Query(default=None),
+    user=Depends(get_current_user),
+    school_id=Depends(require_school_id),
+):
+    """Fetch complete live streaming overview."""
     try:
-        rows = await exec_sql("SELECT sp_get_streaming_overview(%s) as data;", (institute_id,))
+        eff_inst_id = _resolve_institute_int(school_id, institute_id, user)
+        rows = await exec_sql("SELECT sp_get_streaming_overview(%s) as data;", (eff_inst_id,))
         if not rows or not rows[0].get("data"):
             return {
                 "activeBroadcast": None,
@@ -101,15 +128,23 @@ async def get_streaming_overview(institute_id: int = Query(default=1)):
                 "scheduledBroadcasts": []
             }
         return rows[0]["data"]
+    except HTTPException:
+        raise
     except Exception as e:
         logger.error(f"Error fetching streaming overview: {e}")
         raise HTTPException(status_code=500, detail=str(e))
 
 
 @router.post("/create")
-async def create_broadcast(payload: CreateBroadcastRequest, institute_id: int = Query(default=1)):
+async def create_broadcast(
+    payload: CreateBroadcastRequest,
+    institute_id: Optional[int] = Query(default=None),
+    user=Depends(get_current_user),
+    school_id=Depends(require_school_id),
+):
     """Create a new broadcast session."""
     try:
+        eff_inst_id = _resolve_institute_int(school_id, institute_id, user)
         rows = await exec_sql(
             "SELECT sp_create_broadcast(%s, %s, %s, %s, %s, %s, %s) as res;",
             (
@@ -119,68 +154,88 @@ async def create_broadcast(payload: CreateBroadcastRequest, institute_id: int = 
                 payload.privacy,
                 payload.streamQuality,
                 payload.bitrateMode,
-                institute_id,
+                eff_inst_id,
             )
         )
         return rows[0]["res"] if rows else {"success": False}
+    except HTTPException:
+        raise
     except Exception as e:
         logger.error(f"Error creating broadcast: {e}")
         raise HTTPException(status_code=500, detail=str(e))
 
 
 @router.post("/{broadcast_id}/start")
-async def start_broadcast(broadcast_id: int):
+async def start_broadcast(broadcast_id: int, user=Depends(get_current_user), school_id=Depends(require_school_id)):
     """Start broadcast (Go Live)."""
     try:
+        eff_inst_id = _resolve_institute_int(school_id, None, user)
+        await _verify_broadcast_ownership(broadcast_id, eff_inst_id, user)
         rows = await exec_sql("SELECT sp_start_broadcast(%s) as res;", (broadcast_id,))
         return rows[0]["res"] if rows else {"success": False}
+    except HTTPException:
+        raise
     except Exception as e:
         logger.error(f"Error starting broadcast: {e}")
         raise HTTPException(status_code=500, detail=str(e))
 
 
 @router.post("/{broadcast_id}/pause")
-async def pause_broadcast(broadcast_id: int):
+async def pause_broadcast(broadcast_id: int, user=Depends(get_current_user), school_id=Depends(require_school_id)):
     """Pause live broadcast."""
     try:
+        eff_inst_id = _resolve_institute_int(school_id, None, user)
+        await _verify_broadcast_ownership(broadcast_id, eff_inst_id, user)
         rows = await exec_sql("SELECT sp_pause_broadcast(%s) as res;", (broadcast_id,))
         return rows[0]["res"] if rows else {"success": False}
+    except HTTPException:
+        raise
     except Exception as e:
         logger.error(f"Error pausing broadcast: {e}")
         raise HTTPException(status_code=500, detail=str(e))
 
 
 @router.post("/{broadcast_id}/resume")
-async def resume_broadcast(broadcast_id: int):
+async def resume_broadcast(broadcast_id: int, user=Depends(get_current_user), school_id=Depends(require_school_id)):
     """Resume paused broadcast."""
     try:
+        eff_inst_id = _resolve_institute_int(school_id, None, user)
+        await _verify_broadcast_ownership(broadcast_id, eff_inst_id, user)
         rows = await exec_sql("SELECT sp_resume_broadcast(%s) as res;", (broadcast_id,))
         return rows[0]["res"] if rows else {"success": False}
+    except HTTPException:
+        raise
     except Exception as e:
         logger.error(f"Error resuming broadcast: {e}")
         raise HTTPException(status_code=500, detail=str(e))
 
 
 @router.post("/{broadcast_id}/stop")
-async def stop_broadcast(broadcast_id: int):
+async def stop_broadcast(broadcast_id: int, user=Depends(get_current_user), school_id=Depends(require_school_id)):
     """Stop live broadcast."""
     try:
+        eff_inst_id = _resolve_institute_int(school_id, None, user)
+        await _verify_broadcast_ownership(broadcast_id, eff_inst_id, user)
         rows = await exec_sql("SELECT sp_stop_broadcast(%s) as res;", (broadcast_id,))
         return rows[0]["res"] if rows else {"success": False}
+    except HTTPException:
+        raise
     except Exception as e:
         logger.error(f"Error stopping broadcast: {e}")
         raise HTTPException(status_code=500, detail=str(e))
 
 
 @router.post("/{broadcast_id}/end-and-save")
-async def end_and_save_broadcast(broadcast_id: int):
+async def end_and_save_broadcast(broadcast_id: int, user=Depends(get_current_user), school_id=Depends(require_school_id)):
     """End broadcast and persist to recordings catalog."""
     try:
+        eff_inst_id = _resolve_institute_int(school_id, None, user)
+        await _verify_broadcast_ownership(broadcast_id, eff_inst_id, user)
         rows = await exec_sql("SELECT sp_stop_broadcast(%s) as res;", (broadcast_id,))
         res = rows[0]["res"] if rows else {"success": False}
 
-        # Ensure recording entry is synchronized with live_class_recordings
-        lc_rows = await exec_sql("SELECT id FROM live_classes LIMIT 1;")
+        # Ensure recording entry is synchronized with live_class_recordings within same institute
+        lc_rows = await exec_sql("SELECT id FROM live_classes WHERE school_id = %s::uuid ORDER BY created_at DESC LIMIT 1;", (school_id,))
         lc_id = lc_rows[0]["id"] if lc_rows else None
 
         if lc_id:
@@ -193,67 +248,106 @@ async def end_and_save_broadcast(broadcast_id: int):
                 SELECT 
                     %s,
                     title || ' (Broadcast Recording)',
-                    ROUND(COALESCE(current_duration_seconds, 1638)),
-                    295698432,
-                    COALESCE(recording_url, 'https://storage.edushamiit.internal/recordings/math_quadratic_equations_live.mp4'),
-                    'READY',
-                    COALESCE(total_views, 1248)
+                    ROUND(COALESCE(current_duration_seconds, 0)),
+                    0,
+                    recording_url,
+                    CASE WHEN recording_url IS NOT NULL THEN 'READY' ELSE 'PROCESSING' END,
+                    COALESCE(total_views, 0)
                 FROM live_broadcasts WHERE id = %s;
                 """,
                 (lc_id, broadcast_id),
                 fetch=False
             )
 
-        res["savedToRecordings"] = True
+        res["savedToRecordings"] = bool(lc_id)
         return res
+    except HTTPException:
+        raise
     except Exception as e:
         logger.error(f"Error ending and saving broadcast: {e}")
         raise HTTPException(status_code=500, detail=str(e))
 
 
 @router.post("/destinations/{destination_id}/toggle")
-async def toggle_destination(destination_id: int, payload: ToggleDestinationRequest):
+async def toggle_destination(
+    destination_id: int,
+    payload: ToggleDestinationRequest,
+    user=Depends(get_current_user),
+    school_id=Depends(require_school_id),
+):
     """Enable or disable streaming to a particular destination."""
     try:
+        eff_inst_id = _resolve_institute_int(school_id, None, user)
+        if str(user.get("role") or "").lower() != "super_admin":
+            dest_rows = await exec_sql(
+                "SELECT lb.institute_id FROM broadcast_destinations bd JOIN live_broadcasts lb ON lb.id = bd.broadcast_id WHERE bd.id = %s;",
+                (destination_id,),
+            )
+            if dest_rows and dest_rows[0].get("institute_id") is not None and int(dest_rows[0]["institute_id"]) != int(eff_inst_id):
+                raise HTTPException(status_code=403, detail="Access denied: Destination belongs to another institute")
         rows = await exec_sql(
             "SELECT sp_toggle_destination_assignment(%s, %s) as res;",
             (destination_id, payload.isActive)
         )
         return rows[0]["res"] if rows else {"success": False}
+    except HTTPException:
+        raise
     except Exception as e:
         logger.error(f"Error toggling destination: {e}")
         raise HTTPException(status_code=500, detail=str(e))
 
 
 @router.post("/{broadcast_id}/destinations")
-async def add_destination(broadcast_id: int, payload: AddDestinationRequest):
+async def add_destination(
+    broadcast_id: int,
+    payload: AddDestinationRequest,
+    user=Depends(get_current_user),
+    school_id=Depends(require_school_id),
+):
     """Add a new external platform destination for broadcast."""
     try:
+        eff_inst_id = _resolve_institute_int(school_id, None, user)
+        await _verify_broadcast_ownership(broadcast_id, eff_inst_id, user)
         rows = await exec_sql(
             "SELECT sp_add_broadcast_destination(%s, %s, %s, %s, %s) as res;",
             (broadcast_id, payload.platformKey, payload.name, payload.rtmpUrl, payload.streamKey)
         )
         return rows[0]["res"] if rows else {"success": False}
+    except HTTPException:
+        raise
     except Exception as e:
         logger.error(f"Error adding destination: {e}")
         raise HTTPException(status_code=500, detail=str(e))
 
 
 @router.get("/scheduled")
-async def get_scheduled_broadcasts(institute_id: int = Query(default=1)):
+async def get_scheduled_broadcasts(
+    institute_id: Optional[int] = Query(default=None),
+    user=Depends(get_current_user),
+    school_id=Depends(require_school_id),
+):
     """Fetch all upcoming scheduled broadcasts."""
     try:
-        rows = await exec_sql("SELECT sp_get_scheduled_broadcasts(%s) as list;", (institute_id,))
+        eff_inst_id = _resolve_institute_int(school_id, institute_id, user)
+        rows = await exec_sql("SELECT sp_get_scheduled_broadcasts(%s) as list;", (eff_inst_id,))
         return rows[0]["list"] if rows else []
+    except HTTPException:
+        raise
     except Exception as e:
         logger.error(f"Error fetching scheduled broadcasts: {e}")
         raise HTTPException(status_code=500, detail=str(e))
 
 
 @router.post("/schedule")
-async def schedule_broadcast(payload: ScheduleBroadcastRequest, institute_id: int = Query(default=1)):
+async def schedule_broadcast(
+    payload: ScheduleBroadcastRequest,
+    institute_id: Optional[int] = Query(default=None),
+    user=Depends(get_current_user),
+    school_id=Depends(require_school_id),
+):
     """Schedule a future live stream broadcast."""
     try:
+        eff_inst_id = _resolve_institute_int(school_id, institute_id, user)
         rows = await exec_sql(
             "SELECT sp_schedule_broadcast(%s, %s, %s, %s::timestamptz, %s, %s, %s, %s) as res;",
             (
@@ -264,52 +358,81 @@ async def schedule_broadcast(payload: ScheduleBroadcastRequest, institute_id: in
                 payload.platform,
                 payload.privacy,
                 payload.quality,
-                institute_id,
+                eff_inst_id,
             )
         )
         return rows[0]["res"] if rows else {"success": False}
+    except HTTPException:
+        raise
     except Exception as e:
         logger.error(f"Error scheduling broadcast: {e}")
         raise HTTPException(status_code=500, detail=str(e))
 
 
 @router.get("/past")
-async def get_past_streams(institute_id: int = Query(default=1)):
+async def get_past_streams(
+    institute_id: Optional[int] = Query(default=None),
+    user=Depends(get_current_user),
+    school_id=Depends(require_school_id),
+):
     """Fetch history of completed past live streams."""
     try:
-        rows = await exec_sql("SELECT sp_get_past_streams(%s) as list;", (institute_id,))
+        eff_inst_id = _resolve_institute_int(school_id, institute_id, user)
+        rows = await exec_sql("SELECT sp_get_past_streams(%s) as list;", (eff_inst_id,))
         return rows[0]["list"] if rows else []
+    except HTTPException:
+        raise
     except Exception as e:
         logger.error(f"Error fetching past streams: {e}")
         raise HTTPException(status_code=500, detail=str(e))
 
 
 @router.get("/analytics")
-async def get_stream_analytics(institute_id: int = Query(default=1)):
+async def get_stream_analytics(
+    institute_id: Optional[int] = Query(default=None),
+    user=Depends(get_current_user),
+    school_id=Depends(require_school_id),
+):
     """Fetch aggregated stream analytics, metrics, and platform breakdown."""
     try:
-        rows = await exec_sql("SELECT sp_get_stream_analytics(%s) as data;", (institute_id,))
+        eff_inst_id = _resolve_institute_int(school_id, institute_id, user)
+        rows = await exec_sql("SELECT sp_get_stream_analytics(%s) as data;", (eff_inst_id,))
         return rows[0]["data"] if rows else {}
+    except HTTPException:
+        raise
     except Exception as e:
         logger.error(f"Error fetching stream analytics: {e}")
         raise HTTPException(status_code=500, detail=str(e))
 
 
 @router.get("/settings")
-async def get_broadcast_settings(institute_id: int = Query(default=1)):
+async def get_broadcast_settings(
+    institute_id: Optional[int] = Query(default=None),
+    user=Depends(get_current_user),
+    school_id=Depends(require_school_id),
+):
     """Fetch institute broadcast configuration."""
     try:
-        rows = await exec_sql("SELECT sp_get_broadcast_settings(%s) as settings;", (institute_id,))
+        eff_inst_id = _resolve_institute_int(school_id, institute_id, user)
+        rows = await exec_sql("SELECT sp_get_broadcast_settings(%s) as settings;", (eff_inst_id,))
         return rows[0]["settings"] if rows else {}
+    except HTTPException:
+        raise
     except Exception as e:
         logger.error(f"Error fetching broadcast settings: {e}")
         raise HTTPException(status_code=500, detail=str(e))
 
 
 @router.put("/settings")
-async def update_broadcast_settings(payload: UpdateSettingsRequest, institute_id: int = Query(default=1)):
+async def update_broadcast_settings(
+    payload: UpdateSettingsRequest,
+    institute_id: Optional[int] = Query(default=None),
+    user=Depends(get_current_user),
+    school_id=Depends(require_school_id),
+):
     """Update institute broadcast configuration."""
     try:
+        eff_inst_id = _resolve_institute_int(school_id, institute_id, user)
         rows = await exec_sql(
             "SELECT sp_update_broadcast_settings(%s, %s, %s, %s, %s, %s, %s, %s, %s, %s) as res;",
             (
@@ -322,10 +445,12 @@ async def update_broadcast_settings(payload: UpdateSettingsRequest, institute_id
                 payload.dvrEnabled,
                 payload.chatRelay,
                 payload.customRtmpUrl,
-                institute_id,
+                eff_inst_id,
             )
         )
         return rows[0]["res"] if rows else {"success": False}
+    except HTTPException:
+        raise
     except Exception as e:
         logger.error(f"Error updating broadcast settings: {e}")
         raise HTTPException(status_code=500, detail=str(e))

@@ -165,7 +165,7 @@ class _LookupValuesTableState extends ConsumerState<LookupValuesTable> {
                           style: TextStyle(
                               fontSize: 12, fontWeight: FontWeight.w700)),
                       style: ElevatedButton.styleFrom(
-                        backgroundColor: const Color(0xFF4F46E5),
+                        backgroundColor: Theme.of(context).colorScheme.primary,
                         foregroundColor: Colors.white,
                         elevation: 0,
                         padding: const EdgeInsets.symmetric(
@@ -233,12 +233,12 @@ class _LookupValuesTableState extends ConsumerState<LookupValuesTable> {
                     },
                     itemBuilder: (ctx) => [
                       if (widget.isOwner) ...[
-                        const PopupMenuItem(
+                        PopupMenuItem(
                           value: 'bulk_add',
                           child: Row(
                             children: [
                               Icon(Icons.playlist_add_rounded,
-                                  size: 16, color: Color(0xFF4F46E5)),
+                                  size: 16, color: Theme.of(context).colorScheme.primary),
                               SizedBox(width: 8),
                               Text('Bulk Add Values',
                                   style: TextStyle(fontSize: 12)),
@@ -271,12 +271,12 @@ class _LookupValuesTableState extends ConsumerState<LookupValuesTable> {
                         ),
                         const PopupMenuDivider(),
                       ],
-                      const PopupMenuItem(
+                      PopupMenuItem(
                         value: 'audit_logs',
                         child: Row(
                           children: [
                             Icon(Icons.history_rounded,
-                                size: 16, color: Color(0xFF6366F1)),
+                                size: 16, color: Theme.of(context).colorScheme.primary),
                             SizedBox(width: 8),
                             Text('Audit Trail Logs',
                                 style: TextStyle(fontSize: 12)),
@@ -306,10 +306,10 @@ class _LookupValuesTableState extends ConsumerState<LookupValuesTable> {
 
           // Values Content
           if (state.isValuesLoading)
-            const Padding(
+            Padding(
               padding: EdgeInsets.symmetric(vertical: 40),
               child: Center(
-                  child: CircularProgressIndicator(color: Color(0xFF4F46E5))),
+                  child: CircularProgressIndicator(color: Theme.of(context).colorScheme.primary)),
             )
           else if (widget.values.isEmpty)
             Padding(
@@ -347,7 +347,7 @@ class _LookupValuesTableState extends ConsumerState<LookupValuesTable> {
                         icon: const Icon(Icons.add_rounded, size: 16),
                         label: const Text('Add First Value'),
                         style: ElevatedButton.styleFrom(
-                          backgroundColor: const Color(0xFF4F46E5),
+                          backgroundColor: Theme.of(context).colorScheme.primary,
                           foregroundColor: Colors.white,
                           padding: const EdgeInsets.symmetric(
                               horizontal: 14, vertical: 8),
@@ -481,7 +481,7 @@ class _LookupValuesTableState extends ConsumerState<LookupValuesTable> {
             ),
             borderRadius: BorderRadius.circular(10),
             border: Border.all(
-              color: const Color(0xFF6366F1).withValues(alpha: 0.3),
+              color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.3),
             ),
           ),
           child: Row(
@@ -489,11 +489,11 @@ class _LookupValuesTableState extends ConsumerState<LookupValuesTable> {
               Container(
                 padding: const EdgeInsets.all(8),
                 decoration: BoxDecoration(
-                  color: const Color(0xFF6366F1).withValues(alpha: 0.15),
+                  color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.15),
                   borderRadius: BorderRadius.circular(8),
                 ),
-                child: const Icon(Icons.swap_vert_rounded,
-                    color: Color(0xFF6366F1), size: 22),
+                child: Icon(Icons.swap_vert_rounded,
+                    color: Theme.of(context).colorScheme.primary, size: 22),
               ),
               const SizedBox(width: 12),
               Expanded(
@@ -576,12 +576,12 @@ class _LookupValuesTableState extends ConsumerState<LookupValuesTable> {
                       Container(
                         padding: const EdgeInsets.all(6),
                         decoration: BoxDecoration(
-                          color: const Color(0xFF6366F1).withValues(alpha: 0.1),
+                          color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.1),
                           borderRadius: BorderRadius.circular(6),
                         ),
-                        child: const Icon(
+                        child: Icon(
                           Icons.drag_indicator_rounded,
-                          color: Color(0xFF6366F1),
+                          color: Theme.of(context).colorScheme.primary,
                           size: 20,
                         ),
                       ),
@@ -592,8 +592,8 @@ class _LookupValuesTableState extends ConsumerState<LookupValuesTable> {
                         padding: const EdgeInsets.symmetric(
                             horizontal: 9, vertical: 4),
                         decoration: BoxDecoration(
-                          gradient: const LinearGradient(
-                            colors: [Color(0xFF4F46E5), Color(0xFF7C3AED)],
+                          gradient: LinearGradient(
+                            colors: [Theme.of(context).colorScheme.primary, Color(0xFF7C3AED)],
                           ),
                           borderRadius: BorderRadius.circular(14),
                         ),
@@ -637,11 +637,11 @@ class _LookupValuesTableState extends ConsumerState<LookupValuesTable> {
                                   ),
                                   child: Text(
                                     val.valueCode,
-                                    style: const TextStyle(
+                                    style: TextStyle(
                                       fontFamily: 'monospace',
                                       fontSize: 11,
                                       fontWeight: FontWeight.w600,
-                                      color: Color(0xFF4F46E5),
+                                      color: Theme.of(context).colorScheme.primary,
                                     ),
                                   ),
                                 ),
@@ -1067,7 +1067,7 @@ class _LookupValuesTableState extends ConsumerState<LookupValuesTable> {
                             // Edit Button
                             IconButton(
                               icon: const Icon(Icons.edit_outlined, size: 16),
-                              color: const Color(0xFF4F46E5),
+                              color: Theme.of(context).colorScheme.primary,
                               tooltip: 'Edit Value',
                               padding: const EdgeInsets.all(4),
                               constraints: const BoxConstraints(),
@@ -1145,7 +1145,7 @@ class _LookupValuesTableState extends ConsumerState<LookupValuesTable> {
                 fontWeight: FontWeight.w800,
                 letterSpacing: 0.5,
                 color: isCurrent
-                    ? const Color(0xFF4F46E5)
+                    ? Theme.of(context).colorScheme.primary
                     : (isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B)),
               ),
               maxLines: 1,
@@ -1158,7 +1158,7 @@ class _LookupValuesTableState extends ConsumerState<LookupValuesTable> {
                 ? (isAsc ? Icons.arrow_upward_rounded : Icons.arrow_downward_rounded)
                 : Icons.unfold_more_rounded,
             size: 12,
-            color: isCurrent ? const Color(0xFF4F46E5) : const Color(0xFF94A3B8),
+            color: isCurrent ? Theme.of(context).colorScheme.primary : Color(0xFF94A3B8),
           ),
         ],
       ),

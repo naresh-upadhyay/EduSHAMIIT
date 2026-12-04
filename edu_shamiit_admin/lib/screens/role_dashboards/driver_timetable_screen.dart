@@ -141,7 +141,7 @@ class _DriverTimetableScreenState extends ConsumerState<DriverTimetableScreen> {
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
         title: Row(
           children: [
-            const Icon(Icons.alt_route, color: Color(0xFF4F46E5)),
+            Icon(Icons.alt_route, color: Theme.of(context).colorScheme.primary),
             const SizedBox(width: 8),
             Text(
                 "Assigned Routes (${DateFormat('dd MMM yyyy').format(_selectedDate)})"),
@@ -157,8 +157,8 @@ class _DriverTimetableScreenState extends ConsumerState<DriverTimetableScreen> {
                   backgroundColor: const Color(0xFFEEF2FF),
                   child: Text(
                       t['route_code'].toString().replaceAll('Route ', ''),
-                      style: const TextStyle(
-                          color: Color(0xFF4F46E5),
+                      style: TextStyle(
+                          color: Theme.of(context).colorScheme.primary,
                           fontWeight: FontWeight.bold,
                           fontSize: 11)),
                 ),
@@ -169,7 +169,7 @@ class _DriverTimetableScreenState extends ConsumerState<DriverTimetableScreen> {
                   label: Text("${t['total_stops']} Stops",
                       style:
                           const TextStyle(fontSize: 10, color: Colors.white)),
-                  backgroundColor: const Color(0xFF4F46E5),
+                  backgroundColor: Theme.of(context).colorScheme.primary,
                 ),
               );
             }).toList(),
@@ -188,9 +188,9 @@ class _DriverTimetableScreenState extends ConsumerState<DriverTimetableScreen> {
       context: context,
       builder: (ctx) => AlertDialog(
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-        title: const Row(
+        title: Row(
           children: [
-            Icon(Icons.pin_drop_outlined, color: Color(0xFF4F46E5)),
+            Icon(Icons.pin_drop_outlined, color: Theme.of(context).colorScheme.primary),
             SizedBox(width: 8),
             Text("All Route Stops List"),
           ],
@@ -239,9 +239,9 @@ class _DriverTimetableScreenState extends ConsumerState<DriverTimetableScreen> {
       context: context,
       builder: (ctx) => AlertDialog(
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-        title: const Row(
+        title: Row(
           children: [
-            Icon(Icons.history, color: Color(0xFF4F46E5)),
+            Icon(Icons.history, color: Theme.of(context).colorScheme.primary),
             SizedBox(width: 8),
             Text("Completed Trip History"),
           ],
@@ -366,7 +366,7 @@ class _DriverTimetableScreenState extends ConsumerState<DriverTimetableScreen> {
                     children: [
                       CircleAvatar(
                         radius: 16,
-                        backgroundColor: const Color(0xFF4F46E5),
+                        backgroundColor: Theme.of(context).colorScheme.primary,
                         backgroundImage:
                             avatarUrl != null ? NetworkImage(avatarUrl) : null,
                         child: avatarUrl == null
@@ -417,8 +417,8 @@ class _DriverTimetableScreenState extends ConsumerState<DriverTimetableScreen> {
                     ),
                     child: Row(
                       children: [
-                        const Icon(Icons.calendar_today,
-                            size: 14, color: Color(0xFF4F46E5)),
+                        Icon(Icons.calendar_today,
+                            size: 14, color: Theme.of(context).colorScheme.primary),
                         const SizedBox(width: 8),
                         Text(
                           DateFormat('dd MMM yyyy, EEEE').format(_selectedDate),
@@ -463,9 +463,9 @@ class _DriverTimetableScreenState extends ConsumerState<DriverTimetableScreen> {
                     shape: RoundedRectangleBorder(
                         borderRadius: BorderRadius.circular(8)),
                   ),
-                  child: const Text("Today",
+                  child: Text("Today",
                       style: TextStyle(
-                          color: Color(0xFF4F46E5),
+                          color: Theme.of(context).colorScheme.primary,
                           fontSize: 13,
                           fontWeight: FontWeight.w600)),
                 ),
@@ -490,7 +490,7 @@ class _DriverTimetableScreenState extends ConsumerState<DriverTimetableScreen> {
                               horizontal: 14, vertical: 6),
                           decoration: BoxDecoration(
                             color: isActive
-                                ? const Color(0xFF4F46E5)
+                                ? Theme.of(context).colorScheme.primary
                                 : Colors.transparent,
                             borderRadius: BorderRadius.circular(6),
                           ),
@@ -549,9 +549,9 @@ class _DriverTimetableScreenState extends ConsumerState<DriverTimetableScreen> {
                   style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13)),
               style: ElevatedButton.styleFrom(
                 backgroundColor: Colors.white,
-                foregroundColor: const Color(0xFF4F46E5),
+                foregroundColor: Theme.of(context).colorScheme.primary,
                 elevation: 0,
-                side: const BorderSide(color: Color(0xFF4F46E5)),
+                side: BorderSide(color: Theme.of(context).colorScheme.primary),
                 padding:
                     const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
                 shape: RoundedRectangleBorder(
@@ -569,7 +569,7 @@ class _DriverTimetableScreenState extends ConsumerState<DriverTimetableScreen> {
     final metrics = [
       {
         "icon": Icons.alt_route_rounded,
-        "color": const Color(0xFF4F46E5),
+        "color": Theme.of(context).colorScheme.primary,
         "val": "${_scheduleData['routes_assigned'] ?? 0}",
         "label": "Routes Assigned"
       },
@@ -764,7 +764,7 @@ class _DriverTimetableScreenState extends ConsumerState<DriverTimetableScreen> {
                 borderRadius: BorderRadius.circular(12),
                 border: Border.all(
                     color: isSelectedDay
-                        ? const Color(0xFF4F46E5)
+                        ? Theme.of(context).colorScheme.primary
                         : const Color(0xFFE2E8F0),
                     width: isSelectedDay ? 2 : 1),
               ),
@@ -778,7 +778,7 @@ class _DriverTimetableScreenState extends ConsumerState<DriverTimetableScreen> {
                           fontWeight: FontWeight.bold,
                           fontSize: 13,
                           color: isSelectedDay
-                              ? const Color(0xFF4F46E5)
+                              ? Theme.of(context).colorScheme.primary
                               : const Color(0xFF0F172A)),
                     ),
                   ),
@@ -800,7 +800,7 @@ class _DriverTimetableScreenState extends ConsumerState<DriverTimetableScreen> {
                                         label: Text(
                                             "${t['route_code']} (${t['time_window']})",
                                             style: const TextStyle(fontSize: 10)),
-                                        backgroundColor: const Color(0xFF4F46E5),
+                                        backgroundColor: Theme.of(context).colorScheme.primary,
                                         labelStyle: const TextStyle(color: Colors.white),
                                       );
                                     }).toList(),
@@ -862,12 +862,12 @@ class _DriverTimetableScreenState extends ConsumerState<DriverTimetableScreen> {
                   margin: const EdgeInsets.all(4),
                   decoration: BoxDecoration(
                     color: isTarget
-                        ? const Color(0xFF4F46E5)
+                        ? Theme.of(context).colorScheme.primary
                         : const Color(0xFFF8FAFC),
                     borderRadius: BorderRadius.circular(8),
                     border: Border.all(
                         color: isTarget
-                            ? const Color(0xFF4F46E5)
+                            ? Theme.of(context).colorScheme.primary
                             : const Color(0xFFE2E8F0)),
                   ),
                   child: Column(
@@ -904,7 +904,7 @@ class _DriverTimetableScreenState extends ConsumerState<DriverTimetableScreen> {
     Color lightBg;
     switch (badgeColorStr) {
       case 'blue':
-        themeColor = const Color(0xFF2563EB);
+        themeColor = Theme.of(context).colorScheme.primary;
         lightBg = const Color(0xFFEFF6FF);
         break;
       case 'green':
@@ -916,7 +916,7 @@ class _DriverTimetableScreenState extends ConsumerState<DriverTimetableScreen> {
         lightBg = const Color(0xFFFFF7ED);
         break;
       default:
-        themeColor = const Color(0xFF4F46E5);
+        themeColor = Theme.of(context).colorScheme.primary;
         lightBg = const Color(0xFFEEF2FF);
     }
 
@@ -1236,7 +1236,7 @@ class _DriverTimetableScreenState extends ConsumerState<DriverTimetableScreen> {
                   height: 28,
                   decoration: BoxDecoration(
                     color: isSelected
-                        ? const Color(0xFF4F46E5)
+                        ? Theme.of(context).colorScheme.primary
                         : Colors.transparent,
                     shape: BoxShape.circle,
                   ),
@@ -1370,7 +1370,7 @@ class _DriverTimetableScreenState extends ConsumerState<DriverTimetableScreen> {
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            Icon(icon, color: const Color(0xFF4F46E5), size: 18),
+            Icon(icon, color: Theme.of(context).colorScheme.primary, size: 18),
             const SizedBox(height: 4),
             Text(title,
                 style: const TextStyle(
@@ -1411,8 +1411,8 @@ class _DriverTimetableScreenState extends ConsumerState<DriverTimetableScreen> {
                 padding: const EdgeInsets.only(bottom: 10.0),
                 child: Row(
                   children: [
-                    const Icon(Icons.access_time,
-                        size: 16, color: Color(0xFF4F46E5)),
+                    Icon(Icons.access_time,
+                        size: 16, color: Theme.of(context).colorScheme.primary),
                     const SizedBox(width: 8),
                     Expanded(
                       child: Column(
@@ -1436,11 +1436,11 @@ class _DriverTimetableScreenState extends ConsumerState<DriverTimetableScreen> {
           Center(
             child: TextButton(
               onPressed: () {},
-              child: const Text("View All Reminders",
+              child: Text("View All Reminders",
                   style: TextStyle(
                       fontSize: 11,
                       fontWeight: FontWeight.bold,
-                      color: Color(0xFF4F46E5))),
+                      color: Theme.of(context).colorScheme.primary)),
             ),
           )
         ],

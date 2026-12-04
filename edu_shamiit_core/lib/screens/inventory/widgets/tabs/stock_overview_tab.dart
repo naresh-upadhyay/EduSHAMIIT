@@ -265,7 +265,7 @@ class _StockOverviewTabState extends ConsumerState<StockOverviewTab> {
           Row(
             mainAxisAlignment: MainAxisAlignment.end,
             children: [
-              _buildLegendDot(const Color(0xFF2563EB), 'Total Stock', isDark),
+              _buildLegendDot(Theme.of(context).colorScheme.primary, 'Total Stock', isDark),
               const SizedBox(width: 14),
               _buildLegendDot(const Color(0xFF10B981), 'Issued', isDark),
             ],
@@ -332,21 +332,21 @@ class _StockOverviewTabState extends ConsumerState<StockOverviewTab> {
                     spots: totalStockSpots,
                     isCurved: true,
                     curveSmoothness: 0.35,
-                    color: const Color(0xFF2563EB),
+                    color: Theme.of(context).colorScheme.primary,
                     barWidth: 2.5,
                     isStrokeCapRound: true,
                     dotData: FlDotData(
                       show: true,
                       getDotPainter: (spot, percent, barData, index) => FlDotCirclePainter(
                         radius: 3.5,
-                        color: const Color(0xFF2563EB),
+                        color: Theme.of(context).colorScheme.primary,
                         strokeWidth: 2,
                         strokeColor: isDark ? const Color(0xFF1E293B) : Colors.white,
                       ),
                     ),
                     belowBarData: BarAreaData(
                       show: true,
-                      color: const Color(0xFF2563EB).withValues(alpha: 0.08),
+                      color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.08),
                     ),
                   ),
                   // Issued Line (Green)
@@ -600,7 +600,7 @@ class _StockOverviewTabState extends ConsumerState<StockOverviewTab> {
                   widget.onViewAllLowStock?.call();
                 },
                 borderRadius: BorderRadius.circular(6),
-                child: const Padding(
+                child: Padding(
                   padding: EdgeInsets.symmetric(horizontal: 4, vertical: 2),
                   child: Row(
                     children: [
@@ -609,12 +609,12 @@ class _StockOverviewTabState extends ConsumerState<StockOverviewTab> {
                         style: TextStyle(
                           fontSize: 12,
                           fontWeight: FontWeight.w600,
-                          color: Color(0xFF2563EB),
+                          color: Theme.of(context).colorScheme.primary,
                           fontFamily: 'Inter',
                         ),
                       ),
                       SizedBox(width: 4),
-                      Icon(Icons.arrow_forward_rounded, size: 14, color: Color(0xFF2563EB)),
+                      Icon(Icons.arrow_forward_rounded, size: 14, color: Theme.of(context).colorScheme.primary),
                     ],
                   ),
                 ),
@@ -807,7 +807,7 @@ class _StockOverviewTabState extends ConsumerState<StockOverviewTab> {
               ),
               child: Row(
                 children: [
-                  const Icon(Icons.check_circle_outline, color: Color(0xFF2563EB), size: 18),
+                  Icon(Icons.check_circle_outline, color: Theme.of(context).colorScheme.primary, size: 18),
                   const SizedBox(width: 8),
                   Text(
                     '${_selectedItemIds.length} items selected',
@@ -973,18 +973,18 @@ class _StockOverviewTabState extends ConsumerState<StockOverviewTab> {
                 onPressed: () {
                   ref.read(inventoryProvider.notifier).loadItems();
                 },
-                icon: const Icon(Icons.filter_alt_outlined, size: 16, color: Color(0xFF2563EB)),
-                label: const Text(
+                icon: Icon(Icons.filter_alt_outlined, size: 16, color: Theme.of(context).colorScheme.primary),
+                label: Text(
                   'Filter',
                   style: TextStyle(
                     fontSize: 12.5,
                     fontWeight: FontWeight.w600,
-                    color: Color(0xFF2563EB),
+                    color: Theme.of(context).colorScheme.primary,
                     fontFamily: 'Inter',
                   ),
                 ),
                 style: OutlinedButton.styleFrom(
-                  side: const BorderSide(color: Color(0xFF2563EB)),
+                  side: BorderSide(color: Theme.of(context).colorScheme.primary),
                   minimumSize: const Size(0, 38),
                   padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
                   shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
@@ -1007,7 +1007,7 @@ class _StockOverviewTabState extends ConsumerState<StockOverviewTab> {
                     IconButton(
                       icon: const Icon(Icons.grid_view_rounded, size: 18),
                       color: _isGridView
-                          ? const Color(0xFF2563EB)
+                          ? Theme.of(context).colorScheme.primary
                           : (isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B)),
                       onPressed: () => setState(() => _isGridView = true),
                       padding: const EdgeInsets.all(8),
@@ -1017,7 +1017,7 @@ class _StockOverviewTabState extends ConsumerState<StockOverviewTab> {
                     IconButton(
                       icon: const Icon(Icons.format_list_bulleted_rounded, size: 18),
                       color: !_isGridView
-                          ? const Color(0xFF2563EB)
+                          ? Theme.of(context).colorScheme.primary
                           : (isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B)),
                       onPressed: () => setState(() => _isGridView = false),
                       padding: const EdgeInsets.all(8),
@@ -1191,7 +1191,7 @@ class _StockOverviewTabState extends ConsumerState<StockOverviewTab> {
                               color: const Color(0xFFEFF6FF),
                               borderRadius: BorderRadius.circular(6),
                             ),
-                            child: const Icon(Icons.inventory_2_outlined, size: 16, color: Color(0xFF2563EB)),
+                            child: Icon(Icons.inventory_2_outlined, size: 16, color: Theme.of(context).colorScheme.primary),
                           ),
                           const SizedBox(width: 8),
                           Text(
@@ -1230,7 +1230,7 @@ class _StockOverviewTabState extends ConsumerState<StockOverviewTab> {
                         mainAxisSize: MainAxisSize.min,
                         children: [
                           IconButton(
-                            icon: const Icon(Icons.remove_red_eye_outlined, size: 17, color: Color(0xFF2563EB)),
+                            icon: Icon(Icons.remove_red_eye_outlined, size: 17, color: Theme.of(context).colorScheme.primary),
                             onPressed: () => widget.onViewItem?.call(item),
                             tooltip: 'View Details',
                             padding: const EdgeInsets.all(4),
@@ -1563,11 +1563,11 @@ class _StockOverviewTabState extends ConsumerState<StockOverviewTab> {
             height: 30,
             margin: const EdgeInsets.symmetric(horizontal: 2),
             decoration: BoxDecoration(
-              color: isCurrent ? const Color(0xFF2563EB) : Colors.transparent,
+              color: isCurrent ? Theme.of(context).colorScheme.primary : Colors.transparent,
               borderRadius: BorderRadius.circular(6),
               border: Border.all(
                 color: isCurrent
-                    ? const Color(0xFF2563EB)
+                    ? Theme.of(context).colorScheme.primary
                     : (isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0)),
               ),
             ),
@@ -1709,7 +1709,7 @@ class _StockOverviewTabState extends ConsumerState<StockOverviewTab> {
               InkWell(
                 onTap: widget.onViewAllActivities,
                 borderRadius: BorderRadius.circular(6),
-                child: const Padding(
+                child: Padding(
                   padding: EdgeInsets.symmetric(horizontal: 4, vertical: 2),
                   child: Row(
                     children: [
@@ -1718,12 +1718,12 @@ class _StockOverviewTabState extends ConsumerState<StockOverviewTab> {
                         style: TextStyle(
                           fontSize: 12,
                           fontWeight: FontWeight.w600,
-                          color: Color(0xFF2563EB),
+                          color: Theme.of(context).colorScheme.primary,
                           fontFamily: 'Inter',
                         ),
                       ),
                       SizedBox(width: 4),
-                      Icon(Icons.arrow_forward_rounded, size: 14, color: Color(0xFF2563EB)),
+                      Icon(Icons.arrow_forward_rounded, size: 14, color: Theme.of(context).colorScheme.primary),
                     ],
                   ),
                 ),
@@ -1768,7 +1768,7 @@ class _StockOverviewTabState extends ConsumerState<StockOverviewTab> {
           final hex = act.dotColor.replaceAll('#', '');
           dotColor = Color(int.parse(hex.length == 6 ? 'FF$hex' : hex, radix: 16));
         } catch (_) {
-          dotColor = const Color(0xFF2563EB);
+          dotColor = Theme.of(context).colorScheme.primary;
         }
 
         return _buildActivityItem(

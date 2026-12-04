@@ -219,7 +219,7 @@ class _CollectPaymentDialogState extends ConsumerState<CollectPaymentDialog> {
                       children: [
                         CircleAvatar(
                           radius: 14,
-                          backgroundColor: const Color(0xFF2563EB),
+                          backgroundColor: Theme.of(context).colorScheme.primary,
                           child: Text(
                             widget.student!.studentName.isNotEmpty ? widget.student!.studentName[0] : 'S',
                             style: const TextStyle(fontSize: 12, color: Colors.white, fontWeight: FontWeight.bold),
@@ -292,9 +292,9 @@ class _CollectPaymentDialogState extends ConsumerState<CollectPaymentDialog> {
                         onTap: () {
                           _amountController.text = widget.student!.balanceDue.toInt().toString();
                         },
-                        child: const Text(
+                        child: Text(
                           'Fill Full Balance',
-                          style: TextStyle(fontSize: 11.5, color: Color(0xFF2563EB), fontWeight: FontWeight.w600),
+                          style: TextStyle(fontSize: 11.5, color: Theme.of(context).colorScheme.primary, fontWeight: FontWeight.w600),
                         ),
                       ),
                   ],
@@ -529,7 +529,7 @@ class _CollectPaymentDialogState extends ConsumerState<CollectPaymentDialog> {
       ),
       focusedBorder: OutlineInputBorder(
         borderRadius: BorderRadius.circular(8),
-        borderSide: const BorderSide(color: Color(0xFF2563EB), width: 1.5),
+        borderSide: BorderSide(color: Theme.of(context).colorScheme.primary, width: 1.5),
       ),
     );
   }

@@ -1594,3 +1594,446 @@ class HolidayItemModel {
     );
   }
 }
+
+/// Student Leave Request Model for Admin Students Leave Management Tab
+class StudentLeaveRequestModel {
+  final String id;
+  final String requestCode;
+  final String applicantId;
+  final String studentName;
+  final String? avatarUrl;
+  final String rollNumber;
+  final String admissionNumber;
+  final String classId;
+  final String className;
+  final String sectionId;
+  final String sectionName;
+  final String guardianPhone;
+  final String studentEmail;
+  final String? leaveTypeId;
+  final String leaveType;
+  final Color leaveTypeColor;
+  final DateTime startDate;
+  final DateTime endDate;
+  final double billableDays;
+  final int totalCalendarDays;
+  final int holidaysCount;
+  final int overlapDaysCount;
+  final String halfDayType;
+  final String reason;
+  final String status;
+  final String? attachmentUrl;
+  final String? contactNumber;
+  final String? remarks;
+  final String? rejectionReason;
+  final String? approvedByName;
+  final DateTime appliedAt;
+
+  StudentLeaveRequestModel({
+    required this.id,
+    this.requestCode = '',
+    required this.applicantId,
+    required this.studentName,
+    this.avatarUrl,
+    this.rollNumber = '',
+    this.admissionNumber = '',
+    this.classId = '',
+    this.className = 'Unassigned',
+    this.sectionId = '',
+    this.sectionName = '—',
+    this.guardianPhone = '',
+    this.studentEmail = '',
+    this.leaveTypeId,
+    required this.leaveType,
+    this.leaveTypeColor = const Color(0xFF4F46E5),
+    required this.startDate,
+    required this.endDate,
+    this.billableDays = 1.0,
+    this.totalCalendarDays = 1,
+    this.holidaysCount = 0,
+    this.overlapDaysCount = 0,
+    this.halfDayType = 'FULL_DAY',
+    required this.reason,
+    required this.status,
+    this.attachmentUrl,
+    this.contactNumber,
+    this.remarks,
+    this.rejectionReason,
+    this.approvedByName,
+    required this.appliedAt,
+  });
+
+  factory StudentLeaveRequestModel.fromJson(Map<String, dynamic> json) {
+    Color parsedColor = const Color(0xFF4F46E5);
+    final hex = json['color_hex']?.toString() ??
+        json['leave_type_color']?.toString() ??
+        '';
+    if (hex.startsWith('#') && hex.length >= 7) {
+      try {
+        parsedColor = Color(int.parse(hex.replaceFirst('#', '0xFF')));
+      } catch (_) {}
+    }
+    final rawDays = json['billable_days'] ?? json['days_count'] ?? 1.0;
+    final parsedDays = (rawDays is num)
+        ? rawDays.toDouble()
+        : (double.tryParse(rawDays.toString()) ?? 1.0);
+
+    return StudentLeaveRequestModel(
+      id: json['id']?.toString() ?? '',
+      requestCode: json['request_code']?.toString() ?? '',
+      applicantId: json['applicant_id']?.toString() ?? '',
+      studentName: json['student_name']?.toString() ??
+          json['applicant_name']?.toString() ??
+          'Student',
+      avatarUrl: json['avatar_url']?.toString(),
+      rollNumber: json['roll_number']?.toString() ?? '',
+      admissionNumber: json['admission_number']?.toString() ?? '',
+      classId: json['class_id']?.toString() ?? '',
+      className: json['class_name']?.toString() ?? 'Unassigned',
+      sectionId: json['section_id']?.toString() ?? '',
+      sectionName: json['section_name']?.toString() ?? '—',
+      guardianPhone: json['guardian_phone']?.toString() ?? '',
+      studentEmail: json['student_email']?.toString() ?? '',
+      leaveTypeId: json['leave_type_id']?.toString(),
+      leaveType: json['leave_type']?.toString() ?? 'Leave',
+      leaveTypeColor: parsedColor,
+      startDate: DateTime.tryParse(json['start_date']?.toString() ?? '') ??
+          DateTime.now(),
+      endDate: DateTime.tryParse(json['end_date']?.toString() ?? '') ??
+          DateTime.now(),
+      billableDays: parsedDays,
+      totalCalendarDays:
+          (json['total_calendar_days'] as num?)?.toInt() ?? 1,
+      holidaysCount: (json['holidays_count'] as num?)?.toInt() ?? 0,
+      overlapDaysCount: (json['overlap_days_count'] as num?)?.toInt() ?? 0,
+      halfDayType: json['half_day_type']?.toString() ?? 'FULL_DAY',
+      reason: json['reason']?.toString() ?? '',
+      status: json['status']?.toString() ?? 'pending',
+      attachmentUrl: json['attachment_url']?.toString(),
+      contactNumber: json['contact_number']?.toString(),
+      remarks: json['remarks']?.toString(),
+      rejectionReason: json['rejection_reason']?.toString(),
+      approvedByName: json['approved_by_name']?.toString(),
+      appliedAt: DateTime.tryParse(json['applied_at']?.toString() ??
+              json['created_at']?.toString() ??
+              '') ??
+          DateTime.now(),
+    );
+  }
+
+  /// Convert to AttendanceLeaveRequestModel for shared drawer/calendar compatibility
+  AttendanceLeaveRequestModel toAttendanceLeaveRequest() {
+    final classTag = sectionName != '—' && sectionName.isNotEmpty
+        ? '$className • $sectionName'
+        : className;
+    final codeTag = rollNumber.isNotEmpty
+        ? 'Roll #$rollNumber'
+        : (admissionNumber.isNotEmpty ? admissionNumber : 'STU');
+    return AttendanceLeaveRequestModel(
+      id: id,
+      requestCode: requestCode,
+      applicantId: applicantId,
+      applicantName: studentName,
+      avatarUrl: avatarUrl,
+      employeeCode: codeTag,
+      applicantRole: 'student',
+      department: classTag,
+      designation: 'Student',
+      leaveType: leaveType,
+      leaveTypeColor: leaveTypeColor,
+      startDate: startDate,
+      endDate: endDate,
+      daysCount: billableDays,
+      halfDayType: halfDayType,
+      reason: reason,
+      status: status,
+      remarks: remarks,
+      rejectionReason: rejectionReason,
+      attachmentUrl: attachmentUrl,
+      contactNumber: contactNumber ?? (guardianPhone.isNotEmpty ? guardianPhone : null),
+      appliedAt: appliedAt,
+      approvedByName: approvedByName,
+    );
+  }
+}
+
+class StudentLeaveKpiModel {
+  final int totalRequests;
+  final int approvedLeaves;
+  final int pendingRequests;
+  final int rejectedLeaves;
+  final int cancelledLeaves;
+  final int onLeaveToday;
+  final double approvedPercentage;
+  final double pendingPercentage;
+  final double rejectedPercentage;
+  final double cancelledPercentage;
+
+  StudentLeaveKpiModel({
+    this.totalRequests = 0,
+    this.approvedLeaves = 0,
+    this.pendingRequests = 0,
+    this.rejectedLeaves = 0,
+    this.cancelledLeaves = 0,
+    this.onLeaveToday = 0,
+    this.approvedPercentage = 0.0,
+    this.pendingPercentage = 0.0,
+    this.rejectedPercentage = 0.0,
+    this.cancelledPercentage = 0.0,
+  });
+
+  factory StudentLeaveKpiModel.fromJson(Map<String, dynamic> json) {
+    return StudentLeaveKpiModel(
+      totalRequests: (json['total_requests'] as num?)?.toInt() ?? 0,
+      approvedLeaves: (json['approved_leaves'] as num?)?.toInt() ?? 0,
+      pendingRequests: (json['pending_requests'] as num?)?.toInt() ?? 0,
+      rejectedLeaves: (json['rejected_leaves'] as num?)?.toInt() ?? 0,
+      cancelledLeaves: (json['cancelled_leaves'] as num?)?.toInt() ?? 0,
+      onLeaveToday: (json['on_leave_today'] as num?)?.toInt() ?? 0,
+      approvedPercentage: (json['approved_percentage'] as num?)?.toDouble() ?? 0.0,
+      pendingPercentage: (json['pending_percentage'] as num?)?.toDouble() ?? 0.0,
+      rejectedPercentage: (json['rejected_percentage'] as num?)?.toDouble() ?? 0.0,
+      cancelledPercentage: (json['cancelled_percentage'] as num?)?.toDouble() ?? 0.0,
+    );
+  }
+}
+
+class StudentClassBreakdownItem {
+  final String className;
+  final int totalRequests;
+  final int pendingCount;
+  final int approvedCount;
+
+  StudentClassBreakdownItem({
+    required this.className,
+    this.totalRequests = 0,
+    this.pendingCount = 0,
+    this.approvedCount = 0,
+  });
+
+  factory StudentClassBreakdownItem.fromJson(Map<String, dynamic> json) {
+    return StudentClassBreakdownItem(
+      className: json['class_name']?.toString() ?? 'Unassigned',
+      totalRequests: (json['total_requests'] as num?)?.toInt() ?? 0,
+      pendingCount: (json['pending_count'] as num?)?.toInt() ?? 0,
+      approvedCount: (json['approved_count'] as num?)?.toInt() ?? 0,
+    );
+  }
+}
+
+class StudentUpcomingLeaveItem {
+  final String id;
+  final String applicantId;
+  final String studentName;
+  final String? avatarUrl;
+  final String className;
+  final String sectionName;
+  final String leaveType;
+  final Color color;
+  final bool isOnLeaveToday;
+  final String dateRangeFormatted;
+  final double billableDays;
+
+  StudentUpcomingLeaveItem({
+    required this.id,
+    required this.applicantId,
+    required this.studentName,
+    this.avatarUrl,
+    this.className = 'Unassigned',
+    this.sectionName = '—',
+    required this.leaveType,
+    this.color = const Color(0xFF4F46E5),
+    this.isOnLeaveToday = false,
+    required this.dateRangeFormatted,
+    this.billableDays = 1.0,
+  });
+
+  factory StudentUpcomingLeaveItem.fromJson(Map<String, dynamic> json) {
+    Color parsedColor = const Color(0xFF4F46E5);
+    final hex = json['color_hex']?.toString() ?? '';
+    if (hex.startsWith('#') && hex.length >= 7) {
+      try {
+        parsedColor = Color(int.parse(hex.replaceFirst('#', '0xFF')));
+      } catch (_) {}
+    }
+    return StudentUpcomingLeaveItem(
+      id: json['id']?.toString() ?? '',
+      applicantId: json['applicant_id']?.toString() ?? '',
+      studentName: json['student_name']?.toString() ??
+          json['applicant_name']?.toString() ??
+          'Student',
+      avatarUrl: json['avatar_url']?.toString(),
+      className: json['class_name']?.toString() ?? 'Unassigned',
+      sectionName: json['section_name']?.toString() ?? '—',
+      leaveType: json['leave_type']?.toString() ?? 'Leave',
+      color: parsedColor,
+      isOnLeaveToday: json['is_on_leave_today'] == true,
+      dateRangeFormatted: json['date_range_formatted']?.toString() ?? '',
+      billableDays: (json['billable_days'] as num?)?.toDouble() ?? 1.0,
+    );
+  }
+}
+
+class StudentFilterOption {
+  final String id;
+  final String name;
+  final String? parentId;
+
+  StudentFilterOption({required this.id, required this.name, this.parentId});
+
+  factory StudentFilterOption.fromJson(Map<String, dynamic> json) {
+    return StudentFilterOption(
+      id: json['id']?.toString() ?? '',
+      name: json['name']?.toString() ?? '',
+      parentId: json['class_id']?.toString(),
+    );
+  }
+}
+
+class StudentLeaveDashboardModel {
+  final String academicYear;
+  final StudentLeaveKpiModel kpi;
+  final List<StudentLeaveRequestModel> requests;
+  final List<StudentClassBreakdownItem> classBreakdown;
+  final List<StudentUpcomingLeaveItem> upcomingLeaves;
+  final List<StudentFilterOption> availableClasses;
+  final List<StudentFilterOption> availableSections;
+  final int page;
+  final int pageSize;
+  final int totalCount;
+  final int totalPages;
+
+  StudentLeaveDashboardModel({
+    this.academicYear = '2026-2027',
+    required this.kpi,
+    this.requests = const [],
+    this.classBreakdown = const [],
+    this.upcomingLeaves = const [],
+    this.availableClasses = const [],
+    this.availableSections = const [],
+    this.page = 1,
+    this.pageSize = 10,
+    this.totalCount = 0,
+    this.totalPages = 1,
+  });
+
+  factory StudentLeaveDashboardModel.fromJson(Map<String, dynamic> json) {
+    return StudentLeaveDashboardModel(
+      academicYear: json['academic_year']?.toString() ?? '2026-2027',
+      kpi: StudentLeaveKpiModel.fromJson(
+          (json['kpi'] as Map<String, dynamic>?) ?? {}),
+      requests: (json['requests'] as List? ?? [])
+          .map((e) => StudentLeaveRequestModel.fromJson(e as Map<String, dynamic>))
+          .toList(),
+      classBreakdown: (json['class_breakdown'] as List? ?? [])
+          .map((e) => StudentClassBreakdownItem.fromJson(e as Map<String, dynamic>))
+          .toList(),
+      upcomingLeaves: (json['upcoming_leaves'] as List? ?? [])
+          .map((e) => StudentUpcomingLeaveItem.fromJson(e as Map<String, dynamic>))
+          .toList(),
+      availableClasses: (json['available_classes'] as List? ?? [])
+          .map((e) => StudentFilterOption.fromJson(e as Map<String, dynamic>))
+          .toList(),
+      availableSections: (json['available_sections'] as List? ?? [])
+          .map((e) => StudentFilterOption.fromJson(e as Map<String, dynamic>))
+          .toList(),
+      page: (json['page'] as num?)?.toInt() ?? 1,
+      pageSize: (json['page_size'] as num?)?.toInt() ?? 10,
+      totalCount: (json['total_count'] as num?)?.toInt() ?? 0,
+      totalPages: (json['total_pages'] as num?)?.toInt() ?? 1,
+    );
+  }
+}
+
+class StudentLeaveBalanceModel {
+  final String userId;
+  final String fullName;
+  final String? avatarUrl;
+  final String rollNumber;
+  final String admissionNumber;
+  final String className;
+  final String sectionName;
+  final List<LeaveBalanceRowModel> balances;
+  final double totalAllocated;
+  final double totalUsed;
+  final double totalPending;
+  final double totalAvailable;
+
+  StudentLeaveBalanceModel({
+    required this.userId,
+    required this.fullName,
+    this.avatarUrl,
+    this.rollNumber = '',
+    this.admissionNumber = '',
+    this.className = 'Unassigned',
+    this.sectionName = '—',
+    this.balances = const [],
+    this.totalAllocated = 0.0,
+    this.totalUsed = 0.0,
+    this.totalPending = 0.0,
+    this.totalAvailable = 0.0,
+  });
+
+  factory StudentLeaveBalanceModel.fromJson(Map<String, dynamic> json) {
+    final rawList = json['balances'] as List? ?? [];
+    final bals = rawList.map((b) {
+      final bMap = Map<String, dynamic>.from(b as Map<String, dynamic>);
+      bMap['user_id'] = json['user_id'];
+      bMap['full_name'] = json['full_name'];
+      bMap['role'] = 'student';
+      bMap['employee_code'] = json['roll_number'];
+      bMap['department'] = json['class_name'];
+      return LeaveBalanceRowModel.fromJson(bMap);
+    }).toList();
+
+    return StudentLeaveBalanceModel(
+      userId: json['user_id']?.toString() ?? '',
+      fullName: json['full_name']?.toString() ?? 'Student',
+      avatarUrl: json['avatar_url']?.toString(),
+      rollNumber: json['roll_number']?.toString() ?? '',
+      admissionNumber: json['admission_number']?.toString() ?? '',
+      className: json['class_name']?.toString() ?? 'Unassigned',
+      sectionName: json['section_name']?.toString() ?? '—',
+      balances: bals,
+      totalAllocated: (json['total_allocated'] as num?)?.toDouble() ?? 0.0,
+      totalUsed: (json['total_used'] as num?)?.toDouble() ?? 0.0,
+      totalPending: (json['total_pending'] as num?)?.toDouble() ?? 0.0,
+      totalAvailable: (json['total_available'] as num?)?.toDouble() ?? 0.0,
+    );
+  }
+}
+
+class StudentPickerItem {
+  final String id;
+  final String fullName;
+  final String? avatarUrl;
+  final String rollNumber;
+  final String admissionNumber;
+  final String className;
+  final String sectionName;
+  final String guardianPhone;
+
+  StudentPickerItem({
+    required this.id,
+    required this.fullName,
+    this.avatarUrl,
+    this.rollNumber = '',
+    this.admissionNumber = '',
+    this.className = 'Unassigned',
+    this.sectionName = '—',
+    this.guardianPhone = '',
+  });
+
+  factory StudentPickerItem.fromJson(Map<String, dynamic> json) {
+    return StudentPickerItem(
+      id: json['id']?.toString() ?? '',
+      fullName: json['full_name']?.toString() ?? 'Student',
+      avatarUrl: json['avatar_url']?.toString(),
+      rollNumber: json['roll_number']?.toString() ?? '',
+      admissionNumber: json['admission_number']?.toString() ?? '',
+      className: json['class_name']?.toString() ?? 'Unassigned',
+      sectionName: json['section_name']?.toString() ?? '—',
+      guardianPhone: json['guardian_phone']?.toString() ?? '',
+    );
+  }
+}

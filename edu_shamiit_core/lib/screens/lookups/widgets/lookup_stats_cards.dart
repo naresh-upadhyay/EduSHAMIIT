@@ -63,7 +63,7 @@ class LookupStatsCards extends StatelessWidget {
         title: 'Key Type',
         value: stats.keyType == 'SYSTEM' ? 'System' : 'Custom',
         icon: Icons.shield_outlined,
-        iconColor: const Color(0xFF6366F1),
+        iconColor: Theme.of(context).colorScheme.primary,
         isDark: isDark,
       ),
     ];

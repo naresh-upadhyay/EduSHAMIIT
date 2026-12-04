@@ -114,7 +114,7 @@ class StaffSalaryRightSummary extends ConsumerWidget {
                 ),
                 const SizedBox(height: 18),
 
-                _buildSummaryRow('Monthly Budget', kpis.totalBudgetFormatted, const Color(0xFF2563EB), isDark),
+                _buildSummaryRow('Monthly Budget', kpis.totalBudgetFormatted, Theme.of(context).colorScheme.primary, isDark),
                 const Divider(height: 14),
                 _buildSummaryRow('Total Disbursed', kpis.totalDisbursedFormatted, const Color(0xFF16A34A), isDark),
                 const Divider(height: 14),
@@ -193,9 +193,9 @@ class StaffSalaryRightSummary extends ConsumerWidget {
                     onPressed: () {
                       ref.read(staffSalaryProvider.notifier).exportBankDisbursalFile();
                       ScaffoldMessenger.of(context).showSnackBar(
-                        const SnackBar(
+                        SnackBar(
                           content: Text('Downloading Corporate Bank Disbursal File (CSV)...'),
-                          backgroundColor: Color(0xFF2563EB),
+                          backgroundColor: Theme.of(context).colorScheme.primary,
                         ),
                       );
                     },

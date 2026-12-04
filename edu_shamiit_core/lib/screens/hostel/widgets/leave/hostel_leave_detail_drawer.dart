@@ -95,7 +95,7 @@ class _HostelLeaveDetailDrawerState extends ConsumerState<HostelLeaveDetailDrawe
                   child: req.studentAvatar == null
                       ? Text(
                           req.studentName.isNotEmpty ? req.studentName[0] : 'S',
-                          style: const TextStyle(fontSize: 14, fontWeight: FontWeight.bold, color: Color(0xFF2563EB)),
+                          style: TextStyle(fontSize: 14, fontWeight: FontWeight.bold, color: Theme.of(context).colorScheme.primary),
                         )
                       : null,
                 ),
@@ -182,7 +182,7 @@ class _HostelLeaveDetailDrawerState extends ConsumerState<HostelLeaveDetailDrawe
                         decoration: BoxDecoration(
                           border: Border(
                             bottom: BorderSide(
-                              color: isSelected ? const Color(0xFF2563EB) : Colors.transparent,
+                              color: isSelected ? Theme.of(context).colorScheme.primary : Colors.transparent,
                               width: 2.2,
                             ),
                           ),
@@ -196,7 +196,7 @@ class _HostelLeaveDetailDrawerState extends ConsumerState<HostelLeaveDetailDrawe
                                 fontSize: 12.5,
                                 fontWeight: isSelected ? FontWeight.w600 : FontWeight.w500,
                                 color: isSelected
-                                    ? const Color(0xFF2563EB)
+                                    ? Theme.of(context).colorScheme.primary
                                     : isDark
                                         ? const Color(0xFF94A3B8)
                                         : const Color(0xFF64748B),
@@ -208,7 +208,7 @@ class _HostelLeaveDetailDrawerState extends ConsumerState<HostelLeaveDetailDrawe
                                 padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
                                 decoration: BoxDecoration(
                                   color: isSelected
-                                      ? const Color(0xFF2563EB).withValues(alpha: 0.15)
+                                      ? Theme.of(context).colorScheme.primary.withValues(alpha: 0.15)
                                       : (isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0)),
                                   borderRadius: BorderRadius.circular(10),
                                 ),
@@ -218,7 +218,7 @@ class _HostelLeaveDetailDrawerState extends ConsumerState<HostelLeaveDetailDrawe
                                     fontSize: 10,
                                     fontWeight: FontWeight.w700,
                                     color: isSelected
-                                        ? const Color(0xFF2563EB)
+                                        ? Theme.of(context).colorScheme.primary
                                         : (isDark ? const Color(0xFFCBD5E1) : const Color(0xFF475569)),
                                   ),
                                 ),
@@ -285,10 +285,10 @@ class _HostelLeaveDetailDrawerState extends ConsumerState<HostelLeaveDetailDrawe
           children: [
             OutlinedButton.icon(
               onPressed: () => _showEditRequestDialog(context, req, notifier, isDark),
-              icon: const Icon(Icons.edit_outlined, size: 15, color: Color(0xFF2563EB)),
-              label: const Text('Edit Details', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: Color(0xFF2563EB))),
+              icon: Icon(Icons.edit_outlined, size: 15, color: Theme.of(context).colorScheme.primary),
+              label: Text('Edit Details', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: Theme.of(context).colorScheme.primary)),
               style: OutlinedButton.styleFrom(
-                side: const BorderSide(color: Color(0xFF2563EB)),
+                side: BorderSide(color: Theme.of(context).colorScheme.primary),
                 padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
                 shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(7)),
               ),
@@ -491,7 +491,7 @@ class _HostelLeaveDetailDrawerState extends ConsumerState<HostelLeaveDetailDrawe
             children: [
               Icon(
                 req.guardianConfirmed ? Icons.verified_user_rounded : Icons.phone_in_talk_outlined,
-                color: req.guardianConfirmed ? const Color(0xFF16A34A) : const Color(0xFF2563EB),
+                color: req.guardianConfirmed ? Color(0xFF16A34A) : Theme.of(context).colorScheme.primary,
                 size: 24,
               ),
               const SizedBox(width: 12),
@@ -597,7 +597,7 @@ class _HostelLeaveDetailDrawerState extends ConsumerState<HostelLeaveDetailDrawe
                 onPressed: () => notifier.generateLeaveGatePass(req.id),
                 icon: const Icon(Icons.add_task_rounded, size: 16, color: Colors.white),
                 label: const Text('Generate Gate Pass Now', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w600)),
-                style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF2563EB)),
+                style: ElevatedButton.styleFrom(backgroundColor: Theme.of(context).colorScheme.primary),
               ),
             ],
           ),
@@ -663,7 +663,7 @@ class _HostelLeaveDetailDrawerState extends ConsumerState<HostelLeaveDetailDrawe
                     children: [
                       Text(token, style: const TextStyle(fontSize: 11, fontFamily: 'monospace', fontWeight: FontWeight.w600)),
                       const SizedBox(width: 6),
-                      const Icon(Icons.copy_rounded, size: 13, color: Color(0xFF2563EB)),
+                      Icon(Icons.copy_rounded, size: 13, color: Theme.of(context).colorScheme.primary),
                     ],
                   ),
                 ),
@@ -712,7 +712,7 @@ class _HostelLeaveDetailDrawerState extends ConsumerState<HostelLeaveDetailDrawe
               icon: const Icon(Icons.refresh_rounded, size: 16, color: Colors.white),
               label: const Text('Regenerate Token', style: TextStyle(color: Colors.white)),
               style: ElevatedButton.styleFrom(
-                backgroundColor: const Color(0xFF2563EB),
+                backgroundColor: Theme.of(context).colorScheme.primary,
                 padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
               ),
             ),
@@ -780,7 +780,7 @@ class _HostelLeaveDetailDrawerState extends ConsumerState<HostelLeaveDetailDrawe
                 onPressed: () => _showRecordExitDialog(context, req, notifier, isDark),
                 icon: const Icon(Icons.directions_walk_rounded, size: 16, color: Colors.white),
                 label: const Text('Record Exit', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w600)),
-                style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF2563EB)),
+                style: ElevatedButton.styleFrom(backgroundColor: Theme.of(context).colorScheme.primary),
               ),
             ),
             const SizedBox(width: 10),
@@ -847,7 +847,7 @@ class _HostelLeaveDetailDrawerState extends ConsumerState<HostelLeaveDetailDrawe
                     Text(title, style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: isDark ? Colors.white : const Color(0xFF0F172A))),
                     InkWell(
                       onTap: onAction,
-                      child: Text(actionLabel, style: const TextStyle(fontSize: 11.5, color: Color(0xFF2563EB), fontWeight: FontWeight.w600)),
+                      child: Text(actionLabel, style: TextStyle(fontSize: 11.5, color: Theme.of(context).colorScheme.primary, fontWeight: FontWeight.w600)),
                     ),
                   ],
                 ),
@@ -894,7 +894,7 @@ class _HostelLeaveDetailDrawerState extends ConsumerState<HostelLeaveDetailDrawe
               icon: const Icon(Icons.cloud_upload_outlined, size: 15, color: Colors.white),
               label: const Text('Upload Document', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: Colors.white)),
               style: ElevatedButton.styleFrom(
-                backgroundColor: const Color(0xFF2563EB),
+                backgroundColor: Theme.of(context).colorScheme.primary,
                 padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
                 shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
               ),
@@ -995,7 +995,7 @@ class _HostelLeaveDetailDrawerState extends ConsumerState<HostelLeaveDetailDrawe
                   ? const Color(0xFFDC2626)
                   : isImage
                       ? const Color(0xFF9333EA)
-                      : const Color(0xFF2563EB),
+                      : Theme.of(context).colorScheme.primary,
               size: 20,
             ),
           ),
@@ -1056,7 +1056,7 @@ class _HostelLeaveDetailDrawerState extends ConsumerState<HostelLeaveDetailDrawe
             children: [
               IconButton(
                 icon: const Icon(Icons.visibility_outlined, size: 18),
-                color: const Color(0xFF2563EB),
+                color: Theme.of(context).colorScheme.primary,
                 tooltip: 'Preview Document',
                 padding: const EdgeInsets.all(4),
                 constraints: const BoxConstraints(),
@@ -1102,10 +1102,10 @@ class _HostelLeaveDetailDrawerState extends ConsumerState<HostelLeaveDetailDrawe
             const SizedBox(width: 8),
             OutlinedButton.icon(
               onPressed: () => _showAddNoteDialog(context, req, notifier, isDark),
-              icon: const Icon(Icons.add_comment_outlined, size: 14, color: Color(0xFF2563EB)),
-              label: const Text('Add Note', style: TextStyle(fontSize: 11.5, color: Color(0xFF2563EB), fontWeight: FontWeight.w600)),
+              icon: Icon(Icons.add_comment_outlined, size: 14, color: Theme.of(context).colorScheme.primary),
+              label: Text('Add Note', style: TextStyle(fontSize: 11.5, color: Theme.of(context).colorScheme.primary, fontWeight: FontWeight.w600)),
               style: OutlinedButton.styleFrom(
-                side: const BorderSide(color: Color(0xFF2563EB)),
+                side: BorderSide(color: Theme.of(context).colorScheme.primary),
                 padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
                 minimumSize: Size.zero,
               ),
@@ -1133,10 +1133,10 @@ class _HostelLeaveDetailDrawerState extends ConsumerState<HostelLeaveDetailDrawe
                   Container(
                     padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                     decoration: BoxDecoration(
-                      color: const Color(0xFF2563EB).withValues(alpha: 0.15),
+                      color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.15),
                       borderRadius: BorderRadius.circular(4),
                     ),
-                    child: Text(note.category, style: const TextStyle(fontSize: 10, fontWeight: FontWeight.w700, color: Color(0xFF2563EB))),
+                    child: Text(note.category, style: TextStyle(fontSize: 10, fontWeight: FontWeight.w700, color: Theme.of(context).colorScheme.primary)),
                   ),
                   const SizedBox(width: 8),
                   Expanded(
@@ -1217,7 +1217,7 @@ class _HostelLeaveDetailDrawerState extends ConsumerState<HostelLeaveDetailDrawe
           backgroundColor: isDark ? const Color(0xFF1E293B) : Colors.white,
           title: Row(
             children: [
-              const Icon(Icons.cloud_upload_rounded, color: Color(0xFF2563EB), size: 22),
+              Icon(Icons.cloud_upload_rounded, color: Theme.of(context).colorScheme.primary, size: 22),
               const SizedBox(width: 8),
               Text('Attach Supporting Document', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: isDark ? Colors.white : const Color(0xFF0F172A))),
             ],
@@ -1299,7 +1299,7 @@ class _HostelLeaveDetailDrawerState extends ConsumerState<HostelLeaveDetailDrawe
                     ),
                     child: Column(
                       children: [
-                        Icon(selectedFileName != null ? Icons.check_circle_outline : Icons.attach_file_rounded, size: 28, color: selectedFileName != null ? const Color(0xFF16A34A) : const Color(0xFF2563EB)),
+                        Icon(selectedFileName != null ? Icons.check_circle_outline : Icons.attach_file_rounded, size: 28, color: selectedFileName != null ? Color(0xFF16A34A) : Theme.of(context).colorScheme.primary),
                         const SizedBox(height: 6),
                         Text(
                           selectedFileName ?? 'Select File from Device (PDF, JPG, PNG, WEBP)',
@@ -1402,7 +1402,7 @@ class _HostelLeaveDetailDrawerState extends ConsumerState<HostelLeaveDetailDrawe
                 Navigator.pop(ctx);
                 notifier.uploadLeaveDocument(req.id, docPayload);
               },
-              style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF2563EB)),
+              style: ElevatedButton.styleFrom(backgroundColor: Theme.of(context).colorScheme.primary),
               child: const Text('Upload Document', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w600)),
             ),
           ],
@@ -1452,7 +1452,7 @@ class _HostelLeaveDetailDrawerState extends ConsumerState<HostelLeaveDetailDrawe
                   : (isPdf ? Icons.picture_as_pdf_rounded : Icons.description_rounded),
               color: isImage
                   ? const Color(0xFF9333EA)
-                  : (isPdf ? const Color(0xFFDC2626) : const Color(0xFF2563EB)),
+                  : (isPdf ? Color(0xFFDC2626) : Theme.of(context).colorScheme.primary),
               size: 22,
             ),
             const SizedBox(width: 8),
@@ -1525,7 +1525,7 @@ class _HostelLeaveDetailDrawerState extends ConsumerState<HostelLeaveDetailDrawe
                                   size: 54,
                                   color: isPdf
                                       ? const Color(0xFFDC2626)
-                                      : (isImage ? const Color(0xFF9333EA) : const Color(0xFF2563EB)),
+                                      : (isImage ? Color(0xFF9333EA) : Theme.of(context).colorScheme.primary),
                                 ),
                                 const SizedBox(height: 10),
                                 Text(
@@ -1661,7 +1661,7 @@ class _HostelLeaveDetailDrawerState extends ConsumerState<HostelLeaveDetailDrawe
                 Navigator.pop(ctx);
                 notifier.addLeaveInternalNote(req.id, note: txt, category: category);
               },
-              style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF2563EB)),
+              style: ElevatedButton.styleFrom(backgroundColor: Theme.of(context).colorScheme.primary),
               child: const Text('Save Note', style: TextStyle(color: Colors.white)),
             ),
           ],
@@ -1846,7 +1846,7 @@ class _HostelLeaveDetailDrawerState extends ConsumerState<HostelLeaveDetailDrawe
                 Navigator.pop(ctx);
                 notifier.updateLeaveRequestDetails(req.id, payload);
               },
-              style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF2563EB)),
+              style: ElevatedButton.styleFrom(backgroundColor: Theme.of(context).colorScheme.primary),
               child: const Text('Save Changes', style: TextStyle(color: Colors.white)),
             ),
           ],
@@ -1944,7 +1944,7 @@ class _HostelLeaveDetailDrawerState extends ConsumerState<HostelLeaveDetailDrawe
                 Navigator.pop(ctx);
                 notifier.markMovementExit(req.id, gate: gate, remarks: remarksController.text.trim());
               },
-              style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF2563EB)),
+              style: ElevatedButton.styleFrom(backgroundColor: Theme.of(context).colorScheme.primary),
               child: const Text('Record Exit', style: TextStyle(color: Colors.white)),
             ),
           ],
@@ -2221,7 +2221,7 @@ class _HostelLeaveDetailDrawerState extends ConsumerState<HostelLeaveDetailDrawe
                 icon: const Icon(Icons.directions_walk_rounded, size: 16, color: Colors.white),
                 label: const Text('Mark Exit', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w600)),
                 style: ElevatedButton.styleFrom(
-                  backgroundColor: const Color(0xFF2563EB),
+                  backgroundColor: Theme.of(context).colorScheme.primary,
                   padding: const EdgeInsets.symmetric(vertical: 12),
                   shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
                 ),
@@ -2304,7 +2304,7 @@ class _HostelLeaveDetailDrawerState extends ConsumerState<HostelLeaveDetailDrawe
       padding: const EdgeInsets.symmetric(vertical: 5),
       child: Row(
         children: [
-          const Icon(Icons.circle, size: 7, color: Color(0xFF2563EB)),
+          Icon(Icons.circle, size: 7, color: Theme.of(context).colorScheme.primary),
           const SizedBox(width: 10),
           Expanded(
             child: Column(

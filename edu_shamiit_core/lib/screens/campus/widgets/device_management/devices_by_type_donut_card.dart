@@ -50,7 +50,7 @@ class DevicesByTypeDonutCard extends StatelessWidget {
             padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
             child: Row(
               children: [
-                const Icon(Icons.pie_chart_outline_rounded, color: Color(0xFF2563EB), size: 18),
+                Icon(Icons.pie_chart_outline_rounded, color: Theme.of(context).colorScheme.primary, size: 18),
                 const SizedBox(width: 8),
                 Expanded(
                   child: Text(
@@ -167,7 +167,7 @@ class DevicesByTypeDonutCard extends StatelessWidget {
                                             fontSize: 10,
                                             fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
                                             color: isSelected
-                                                ? const Color(0xFF2563EB)
+                                                ? Theme.of(context).colorScheme.primary
                                                 : (isDark ? const Color(0xFFCBD5E1) : const Color(0xFF334155)),
                                           ),
                                           maxLines: 1,
@@ -183,7 +183,7 @@ class DevicesByTypeDonutCard extends StatelessWidget {
                                           fontSize: 9.5,
                                           fontWeight: FontWeight.w700,
                                           color: isSelected
-                                              ? const Color(0xFF2563EB)
+                                              ? Theme.of(context).colorScheme.primary
                                               : (isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B)),
                                         ),
                                       ),

@@ -376,7 +376,7 @@ class _ProcessIssueRequestDialogState
                                 // Member Avatar
                                 CircleAvatar(
                                   radius: 20,
-                                  backgroundColor: const Color(0xFF6366F1),
+                                  backgroundColor: Theme.of(context).colorScheme.primary,
                                   child: Text(
                                     tx.memberName.isNotEmpty
                                         ? tx.memberName[0].toUpperCase()
@@ -422,8 +422,8 @@ class _ProcessIssueRequestDialogState
                             const SizedBox(height: 12),
                             Row(
                               children: [
-                                const Icon(Icons.menu_book_rounded,
-                                    size: 18, color: Color(0xFF6366F1)),
+                                Icon(Icons.menu_book_rounded,
+                                    size: 18, color: Theme.of(context).colorScheme.primary),
                                 const SizedBox(width: 8),
                                 Expanded(
                                   child: Column(
@@ -591,10 +591,10 @@ class _ProcessIssueRequestDialogState
                                       ),
                                       child: Row(
                                         children: [
-                                          const Icon(
+                                          Icon(
                                               Icons.event_available_rounded,
                                               size: 16,
-                                              color: Color(0xFF6366F1)),
+                                              color: Theme.of(context).colorScheme.primary),
                                           const SizedBox(width: 8),
                                           Text(
                                               DateFormat('dd MMM yyyy')
@@ -641,7 +641,7 @@ class _ProcessIssueRequestDialogState
                                   label: const Text('Physical Hardcopy'),
                                   avatar:
                                       const Icon(Icons.book_rounded, size: 14),
-                                  selectedColor: const Color(0xFF6366F1)
+                                  selectedColor: Theme.of(context).colorScheme.primary
                                       .withValues(alpha: 0.2),
                                   onSelected: (selected) {
                                     if (selected) {
@@ -769,15 +769,15 @@ class _ProcessIssueRequestDialogState
                                   hintText:
                                       'Enter or scan physical copy barcode (e.g. BC-00123)...',
                                 ).copyWith(
-                                  prefixIcon: const Icon(
+                                  prefixIcon: Icon(
                                       Icons.qr_code_scanner_rounded,
                                       size: 20,
-                                      color: Color(0xFF6366F1)),
+                                      color: Theme.of(context).colorScheme.primary),
                                   suffixIcon: IconButton(
-                                    icon: const Icon(
+                                    icon: Icon(
                                         Icons.center_focus_strong_rounded,
                                         size: 20,
-                                        color: Color(0xFF6366F1)),
+                                        color: Theme.of(context).colorScheme.primary),
                                     tooltip: 'Scan Barcode',
                                     onPressed: () => _openBarcodeScannerModal(
                                         context, isDark),
@@ -817,7 +817,7 @@ class _ProcessIssueRequestDialogState
                                             copy.barcode;
                                     return ChoiceChip(
                                       selected: isSelected,
-                                      selectedColor: const Color(0xFF6366F1)
+                                      selectedColor: Theme.of(context).colorScheme.primary
                                           .withValues(alpha: 0.2),
                                       backgroundColor: isDark
                                           ? const Color(0xFF1E293B)
@@ -828,7 +828,7 @@ class _ProcessIssueRequestDialogState
                                             : Icons.bookmark_outline_rounded,
                                         size: 14,
                                         color: isSelected
-                                            ? const Color(0xFF6366F1)
+                                            ? Theme.of(context).colorScheme.primary
                                             : const Color(0xFF64748B),
                                       ),
                                       label: Text(
@@ -839,7 +839,7 @@ class _ProcessIssueRequestDialogState
                                               ? FontWeight.w700
                                               : FontWeight.w500,
                                           color: isSelected
-                                              ? const Color(0xFF6366F1)
+                                              ? Theme.of(context).colorScheme.primary
                                               : (isDark
                                                   ? Colors.white70
                                                   : const Color(0xFF334155)),
@@ -1134,9 +1134,9 @@ class _ProcessIssueRequestDialogState
       builder: (ctx) => AlertDialog(
         backgroundColor: isDark ? const Color(0xFF1E293B) : Colors.white,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-        title: const Row(
+        title: Row(
           children: [
-            Icon(Icons.qr_code_scanner_rounded, color: Color(0xFF6366F1)),
+            Icon(Icons.qr_code_scanner_rounded, color: Theme.of(context).colorScheme.primary),
             SizedBox(width: 10),
             Text('Scan Book Barcode',
                 style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
@@ -1193,7 +1193,7 @@ class _ProcessIssueRequestDialogState
           ),
           ElevatedButton(
             style: ElevatedButton.styleFrom(
-              backgroundColor: const Color(0xFF6366F1),
+              backgroundColor: Theme.of(context).colorScheme.primary,
               foregroundColor: Colors.white,
             ),
             onPressed: () {

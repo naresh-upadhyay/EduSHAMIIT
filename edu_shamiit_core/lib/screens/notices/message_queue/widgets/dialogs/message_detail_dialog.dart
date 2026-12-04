@@ -79,8 +79,8 @@ class _MessageDetailDialogState extends ConsumerState<MessageDetailDialog> {
               padding: const EdgeInsets.fromLTRB(20, 16, 12, 12),
               child: Row(
                 children: [
-                  const Icon(Icons.mark_email_unread_outlined,
-                      color: Color(0xFF4F46E5)),
+                  Icon(Icons.mark_email_unread_outlined,
+                      color: Theme.of(context).colorScheme.primary),
                   const SizedBox(width: 10),
                   Expanded(
                     child: Column(
@@ -214,9 +214,9 @@ class _MessageDetailDialogState extends ConsumerState<MessageDetailDialog> {
                                         crossAxisAlignment:
                                             CrossAxisAlignment.start,
                                         children: [
-                                          const Icon(Icons.fiber_manual_record,
+                                          Icon(Icons.fiber_manual_record,
                                               size: 10,
-                                              color: Color(0xFF4F46E5)),
+                                              color: Theme.of(context).colorScheme.primary),
                                           const SizedBox(width: 8),
                                           Expanded(
                                             child: Column(

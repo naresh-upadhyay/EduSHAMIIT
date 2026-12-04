@@ -93,7 +93,7 @@ class StaffSalaryFilterBar extends ConsumerWidget {
                 title: 'Monthly Payslips',
                 count: '${state.payslipsTotal > 0 ? state.payslipsTotal : (state.payslipsList.isNotEmpty ? state.payslipsList.length : kpis.paidStaffCount)}',
                 isSelected: state.subTab == 5,
-                badgeColor: const Color(0xFF2563EB),
+                badgeColor: Theme.of(context).colorScheme.primary,
                 onTap: () {
                   notifier.setSubTab(5);
                 },
@@ -165,7 +165,7 @@ class StaffSalaryFilterBar extends ConsumerWidget {
                 const SizedBox(width: 8),
                 OutlinedButton.icon(
                   style: OutlinedButton.styleFrom(
-                    foregroundColor: const Color(0xFF2563EB),
+                    foregroundColor: Theme.of(context).colorScheme.primary,
                     padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
                     visualDensity: VisualDensity.compact,
                   ),
@@ -185,7 +185,7 @@ class StaffSalaryFilterBar extends ConsumerWidget {
                     );
                     if (ok && context.mounted) {
                       ScaffoldMessenger.of(context).showSnackBar(
-                        SnackBar(content: Text('Salary notifications queued via ${picked.channels.join(", ")}!'), backgroundColor: const Color(0xFF2563EB)),
+                        SnackBar(content: Text('Salary notifications queued via ${picked.channels.join(", ")}!'), backgroundColor: Theme.of(context).colorScheme.primary),
                       );
                     }
                   },
@@ -594,21 +594,21 @@ class StaffSalaryFilterBar extends ConsumerWidget {
           ),
         ),
         if (ref.watch(isBulkAdminProvider))
-          const PopupMenuItem(
+          PopupMenuItem(
             value: 'bulk_upload_export',
             child: Row(
               children: [
-                Icon(Icons.cloud_upload_outlined, size: 18, color: Color(0xFF6366F1)),
+                Icon(Icons.cloud_upload_outlined, size: 18, color: Theme.of(context).colorScheme.primary),
                 SizedBox(width: 8),
                 Text('Bulk Upload / Templates (.xlsx/.csv)', style: TextStyle(fontSize: 13)),
               ],
             ),
           ),
-        const PopupMenuItem(
+        PopupMenuItem(
           value: 'export_csv',
           child: Row(
             children: [
-              Icon(Icons.file_download_outlined, size: 18, color: Color(0xFF2563EB)),
+              Icon(Icons.file_download_outlined, size: 18, color: Theme.of(context).colorScheme.primary),
               SizedBox(width: 8),
               Text('Export Salary Sheet (CSV)', style: TextStyle(fontSize: 13)),
             ],

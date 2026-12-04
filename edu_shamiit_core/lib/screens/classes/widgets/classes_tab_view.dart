@@ -40,14 +40,14 @@ class _ClassesTabViewState extends ConsumerState<ClassesTabView> {
     final clean = name.replaceAll(RegExp(r'[^0-9]'), '');
     final num = int.tryParse(clean) ?? name.hashCode.abs();
 
-    const colors = [
+    final colors = [
       Color(0xFF8B5CF6), // 0 / default - Purple
       Color(0xFFF59E0B), // 1 - Amber
       Color(0xFF10B981), // 2 - Green
       Color(0xFF3B82F6), // 3 - Blue
       Color(0xFFEC4899), // 4 - Pink
       Color(0xFFEAB308), // 5 - Yellow
-      Color(0xFF6366F1), // 6 - Indigo
+      Theme.of(context).colorScheme.primary, // 6 - Indigo
       Color(0xFFF43F5E), // 7 - Rose
       Color(0xFF14B8A6), // 8 - Teal
       Color(0xFF8B5CF6), // 9 - Purple
@@ -211,14 +211,14 @@ class _ClassesTabViewState extends ConsumerState<ClassesTabView> {
                     padding: const EdgeInsets.all(8),
                     decoration: BoxDecoration(
                       color: hasActiveFilter
-                          ? const Color(0xFF4F46E5).withValues(alpha: 0.15)
+                          ? Theme.of(context).colorScheme.primary.withValues(alpha: 0.15)
                           : (isDark
                               ? const Color(0xFF0F172A)
                               : const Color(0xFFF8FAFC)),
                       borderRadius: BorderRadius.circular(8),
                       border: Border.all(
                         color: hasActiveFilter
-                            ? const Color(0xFF4F46E5)
+                            ? Theme.of(context).colorScheme.primary
                             : (isDark
                                 ? const Color(0xFF334155)
                                 : const Color(0xFFCBD5E1)),
@@ -228,7 +228,7 @@ class _ClassesTabViewState extends ConsumerState<ClassesTabView> {
                       Icons.filter_list_rounded,
                       size: 16,
                       color: hasActiveFilter
-                          ? const Color(0xFF4F46E5)
+                          ? Theme.of(context).colorScheme.primary
                           : (isDark ? Colors.white70 : const Color(0xFF64748B)),
                     ),
                   ),
@@ -262,7 +262,7 @@ class _ClassesTabViewState extends ConsumerState<ClassesTabView> {
                             Icon(Icons.check,
                                 size: 14,
                                 color: _selectedStatusFilter == 'ALL'
-                                    ? const Color(0xFF4F46E5)
+                                    ? Theme.of(context).colorScheme.primary
                                     : Colors.transparent),
                             const SizedBox(width: 6),
                             const Text('All Statuses',
@@ -277,7 +277,7 @@ class _ClassesTabViewState extends ConsumerState<ClassesTabView> {
                             Icon(Icons.check,
                                 size: 14,
                                 color: _selectedStatusFilter == 'ACTIVE'
-                                    ? const Color(0xFF4F46E5)
+                                    ? Theme.of(context).colorScheme.primary
                                     : Colors.transparent),
                             const SizedBox(width: 6),
                             const Text('Active Only',
@@ -292,7 +292,7 @@ class _ClassesTabViewState extends ConsumerState<ClassesTabView> {
                             Icon(Icons.check,
                                 size: 14,
                                 color: _selectedStatusFilter == 'INACTIVE'
-                                    ? const Color(0xFF4F46E5)
+                                    ? Theme.of(context).colorScheme.primary
                                     : Colors.transparent),
                             const SizedBox(width: 6),
                             const Text('Inactive Only',
@@ -307,7 +307,7 @@ class _ClassesTabViewState extends ConsumerState<ClassesTabView> {
                             Icon(Icons.check,
                                 size: 14,
                                 color: _selectedStatusFilter == 'ARCHIVED'
-                                    ? const Color(0xFF4F46E5)
+                                    ? Theme.of(context).colorScheme.primary
                                     : Colors.transparent),
                             const SizedBox(width: 6),
                             const Text('Archived Only',
@@ -331,7 +331,7 @@ class _ClassesTabViewState extends ConsumerState<ClassesTabView> {
                             Icon(Icons.check,
                                 size: 14,
                                 color: _selectedStageFilter == 'ALL'
-                                    ? const Color(0xFF4F46E5)
+                                    ? Theme.of(context).colorScheme.primary
                                     : Colors.transparent),
                             const SizedBox(width: 6),
                             const Text('All Stages',
@@ -347,7 +347,7 @@ class _ClassesTabViewState extends ConsumerState<ClassesTabView> {
                               Icon(Icons.check,
                                   size: 14,
                                   color: _selectedStageFilter == s.label
-                                      ? const Color(0xFF4F46E5)
+                                      ? Theme.of(context).colorScheme.primary
                                       : Colors.transparent),
                               const SizedBox(width: 6),
                               Text(s.label,
@@ -375,21 +375,21 @@ class _ClassesTabViewState extends ConsumerState<ClassesTabView> {
                       padding: const EdgeInsets.symmetric(
                           horizontal: 8, vertical: 4),
                       decoration: BoxDecoration(
-                        color: const Color(0xFF4F46E5).withValues(alpha: 0.1),
+                        color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.1),
                         borderRadius: BorderRadius.circular(6),
                         border: Border.all(
                             color:
-                                const Color(0xFF4F46E5).withValues(alpha: 0.3)),
+                                Theme.of(context).colorScheme.primary.withValues(alpha: 0.3)),
                       ),
                       child: Row(
                         mainAxisSize: MainAxisSize.min,
                         children: [
                           Text(
                             'Status: ${_selectedStatusFilter == "ACTIVE" ? "Active" : (_selectedStatusFilter == "INACTIVE" ? "Inactive" : "Archived")}',
-                            style: const TextStyle(
+                            style: TextStyle(
                                 fontSize: 11,
                                 fontWeight: FontWeight.w600,
-                                color: Color(0xFF4F46E5)),
+                                color: Theme.of(context).colorScheme.primary),
                           ),
                           const SizedBox(width: 4),
                           InkWell(
@@ -397,8 +397,8 @@ class _ClassesTabViewState extends ConsumerState<ClassesTabView> {
                               setState(() => _selectedStatusFilter = 'ALL');
                               notifier.setStatusFilter('ALL');
                             },
-                            child: const Icon(Icons.close,
-                                size: 13, color: Color(0xFF4F46E5)),
+                            child: Icon(Icons.close,
+                                size: 13, color: Theme.of(context).colorScheme.primary),
                           ),
                         ],
                       ),
@@ -408,21 +408,21 @@ class _ClassesTabViewState extends ConsumerState<ClassesTabView> {
                       padding: const EdgeInsets.symmetric(
                           horizontal: 8, vertical: 4),
                       decoration: BoxDecoration(
-                        color: const Color(0xFF4F46E5).withValues(alpha: 0.1),
+                        color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.1),
                         borderRadius: BorderRadius.circular(6),
                         border: Border.all(
                             color:
-                                const Color(0xFF4F46E5).withValues(alpha: 0.3)),
+                                Theme.of(context).colorScheme.primary.withValues(alpha: 0.3)),
                       ),
                       child: Row(
                         mainAxisSize: MainAxisSize.min,
                         children: [
                           Text(
                             'Stage: $_selectedStageFilter',
-                            style: const TextStyle(
+                            style: TextStyle(
                                 fontSize: 11,
                                 fontWeight: FontWeight.w600,
-                                color: Color(0xFF4F46E5)),
+                                color: Theme.of(context).colorScheme.primary),
                           ),
                           const SizedBox(width: 4),
                           InkWell(
@@ -430,8 +430,8 @@ class _ClassesTabViewState extends ConsumerState<ClassesTabView> {
                               setState(() => _selectedStageFilter = 'ALL');
                               notifier.setClassStageFilter('ALL');
                             },
-                            child: const Icon(Icons.close,
-                                size: 13, color: Color(0xFF4F46E5)),
+                            child: Icon(Icons.close,
+                                size: 13, color: Theme.of(context).colorScheme.primary),
                           ),
                         ],
                       ),
@@ -478,14 +478,14 @@ class _ClassesTabViewState extends ConsumerState<ClassesTabView> {
                     padding: const EdgeInsets.all(12),
                     decoration: BoxDecoration(
                       color: isSelected
-                          ? const Color(0xFF4F46E5).withValues(alpha: 0.06)
+                          ? Theme.of(context).colorScheme.primary.withValues(alpha: 0.06)
                           : (isDark
                               ? const Color(0xFF0F172A)
                               : const Color(0xFFF8FAFC)),
                       borderRadius: BorderRadius.circular(10),
                       border: Border.all(
                         color: isSelected
-                            ? const Color(0xFF4F46E5)
+                            ? Theme.of(context).colorScheme.primary
                             : (isDark
                                 ? const Color(0xFF334155)
                                 : const Color(0xFFE2E8F0)),
@@ -1313,16 +1313,16 @@ class _ClassesTabViewState extends ConsumerState<ClassesTabView> {
                               children: [
                                 CircleAvatar(
                                   radius: 12,
-                                  backgroundColor: const Color(0xFF4F46E5)
+                                  backgroundColor: Theme.of(context).colorScheme.primary
                                       .withValues(alpha: 0.12),
                                   child: Text(
                                     teacherName.isNotEmpty
                                         ? teacherName[0]
                                         : 'T',
-                                    style: const TextStyle(
+                                    style: TextStyle(
                                         fontSize: 10,
                                         fontWeight: FontWeight.w700,
-                                        color: Color(0xFF4F46E5)),
+                                        color: Theme.of(context).colorScheme.primary),
                                   ),
                                 ),
                                 const SizedBox(width: 8),
@@ -1421,7 +1421,7 @@ class _ClassesTabViewState extends ConsumerState<ClassesTabView> {
             padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
             child: InkWell(
               onTap: () => notifier.setActiveTab(1),
-              child: const Row(
+              child: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   Text(
@@ -1429,11 +1429,11 @@ class _ClassesTabViewState extends ConsumerState<ClassesTabView> {
                     style: TextStyle(
                         fontSize: 12,
                         fontWeight: FontWeight.w700,
-                        color: Color(0xFF4F46E5)),
+                        color: Theme.of(context).colorScheme.primary),
                   ),
                   SizedBox(width: 4),
                   Icon(Icons.arrow_forward_rounded,
-                      size: 14, color: Color(0xFF4F46E5)),
+                      size: 14, color: Theme.of(context).colorScheme.primary),
                 ],
               ),
             ),
@@ -1496,7 +1496,7 @@ class _ClassesTabViewState extends ConsumerState<ClassesTabView> {
                 _buildLegendDot(
                     'Optional: $optCount', const Color(0xFFF59E0B), isDark),
                 _buildLegendDot(
-                    'Total: $totalCount', const Color(0xFF4F46E5), isDark),
+                    'Total: $totalCount', Theme.of(context).colorScheme.primary, isDark),
               ],
             ),
           ),
@@ -1692,7 +1692,7 @@ class _ClassesTabViewState extends ConsumerState<ClassesTabView> {
                                               CircleAvatar(
                                                 radius: 12,
                                                 backgroundColor:
-                                                    const Color(0xFF4F46E5)
+                                                    Theme.of(context).colorScheme.primary
                                                         .withValues(
                                                             alpha: 0.15),
                                                 backgroundImage: (t.avatarUrl !=
@@ -1758,7 +1758,7 @@ class _ClassesTabViewState extends ConsumerState<ClassesTabView> {
                                                 child: CircleAvatar(
                                                   radius: 11,
                                                   backgroundColor:
-                                                      const Color(0xFF4F46E5)
+                                                      Theme.of(context).colorScheme.primary
                                                           .withValues(
                                                               alpha: 0.2),
                                                   backgroundImage: (teachers
@@ -1949,7 +1949,7 @@ class _ClassesTabViewState extends ConsumerState<ClassesTabView> {
             padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
             child: InkWell(
               onTap: () => notifier.setActiveTab(2),
-              child: const Row(
+              child: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   Text(
@@ -1957,11 +1957,11 @@ class _ClassesTabViewState extends ConsumerState<ClassesTabView> {
                     style: TextStyle(
                         fontSize: 12,
                         fontWeight: FontWeight.w700,
-                        color: Color(0xFF4F46E5)),
+                        color: Theme.of(context).colorScheme.primary),
                   ),
                   SizedBox(width: 4),
                   Icon(Icons.arrow_forward_rounded,
-                      size: 14, color: Color(0xFF4F46E5)),
+                      size: 14, color: Theme.of(context).colorScheme.primary),
                 ],
               ),
             ),

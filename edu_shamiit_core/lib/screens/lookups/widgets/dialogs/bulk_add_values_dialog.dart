@@ -114,10 +114,10 @@ class _BulkAddValuesDialogState extends ConsumerState<BulkAddValuesDialog> {
                     width: 36,
                     height: 36,
                     decoration: BoxDecoration(
-                      color: const Color(0xFF4F46E5).withValues(alpha: 0.1),
+                      color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.1),
                       borderRadius: BorderRadius.circular(8),
                     ),
-                    child: const Icon(Icons.playlist_add_rounded, color: Color(0xFF4F46E5), size: 20),
+                    child: Icon(Icons.playlist_add_rounded, color: Theme.of(context).colorScheme.primary, size: 20),
                   ),
                   const SizedBox(width: 12),
                   Expanded(
@@ -307,7 +307,7 @@ class _BulkAddValuesDialogState extends ConsumerState<BulkAddValuesDialog> {
                   ElevatedButton(
                     onPressed: state.isSaving || _parsedItems.isEmpty ? null : _submit,
                     style: ElevatedButton.styleFrom(
-                      backgroundColor: const Color(0xFF4F46E5),
+                      backgroundColor: Theme.of(context).colorScheme.primary,
                       foregroundColor: Colors.white,
                       padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 10),
                       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),

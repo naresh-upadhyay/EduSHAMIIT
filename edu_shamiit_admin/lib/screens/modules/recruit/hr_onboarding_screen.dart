@@ -329,7 +329,7 @@ class _HROnboardingScreenState extends State<HROnboardingScreen> {
             onPressed: () => Navigator.of(ctx).pop(true),
             icon: const Icon(Icons.send_rounded, size: 15, color: Colors.white),
             label: const Text('Send Reminder Email', style: TextStyle(color: Colors.white)),
-            style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF4F46E5)),
+            style: ElevatedButton.styleFrom(backgroundColor: Theme.of(context).colorScheme.primary),
           ),
         ],
       ),
@@ -414,29 +414,29 @@ class _HROnboardingScreenState extends State<HROnboardingScreen> {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
       decoration: BoxDecoration(
-        color: const Color(0xFF4F46E5).withValues(alpha: 0.08),
+        color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.08),
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: const Color(0xFF4F46E5).withValues(alpha: 0.25)),
+        border: Border.all(color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.25)),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
           Text(
             label,
-            style: const TextStyle(
+            style: TextStyle(
               fontSize: 11,
               fontWeight: FontWeight.w600,
-              color: Color(0xFF4F46E5),
+              color: Theme.of(context).colorScheme.primary,
             ),
           ),
           const SizedBox(width: 4),
           InkWell(
             onTap: onDeleted,
             borderRadius: BorderRadius.circular(10),
-            child: const Icon(
+            child: Icon(
               Icons.close_rounded,
               size: 13,
-              color: Color(0xFF4F46E5),
+              color: Theme.of(context).colorScheme.primary,
             ),
           ),
         ],
@@ -483,7 +483,7 @@ class _HROnboardingScreenState extends State<HROnboardingScreen> {
             actions: [
               OutlinedButton.icon(
                 onPressed: () => _showSettingsDialog(isDark),
-                icon: Icon(Icons.settings_outlined, size: 16, color: isDark ? const Color(0xFF818CF8) : const Color(0xFF4F46E5)),
+                icon: Icon(Icons.settings_outlined, size: 16, color: isDark ? Color(0xFF818CF8) : Theme.of(context).colorScheme.primary),
                 label: Text(
                   'Onboarding Settings',
                   style: TextStyle(
@@ -508,7 +508,7 @@ class _HROnboardingScreenState extends State<HROnboardingScreen> {
                   style: TextStyle(color: Colors.white, fontWeight: FontWeight.w600, fontFamily: 'Inter', fontSize: 13),
                 ),
                 style: ElevatedButton.styleFrom(
-                  backgroundColor: const Color(0xFF4F46E5),
+                  backgroundColor: Theme.of(context).colorScheme.primary,
                   foregroundColor: Colors.white,
                   elevation: 0,
                   padding: const EdgeInsets.symmetric(horizontal: 16),
@@ -678,7 +678,7 @@ class _HROnboardingScreenState extends State<HROnboardingScreen> {
             trend: _metrics['total_trend']?.toString() ?? 'Active Pipeline',
             isPositive: true,
             icon: Icons.people_outline_rounded,
-            iconBg: const Color(0xFF6366F1),
+            iconBg: Theme.of(context).colorScheme.primary,
             isDark: isDark,
             onTap: () {
               setState(() {
@@ -867,17 +867,17 @@ class _HROnboardingScreenState extends State<HROnboardingScreen> {
                         setState(() => _selectedStage = 'All');
                         _fetchRecords(page: 1);
                       },
-                      child: const Text('Clear Stage Filter', style: TextStyle(fontSize: 12, color: Color(0xFF4F46E5))),
+                      child: Text('Clear Stage Filter', style: TextStyle(fontSize: 12, color: Theme.of(context).colorScheme.primary)),
                     ),
                   TextButton(
                     onPressed: () => _openOnboardingPipelineDialog(stage: _selectedStage),
                     style: TextButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 8)),
-                    child: const Text(
+                    child: Text(
                       'View Details →',
                       style: TextStyle(
                         fontSize: 12,
                         fontWeight: FontWeight.w600,
-                        color: Color(0xFF4F46E5),
+                        color: Theme.of(context).colorScheme.primary,
                       ),
                     ),
                   ),
@@ -950,10 +950,10 @@ class _HROnboardingScreenState extends State<HROnboardingScreen> {
         padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 8),
         decoration: BoxDecoration(
           color: isSelected
-              ? const Color(0xFF4F46E5).withValues(alpha: 0.08)
+              ? Theme.of(context).colorScheme.primary.withValues(alpha: 0.08)
               : Colors.transparent,
           borderRadius: BorderRadius.circular(10),
-          border: isSelected ? Border.all(color: const Color(0xFF4F46E5), width: 1.5) : null,
+          border: isSelected ? Border.all(color: Theme.of(context).colorScheme.primary, width: 1.5) : null,
         ),
         child: Column(
           children: [
@@ -974,7 +974,7 @@ class _HROnboardingScreenState extends State<HROnboardingScreen> {
                 fontSize: 11,
                 fontWeight: isSelected ? FontWeight.bold : FontWeight.w500,
                 color: isSelected
-                    ? const Color(0xFF4F46E5)
+                    ? Theme.of(context).colorScheme.primary
                     : (isDark ? const Color(0xFF94A3B8) : const Color(0xFF475569)),
               ),
             ),
@@ -1022,8 +1022,8 @@ class _HROnboardingScreenState extends State<HROnboardingScreen> {
   }
 
   Color _getPipelineColor(int index) {
-    const colors = [
-      Color(0xFF6366F1), // Purple
+    final colors = [
+      Theme.of(context).colorScheme.primary, // Purple
       Color(0xFF0EA5E9), // Blue
       Color(0xFF10B981), // Green
       Color(0xFFF59E0B), // Amber
@@ -1064,9 +1064,9 @@ class _HROnboardingScreenState extends State<HROnboardingScreen> {
               TextButton(
                 onPressed: _openDepartmentReportDialog,
                 style: TextButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 8)),
-                child: const Text(
+                child: Text(
                   'View Report →',
-                  style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: Color(0xFF4F46E5)),
+                  style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: Theme.of(context).colorScheme.primary),
                 ),
               ),
             ],
@@ -1137,7 +1137,7 @@ class _HROnboardingScreenState extends State<HROnboardingScreen> {
                                 style: TextStyle(
                                   fontSize: 12,
                                   fontWeight: isSelected ? FontWeight.bold : FontWeight.w500,
-                                  color: isSelected ? const Color(0xFF4F46E5) : (isDark ? Colors.white : const Color(0xFF0F172A)),
+                                  color: isSelected ? Theme.of(context).colorScheme.primary : (isDark ? Colors.white : Color(0xFF0F172A)),
                                 ),
                               ),
                             ),
@@ -1167,7 +1167,7 @@ class _HROnboardingScreenState extends State<HROnboardingScreen> {
   Color _getDeptColor(String dept) {
     switch (dept) {
       case 'Academics':
-        return const Color(0xFF4F46E5);
+        return Theme.of(context).colorScheme.primary;
       case 'Administration':
         return const Color(0xFF0EA5E9);
       case 'IT / Technical':
@@ -1184,7 +1184,7 @@ class _HROnboardingScreenState extends State<HROnboardingScreen> {
   Color _getStageColor(String? stage) {
     switch (stage) {
       case 'Offer Accepted':
-        return const Color(0xFF6366F1);
+        return Theme.of(context).colorScheme.primary;
       case 'Document Collection':
         return const Color(0xFF0EA5E9);
       case 'Orientation':
@@ -1238,15 +1238,15 @@ class _HROnboardingScreenState extends State<HROnboardingScreen> {
                   Container(
                     padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
                     decoration: BoxDecoration(
-                      color: const Color(0xFF4F46E5).withValues(alpha: 0.1),
+                      color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.1),
                       borderRadius: BorderRadius.circular(12),
                     ),
                     child: Text(
                       '${_pagination['total_records'] ?? _records.length} ${_selectedStage != 'All' ? 'in $_selectedStage' : 'Total'}',
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 11,
                         fontWeight: FontWeight.bold,
-                        color: Color(0xFF4F46E5),
+                        color: Theme.of(context).colorScheme.primary,
                       ),
                     ),
                   ),
@@ -1272,8 +1272,8 @@ class _HROnboardingScreenState extends State<HROnboardingScreen> {
                     ),
                   TextButton.icon(
                     onPressed: () => _openOnboardingPipelineDialog(stage: _selectedStage, department: _selectedDepartment != 'All' ? _selectedDepartment : null),
-                    icon: const Icon(Icons.open_in_new_rounded, size: 14, color: Color(0xFF4F46E5)),
-                    label: const Text('Pipeline Workspace →', style: TextStyle(fontSize: 12, color: Color(0xFF4F46E5), fontWeight: FontWeight.bold)),
+                    icon: Icon(Icons.open_in_new_rounded, size: 14, color: Theme.of(context).colorScheme.primary),
+                    label: Text('Pipeline Workspace →', style: TextStyle(fontSize: 12, color: Theme.of(context).colorScheme.primary, fontWeight: FontWeight.bold)),
                   ),
                 ],
               ),
@@ -1558,8 +1558,8 @@ class _HROnboardingScreenState extends State<HROnboardingScreen> {
                   child: ChoiceChip(
                     label: Text(st, style: TextStyle(fontSize: 11, fontWeight: isSelected ? FontWeight.bold : FontWeight.w500)),
                     selected: isSelected,
-                    selectedColor: const Color(0xFF4F46E5).withValues(alpha: 0.15),
-                    labelStyle: TextStyle(color: isSelected ? const Color(0xFF4F46E5) : (isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B))),
+                    selectedColor: Theme.of(context).colorScheme.primary.withValues(alpha: 0.15),
+                    labelStyle: TextStyle(color: isSelected ? Theme.of(context).colorScheme.primary : (isDark ? Color(0xFF94A3B8) : Color(0xFF64748B))),
                     onSelected: (_) {
                       setState(() => _selectedStatus = st);
                       _fetchRecords(page: 1);
@@ -1716,7 +1716,7 @@ class _HROnboardingScreenState extends State<HROnboardingScreen> {
                                     width: 85,
                                     child: Text(
                                       r['onboarding_code'] ?? 'EMP',
-                                      style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 12, color: Color(0xFF4F46E5)),
+                                      style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12, color: Theme.of(context).colorScheme.primary),
                                       overflow: TextOverflow.ellipsis,
                                       maxLines: 1,
                                     ),
@@ -1731,12 +1731,12 @@ class _HROnboardingScreenState extends State<HROnboardingScreen> {
                                       children: [
                                         CircleAvatar(
                                           radius: 14,
-                                          backgroundColor: const Color(0xFF4F46E5).withValues(alpha: 0.15),
+                                          backgroundColor: Theme.of(context).colorScheme.primary.withValues(alpha: 0.15),
                                           child: Text(
                                             r['candidate_name'] != null && r['candidate_name'].toString().isNotEmpty
                                                 ? r['candidate_name'][0].toUpperCase()
                                                 : 'E',
-                                            style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Color(0xFF4F46E5)),
+                                            style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Theme.of(context).colorScheme.primary),
                                           ),
                                         ),
                                         const SizedBox(width: 8),
@@ -1883,11 +1883,11 @@ class _HROnboardingScreenState extends State<HROnboardingScreen> {
                                             }
                                           },
                                           itemBuilder: (ctx) => [
-                                            const PopupMenuItem(
+                                            PopupMenuItem(
                                               value: 'stage',
                                               child: Row(
                                                 children: [
-                                                  Icon(Icons.published_with_changes_rounded, size: 16, color: Color(0xFF4F46E5)),
+                                                  Icon(Icons.published_with_changes_rounded, size: 16, color: Theme.of(context).colorScheme.primary),
                                                   SizedBox(width: 8),
                                                   Text('Advance / Change Stage'),
                                                 ],
@@ -2006,9 +2006,9 @@ class _HROnboardingScreenState extends State<HROnboardingScreen> {
                   height: 28,
                   margin: const EdgeInsets.symmetric(horizontal: 3),
                   decoration: BoxDecoration(
-                    color: isCur ? const Color(0xFF4F46E5) : Colors.transparent,
+                    color: isCur ? Theme.of(context).colorScheme.primary : Colors.transparent,
                     borderRadius: BorderRadius.circular(6),
-                    border: Border.all(color: isCur ? const Color(0xFF4F46E5) : (isDark ? const Color(0xFF1E293B) : const Color(0xFFCBD5E1))),
+                    border: Border.all(color: isCur ? Theme.of(context).colorScheme.primary : (isDark ? Color(0xFF1E293B) : Color(0xFFCBD5E1))),
                   ),
                   child: Center(
                     child: Text(
@@ -2062,9 +2062,9 @@ class _HROnboardingScreenState extends State<HROnboardingScreen> {
               TextButton(
                 onPressed: _openTasksDialog,
                 style: TextButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 8)),
-                child: const Text(
+                child: Text(
                   'View All →',
-                  style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: Color(0xFF4F46E5)),
+                  style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: Theme.of(context).colorScheme.primary),
                 ),
               ),
             ],
@@ -2188,7 +2188,7 @@ class _HROnboardingScreenState extends State<HROnboardingScreen> {
               TextButton(
                 onPressed: _openActivityLogDialog,
                 style: TextButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 8)),
-                child: const Text('View All →', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: Color(0xFF4F46E5))),
+                child: Text('View All →', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: Theme.of(context).colorScheme.primary)),
               ),
             ],
           ),
@@ -2209,7 +2209,7 @@ class _HROnboardingScreenState extends State<HROnboardingScreen> {
                       color = const Color(0xFF10B981);
                     } else if (action.contains('Document')) {
                       icon = Icons.description_outlined;
-                      color = const Color(0xFF6366F1);
+                      color = Theme.of(context).colorScheme.primary;
                     } else if (action.contains('Orientation')) {
                       icon = Icons.school_outlined;
                       color = const Color(0xFF10B981);
@@ -2281,7 +2281,7 @@ class _HROnboardingScreenState extends State<HROnboardingScreen> {
               TextButton(
                 onPressed: _openDocumentsDialog,
                 style: TextButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 8)),
-                child: const Text('View All →', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: Color(0xFF4F46E5))),
+                child: Text('View All →', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: Theme.of(context).colorScheme.primary)),
               ),
             ],
           ),
@@ -2319,10 +2319,10 @@ class _HROnboardingScreenState extends State<HROnboardingScreen> {
                             Container(
                               padding: const EdgeInsets.all(6),
                               decoration: BoxDecoration(
-                                color: const Color(0xFF4F46E5).withValues(alpha: 0.08),
+                                color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.08),
                                 borderRadius: BorderRadius.circular(6),
                               ),
-                              child: const Icon(Icons.description_outlined, size: 16, color: Color(0xFF4F46E5)),
+                              child: Icon(Icons.description_outlined, size: 16, color: Theme.of(context).colorScheme.primary),
                             ),
                             const SizedBox(width: 10),
                             Expanded(
@@ -2360,7 +2360,7 @@ class _HROnboardingScreenState extends State<HROnboardingScreen> {
                             ),
                             const SizedBox(width: 4),
                             IconButton(
-                              icon: const Icon(Icons.visibility_outlined, size: 16, color: Color(0xFF4F46E5)),
+                              icon: Icon(Icons.visibility_outlined, size: 16, color: Theme.of(context).colorScheme.primary),
                               tooltip: 'View / Preview Document',
                               onPressed: () {
                                 showDialog(
@@ -2418,7 +2418,7 @@ class _HROnboardingScreenState extends State<HROnboardingScreen> {
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
           colors: [
-            const Color(0xFF4F46E5).withValues(alpha: isDark ? 0.12 : 0.04),
+            Theme.of(context).colorScheme.primary.withValues(alpha: isDark ? 0.12 : 0.04),
             const Color(0xFF8B5CF6).withValues(alpha: isDark ? 0.08 : 0.02),
           ],
         ),
@@ -2431,10 +2431,10 @@ class _HROnboardingScreenState extends State<HROnboardingScreen> {
               Container(
                 padding: const EdgeInsets.all(10),
                 decoration: BoxDecoration(
-                  color: const Color(0xFF4F46E5).withValues(alpha: 0.15),
+                  color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.15),
                   shape: BoxShape.circle,
                 ),
-                child: const Icon(Icons.laptop_chromebook_rounded, color: Color(0xFF4F46E5), size: 24),
+                child: Icon(Icons.laptop_chromebook_rounded, color: Theme.of(context).colorScheme.primary, size: 24),
               ),
               const SizedBox(width: 12),
               Expanded(
@@ -2463,7 +2463,7 @@ class _HROnboardingScreenState extends State<HROnboardingScreen> {
           ElevatedButton(
             onPressed: () => _openOnboardingGuideDialog(initialTab: 0),
             style: ElevatedButton.styleFrom(
-              backgroundColor: const Color(0xFF4F46E5),
+              backgroundColor: Theme.of(context).colorScheme.primary,
               foregroundColor: Colors.white,
               padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
               shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
@@ -2471,9 +2471,9 @@ class _HROnboardingScreenState extends State<HROnboardingScreen> {
             child: const Text('View Onboarding Guide →', style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold)),
           ),
           const SizedBox(height: 14),
-          const Text(
+          Text(
             '✦ "Great beginnings build great futures."',
-            style: TextStyle(fontSize: 11, fontStyle: FontStyle.italic, color: Color(0xFF6366F1), fontWeight: FontWeight.w600),
+            style: TextStyle(fontSize: 11, fontStyle: FontStyle.italic, color: Theme.of(context).colorScheme.primary, fontWeight: FontWeight.w600),
           ),
         ],
       ),

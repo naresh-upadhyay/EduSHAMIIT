@@ -386,6 +386,7 @@ class SettleStaffAdvancePayload(BaseModel):
 class CreatePaymentIntentPayload(BaseModel):
     student_id: str
     invoice_id: Optional[str] = None
+    invoice_ids: Optional[List[str]] = None
     amount: float
     payment_method: str = "UPI"
     notes: Optional[str] = None
@@ -1196,20 +1197,7 @@ async def get_target_students_preview(
             COALESCE(p.admission_number, 'ADM-' || UPPER(SUBSTRING(p.id::text, 1, 6))) AS admission_number,
             p.avatar_url,
             COALESCE(sec.name, sec.code, 'A') AS section_name,
-            GREATEST(0.0,
-                COALESCE((
-                    SELECT SUM(pay.amount_paid)
-                    FROM public.student_fee_payments pay
-                    WHERE pay.student_id = p.id AND pay.school_id = p.school_id
-                      AND (pay.status IS NULL OR pay.status IN ('SUCCESS', 'COMPLETED', 'VERIFIED_SUCCESS'))
-                ), 0.0) 
-                - 
-                COALESCE((
-                    SELECT SUM(inv.total_billed)
-                    FROM public.student_fee_invoices inv
-                    WHERE inv.student_id = p.id AND inv.school_id = p.school_id AND inv.status != 'Cancelled'
-                ), 0.0)
-            ) AS advance_wallet_balance
+            public.fn_get_student_wallet_balance(p.school_id, p.id) AS advance_wallet_balance
         FROM public.profiles p
         LEFT JOIN public.student_class_assignments sca ON sca.student_id = p.id AND sca.school_id = p.school_id
         LEFT JOIN public.academic_classes ac ON ac.id = sca.class_id
@@ -2018,79 +2006,23 @@ async def list_all_student_invoices(
 @router.get("/student-fees/payments-list")
 async def list_all_student_payments(
     search: Optional[str] = Query(""),
+    status: Optional[str] = Query(None),
+    payment_method: Optional[str] = Query(None),
     page: int = Query(1, ge=1),
-    page_size: int = Query(15, ge=1, le=100),
+    page_size: int = Query(15, ge=1, le=500),
     sort_by: str = Query("created_at"),
     sort_order: str = Query("DESC"),
     current_user: dict = Depends(get_current_user)
 ):
-    """Sub-tab 6: Master list of all payment receipts via Stored Procedure."""
+    """Master list of all payment receipts via Stored Procedure (with verification status & mode filters)."""
     school_id = _get_school_id(current_user)
     rows = await exec_sql(
-        "SELECT public.fn_list_all_student_payments(%s::UUID, %s, %s, %s, %s, %s) AS result;",
-        (school_id, search or None, page, page_size, sort_by, sort_order)
+        "SELECT public.fn_list_all_student_payments(%s::UUID, %s, %s, %s, %s, %s, %s, %s) AS result;",
+        (school_id, search or None, page, page_size, sort_by, sort_order, status or None, payment_method or None)
     )
     if rows and rows[0].get("result"):
         return rows[0]["result"]
-    return {"success": True, "payments": [], "pagination": {"page": page, "page_size": page_size, "total_items": 0, "total_pages": 1}}
-
-
-@router.get("/student-fees/payments-list")
-async def list_all_student_payments(
-    search: Optional[str] = Query(""),
-    page: int = Query(1, ge=1),
-    page_size: int = Query(15, ge=1, le=100),
-    current_user: dict = Depends(get_current_user)
-):
-    """Sub-tab 6: Master list of all payment receipts with server-side pagination."""
-    school_id = _get_school_id(current_user)
-    page = _clean_int(page, 1)
-    page_size = _clean_int(page_size, 15)
-    offset = (page - 1) * page_size
-    search = _clean_str(search)
-
-    where_clauses = ["pay.school_id = %s::UUID"]
-    params = [school_id]
-    if search:
-        s = f"%{search}%"
-        where_clauses.append("(pay.receipt_number ILIKE %s OR p.full_name ILIKE %s OR pay.transaction_reference ILIKE %s)")
-        params.extend([s, s, s])
-
-    where_sql = " AND ".join(where_clauses)
-    sql = f"""
-    SELECT pay.id, pay.receipt_number, pay.amount_paid, pay.payment_method,
-           pay.transaction_reference, pay.payment_date, pay.status, pay.remarks,
-           p.full_name AS student_name, p.roll_number, p.class AS class_name,
-           inv.invoice_number
-    FROM public.student_fee_payments pay
-    JOIN public.profiles p ON pay.student_id = p.id
-    LEFT JOIN public.student_fee_invoices inv ON pay.invoice_id = inv.id
-    WHERE {where_sql}
-    ORDER BY pay.payment_date DESC
-    LIMIT %s OFFSET %s;
-    """
-    data_params = params + [page_size, offset]
-    rows = await exec_sql(sql, tuple(data_params))
-
-    cnt_sql = f"""
-    SELECT COUNT(*) as total_count
-    FROM public.student_fee_payments pay
-    JOIN public.profiles p ON pay.student_id = p.id
-    WHERE {where_sql};
-    """
-    cnt_rows = await exec_sql(cnt_sql, tuple(params))
-    total_count = cnt_rows[0]['total_count'] if cnt_rows else 0
-
-    return {
-        "success": True,
-        "payments": _serialize_val(rows),
-        "pagination": {
-            "page": page,
-            "page_size": page_size,
-            "total_items": total_count,
-            "total_pages": (total_count + page_size - 1) // page_size if total_count > 0 else 1
-        }
-    }
+    return {"success": True, "payments": [], "pending_verification_count": 0, "pagination": {"page": page, "page_size": page_size, "total_items": 0, "total_pages": 1}}
 
 
 @router.delete("/student-fees/invoices/{invoice_id}")
@@ -2125,104 +2057,25 @@ async def update_student_payment_status(
     payload: UpdatePaymentStatusPayload,
     current_user: dict = Depends(get_current_user)
 ):
-    """Allows Registrar/Admin to update payment status (SUCCESS, WAITING_CONFIRMATION, FAILED, REFUNDED)."""
+    """Allows Registrar/Admin to update payment status (SUCCESS, WAITING_CONFIRMATION, PENDING_MANUAL_VERIFICATION, FAILED, REFUNDED) via Stored Procedure."""
     school_id = _get_school_id(current_user)
     pid = _clean_uuid(payment_id)
+    if not pid:
+        raise HTTPException(status_code=400, detail="Invalid payment_id UUID")
     user_id = _clean_uuid(current_user.get("id"))
-    user_name = current_user.get("full_name")
-    user_role = current_user.get("role")
-    user_email = current_user.get("email")
-    if user_id and (not user_name or not user_role or not user_email):
-        prof = await exec_sql(
-            "SELECT full_name, email, role FROM public.profiles WHERE id = %s::UUID LIMIT 1;",
-            (user_id,)
-        )
-        if prof:
-            user_name = user_name or prof[0].get("full_name")
-            user_role = user_role or prof[0].get("role")
-            user_email = user_email or prof[0].get("email")
-    user_name = user_name or "Finance Officer"
-    user_role = user_role or "Finance Officer"
-    user_email = user_email or ""
+    user_name = current_user.get("full_name") or "Finance Officer"
+    user_role = current_user.get("role") or "Finance Officer"
+    user_email = current_user.get("email") or ""
 
-    prows = await exec_sql("""
-    SELECT id, student_id, invoice_id, receipt_number, amount_paid, payment_method, status
-    FROM public.student_fee_payments
-    WHERE id = %s::UUID AND school_id = %s::UUID LIMIT 1;
-    """, (pid, school_id))
-    if not prows:
-        raise HTTPException(status_code=404, detail="Payment record not found")
-
-    pay = prows[0]
-    old_status = (pay["status"] or "SUCCESS").upper().strip()
-    new_status = payload.status.upper().strip()
-    # Normalize aliases
-    if new_status in ("COMPLETED", "SUCCESS", "PAID"):
-        new_status = "SUCCESS"
-    elif new_status in ("WAITING", "WAITING_CONFIRMATION", "WAITING CONFIRMATION"):
-        new_status = "WAITING_CONFIRMATION"
-    elif new_status in ("FAILED", "FAIL", "REJECTED"):
-        new_status = "FAILED"
-    elif new_status in ("REFUNDED", "REFUND"):
-        new_status = "REFUNDED"
-
-    amt = float(pay["amount_paid"])
-    inv_id = pay["invoice_id"]
-    student_id = pay["student_id"]
-
-    # Rebalance invoice if status transitions to or from SUCCESS
-    if old_status != new_status:
-        # If transitioning FROM SUCCESS to non-success (e.g. Refunded or Failed)
-        if old_status == "SUCCESS" and new_status in ("REFUNDED", "FAILED", "WAITING_CONFIRMATION"):
-            if inv_id:
-                inv_cur = await exec_sql("SELECT total_billed, paid_amount FROM public.student_fee_invoices WHERE id = %s::UUID;", (inv_id,))
-                if inv_cur:
-                    tb = float(inv_cur[0]['total_billed'])
-                    new_paid = max(0.0, float(inv_cur[0]['paid_amount']) - amt)
-                    new_bal = max(0.0, tb - new_paid)
-                    st = 'Overpaid' if new_paid > tb else ('Paid' if new_bal <= 0 and tb > 0 else ('Partial' if new_paid > 0 else 'Pending'))
-                    await exec_sql("UPDATE public.student_fee_invoices SET paid_amount = %s, balance_amount = %s, status = %s, updated_at = NOW() WHERE id = %s::UUID;", (new_paid, new_bal, st, inv_id), fetch=False)
-
-        # If transitioning TO SUCCESS from non-success
-        elif old_status != "SUCCESS" and new_status == "SUCCESS":
-            if inv_id:
-                inv_cur = await exec_sql("SELECT total_billed, paid_amount FROM public.student_fee_invoices WHERE id = %s::UUID;", (inv_id,))
-                if inv_cur:
-                    tb = float(inv_cur[0]['total_billed'])
-                    new_paid = float(inv_cur[0]['paid_amount']) + amt
-                    new_bal = max(0.0, tb - new_paid)
-                    st = 'Overpaid' if new_paid > tb else ('Paid' if new_bal <= 0 and tb > 0 else 'Partial')
-                    await exec_sql("UPDATE public.student_fee_invoices SET paid_amount = %s, balance_amount = %s, status = %s, updated_at = NOW() WHERE id = %s::UUID;", (new_paid, new_bal, st, inv_id), fetch=False)
-
-        # Update payment record
-        await exec_sql("""
-        UPDATE public.student_fee_payments
-        SET status = %s,
-            status_remarks = %s,
-            status_updated_by = %s::UUID,
-            status_updated_at = NOW(),
-            updated_at = NOW()
-        WHERE id = %s::UUID AND school_id = %s::UUID;
-        """, (new_status, payload.remarks, user_id, pid, school_id), fetch=False)
-
-        # Record Audit Log
-        desc = f"Payment {pay['receipt_number']} status changed from {old_status} to {new_status}."
-        if payload.remarks:
-            desc += f" Reason: {payload.remarks}"
-
-        await exec_sql("""
-        INSERT INTO public.student_fee_audit_logs (
-            school_id, student_id, entity_type, entity_id, action,
-            description, old_status, new_status, amount,
-            performed_by_id, performed_by_name, performed_by_email, performed_by_role
-        ) VALUES (
-            %s::UUID, %s::UUID, 'PAYMENT', %s::UUID, 'STATUS_UPDATED',
-            %s, %s, %s, %s,
-            %s::UUID, %s, %s, %s
-        );
-        """, (school_id, student_id, pid, desc, old_status, new_status, amt, user_id, user_name, user_email, user_role), fetch=False)
-
-    return {"success": True, "message": f"Payment status successfully updated to {new_status}", "new_status": new_status}
+    rows = await exec_sql(
+        "SELECT public.fn_update_student_payment_verification_status(%s::UUID, %s::UUID, %s, %s, %s::UUID, %s, %s, %s) AS result;",
+        (school_id, pid, payload.status, payload.remarks, user_id, user_name, user_email, user_role)
+    )
+    res = (rows[0].get("result") if rows else None) or {}
+    if not res.get("success"):
+        msg = res.get("message", "Payment record not found")
+        raise HTTPException(status_code=404 if "not found" in msg.lower() else 400, detail=msg)
+    return res
 
 
 @router.post("/student-fees/invoices/{invoice_id}/settle-from-advance")
@@ -3373,212 +3226,50 @@ async def create_student_fee_payment_intent(
     current_user: dict = Depends(get_current_user)
 ):
     """
-    Generate dynamic UPI QR payment intent with concurrency-safe unique-paise allocation.
-    Includes 5-minute QR validity timer + 2-minute confirmation grace timer.
+    Generate dynamic UPI QR payment intent via Stored Procedure with concurrency-safe
+    unique-paise allocation, multi-invoice support, and Student Wallet tracking.
     """
     school_id = _get_school_id(current_user)
     student_id = _clean_uuid(payload.student_id)
     invoice_id = _clean_uuid(payload.invoice_id)
+    clean_inv_ids = [uid for uid in (_clean_uuid(x) for x in (payload.invoice_ids or [])) if uid]
 
     if not student_id:
         raise HTTPException(status_code=400, detail="student_id is required")
+    if payload.amount <= 0:
+        raise HTTPException(status_code=400, detail="Payment amount must be greater than zero")
 
-    # 1. Fetch Student Info
-    st_rows = await exec_sql(
-        "SELECT full_name, class, roll_number FROM public.profiles WHERE id = %s::UUID AND school_id = %s::UUID LIMIT 1;",
-        (student_id, school_id)
-    )
-    student_name = st_rows[0]['full_name'] if st_rows else "Student"
-
-    # 2. Fetch Institution Payment Settings
-    set_rows = await exec_sql(
-        "SELECT * FROM public.institution_payment_settings WHERE school_id = %s::UUID LIMIT 1;",
-        (school_id,)
-    )
-    cfg = set_rows[0] if set_rows else {}
-    qr_mins = cfg.get("qr_validity_minutes", 5)
-    grace_mins = cfg.get("grace_period_minutes", 2)
-    win_mins = cfg.get("unique_paise_window_minutes", 10)
-    max_extra = cfg.get("max_additional_paise", 99)
-    inst_name = cfg.get("institution_display_name") or "EduSHAMIIT Academy"
-
-    # 3. Fetch Active Receiving UPI Account
-    upi_rows = await exec_sql(
-        """
-        SELECT vpa, display_name, beneficiary_name 
-        FROM public.school_upi_accounts 
-        WHERE school_id = %s::UUID AND is_active = true 
-        ORDER BY is_default DESC, created_at ASC LIMIT 1;
-        """,
-        (school_id,)
-    )
-    if upi_rows:
-        vpa = upi_rows[0]['vpa']
-        beneficiary = upi_rows[0]['beneficiary_name'] or inst_name
-    else:
-        # Fallback to legacy config
-        leg_rows = await exec_sql(
-            "SELECT upi_id, account_holder_name FROM public.school_payment_configs WHERE school_id = %s::UUID LIMIT 1;",
-            (school_id,)
-        )
-        if leg_rows:
-            vpa = leg_rows[0]['upi_id']
-            beneficiary = leg_rows[0]['account_holder_name'] or inst_name
-        else:
-            vpa = "shami@okaxis"
-            beneficiary = inst_name
-
-    # 4. Calculate Unique Amount with Minimal Extra Paise
-    base_paise = int(round(payload.amount * 100))
-    extra_paise = await generate_unique_amount_paise(
-        school_id=school_id,
-        base_amount_paise=base_paise,
-        window_minutes=win_mins,
-        max_extra_paise=max_extra
-    )
-    total_paise = base_paise + extra_paise
-    total_amount = total_paise / 100.0
-
-    # 5. Generate Reference & Timestamps
-    intent_ref = f"EDU{datetime.now().strftime('%Y%m%d%H%M')}{secrets.token_hex(2).upper()}"
-    now_utc = datetime.now(timezone.utc)
-    from datetime import timedelta
-    expires_at = now_utc + timedelta(minutes=qr_mins)
-    grace_expires_at = expires_at + timedelta(minutes=grace_mins)
-
-    # 5b. Resolve Invoice ID if omitted
-    if not invoice_id:
-        open_invs = await exec_sql("""
-        SELECT id FROM public.student_fee_invoices
-        WHERE student_id = %s::UUID AND school_id = %s::UUID AND balance_amount > 0
-        ORDER BY due_date ASC, created_at ASC LIMIT 1;
-        """, (student_id, school_id))
-        if open_invs:
-            invoice_id = str(open_invs[0]['id'])
-        else:
-            any_inv = await exec_sql("""
-            SELECT id FROM public.student_fee_invoices
-            WHERE student_id = %s::UUID AND school_id = %s::UUID
-            ORDER BY created_at DESC LIMIT 1;
-            """, (student_id, school_id))
-            if any_inv:
-                invoice_id = str(any_inv[0]['id'])
-            else:
-                inv_num = f"INV-2026-{secrets.randbelow(89999) + 10000}"
-                new_inv = await exec_sql("""
-                INSERT INTO public.student_fee_invoices (
-                    school_id, student_id, invoice_number, title, fee_type, fee_plan,
-                    academic_year, billing_date, due_date, subtotal, total_billed,
-                    paid_amount, balance_amount, status, created_at, updated_at
-                ) VALUES (
-                    %s::UUID, %s::UUID, %s, 'Tuition & Campus Fees', 'Tuition Fee', 'Monthly',
-                    '2026 - 2027', CURRENT_DATE, CURRENT_DATE + INTERVAL '15 days', %s, %s,
-                    0.0, %s, 'Pending', NOW(), NOW()
-                ) RETURNING id;
-                """, (school_id, student_id, inv_num, payload.amount, payload.amount, payload.amount))
-                if new_inv:
-                    invoice_id = str(new_inv[0]['id'])
-
-    # 6. Insert Intent into Database
-    meta_json = json.dumps({
-        "notes": payload.notes or "Student Fee Collection",
-        "student_name": student_name,
-        "payment_method": payload.payment_method,
-        "base_amount": payload.amount,
-        "unique_paise": extra_paise,
-        "total_amount": total_amount,
-    })
-    ins_sql = """
-    INSERT INTO public.payment_intents (
-        school_id, student_id, invoice_id, intent_reference, base_amount_paise,
-        total_amount_paise, unique_paise, currency, upi_vpa, status,
-        expires_at, grace_expires_at, metadata, created_at, updated_at
-    ) VALUES (
-        %s::UUID, %s::UUID, %s::UUID, %s, %s,
-        %s, %s, 'INR', %s, 'PENDING',
-        %s, %s, %s::jsonb, NOW(), NOW()
-    ) RETURNING id;
-    """
-    irows = await exec_sql(ins_sql, (
-        school_id, student_id, invoice_id, intent_ref, base_paise,
-        total_paise, extra_paise, vpa, expires_at, grace_expires_at, meta_json
-    ))
-    intent_id = str(irows[0]['id'])
-
-    # 6b. Record Payment as WAITING_CONFIRMATION for 48 hours
-    rec_num_qr = f"REC-UPI-{str(secrets.randbelow(89999) + 10000)}"
     user_id = _clean_uuid(current_user.get("id"))
-    user_name = current_user.get("full_name")
-    user_role = current_user.get("role")
-    user_email = current_user.get("email")
-    if user_id and (not user_name or not user_role or not user_email):
-        prof = await exec_sql(
-            "SELECT full_name, email, role FROM public.profiles WHERE id = %s::UUID LIMIT 1;",
-            (user_id,)
-        )
-        if prof:
-            user_name = user_name or prof[0].get("full_name")
-            user_role = user_role or prof[0].get("role")
-            user_email = user_email or prof[0].get("email")
-    user_name = user_name or "Finance Officer"
-    user_role = user_role or "Finance Officer"
-    user_email = user_email or ""
+    user_name = current_user.get("full_name") or "User"
+    user_role = current_user.get("role") or "student"
+    user_email = current_user.get("email") or ""
 
-    await exec_sql("""
-    INSERT INTO public.student_fee_payments (
-        school_id, student_id, invoice_id, receipt_number, amount_paid,
-        payment_method, transaction_reference, status, remarks, recorded_by, created_at
-    ) VALUES (
-        %s::UUID, %s::UUID, %s::UUID, %s, %s,
-        'UPI', %s, 'WAITING_CONFIRMATION', 'Dynamic UPI QR created. Waiting confirmation (valid 48h).', %s::UUID, NOW()
-    );
-    """, (school_id, student_id, invoice_id, rec_num_qr, total_amount, intent_ref, user_id), fetch=False)
+    rows = await exec_sql(
+        """
+        SELECT public.fn_create_student_fee_payment_intent(
+            %s::UUID, %s::UUID, %s::UUID, %s::UUID[], %s::NUMERIC, %s, %s,
+            %s::UUID, %s, %s, %s
+        ) AS result;
+        """,
+        (
+            school_id,
+            student_id,
+            invoice_id,
+            clean_inv_ids or None,
+            round(float(payload.amount), 2),
+            payload.payment_method or "UPI",
+            payload.notes or "Student Fee Collection",
+            user_id,
+            user_name,
+            user_email,
+            user_role,
+        ),
+    )
+    res = (rows[0].get("result") if rows else None) or {}
+    if not res.get("success"):
+        raise HTTPException(status_code=400, detail=res.get("message", "Unable to generate dynamic UPI QR intent"))
 
-    # 6c. Record in Audit Logs
-    await exec_sql("""
-    INSERT INTO public.student_fee_audit_logs (
-        school_id, student_id, entity_type, entity_id, action,
-        description, old_status, new_status, amount,
-        performed_by_id, performed_by_name, performed_by_email, performed_by_role
-    ) VALUES (
-        %s::UUID, %s::UUID, 'PAYMENT', %s::UUID, 'UPI_QR_CREATED',
-        %s, 'Pending', 'WAITING_CONFIRMATION', %s,
-        %s::UUID, %s, %s, %s
-    );
-    """, (
-        school_id, student_id, intent_id,
-        f"Dynamic UPI QR created for ₹{total_amount:.2f} (Ref: {intent_ref}). Waiting confirmation.",
-        total_amount,
-        user_id, user_name, user_email, user_role
-    ), fetch=False)
-
-    # 7. Construct NPCI-standard UPI Payment URI
-    upi_uri = f"upi://pay?pa={vpa}&pn={urllib.parse.quote(beneficiary)}&am={total_amount:.2f}&cu=INR&tr={intent_ref}&tn=Fee%20Payment%20{intent_ref}"
-
-    return {
-        "success": True,
-        "intent_id": intent_id,
-        "intent_reference": intent_ref,
-        "student_id": student_id,
-        "student_name": student_name,
-        "invoice_id": invoice_id,
-        "base_amount": payload.amount,
-        "unique_paise": extra_paise,
-        "extra_paise_amount": extra_paise / 100.0,
-        "total_amount": total_amount,
-        "total_amount_paise": total_paise,
-        "currency": "INR",
-        "upi_vpa": vpa,
-        "payee_name": beneficiary,
-        "upi_uri": upi_uri,
-        "qr_timer_seconds": qr_mins * 60,
-        "grace_timer_seconds": grace_mins * 60,
-        "total_window_seconds": (qr_mins + grace_mins) * 60,
-        "created_at": now_utc.isoformat(),
-        "expires_at": expires_at.isoformat(),
-        "grace_expires_at": grace_expires_at.isoformat(),
-        "status": "PENDING"
-    }
+    return _serialize_val(res)
 
 
 @router.get("/student-fees/payment-intents/{intent_id}/status")
@@ -3597,7 +3288,8 @@ async def get_payment_intent_status(
         """
         SELECT id, intent_reference, status, base_amount_paise, total_amount_paise,
                unique_paise, expires_at, grace_expires_at, utr_number, receipt_number,
-               student_id, invoice_id, paid_at
+               student_id, invoice_id, paid_at,
+               public.fn_get_student_wallet_balance(school_id, student_id) AS wallet_balance
         FROM public.payment_intents
         WHERE id = %s::UUID AND school_id = %s::UUID
         LIMIT 1;
@@ -3614,7 +3306,7 @@ async def get_payment_intent_status(
     grace_exp = intent["grace_expires_at"] or (exp + timedelta(minutes=2) if exp else now_utc)
 
     # 1. Already Verified Success
-    if st in ("VERIFIED_SUCCESS", "COMPLETED"):
+    if st in ("VERIFIED_SUCCESS", "COMPLETED", "PAID"):
         return {
             "success": True,
             "status": "VERIFIED_SUCCESS",
@@ -3622,12 +3314,13 @@ async def get_payment_intent_status(
             "receipt_number": intent.get("receipt_number"),
             "utr_number": intent.get("utr_number"),
             "amount_paid": intent["total_amount_paise"] / 100.0,
+            "wallet_balance": float(intent.get("wallet_balance") or 0.0),
             "paid_at": intent.get("paid_at").isoformat() if intent.get("paid_at") else None,
             "message": "Payment verified and receipt issued successfully!"
         }
 
     # 2. Payment Candidate Detected
-    if st == "AWAITING_VERIFICATION":
+    if st in ("AWAITING_VERIFICATION", "VERIFYING"):
         return {
             "success": True,
             "status": "PAYMENT_DETECTED",
@@ -3685,45 +3378,27 @@ async def submit_intent_utr(
 ):
     """
     Allow student or staff to submit 12-digit UTR reference when auto-notification timed out.
-    Enters finance review queue with reassuring SLA guarantee.
+    Delegates persistence, student_fee_payments sync & manual review creation to stored procedure.
     """
     school_id = _get_school_id(current_user)
     iid = _clean_uuid(intent_id)
+    if not iid:
+        raise HTTPException(status_code=400, detail="Invalid payment intent ID")
     utr = payload.utr_number.strip()
+    actor_id = _clean_uuid(current_user.get("id"))
 
-    if len(utr) < 6:
-        raise HTTPException(status_code=400, detail="Please enter a valid transaction reference / UTR number")
-
-    await exec_sql(
-        """
-        UPDATE public.payment_intents
-        SET utr_number = %s, updated_at = NOW()
-        WHERE id = %s::UUID AND school_id = %s::UUID;
-        """,
-        (utr, iid, school_id),
-        fetch=False
+    rows = await exec_sql(
+        "SELECT public.fn_student_submit_utr_payment(%s::UUID, %s::UUID, %s, %s::UUID) AS result;",
+        (school_id, iid, utr, actor_id)
     )
+    res = (rows[0].get("result") if rows else None) or {}
+    if not res.get("success"):
+        raise HTTPException(status_code=400, detail=res.get("message", "Unable to submit UTR reference"))
 
-    # Check if a matching notification event with this exact UTR is already in the database
-    matching_events = await exec_sql(
-        """
-        SELECT id, event_uuid, amount_paise, source_app, sender_name, masked_sender_identifier, notification_timestamp
-        FROM public.payment_notification_events
-        WHERE school_id = %s::UUID AND (
-            transaction_reference = %s 
-            OR transaction_reference ILIKE '%%' || %s || '%%'
-            OR %s ILIKE '%%' || transaction_reference || '%%'
-        ) AND candidate_match_status != 'MATCHED_CANDIDATE'
-        ORDER BY notification_timestamp DESC LIMIT 1;
-        """,
-        (school_id, utr, utr, utr)
-    )
-
-    if matching_events:
-        ev = matching_events[0]
+    if res.get("has_matching_event"):
+        ev = res.get("event") or {}
         try:
             from app.api.payment_bridge import associate_candidate
-            ts_str = ev["notification_timestamp"].isoformat() if hasattr(ev["notification_timestamp"], "isoformat") else str(ev["notification_timestamp"])
             receipt_num = await associate_candidate(
                 event_id=str(ev["id"]),
                 intent_id=iid,
@@ -3733,7 +3408,7 @@ async def submit_intent_utr(
                 reference=utr,
                 source_app=ev.get("source_app") or "UPI",
                 masked_sender=ev.get("masked_sender_identifier"),
-                notif_timestamp_iso=ts_str,
+                notif_timestamp_iso=str(ev.get("notification_timestamp")),
             )
             return {
                 "success": True,
@@ -3744,35 +3419,7 @@ async def submit_intent_utr(
         except Exception as err:
             logger.error(f"[SubmitUTR] Auto-settlement failed: {err}")
 
-    # Fallback to manual verification queue
-    await exec_sql(
-        """
-        UPDATE public.payment_intents
-        SET status = 'PENDING_MANUAL_VERIFICATION', updated_at = NOW()
-        WHERE id = %s::UUID AND school_id = %s::UUID;
-        """,
-        (iid, school_id),
-        fetch=False
-    )
-
-    # Insert into manual reviews
-    await exec_sql(
-        """
-        INSERT INTO public.payment_manual_reviews (
-            school_id, intent_id, review_reason, status, possible_matches
-        ) VALUES (
-            %s::UUID, %s::UUID, %s, 'PENDING', json_build_object('intent_id', %s, 'utr', %s)::jsonb
-        );
-        """,
-        (school_id, iid, f"Student submitted UTR {utr} for manual verification", intent_id, utr),
-        fetch=False
-    )
-
-    return {
-        "success": True,
-        "auto_verified": False,
-        "message": "UTR reference submitted successfully. Our finance department will verify and update your balance. If amount was debited, your funds are safe; duplicate deductions are refunded to source within 7 business days."
-    }
+    return res
 
 
 @router.post("/student-fees/simulate-bridge-payment")
@@ -3782,129 +3429,51 @@ async def simulate_bridge_payment_notification(
 ):
     """
     Simulates incoming Payment Bridge notification match for automated testing & live demo.
-    Settles invoice balance, generates official receipt, and broadcasts via WebSocket.
+    Settles invoice balance(s) & credits excess to Student Wallet via Stored Procedure,
+    then broadcasts via WebSocket.
     """
     school_id = _get_school_id(current_user)
     iid = _clean_uuid(payload.intent_id)
+    if not iid:
+        raise HTTPException(status_code=400, detail="Invalid payment intent ID")
 
-    rows = await exec_sql(
-        """
-        SELECT id, student_id, invoice_id, total_amount_paise, base_amount_paise,
-               intent_reference, upi_vpa, status
-        FROM public.payment_intents
-        WHERE id = %s::UUID AND school_id = %s::UUID
-        LIMIT 1;
-        """,
-        (iid, school_id)
-    )
-    if not rows:
-        raise HTTPException(status_code=404, detail="Payment intent not found")
-
-    intent = rows[0]
-    total_amount = intent["total_amount_paise"] / 100.0
-    base_amount = intent["base_amount_paise"] / 100.0
-    student_id = intent["student_id"]
-    invoice_id = intent["invoice_id"]
     utr = payload.utr or f"UPI{int(time.time())}{secrets.token_hex(2).upper()}"
 
-    # 1. Update Invoice if linked
-    if invoice_id:
-        await exec_sql(
-            """
-            UPDATE public.student_fee_invoices
-            SET paid_amount = paid_amount + %s,
-                balance_amount = GREATEST(0.0, total_billed - (paid_amount + %s)),
-                status = CASE 
-                    WHEN (total_billed - (paid_amount + %s)) <= 0 THEN 'Paid' 
-                    ELSE 'Partial' 
-                END,
-                updated_at = NOW()
-            WHERE id = %s::UUID AND school_id = %s::UUID;
-            """,
-            (base_amount, base_amount, base_amount, invoice_id, school_id),
-            fetch=False
-        )
-
-    # 2. Record Official Payment Receipt / Update WAITING_CONFIRMATION payment
-    rec_num = f"REC-2026-{str(secrets.randbelow(89999) + 10000)}"
-    existing_pay = await exec_sql("""
-        SELECT id FROM public.student_fee_payments
-        WHERE school_id = %s::UUID AND transaction_reference = %s
-        ORDER BY created_at DESC LIMIT 1;
-    """, (school_id, intent["intent_reference"]))
-
-    if existing_pay:
-        pay_id = existing_pay[0]['id']
-        await exec_sql("""
-            UPDATE public.student_fee_payments
-            SET status = 'SUCCESS',
-                receipt_number = %s,
-                transaction_reference = %s,
-                status_remarks = 'Auto-verified via EduSHAMIIT Payment Bridge UPI notification',
-                status_updated_at = NOW(),
-                updated_at = NOW()
-            WHERE id = %s::UUID;
-        """, (rec_num, utr, pay_id), fetch=False)
-    else:
-        pay_rows = await exec_sql("""
-            INSERT INTO public.student_fee_payments (
-                school_id, student_id, invoice_id, receipt_number, amount_paid,
-                payment_method, transaction_reference, remarks, status, recorded_by
-            ) VALUES (
-                %s::UUID, %s::UUID, %s::UUID, %s, %s,
-                'UPI', %s, 'Auto-verified via EduSHAMIIT Payment Bridge UPI notification', 'SUCCESS', NULL
-            ) RETURNING id;
-        """, (school_id, student_id, invoice_id, rec_num, total_amount, utr))
-        pay_id = pay_rows[0]['id'] if pay_rows else None
-
-    # 2b. Insert into Audit History
-    await exec_sql("""
-        INSERT INTO public.student_fee_audit_logs (
-            school_id, student_id, entity_type, entity_id, action,
-            description, old_status, new_status, amount,
-            performed_by_id, performed_by_name, performed_by_role
-        ) VALUES (
-            %s::UUID, %s::UUID, 'PAYMENT', %s::UUID, 'PAYMENT_CONFIRMED',
-            %s, 'WAITING_CONFIRMATION', 'SUCCESS', %s,
-            NULL, 'EduSHAMIIT Payment Bridge', 'Automated Gateway'
-        );
-    """, (
-        school_id, student_id, pay_id or intent["id"],
-        f"UPI payment {rec_num} verified and settled for ₹{total_amount:.2f} (UTR: {utr})",
-        total_amount
-    ), fetch=False)
-
-    # 3. Update Payment Intent to VERIFIED_SUCCESS
-    await exec_sql(
+    sp_rows = await exec_sql(
         """
-        UPDATE public.payment_intents
-        SET status = 'VERIFIED_SUCCESS', receipt_number = %s, utr_number = %s,
-            paid_at = NOW(), updated_at = NOW()
-        WHERE id = %s::UUID;
+        SELECT public.fn_settle_payment_intent_from_bridge(
+            %s::UUID, %s::UUID, NULL, %s, NULL, %s, %s
+        ) AS result;
         """,
-        (rec_num, utr, iid),
-        fetch=False
+        (school_id, iid, utr, payload.source_app or "Payment Bridge", "EduSHAMIIT Payment Bridge"),
     )
+    res = (sp_rows[0].get("result") if sp_rows else None) or {}
+    if not res.get("success"):
+        raise HTTPException(status_code=404 if "not found" in str(res.get("message", "")).lower() else 400, detail=res.get("message", "Unable to settle payment intent"))
 
-    # 4. Broadcast Real-Time WebSocket Event
     try:
         await ws_manager.broadcast_to_school(str(school_id), {
             "event": "PAYMENT_CONFIRMED",
-            "intent_id": str(intent["id"]),
-            "student_id": str(student_id),
-            "receipt_number": rec_num,
-            "amount": total_amount,
-            "status": "VERIFIED_SUCCESS"
+            "intent_id": str(iid),
+            "student_id": str(res.get("student_id") or ""),
+            "receipt_number": res.get("receipt_number"),
+            "utr": res.get("utr") or utr,
+            "amount": float(res.get("total_paid") or 0.0),
+            "wallet_credited": float(res.get("wallet_credited") or 0.0),
+            "new_wallet_balance": float(res.get("new_wallet_balance") or 0.0),
+            "status": "VERIFIED_SUCCESS",
         })
     except Exception as e:
         logger.warning(f"WS broadcast warning: {e}")
 
     return {
         "success": True,
-        "message": "Payment verified and invoice settled successfully!",
-        "receipt_number": rec_num,
-        "utr": utr,
-        "amount_paid": total_amount
+        "message": "Payment verified and settled successfully!",
+        "receipt_number": res.get("receipt_number"),
+        "utr": res.get("utr") or utr,
+        "amount_paid": float(res.get("total_paid") or 0.0),
+        "wallet_credited": float(res.get("wallet_credited") or 0.0),
+        "new_wallet_balance": float(res.get("new_wallet_balance") or 0.0),
     }
 
 

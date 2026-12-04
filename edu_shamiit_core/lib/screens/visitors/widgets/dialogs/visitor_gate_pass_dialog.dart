@@ -58,7 +58,7 @@ class _VisitorGatePassDialogState extends State<VisitorGatePassDialog> {
                           color: const Color(0xFFEFF6FF),
                           borderRadius: BorderRadius.circular(6),
                         ),
-                        child: const Icon(Icons.badge_outlined, color: Color(0xFF2563EB), size: 20),
+                        child: Icon(Icons.badge_outlined, color: Theme.of(context).colorScheme.primary, size: 20),
                       ),
                       const SizedBox(width: 8),
                       Flexible(
@@ -100,7 +100,7 @@ class _VisitorGatePassDialogState extends State<VisitorGatePassDialog> {
                       child: Container(
                         padding: const EdgeInsets.symmetric(vertical: 8),
                         decoration: BoxDecoration(
-                          color: !_isThermal ? const Color(0xFF2563EB) : Colors.transparent,
+                          color: !_isThermal ? Theme.of(context).colorScheme.primary : Colors.transparent,
                           borderRadius: BorderRadius.circular(6),
                         ),
                         alignment: Alignment.center,
@@ -170,7 +170,7 @@ class _VisitorGatePassDialogState extends State<VisitorGatePassDialog> {
                 color: isDark ? const Color(0xFF0F172A) : const Color(0xFFF8FAFC),
                 borderRadius: BorderRadius.circular(12),
                 border: Border.all(
-                  color: _isThermal ? const Color(0xFF0D9488).withValues(alpha: 0.5) : const Color(0xFF2563EB).withValues(alpha: 0.4),
+                  color: _isThermal ? Color(0xFF0D9488).withValues(alpha: 0.5) : Theme.of(context).colorScheme.primary.withValues(alpha: 0.4),
                   width: 1.5,
                 ),
               ),
@@ -189,7 +189,7 @@ class _VisitorGatePassDialogState extends State<VisitorGatePassDialog> {
                               style: TextStyle(
                                 fontSize: 14,
                                 fontWeight: FontWeight.w800,
-                                color: _isThermal ? const Color(0xFF0D9488) : const Color(0xFF2563EB),
+                                color: _isThermal ? Color(0xFF0D9488) : Theme.of(context).colorScheme.primary,
                               ),
                             ),
                             Text(
@@ -324,7 +324,7 @@ class _VisitorGatePassDialogState extends State<VisitorGatePassDialog> {
                     style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
                   ),
                   style: ElevatedButton.styleFrom(
-                    backgroundColor: _isThermal ? const Color(0xFF0D9488) : const Color(0xFF2563EB),
+                    backgroundColor: _isThermal ? Color(0xFF0D9488) : Theme.of(context).colorScheme.primary,
                   ),
                 ),
               ],

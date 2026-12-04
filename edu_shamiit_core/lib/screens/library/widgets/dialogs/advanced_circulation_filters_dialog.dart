@@ -197,8 +197,8 @@ class _AdvancedCirculationFiltersDialogState extends ConsumerState<AdvancedCircu
           Container(
             padding: const EdgeInsets.all(8),
             decoration: BoxDecoration(
-              gradient: const LinearGradient(
-                colors: [Color(0xFF6366F1), Color(0xFF8B5CF6)],
+              gradient: LinearGradient(
+                colors: [Theme.of(context).colorScheme.primary, Color(0xFF8B5CF6)],
                 begin: Alignment.topLeft,
                 end: Alignment.bottomRight,
               ),
@@ -223,7 +223,7 @@ class _AdvancedCirculationFiltersDialogState extends ConsumerState<AdvancedCircu
                   Container(
                     padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
                     decoration: BoxDecoration(
-                      color: const Color(0xFF6366F1),
+                      color: Theme.of(context).colorScheme.primary,
                       borderRadius: BorderRadius.circular(12),
                     ),
                     child: Text(
@@ -293,13 +293,13 @@ class _AdvancedCirculationFiltersDialogState extends ConsumerState<AdvancedCircu
                   : (isDark ? const Color(0xFFCBD5E1) : const Color(0xFF334155)),
             ),
           ),
-          selectedColor: const Color(0xFF6366F1),
+          selectedColor: Theme.of(context).colorScheme.primary,
           backgroundColor: isDark ? const Color(0xFF1E293B) : const Color(0xFFF1F5F9),
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(8),
             side: BorderSide(
               color: isSelected
-                  ? const Color(0xFF6366F1)
+                  ? Theme.of(context).colorScheme.primary
                   : (isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0)),
             ),
           ),
@@ -318,12 +318,12 @@ class _AdvancedCirculationFiltersDialogState extends ConsumerState<AdvancedCircu
         color: isDark ? const Color(0xFF1E293B) : const Color(0xFFF8FAFC),
         borderRadius: BorderRadius.circular(10),
         border: Border.all(
-          color: hasDates ? const Color(0xFF6366F1) : (isDark ? const Color(0xFF334155) : const Color(0xFFCBD5E1)),
+          color: hasDates ? Theme.of(context).colorScheme.primary : (isDark ? Color(0xFF334155) : Color(0xFFCBD5E1)),
         ),
       ),
       child: Row(
         children: [
-          const Icon(Icons.date_range_rounded, size: 18, color: Color(0xFF6366F1)),
+          Icon(Icons.date_range_rounded, size: 18, color: Theme.of(context).colorScheme.primary),
           const SizedBox(width: 10),
           Expanded(
             child: Text(
@@ -353,7 +353,7 @@ class _AdvancedCirculationFiltersDialogState extends ConsumerState<AdvancedCircu
             icon: const Icon(Icons.edit_calendar_rounded, size: 14, color: Colors.white),
             label: Text(hasDates ? 'Change' : 'Select Range', style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700, color: Colors.white)),
             style: ElevatedButton.styleFrom(
-              backgroundColor: const Color(0xFF6366F1),
+              backgroundColor: Theme.of(context).colorScheme.primary,
               padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
               shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
             ),
@@ -427,13 +427,13 @@ class _AdvancedCirculationFiltersDialogState extends ConsumerState<AdvancedCircu
               const SizedBox(width: 10),
               Container(
                 decoration: BoxDecoration(
-                  gradient: const LinearGradient(
-                    colors: [Color(0xFF6366F1), Color(0xFF4F46E5)],
+                  gradient: LinearGradient(
+                    colors: [Theme.of(context).colorScheme.primary, Theme.of(context).colorScheme.primary],
                   ),
                   borderRadius: BorderRadius.circular(8),
                   boxShadow: [
                     BoxShadow(
-                      color: const Color(0xFF6366F1).withValues(alpha: 0.35),
+                      color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.35),
                       blurRadius: 8,
                       offset: const Offset(0, 3),
                     ),

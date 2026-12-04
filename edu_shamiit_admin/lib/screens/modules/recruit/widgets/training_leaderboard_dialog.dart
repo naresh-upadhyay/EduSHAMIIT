@@ -161,7 +161,7 @@ class _TrainingLeaderboardDialogState extends State<TrainingLeaderboardDialog> {
               ),
               child: Row(
                 children: [
-                  _buildStatTile('Total Evaluated Staff', totalStaff, Icons.groups_outlined, const Color(0xFF4F46E5)),
+                  _buildStatTile('Total Evaluated Staff', totalStaff, Icons.groups_outlined, Theme.of(context).colorScheme.primary),
                   _buildStatTile('Top Completion Rate', topRate, Icons.star_rounded, const Color(0xFF10B981)),
                   _buildStatTile('Avg. Hours Trained', avgHrs, Icons.access_time_rounded, const Color(0xFF0284C7)),
                   _buildStatTile('Leading Department', leadingDept, Icons.school_outlined, const Color(0xFFF59E0B)),
@@ -272,8 +272,8 @@ class _TrainingLeaderboardDialogState extends State<TrainingLeaderboardDialog> {
                                   const SizedBox(width: 12),
                                   CircleAvatar(
                                     radius: 18,
-                                    backgroundColor: const Color(0xFF4F46E5).withValues(alpha: 0.1),
-                                    child: Text(name.isNotEmpty ? name[0] : 'E', style: const TextStyle(color: Color(0xFF4F46E5), fontWeight: FontWeight.bold)),
+                                    backgroundColor: Theme.of(context).colorScheme.primary.withValues(alpha: 0.1),
+                                    child: Text(name.isNotEmpty ? name[0] : 'E', style: TextStyle(color: Theme.of(context).colorScheme.primary, fontWeight: FontWeight.bold)),
                                   ),
                                   const SizedBox(width: 12),
                                   Expanded(

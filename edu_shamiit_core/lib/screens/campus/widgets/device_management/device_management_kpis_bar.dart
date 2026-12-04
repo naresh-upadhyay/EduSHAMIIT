@@ -18,7 +18,7 @@ class DeviceManagementKpisBar extends StatelessWidget {
         title: 'Total Devices',
         value: kpis.totalDevices.toString().replaceAllMapped(RegExp(r'(\d{1,3})(?=(\d{3})+(?!\d))'), (m) => '${m[1]},'),
         icon: Icons.layers_outlined,
-        color: const Color(0xFF2563EB),
+        color: Theme.of(context).colorScheme.primary,
       ),
       _KpiItem(
         title: 'Online',

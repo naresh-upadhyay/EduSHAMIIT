@@ -43,6 +43,7 @@ dependencies:
   flutter_map: ^6.1.0
   latlong2: ^0.9.1
   geolocator: ^13.0.2
+  qr_flutter: ^4.1.0
 
   # Markdown
   flutter_markdown: ^0.6.18
@@ -89,6 +90,13 @@ dependencies:
 
   flutter_web_plugins:
     sdk: flutter
+
+dependency_overrides:
+  record_platform_interface: 1.5.0
+  record_linux: ^1.0.0
+  flutter_local_notifications: ^17.2.4
+  speech_to_text: ^7.0.0
+
 dev_dependencies:
   flutter_test:
     sdk: flutter

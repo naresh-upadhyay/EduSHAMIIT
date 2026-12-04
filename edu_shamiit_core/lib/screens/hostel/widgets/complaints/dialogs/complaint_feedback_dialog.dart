@@ -418,7 +418,7 @@ class _ComplaintFeedbackDialogState extends ConsumerState<ComplaintFeedbackDialo
                         style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: Colors.white),
                       ),
                       style: ElevatedButton.styleFrom(
-                        backgroundColor: const Color(0xFF2563EB),
+                        backgroundColor: Theme.of(context).colorScheme.primary,
                         padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 10),
                         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
                         elevation: 0,

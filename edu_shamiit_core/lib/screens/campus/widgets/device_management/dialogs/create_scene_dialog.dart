@@ -47,7 +47,7 @@ class _CreateCustomSceneDialogState extends State<CreateCustomSceneDialog> {
                 children: [
                   Row(
                     children: [
-                      const Icon(Icons.auto_awesome_rounded, color: Color(0xFF2563EB), size: 20),
+                      Icon(Icons.auto_awesome_rounded, color: Theme.of(context).colorScheme.primary, size: 20),
                       const SizedBox(width: 8),
                       Text(
                         'Create Custom Scene / Preset',
@@ -104,7 +104,7 @@ class _CreateCustomSceneDialogState extends State<CreateCustomSceneDialog> {
                       }
                     },
                     style: ElevatedButton.styleFrom(
-                      backgroundColor: const Color(0xFF2563EB),
+                      backgroundColor: Theme.of(context).colorScheme.primary,
                       foregroundColor: Colors.white,
                       padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 10),
                     ),

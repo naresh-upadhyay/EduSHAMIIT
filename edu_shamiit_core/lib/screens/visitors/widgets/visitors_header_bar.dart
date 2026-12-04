@@ -53,9 +53,9 @@ class VisitorsHeaderBar extends ConsumerWidget {
                         color: isDark ? const Color(0xFF334155) : const Color(0xFFEFF6FF),
                         borderRadius: BorderRadius.circular(10),
                       ),
-                      child: const Icon(
+                      child: Icon(
                         Icons.groups_rounded,
-                        color: Color(0xFF2563EB),
+                        color: Theme.of(context).colorScheme.primary,
                         size: 20,
                       ),
                     ),
@@ -133,9 +133,9 @@ class VisitorsHeaderBar extends ConsumerWidget {
                         color: isDark ? const Color(0xFF334155) : const Color(0xFFEFF6FF),
                         borderRadius: BorderRadius.circular(10),
                       ),
-                      child: const Icon(
+                      child: Icon(
                         Icons.groups_rounded,
-                        color: Color(0xFF2563EB),
+                        color: Theme.of(context).colorScheme.primary,
                         size: 24,
                       ),
                     ),
@@ -238,7 +238,7 @@ class VisitorsHeaderBar extends ConsumerWidget {
                             decoration: BoxDecoration(
                               border: Border(
                                 bottom: BorderSide(
-                                  color: isSelected ? const Color(0xFF2563EB) : Colors.transparent,
+                                  color: isSelected ? Theme.of(context).colorScheme.primary : Colors.transparent,
                                   width: 2.5,
                                 ),
                               ),
@@ -250,7 +250,7 @@ class VisitorsHeaderBar extends ConsumerWidget {
                                   item['icon'] as IconData,
                                   size: 14,
                                   color: isSelected
-                                      ? const Color(0xFF2563EB)
+                                      ? Theme.of(context).colorScheme.primary
                                       : (isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B)),
                                 ),
                                 const SizedBox(width: 6),
@@ -357,7 +357,7 @@ class VisitorsHeaderBar extends ConsumerWidget {
                         ),
                       ),
                       style: ElevatedButton.styleFrom(
-                        backgroundColor: const Color(0xFF2563EB),
+                        backgroundColor: Theme.of(context).colorScheme.primary,
                         foregroundColor: Colors.white,
                         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
                         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
@@ -401,7 +401,7 @@ class VisitorsHeaderBar extends ConsumerWidget {
                               decoration: BoxDecoration(
                                 border: Border(
                                   bottom: BorderSide(
-                                    color: isSelected ? const Color(0xFF2563EB) : Colors.transparent,
+                                    color: isSelected ? Theme.of(context).colorScheme.primary : Colors.transparent,
                                     width: 2.5,
                                   ),
                                 ),
@@ -413,7 +413,7 @@ class VisitorsHeaderBar extends ConsumerWidget {
                                     item['icon'] as IconData,
                                     size: 15,
                                     color: isSelected
-                                        ? const Color(0xFF2563EB)
+                                        ? Theme.of(context).colorScheme.primary
                                         : (isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B)),
                                   ),
                                   const SizedBox(width: 8),
@@ -449,17 +449,17 @@ class VisitorsHeaderBar extends ConsumerWidget {
                                   builder: (ctx) => const VisitorProfilesGatePassDialog(),
                                 );
                               },
-                              icon: const Icon(Icons.badge_outlined, size: 16, color: Color(0xFF2563EB)),
-                              label: const Text(
+                              icon: Icon(Icons.badge_outlined, size: 16, color: Theme.of(context).colorScheme.primary),
+                              label: Text(
                                 'Visitor Profiles & Pass',
                                 style: TextStyle(
                                   fontSize: 12.5,
                                   fontWeight: FontWeight.w600,
-                                  color: Color(0xFF2563EB),
+                                  color: Theme.of(context).colorScheme.primary,
                                 ),
                               ),
                               style: OutlinedButton.styleFrom(
-                                side: const BorderSide(color: Color(0xFF2563EB)),
+                                side: BorderSide(color: Theme.of(context).colorScheme.primary),
                                 padding: EdgeInsets.symmetric(
                                   horizontal: isNarrow ? 10 : 13,
                                   vertical: isNarrow ? 9 : 11,
@@ -527,7 +527,7 @@ class VisitorsHeaderBar extends ConsumerWidget {
                         ),
                       ),
                       style: ElevatedButton.styleFrom(
-                        backgroundColor: const Color(0xFF2563EB),
+                        backgroundColor: Theme.of(context).colorScheme.primary,
                         foregroundColor: Colors.white,
                         padding: EdgeInsets.symmetric(
                           horizontal: isNarrow ? 12 : 16,

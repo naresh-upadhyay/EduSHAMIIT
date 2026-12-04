@@ -477,7 +477,7 @@ async def fuzzy_search(query: str = Query(...), lat: Optional[float] = None, lon
 
 
 @router.get("/config")
-async def get_gis_config():
+async def get_gis_config(user=Depends(get_current_user)):
     """Returns microservice configuration and status."""
     r = get_redis()
     return {
@@ -489,7 +489,7 @@ async def get_gis_config():
 
 
 @router.get("/route-geometry")
-async def get_route_geometry(waypoints: str = Query(...)):
+async def get_route_geometry(waypoints: str = Query(...), user=Depends(get_current_user)):
     """
     High-Performance OSRM Route Geometry Proxy with Redis Caching (24h TTL).
     Accepts waypoints string format: "lon1,lat1;lon2,lat2;lon3,lat3".

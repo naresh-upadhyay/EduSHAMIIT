@@ -209,7 +209,7 @@ class LookupDetailView extends ConsumerWidget {
                                 padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
                                 decoration: BoxDecoration(
                                   color: lookupKey.isSystem
-                                      ? const Color(0xFF6366F1).withValues(alpha: 0.12)
+                                      ? Theme.of(context).colorScheme.primary.withValues(alpha: 0.12)
                                       : const Color(0xFF0EA5E9).withValues(alpha: 0.12),
                                   borderRadius: BorderRadius.circular(12),
                                 ),
@@ -218,7 +218,7 @@ class LookupDetailView extends ConsumerWidget {
                                   style: TextStyle(
                                     fontSize: 11,
                                     fontWeight: FontWeight.w700,
-                                    color: lookupKey.isSystem ? const Color(0xFF6366F1) : const Color(0xFF0EA5E9),
+                                    color: lookupKey.isSystem ? Theme.of(context).colorScheme.primary : Color(0xFF0EA5E9),
                                   ),
                                 ),
                               ),
@@ -300,8 +300,8 @@ class LookupDetailView extends ConsumerWidget {
                             icon: const Icon(Icons.edit_outlined, size: 15),
                             label: const Text('Edit Key', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700)),
                             style: OutlinedButton.styleFrom(
-                              foregroundColor: const Color(0xFF4F46E5),
-                              side: const BorderSide(color: Color(0xFF4F46E5)),
+                              foregroundColor: Theme.of(context).colorScheme.primary,
+                              side: BorderSide(color: Theme.of(context).colorScheme.primary),
                               padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
                               shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(6)),
                             ),
@@ -361,11 +361,11 @@ class LookupDetailView extends ConsumerWidget {
                                 ],
                               ),
                             ),
-                            const PopupMenuItem(
+                            PopupMenuItem(
                               value: 'audit_logs',
                               child: Row(
                                 children: [
-                                  Icon(Icons.history_rounded, size: 16, color: Color(0xFF6366F1)),
+                                  Icon(Icons.history_rounded, size: 16, color: Theme.of(context).colorScheme.primary),
                                   SizedBox(width: 8),
                                   Text('Audit Logs Timeline', style: TextStyle(fontSize: 12)),
                                 ],

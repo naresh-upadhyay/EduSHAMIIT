@@ -1204,15 +1204,20 @@ async def reset_password(request: EnhancedResetPasswordRequest):
 
 
 @router.delete("/user/{identifier}")
-async def delete_user(identifier: str):
+async def delete_user(identifier: str, user=Depends(get_current_user)):
     """Delete a user and their application-level profile.
-    Accepts either the Supabase Auth UUID or the custom application user_id (e.g. STU-123456).
+    Requires admin/super_admin role; non-super_admin callers are restricted to their own school.
     """
     try:
+        from app.services.rbac_service import has_permission
+        if not (user.get("is_system_root") or has_permission(user, "users.screen.main.delete")):
+            raise HTTPException(status_code=403, detail="Access denied: Missing user delete permission")
+        caller_school_id = user.get("school_id")
         sb = get_supabase()
         
-        # 1. Resolve the Auth UUID from the profile record
+        # 1. Resolve the Auth UUID and school_id from the profile record
         auth_uuid = None
+        target_school_id = None
         
         # Check if identifier looks like a UUID
         is_uuid = False
@@ -1225,21 +1230,28 @@ async def delete_user(identifier: str):
         # Query profile to find the actual Auth record UUID
         if is_uuid:
             # Try finding by internal ID first (which is the Auth UUID)
-            profile = await sb.table("profiles").select("id").eq("id", identifier).maybe_single().aexecute()
+            profile = await sb.table("profiles").select("id, school_id").eq("id", identifier).maybe_single().aexecute()
             if profile.data:
                 auth_uuid = profile.data["id"]
+                target_school_id = profile.data.get("school_id")
         
         # If not found yet, try finding by custom user_id (STU-XXXX)
         if not auth_uuid:
-            profile = await sb.table("profiles").select("id").eq("user_id", identifier).maybe_single().aexecute()
+            profile = await sb.table("profiles").select("id, school_id").eq("user_id", identifier).maybe_single().aexecute()
             if profile.data:
                 auth_uuid = profile.data["id"]
+                target_school_id = profile.data.get("school_id")
 
         # If not found yet, try finding by email
         if not auth_uuid:
-            profile = await sb.table("profiles").select("id").eq("email", identifier).maybe_single().aexecute()
+            profile = await sb.table("profiles").select("id, school_id").eq("email", identifier).maybe_single().aexecute()
             if profile.data:
                 auth_uuid = profile.data["id"]
+                target_school_id = profile.data.get("school_id")
+
+        if caller_role != "super_admin":
+            if not caller_school_id or not target_school_id or str(target_school_id) != str(caller_school_id):
+                raise HTTPException(status_code=403, detail="Access denied: Cannot delete user from another institute")
 
         # If still not found and contains '@', try database function first, fallback to GoTrue admin API
         if not auth_uuid and "@" in identifier:
@@ -1695,10 +1707,12 @@ async def list_users(
     user=Depends(get_current_user)
 ):
     try:
-        caller_role = user.get("role", "").lower()
+        from app.services.rbac_service import has_permission
+        if not (user.get("is_system_root") or has_permission(user, "users.screen.main.view", "users.screen.main.read", "staff_payroll.screen.staff_registry.view")):
+            raise HTTPException(status_code=403, detail="Access denied: Insufficient permissions to list users")
         effective_school_id = school_id
-        if caller_role != "super_admin":
-            caller_school_id = user.get("school_id")
+        if not (user.get("is_system_root") or has_permission(user, "platform.feature.switch_institution")):
+            caller_school_id = user.get("effective_school_id") or user.get("school_id")
             if not caller_school_id:
                 raise HTTPException(status_code=403, detail="Access denied: No school ID associated with your account")
             effective_school_id = caller_school_id
@@ -1866,10 +1880,22 @@ async def update_user(
         current_email = current_profile.get("email")
         
         # Permission check
-        caller_role = user.get("role", "").lower()
-        if caller_role != "super_admin":
-            if current_profile.get("school_id") != user.get("school_id"):
+        from app.services.rbac_service import has_permission
+        caller_id = str(user.get("id") or "")
+        is_cross_inst = bool(user.get("is_system_root")) or has_permission(user, "platform.feature.switch_institution")
+        is_admin_caller = bool(user.get("is_system_root")) or has_permission(user, "users.screen.main.update")
+        if not is_admin_caller and str(real_profile_id) != caller_id:
+            raise HTTPException(status_code=403, detail="Access denied: Missing permission to update other users")
+        if not is_cross_inst:
+            if str(current_profile.get("school_id") or "") != str(user.get("effective_school_id") or user.get("school_id") or ""):
                 raise HTTPException(status_code=403, detail="Access denied: Cannot update user from another school")
+            if not is_admin_caller:
+                if request.role is not None or request.school_id is not None or request.status is not None or request.manager_id is not None:
+                    raise HTTPException(status_code=403, detail="Access denied: Cannot modify privileged account fields")
+            if request.role is not None and request.role.lower() == "super_admin" and not user.get("is_system_root"):
+                raise HTTPException(status_code=403, detail="Access denied: Only root admins can assign super_admin role")
+            if request.school_id is not None and str(request.school_id) != str(user.get("effective_school_id") or user.get("school_id")):
+                raise HTTPException(status_code=403, detail="Access denied: Cannot move user to another institute")
                 
         # Prepare profile updates
         update_data = {}
@@ -2314,6 +2340,26 @@ async def get_my_institute(user=Depends(get_current_user)):
         raise HTTPException(status_code=500, detail=f"Failed to load institute: {str(e)}")
 
 
+@router.get("/my-permissions", summary="Get dynamic RBAC effective permissions, screens, tabs, features & scopes")
+async def get_my_permissions(
+    school_id: Optional[str] = Query(None),
+    user=Depends(get_current_user),
+):
+    """Return complete resolved effective permissions for the authenticated user (used by Admin/Academic/Driver apps)."""
+    from app.services.rbac_service import get_effective_permissions, has_permission
+
+    target_school = user.get("effective_school_id") or user.get("school_id")
+    if school_id and (user.get("is_system_root") or has_permission(user, "platform.feature.switch_institution")):
+        target_school = school_id
+    eff = await get_effective_permissions(
+        user_id=user.get("id"),
+        school_id=target_school,
+        role_name=user.get("role"),
+        role_id=user.get("role_id"),
+    )
+    return {"success": True, "data": eff}
+
+
 @router.get("/users/template", summary="Download User Bulk Upload Template (CSV / XLSX)")
 async def download_users_template(
     format: str = Query("xlsx", pattern="^(csv|xlsx)$"),
@@ -2490,9 +2536,9 @@ async def _execute_bulk_import_users_logic(
     mode: str,
     caller_user: dict,
 ) -> Dict[str, Any]:
-    caller_role = str(caller_user.get("role") or "").lower()
-    if caller_role not in ("super_admin", "admin"):
-        raise HTTPException(status_code=403, detail="Access denied: Only Institute Admin or Super Admin can perform bulk upload")
+    from app.services.rbac_service import has_permission
+    if not (caller_user.get("is_system_root") or has_permission(caller_user, "users.feature.bulk_import")):
+        raise HTTPException(status_code=403, detail="Access denied: Missing bulk import permission")
 
     # Tag to logged-in user's institute by default; non-super_admin cannot cross-tag
     target_school_id = resolve_school_id(caller_user, explicit_school_id=requested_school_id or None)
@@ -2757,9 +2803,9 @@ async def bulk_update_users(
     user=Depends(get_current_user)
 ):
     try:
-        caller_role = user.get("role", "").lower()
-        if caller_role != "super_admin":
-            raise HTTPException(status_code=403, detail="Access denied: Only super_admin can perform bulk updates")
+        from app.services.rbac_service import has_permission
+        if not (user.get("is_system_root") or has_permission(user, "users.feature.bulk_status_delete", "users.screen.main.update")):
+            raise HTTPException(status_code=403, detail="Access denied: Missing permission for bulk updates")
             
         sb = get_supabase()
         
@@ -2831,9 +2877,9 @@ async def bulk_delete_users(
     user=Depends(get_current_user)
 ):
     try:
-        caller_role = user.get("role", "").lower()
-        if caller_role != "super_admin":
-            raise HTTPException(status_code=403, detail="Access denied: Only super_admin can perform bulk delete")
+        from app.services.rbac_service import has_permission
+        if not (user.get("is_system_root") or has_permission(user, "users.feature.bulk_status_delete", "users.screen.main.delete")):
+            raise HTTPException(status_code=403, detail="Access denied: Missing permission for bulk delete")
             
         sb = get_supabase()
         success_count = 0

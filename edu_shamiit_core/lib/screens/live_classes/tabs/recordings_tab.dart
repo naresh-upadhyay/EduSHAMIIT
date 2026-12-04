@@ -190,7 +190,7 @@ class _RecordingsTabState extends ConsumerState<RecordingsTab> {
             },
             icon: const Icon(Icons.play_arrow_rounded, size: 16),
             label: const Text('Play Video'),
-            style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF2563EB), foregroundColor: Colors.white),
+            style: ElevatedButton.styleFrom(backgroundColor: Theme.of(context).colorScheme.primary, foregroundColor: Colors.white),
           ),
         ],
       ),
@@ -411,7 +411,7 @@ class _RecordingsTabState extends ConsumerState<RecordingsTab> {
                     title: 'Total Recordings',
                     value: totalRecStr,
                     icon: Icons.video_library_rounded,
-                    iconColor: const Color(0xFF2563EB),
+                    iconColor: Theme.of(context).colorScheme.primary,
                   ),
                 ),
                 const SizedBox(width: 10),
@@ -486,7 +486,7 @@ class _RecordingsTabState extends ConsumerState<RecordingsTab> {
                 title: 'Total Recordings',
                 value: totalRecStr,
                 icon: Icons.video_library_rounded,
-                iconColor: const Color(0xFF2563EB),
+                iconColor: Theme.of(context).colorScheme.primary,
               ),
             ),
             const SizedBox(width: 10),
@@ -559,7 +559,7 @@ class _RecordingsTabState extends ConsumerState<RecordingsTab> {
     final upper = visibility.toUpperCase();
     if (upper == 'SCHOOL' || upper == 'SHARED') {
       bg = isDark ? const Color(0xFF312E81).withValues(alpha: 0.6) : const Color(0xFFEEF2FF);
-      fg = isDark ? const Color(0xFFA5B4FC) : const Color(0xFF4F46E5);
+      fg = isDark ? Color(0xFFA5B4FC) : Theme.of(context).colorScheme.primary;
       icon = Icons.domain_rounded;
       label = 'Entire School';
     } else if (upper == 'PRIVATE') {
@@ -570,7 +570,7 @@ class _RecordingsTabState extends ConsumerState<RecordingsTab> {
     } else {
       // Default: CLASS
       bg = isDark ? const Color(0xFF1E3A8A).withValues(alpha: 0.5) : const Color(0xFFEFF6FF);
-      fg = isDark ? const Color(0xFF93C5FD) : const Color(0xFF2563EB);
+      fg = isDark ? Color(0xFF93C5FD) : Theme.of(context).colorScheme.primary;
       icon = Icons.group_outlined;
       label = 'Class Only';
     }
@@ -609,7 +609,7 @@ class _RecordingsTabState extends ConsumerState<RecordingsTab> {
         duration: const Duration(milliseconds: 150),
         padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 6),
         decoration: BoxDecoration(
-          color: isSelected ? const Color(0xFF2563EB) : Colors.transparent,
+          color: isSelected ? Theme.of(context).colorScheme.primary : Colors.transparent,
           borderRadius: BorderRadius.circular(7),
         ),
         child: Row(
@@ -797,7 +797,7 @@ class _RecordingsTabState extends ConsumerState<RecordingsTab> {
                             style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold),
                           ),
                           style: ElevatedButton.styleFrom(
-                            backgroundColor: const Color(0xFF2563EB),
+                            backgroundColor: Theme.of(context).colorScheme.primary,
                             foregroundColor: Colors.white,
                             padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
                             shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
@@ -965,7 +965,7 @@ class _RecordingsTabState extends ConsumerState<RecordingsTab> {
               margin: const EdgeInsets.fromLTRB(14, 0, 14, 6),
               padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
               decoration: BoxDecoration(
-                color: const Color(0xFF2563EB).withValues(alpha: 0.12),
+                color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.12),
                 borderRadius: BorderRadius.circular(8),
                 border: Border.all(color: const Color(0xFF3B82F6).withValues(alpha: 0.4)),
               ),
@@ -1168,7 +1168,7 @@ class _RecordingsTabState extends ConsumerState<RecordingsTab> {
                                         width: titleWidth,
                                         child: Row(
                                           children: [
-                                            const Icon(Icons.play_circle_fill_rounded, size: 16, color: Color(0xFF2563EB)),
+                                            Icon(Icons.play_circle_fill_rounded, size: 16, color: Theme.of(context).colorScheme.primary),
                                             const SizedBox(width: 6),
                                             Expanded(
                                               child: Text(
@@ -1228,7 +1228,7 @@ class _RecordingsTabState extends ConsumerState<RecordingsTab> {
                                           children: [
                                             InkWell(
                                               onTap: () => _downloadRecording(rec),
-                                              child: const Icon(Icons.file_download_outlined, size: 16, color: Color(0xFF2563EB)),
+                                              child: Icon(Icons.file_download_outlined, size: 16, color: Theme.of(context).colorScheme.primary),
                                             ),
                                             const SizedBox(width: 4),
                                             SizedBox(
@@ -1618,7 +1618,7 @@ class _RecordingsTabState extends ConsumerState<RecordingsTab> {
         children: [
           Row(
             children: [
-              const Icon(Icons.ondemand_video_rounded, size: 16, color: Color(0xFF2563EB)),
+              Icon(Icons.ondemand_video_rounded, size: 16, color: Theme.of(context).colorScheme.primary),
               const SizedBox(width: 6),
               Text(
                 'Recording Preview',
@@ -1668,7 +1668,7 @@ class _RecordingsTabState extends ConsumerState<RecordingsTab> {
                     style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold),
                   ),
                   style: ElevatedButton.styleFrom(
-                    backgroundColor: const Color(0xFF2563EB),
+                    backgroundColor: Theme.of(context).colorScheme.primary,
                     foregroundColor: Colors.white,
                     padding: const EdgeInsets.symmetric(vertical: 10),
                     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(6)),
@@ -1688,7 +1688,7 @@ class _RecordingsTabState extends ConsumerState<RecordingsTab> {
                     elevation: 0,
                     shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(6),
-                      side: BorderSide(color: isDark ? const Color(0xFF2563EB) : const Color(0xFFBFDBFE)),
+                      side: BorderSide(color: isDark ? Theme.of(context).colorScheme.primary : Color(0xFFBFDBFE)),
                     ),
                   ),
                 ),
@@ -1787,7 +1787,7 @@ class _RecordingsTabState extends ConsumerState<RecordingsTab> {
               Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  const Icon(Icons.auto_graph_rounded, size: 16, color: Color(0xFF2563EB)),
+                  Icon(Icons.auto_graph_rounded, size: 16, color: Theme.of(context).colorScheme.primary),
                   const SizedBox(width: 8),
                   Flexible(
                     child: Text(
@@ -1801,7 +1801,7 @@ class _RecordingsTabState extends ConsumerState<RecordingsTab> {
               Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  Container(width: 8, height: 8, decoration: const BoxDecoration(color: Color(0xFF2563EB), shape: BoxShape.circle)),
+                  Container(width: 8, height: 8, decoration: BoxDecoration(color: Theme.of(context).colorScheme.primary, shape: BoxShape.circle)),
                   const SizedBox(width: 4),
                   Text('Views', style: TextStyle(fontSize: 10, color: textSecondary)),
                   const SizedBox(width: 10),
@@ -1872,7 +1872,7 @@ class _RecordingsTabState extends ConsumerState<RecordingsTab> {
         children: [
           Row(
             children: [
-              const Icon(Icons.pie_chart_outline_rounded, size: 16, color: Color(0xFF2563EB)),
+              Icon(Icons.pie_chart_outline_rounded, size: 16, color: Theme.of(context).colorScheme.primary),
               const SizedBox(width: 8),
               Text(
                 'Storage Usage',
@@ -1896,7 +1896,7 @@ class _RecordingsTabState extends ConsumerState<RecordingsTab> {
                         value: progressVal > 0 ? progressVal : 0.02,
                         strokeWidth: 10,
                         backgroundColor: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0),
-                        valueColor: const AlwaysStoppedAnimation<Color>(Color(0xFF2563EB)),
+                        valueColor: AlwaysStoppedAnimation<Color>(Theme.of(context).colorScheme.primary),
                       ),
                     ),
                     Column(
@@ -1919,7 +1919,7 @@ class _RecordingsTabState extends ConsumerState<RecordingsTab> {
               Expanded(
                 child: Column(
                   children: [
-                    _buildStorageLegendRow('Recordings', '${recGb.toStringAsFixed(2)} GB (${recPct.toStringAsFixed(1)}%)', const Color(0xFF2563EB)),
+                    _buildStorageLegendRow('Recordings', '${recGb.toStringAsFixed(2)} GB (${recPct.toStringAsFixed(1)}%)', Theme.of(context).colorScheme.primary),
                     const SizedBox(height: 4),
                     _buildStorageLegendRow('Class Resources', '${resGb.toStringAsFixed(2)} GB (${resPct.toStringAsFixed(1)}%)', const Color(0xFF10B981)),
                     const SizedBox(height: 4),
@@ -1949,7 +1949,7 @@ class _RecordingsTabState extends ConsumerState<RecordingsTab> {
                   value: progressVal,
                   minHeight: 6,
                   backgroundColor: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0),
-                  valueColor: const AlwaysStoppedAnimation<Color>(Color(0xFF2563EB)),
+                  valueColor: AlwaysStoppedAnimation<Color>(Theme.of(context).colorScheme.primary),
                 ),
               ),
             ],
@@ -1990,7 +1990,7 @@ class _RecordingsTabState extends ConsumerState<RecordingsTab> {
         children: [
           Row(
             children: [
-              const Icon(Icons.tune_rounded, size: 16, color: Color(0xFF2563EB)),
+              Icon(Icons.tune_rounded, size: 16, color: Theme.of(context).colorScheme.primary),
               const SizedBox(width: 8),
               Text(
                 'Recording Settings',
@@ -2064,7 +2064,7 @@ class _RecordingsTabState extends ConsumerState<RecordingsTab> {
             value: value,
             onChanged: onChanged,
             materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
-            activeThumbColor: const Color(0xFF2563EB),
+            activeThumbColor: Theme.of(context).colorScheme.primary,
           ),
         ],
       ),

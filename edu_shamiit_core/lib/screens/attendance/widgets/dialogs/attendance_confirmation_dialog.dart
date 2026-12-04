@@ -128,7 +128,7 @@ class AttendanceConfirmationDialog extends StatelessWidget {
                     children: [
                       Icon(
                         isAllDay ? Icons.lock_outline_rounded : Icons.tune_rounded,
-                        color: isAllDay ? const Color(0xFF2563EB) : const Color(0xFF7C3AED),
+                        color: isAllDay ? Theme.of(context).colorScheme.primary : Color(0xFF7C3AED),
                         size: 18,
                       ),
                       const SizedBox(width: 8),
@@ -217,7 +217,7 @@ class AttendanceConfirmationDialog extends StatelessWidget {
                       icon: const Icon(Icons.lock_rounded, size: 15),
                       label: const Text('Confirm & Save', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 12)),
                       style: ElevatedButton.styleFrom(
-                        backgroundColor: const Color(0xFF4F46E5),
+                        backgroundColor: Theme.of(context).colorScheme.primary,
                         foregroundColor: Colors.white,
                         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
                         padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 11),

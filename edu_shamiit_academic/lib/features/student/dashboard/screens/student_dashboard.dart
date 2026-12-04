@@ -1,11 +1,10 @@
+import 'package:cached_network_image/cached_network_image.dart';
+import 'package:edu_shamiit_academic/core/providers/student_providers.dart';
+import 'package:edu_shamiit_core/edu_shamiit_core.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import 'package:cached_network_image/cached_network_image.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
-import 'package:edu_shamiit_core/edu_shamiit_core.dart';
-import 'package:edu_shamiit_academic/core/providers/student_providers.dart';
 
 class StudentDashboard extends ConsumerStatefulWidget {
   const StudentDashboard({super.key});
@@ -17,8 +16,54 @@ class StudentDashboard extends ConsumerStatefulWidget {
 class _StudentDashboardState extends ConsumerState<StudentDashboard> {
   Map<String, dynamic>? _dashboardData;
   bool _isLoading = true;
-  bool _isAiInsightCollapsed = true;
+  String? _error;
   RealtimeChannel? _notifChannel;
+
+  // Verified routes existing in app_router.dart
+  static const List<Map<String, dynamic>> _verifiedQuickAccess = [
+    {'title': 'LMS', 'icon': Icons.school_rounded, 'route': '/student/lms', 'color': 0xFF10B981},
+    {'title': 'Calendar', 'icon': Icons.calendar_month_rounded, 'route': '/student/calendar', 'color': 0xFF4F46E5},
+    {'title': 'Results', 'icon': Icons.analytics_rounded, 'route': '/student/results', 'color': 0xFF8B5CF6},
+    {'title': 'Work', 'icon': Icons.assignment_turned_in_rounded, 'route': '/student/work', 'color': 0xFFEC4899},
+    {'title': 'Attendance', 'icon': Icons.fact_check_rounded, 'route': '/student/attendance', 'color': 0xFF2563EB},
+    {'title': 'Exams', 'icon': Icons.edit_note_rounded, 'route': '/student/exams', 'color': 0xFF6366F1},
+    {'title': 'Fees', 'icon': Icons.account_balance_wallet_rounded, 'route': '/student/fees', 'color': 0xFF059669},
+    {'title': 'Notices', 'icon': Icons.campaign_rounded, 'route': '/student/notices', 'color': 0xFFF59E0B},
+    {'title': 'Library', 'icon': Icons.local_library_rounded, 'route': '/student/library', 'color': 0xFF7C3AED},
+    {'title': 'Transport', 'icon': Icons.directions_bus_rounded, 'route': '/student/transport', 'color': 0xFF0EA5E9},
+    {'title': 'Leaderboard', 'icon': Icons.emoji_events_rounded, 'route': '/student/leaderboard', 'color': 0xFFF97316},
+    {'title': 'Live Class', 'icon': Icons.videocam_rounded, 'route': '/student/live-classes', 'color': 0xFFEF4444},
+    {'title': 'Leave', 'icon': Icons.beach_access_rounded, 'route': '/student/leave-application', 'color': 0xFF14B8A6},
+    {'title': 'Messages', 'icon': Icons.chat_bubble_rounded, 'route': '/student/messaging', 'color': 0xFF3B82F6},
+    {'title': 'AI Chat', 'icon': Icons.auto_awesome_rounded, 'route': '/student/ai-chat', 'color': 0xFF10B981},
+    {'title': 'Documents', 'icon': Icons.folder_rounded, 'route': '/student/documents', 'color': 0xFF64748B},
+    {'title': 'Profile', 'icon': Icons.person_rounded, 'route': '/student/profile', 'color': 0xFF6366F1},
+  ];
+
+  static const Set<String> _allowedRoutes = {
+    '/student/lms',
+    '/student/calendar',
+    '/student/timetable',
+    '/student/results',
+    '/student/work',
+    '/student/homework',
+    '/student/attendance',
+    '/student/exams',
+    '/student/fees',
+    '/student/notices',
+    '/student/library',
+    '/student/transport',
+    '/student/leaderboard',
+    '/student/achievements',
+    '/student/live-classes',
+    '/student/leave-application',
+    '/student/messaging',
+    '/student/ai-chat',
+    '/student/documents',
+    '/student/profile',
+    '/student/notifications',
+    '/student/alerts-notifications',
+  };
 
   @override
   void initState() {
@@ -62,574 +107,57 @@ class _StudentDashboardState extends ConsumerState<StudentDashboard> {
   }
 
   Future<void> _loadDashboard() async {
-    setState(() {
-      _isLoading = true;
-    });
-
+    if (mounted) {
+      setState(() {
+        _isLoading = true;
+        _error = null;
+      });
+    }
     try {
       final response = await ApiService().get('/student/dashboard');
       final rawData = response.containsKey('data') ? response['data'] : response;
+      if (!mounted) return;
 
-      if (rawData != null && rawData is Map) {
-        final Map<String, dynamic> data = Map<String, dynamic>.from(rawData);
-        final profileMap = (data['profile'] is Map) ? Map<String, dynamic>.from(data['profile']) : null;
-        final userMap = (data['user'] is Map) ? Map<String, dynamic>.from(data['user']) : null;
-
-        data['user'] = {
-          "full_name": profileMap?['full_name'] ?? userMap?['full_name'] ?? 'Student',
-          "class": profileMap?['class'] ?? userMap?['class'] ?? '',
-          "roll_no": profileMap?['roll_no'] ?? userMap?['roll_no'] ?? '',
-          "session": userMap?['session'] ?? '2024-25',
-          "xp_points": profileMap?['xp_points'] ?? userMap?['xp_points'] ?? 0,
-          "learning_streak": profileMap?['learning_streak'] ?? userMap?['learning_streak'] ?? 0,
-          "avatar_emoji": profileMap?['avatar_emoji'] ?? userMap?['avatar_emoji'] ?? '🧑',
-          "avatar_url": profileMap?['avatar_url'] ?? userMap?['avatar_url'],
-        };
-
-        final statsMap = (data['stats'] is Map) ? Map<String, dynamic>.from(data['stats']) : null;
-        data['stats'] = {
-          "attendance_pct": statsMap?['attendance_pct'] ?? data['attendance_percentage'] ?? 100.0,
-          "avg_score": statsMap?['avg_score'] ?? 0,
-          "class_rank": statsMap?['class_rank'] ?? 1,
-          "xp_points": statsMap?['xp_points'] ?? profileMap?['xp_points'] ?? 0,
-        };
-
-        if (data['today_schedule'] is! List) {
-          data['today_schedule'] = [];
-        }
-        if (data['pending_homework'] is! List) {
-          data['pending_homework'] = [];
-        }
-
+      if (rawData is Map) {
+        final data = Map<String, dynamic>.from(rawData);
         if (data['quick_access'] is List) {
-          final List quickAccess = List.from(data['quick_access']);
-          final hasSettings =
-              quickAccess.any((item) => item['title'] == 'Settings');
-          if (!hasSettings) {
-            quickAccess.add({
-              "title": "Settings",
-              "icon": "⚙️",
-              "route": "/student/settings",
-              "bg": "F1F5F9"
-            });
-            data['quick_access'] = quickAccess;
-          }
-        } else {
-          data['quick_access'] = _getMockData()['quick_access'];
+          final filtered = (data['quick_access'] as List)
+              .whereType<Map>()
+              .map((m) => Map<String, dynamic>.from(m))
+              .where((m) => _allowedRoutes.contains(m['route']?.toString()))
+              .toList();
+          data['quick_access'] = filtered;
         }
-
         setState(() {
           _dashboardData = data;
           _isLoading = false;
         });
       } else {
         setState(() {
-          _dashboardData = _getMockData();
+          _dashboardData = const {};
           _isLoading = false;
         });
       }
     } catch (e) {
-      debugPrint('[StudentDashboard] Error loading dashboard: $e');
+      if (!mounted) return;
       setState(() {
-        _dashboardData = _getMockData();
+        _error = e.toString();
         _isLoading = false;
       });
     }
   }
 
-  Map<String, dynamic> _getMockData() {
-    return {
-      "user": {
-        "full_name": "Arjun Kumar",
-        "class": "X-A",
-        "roll_no": "18",
-        "session": "2024-25",
-        "xp_points": 2450,
-        "learning_streak": 18,
-        "avatar_emoji": "🧑",
-      },
-      "stats": {
-        "attendance_pct": 94.0,
-        "avg_score": 91.4,
-        "class_rank": 3,
-        "xp_points": 2450,
-      },
-      "today_schedule": [
-        {
-          "subject": "Mathematics",
-          "icon": "📐",
-          "start_time": "8:00",
-          "end_time": "9:00",
-          "room": "301",
-          "teacher": "Mr. R. Sharma",
-          "is_now": false,
-        },
-        {
-          "subject": "Physics",
-          "icon": "⚛️",
-          "start_time": "9:00",
-          "end_time": "10:00",
-          "room": "Lab 2",
-          "teacher": "Dr. A. Verma",
-          "is_now": true,
-        },
-        {
-          "subject": "English",
-          "icon": "📖",
-          "start_time": "10:20",
-          "end_time": "11:20",
-          "room": "204",
-          "teacher": "Ms. P. Gupta",
-          "is_now": false,
-        },
-      ],
-      "pending_homework": [
-        {
-          "id": "hw-1",
-          "title": "Integration Practice Set — Chapter 7",
-          "subject": "Mathematics",
-          "icon": "📐",
-          "due_date": "TODAY 5 PM",
-          "status": "due_today",
-          "problems": "5 problems",
-        },
-        {
-          "id": "hw-2",
-          "title": "Titration Lab Report — Acid-Base",
-          "subject": "Chemistry",
-          "icon": "⚗️",
-          "due_date": "Tomorrow",
-          "status": "due_soon",
-          "problems": "Lab Report",
-        },
-      ],
-      "quick_access": [
-        {
-          "title": "Calendar",
-          "icon": "📅",
-          "route": "/student/calendar",
-          "bg": "EEF2FF"
-        },
-        {
-          "title": "Results",
-          "icon": "📊",
-          "route": "/student/results",
-          "bg": "FDF4FF"
-        },
-        {
-          "title": "Fees",
-          "icon": "💳",
-          "route": "/student/fees",
-          "bg": "ECFDF5"
-        },
-        {
-          "title": "Notices",
-          "icon": "📢",
-          "route": "/student/notices",
-          "bg": "FFF7ED"
-        },
-        {
-          "title": "Homework",
-          "icon": "📝",
-          "route": "/student/homework",
-          "bg": "FDF2F8"
-        },
-        {
-          "title": "Transport",
-          "icon": "🚌",
-          "route": "/student/transport",
-          "bg": "EFF6FF"
-        },
-        {
-          "title": "Achieve",
-          "icon": "🏆",
-          "route": "/student/achievements",
-          "bg": "F0FDF4"
-        },
-        {
-          "title": "Attendance",
-          "icon": "📋",
-          "route": "/student/attendance",
-          "bg": "EFF6FF"
-        },
-        {
-          "title": "Library",
-          "icon": "📖",
-          "route": "/student/library",
-          "bg": "FAF5FF"
-        },
-        {
-          "title": "Courses",
-          "icon": "📚",
-          "route": "/student/courses",
-          "bg": "ECFDF5"
-        },
-        {
-          "title": "Leave",
-          "icon": "✉️",
-          "route": "/student/leave-application",
-          "bg": "FEF2F2"
-        },
-        {
-          "title": "Exams",
-          "icon": "✍️",
-          "route": "/student/exams",
-          "bg": "EEF2FF"
-        },
-        {
-          "title": "Live Class",
-          "icon": "🔴",
-          "route": "/student/live-classes",
-          "bg": "FFE4E6",
-          "badge": true
-        },
-        {
-          "title": "Messages",
-          "icon": "💬",
-          "route": "/student/messaging",
-          "bg": "E0E7FF"
-        },
-        {
-          "title": "Settings",
-          "icon": "⚙️",
-          "route": "/student/settings",
-          "bg": "F1F5F9"
-        },
-      ],
-    };
-  }
+  Color _cardBg(bool isDark) => isDark ? const Color(0xFF111827) : Colors.white;
+  Color _canvasBg(bool isDark) =>
+      isDark ? const Color(0xFF090D16) : const Color(0xFFF8FAFC);
+  Color _borderCol(bool isDark) =>
+      isDark ? const Color(0xFF1F2937) : const Color(0xFFE2E8F0);
+  Color _txtPrimary(bool isDark) =>
+      isDark ? const Color(0xFFF8FAFC) : const Color(0xFF0F172A);
+  Color _txtSecondary(bool isDark) =>
+      isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B);
 
-  @override
-  Widget build(BuildContext context) {
-    SystemChrome.setSystemUIOverlayStyle(
-      const SystemUiOverlayStyle(
-        statusBarColor: Colors.transparent,
-        statusBarIconBrightness: Brightness.light,
-      ),
-    );
-
-    final theme = Theme.of(context);
-
-    if (_isLoading) {
-      return Scaffold(
-        backgroundColor: theme.scaffoldBackgroundColor,
-        body: const Center(child: CircularProgressIndicator()),
-      );
-    }
-
-    return Scaffold(
-      backgroundColor: theme.scaffoldBackgroundColor,
-      body: Stack(
-        children: [
-          CustomScrollView(
-            slivers: [
-              _buildHeader(),
-              SliverToBoxAdapter(
-                child: ResponsiveContent(
-                  child: Padding(
-                    padding: Responsive.contentPadding(context),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        const SizedBox(height: 12),
-                        _buildQuickAccessGrid(),
-                        const SizedBox(height: 16),
-                        _buildTodaySchedule(),
-                        const SizedBox(height: 16),
-                        _buildAiInsightCard(),
-                        const SizedBox(height: 16),
-                        _buildPendingHomework(),
-                        const SizedBox(height: 100),
-                      ],
-                    ),
-                  ),
-                ),
-              ),
-            ],
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildHeader() {
-    final notificationsState = ref.watch(notificationsProvider);
-    final unreadCount = notificationsState.unreadCount;
-    final Map<String, dynamic> user = (_dashboardData?['user'] is Map)
-        ? Map<String, dynamic>.from(_dashboardData!['user'])
-        : const {};
-    final Map<String, dynamic> stats = (_dashboardData?['stats'] is Map)
-        ? Map<String, dynamic>.from(_dashboardData!['stats'])
-        : const {};
-    final profileState = ref.watch(profileProvider);
-    final profile = profileState.profile;
-    final String? avatarUrl = profile?.avatarUrl ?? user['avatar_url']?.toString();
-    final String fullName = profile?.name ?? user['full_name']?.toString() ?? 'Student';
-
-    final hour = DateTime.now().hour;
-    final String greeting;
-    final String greetingIcon;
-    if (hour >= 5 && hour < 7) {
-      greeting = 'Good Morning'.tr(ref);
-      greetingIcon = '🌅'; // Dawn / early morning
-    } else if (hour >= 7 && hour < 12) {
-      greeting = 'Good Morning'.tr(ref);
-      greetingIcon = '☀️'; // Sunny morning
-    } else if (hour >= 12 && hour < 17) {
-      greeting = 'Good Afternoon'.tr(ref);
-      greetingIcon = '🌤️'; // Partly cloudy afternoon
-    } else if (hour >= 17 && hour < 20) {
-      greeting = 'Good Evening'.tr(ref);
-      greetingIcon = '🌆'; // Early evening / sunset
-    } else if (hour >= 20 && hour < 24) {
-      greeting = 'Good Evening'.tr(ref);
-      greetingIcon = '🌙'; // Night
-    } else {
-      greeting = 'Good Evening'.tr(ref);
-      greetingIcon = '⭐'; // Late night / midnight
-    }
-
-    return SliverAppBar(
-      expandedHeight: Responsive.headerExpandedHeight(context),
-      pinned: true,
-      flexibleSpace: FlexibleSpaceBar(
-        background: Container(
-          decoration: const BoxDecoration(
-            gradient: LinearGradient(
-              begin: Alignment.topLeft,
-              end: Alignment.bottomRight,
-              colors: [Color(0xFF4F46E5), Color(0xFF302B63)],
-            ),
-          ),
-          child: SafeArea(
-            child: Padding(
-              padding: const EdgeInsets.all(18),
-              child: SingleChildScrollView(
-                physics: const NeverScrollableScrollPhysics(),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      children: [
-                        Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              '$greeting $greetingIcon',
-                              style: TextStyle(
-                                fontFamily: AppFonts.body,
-                                fontSize: 11,
-                                color: Colors.white.withValues(alpha: 0.6),
-                              ),
-                            ),
-                            const SizedBox(height: 2),
-                            Text(
-                              fullName,
-                              style: const TextStyle(
-                                fontFamily: AppFonts.heading,
-                                fontSize: 17,
-                                fontWeight: FontWeight.w700,
-                                color: Colors.white,
-                              ),
-                            ),
-                          ],
-                        ),
-                        Row(
-                          children: [
-                            GestureDetector(
-                              onTap: () =>
-                                  context.push('/student/notifications'),
-                              child: Stack(
-                                children: [
-                                  Container(
-                                    width: 36,
-                                    height: 36,
-                                    decoration: BoxDecoration(
-                                      color:
-                                          Colors.white.withValues(alpha: 0.1),
-                                      borderRadius: BorderRadius.circular(10),
-                                    ),
-                                    child: const Icon(
-                                      Icons.notifications_outlined,
-                                      color: Colors.white,
-                                      size: 18,
-                                    ),
-                                  ),
-                                  if (unreadCount > 0)
-                                    Positioned(
-                                      right: 0,
-                                      top: 0,
-                                      child: Container(
-                                        width: 16,
-                                        height: 16,
-                                        decoration: BoxDecoration(
-                                          color: const Color(0xFFEF4444),
-                                          shape: BoxShape.circle,
-                                          border: Border.all(
-                                              color: const Color(0xFF4F46E5),
-                                              width: 1.5),
-                                        ),
-                                        child: Center(
-                                          child: Text(
-                                            '$unreadCount',
-                                            style: const TextStyle(
-                                                fontSize: 8,
-                                                color: Colors.white,
-                                                fontWeight: FontWeight.bold),
-                                          ),
-                                        ),
-                                      ),
-                                    ),
-                                ],
-                              ),
-                            ),
-                            const SizedBox(width: 10),
-                            GestureDetector(
-                              onTap: () => context.push('/student/profile'),
-                              child: Hero(
-                                tag: 'profile-avatar',
-                                child: Container(
-                                  width: 36,
-                                  height: 36,
-                                  decoration: BoxDecoration(
-                                    color: Colors.white.withValues(alpha: 0.2),
-                                    borderRadius: BorderRadius.circular(10),
-                                    border: Border.all(
-                                        color:
-                                            Colors.white.withValues(alpha: 0.3),
-                                        width: 1.5),
-                                  ),
-                                  child: ClipRRect(
-                                    borderRadius: BorderRadius.circular(9),
-                                    child: avatarUrl != null &&
-                                            avatarUrl.isNotEmpty
-                                        ? CachedNetworkImage(
-                                            imageUrl: avatarUrl,
-                                            fit: BoxFit.cover,
-                                            placeholder: (context, url) =>
-                                                Container(
-                                              color: Colors.white
-                                                  .withValues(alpha: 0.1),
-                                              child: Center(
-                                                child: Text(
-                                                  user['avatar_emoji'] ?? '🧑',
-                                                  style: const TextStyle(
-                                                      fontSize: 18),
-                                                ),
-                                              ),
-                                            ),
-                                            errorWidget:
-                                                (context, url, error) => Center(
-                                              child: Text(
-                                                user['avatar_emoji'] ?? '🧑',
-                                                style: const TextStyle(
-                                                    fontSize: 18),
-                                              ),
-                                            ),
-                                          )
-                                        : Center(
-                                            child: Text(
-                                              user['avatar_emoji'] ?? '🧑',
-                                              style:
-                                                  const TextStyle(fontSize: 18),
-                                            ),
-                                          ),
-                                  ),
-                                ),
-                              ),
-                            ),
-                          ],
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 14),
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                          horizontal: 14, vertical: 8),
-                      decoration: BoxDecoration(
-                        color: Colors.white.withValues(alpha: 0.1),
-                        borderRadius: BorderRadius.circular(12),
-                      ),
-                      child: Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                        children: [
-                          Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                '🔥 Learning Streak'.tr(ref),
-                                style: const TextStyle(
-                                  fontSize: 12,
-                                  color: Colors.white,
-                                  fontWeight: FontWeight.w600,
-                                ),
-                              ),
-                              Text(
-                                'Keep it going!'.tr(ref),
-                                style: TextStyle(
-                                  fontSize: 10,
-                                  color: Colors.white.withValues(alpha: 0.5),
-                                ),
-                              ),
-                            ],
-                          ),
-                          Column(
-                            children: [
-                              Text(
-                                '${user['learning_streak'] ?? 0}',
-                                style: const TextStyle(
-                                  fontFamily: AppFonts.heading,
-                                  fontSize: 22,
-                                  fontWeight: FontWeight.w800,
-                                  color: Color(0xFFF59E0B),
-                                ),
-                              ),
-                              Text(
-                                'days'.tr(ref),
-                                style: TextStyle(
-                                  fontSize: 9,
-                                  color: Colors.white.withValues(alpha: 0.5),
-                                ),
-                              ),
-                            ],
-                          ),
-                        ],
-                      ),
-                    ),
-                    const SizedBox(height: 10),
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceAround,
-                      children: [
-                        _buildStatItem('${stats['attendance_pct'] ?? 0}%',
-                            'Attend.'.tr(ref),
-                            route: '/student/attendance'),
-                        _buildStatItem(
-                            '${stats['avg_score'] ?? 0}', 'Avg Score'.tr(ref),
-                            route: '/student/results'),
-                        _buildStatItem(
-                            '${stats['class_rank'] ?? '-'}${_getOrdinalSuffix(stats['class_rank'])}',
-                            'Rank'.tr(ref),
-                            route: '/student/achievements'),
-                        _buildStatItem(
-                            '${stats['xp_points'] ?? 0}', 'XP Points'.tr(ref),
-                            route: '/student/achievements'),
-                      ],
-                    ),
-                  ],
-                ),
-              ),
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-
-  String _getOrdinalSuffix(dynamic n) {
-    if (n == null) return '';
-    final val = (n is num) ? n.toInt() : int.tryParse(n.toString());
-    if (val == null) return '';
+  String _ordinalSuffix(int val) {
     if (val >= 11 && val <= 13) return 'th';
     switch (val % 10) {
       case 1:
@@ -643,334 +171,1141 @@ class _StudentDashboardState extends ConsumerState<StudentDashboard> {
     }
   }
 
-  Widget _buildStatItem(String value, String label, {String? route}) {
-    return GestureDetector(
-      onTap: () => route != null ? context.push(route) : null,
-      child: Column(
-        children: [
-          Text(value,
-              style: const TextStyle(
-                  fontSize: 18,
-                  fontWeight: FontWeight.w800,
-                  color: Colors.white)),
-          Text(label,
-              style: TextStyle(
-                  fontSize: 10, color: Colors.white.withValues(alpha: 0.6))),
-        ],
+  @override
+  Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final width = MediaQuery.of(context).size.width;
+    final isDesktop = width >= 1080;
+    final isCompact = width < 720;
+
+    if (_isLoading && _dashboardData == null) {
+      return Scaffold(
+        backgroundColor: _canvasBg(isDark),
+        body: const Center(
+          child: CircularProgressIndicator(color: Color(0xFF4F46E5)),
+        ),
+      );
+    }
+
+    if (_error != null && _dashboardData == null) {
+      return _buildErrorState(isDark);
+    }
+
+    final data = _dashboardData ?? const {};
+
+    return Scaffold(
+      backgroundColor: _canvasBg(isDark),
+      body: RefreshIndicator(
+        onRefresh: _loadDashboard,
+        child: SingleChildScrollView(
+          physics: const AlwaysScrollableScrollPhysics(),
+          padding: EdgeInsets.symmetric(
+            horizontal: isCompact ? 14 : 24,
+            vertical: 20,
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              _buildHeroBanner(data, isDark, isDesktop, isCompact),
+              const SizedBox(height: 18),
+              _buildLiveInsightsBanner(data, isDark),
+              const SizedBox(height: 18),
+              _buildQuickAccessSection(data, isDark, isCompact),
+              const SizedBox(height: 20),
+              _buildMainWorkspaceGrid(data, isDark, isDesktop),
+              const SizedBox(height: 36),
+            ],
+          ),
+        ),
       ),
     );
   }
 
-  Widget _buildQuickAccessGrid() {
-    final quickAccess = (_dashboardData?['quick_access'] is List)
-        ? (_dashboardData!['quick_access'] as List)
-        : const [];
-    final theme = Theme.of(context);
-    final isDark = theme.brightness == Brightness.dark;
-
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(
-          'Quick Access'.tr(ref),
-          style: TextStyle(
-            fontFamily: AppFonts.heading,
-            fontSize: 14,
-            fontWeight: FontWeight.w700,
-            color: isDark ? Colors.white : const Color(0xFF0F172A),
+  Widget _buildErrorState(bool isDark) {
+    return Scaffold(
+      backgroundColor: _canvasBg(isDark),
+      body: Center(
+        child: Container(
+          constraints: const BoxConstraints(maxWidth: 440),
+          padding: const EdgeInsets.all(28),
+          decoration: BoxDecoration(
+            color: _cardBg(isDark),
+            borderRadius: BorderRadius.circular(16),
+            border: Border.all(color: _borderCol(isDark)),
           ),
-        ),
-        const SizedBox(height: 10),
-        GridView.builder(
-          shrinkWrap: true,
-          physics: const NeverScrollableScrollPhysics(),
-          gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-            crossAxisCount: Responsive.gridCrossAxisCount(context),
-            mainAxisSpacing: 10,
-            crossAxisSpacing: 10,
-            childAspectRatio: Responsive.gridChildAspectRatio(context),
-          ),
-          itemCount: quickAccess.length,
-          itemBuilder: (context, index) {
-            final item = quickAccess[index];
-            return GestureDetector(
-              onTap: () => context.push(item['route']),
-              child: Container(
-                decoration: BoxDecoration(
-                  color: theme.cardColor,
-                  borderRadius: BorderRadius.circular(15),
-                  boxShadow: [
-                    if (!isDark)
-                      BoxShadow(
-                        color: Colors.black.withValues(alpha: 0.04),
-                        blurRadius: 8,
-                        offset: const Offset(0, 2),
-                      ),
-                  ],
-                ),
-                child: Column(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    Container(
-                      width: 46,
-                      height: 46,
-                      decoration: BoxDecoration(
-                        color:
-                            Color(int.parse(item['bg'] ?? 'EEF2FF', radix: 16))
-                                .withValues(alpha: 0.8),
-                        borderRadius: BorderRadius.circular(15),
-                      ),
-                      child: Center(
-                        child: Stack(
-                          children: [
-                            Text(item['icon'],
-                                style: const TextStyle(fontSize: 20)),
-                            if (item['badge'] == true)
-                              Positioned(
-                                right: 0,
-                                top: 0,
-                                child: Container(
-                                  width: 8,
-                                  height: 8,
-                                  decoration: const BoxDecoration(
-                                    color: Color(0xFFEF4444),
-                                    shape: BoxShape.circle,
-                                  ),
-                                ),
-                              ),
-                          ],
-                        ),
-                      ),
-                    ),
-                    const SizedBox(height: 6),
-                    Text(
-                      (item['title'] as String).tr(ref),
-                      style: TextStyle(
-                        fontFamily: AppFonts.body,
-                        fontSize: 9.5,
-                        fontWeight: FontWeight.w600,
-                        color: isDark
-                            ? StudentColors.darkText2
-                            : const Color(0xFF475569),
-                      ),
-                      textAlign: TextAlign.center,
-                    ),
-                  ],
-                ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const Icon(Icons.error_outline_rounded,
+                  size: 40, color: Color(0xFFEF4444)),
+              const SizedBox(height: 12),
+              Text(
+                'Unable to Load Dashboard',
+                style: TextStyle(
+                    fontFamily: AppFonts.heading,
+                    fontSize: 18,
+                    fontWeight: FontWeight.w700,
+                    color: _txtPrimary(isDark)),
               ),
-            );
-          },
+              const SizedBox(height: 8),
+              Text(_error ?? '',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(fontSize: 13, color: _txtSecondary(isDark))),
+              const SizedBox(height: 18),
+              FilledButton.icon(
+                onPressed: _loadDashboard,
+                icon: const Icon(Icons.refresh_rounded, size: 17),
+                label: const Text('Retry'),
+              ),
+            ],
+          ),
         ),
-      ],
+      ),
     );
   }
 
-  Widget _buildTodaySchedule() {
-    final schedule = (_dashboardData?['today_schedule'] is List)
-        ? (_dashboardData!['today_schedule'] as List)
-        : const [];
+  // ===========================================================================
+  // 1. REAL HERO BANNER + 4 VERIFIED METRIC CARDS (NO FAKE 100% / RANK 1st)
+  // ===========================================================================
+  Widget _buildHeroBanner(Map<String, dynamic> data, bool isDark,
+      bool isDesktop, bool isCompact) {
+    final user = (data['user'] is Map)
+        ? Map<String, dynamic>.from(data['user'])
+        : const <String, dynamic>{};
+    final stats = (data['stats'] is Map)
+        ? Map<String, dynamic>.from(data['stats'])
+        : const <String, dynamic>{};
+    final notificationsState = ref.watch(notificationsProvider);
+    final unread = notificationsState.unreadCount > 0
+        ? notificationsState.unreadCount
+        : (data['unread_notifications_count'] as num? ?? 0).toInt();
 
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Row(
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-          children: [
-            Text(
-              'Today' 's Classes'.tr(ref),
-              style: const TextStyle(
-                fontFamily: AppFonts.heading,
-                fontSize: 14,
-                fontWeight: FontWeight.w700,
-              ),
-            ),
-            TextButton(
-              onPressed: () => context.push('/student/timetable'),
-              child: Text('View All →'.tr(ref),
-                  style: const TextStyle(
-                      fontSize: 12, color: StudentColors.primary)),
-            ),
-          ],
-        ),
-        ...schedule.map((item) => _buildScheduleCard(item)),
-      ],
-    );
-  }
+    final profileState = ref.watch(profileProvider);
+    final fullName = profileState.profile?.name ??
+        user['full_name']?.toString() ??
+        'Student';
+    final avatarUrl =
+        profileState.profile?.avatarUrl ?? user['avatar_url']?.toString();
+    final className = user['class']?.toString() ?? '';
+    final sectionName = user['section']?.toString() ?? '';
+    final rollNo = user['roll_no']?.toString() ?? '';
+    final session = user['session']?.toString() ?? '';
+    final streak = (user['learning_streak'] as num? ?? 0).toInt();
 
-  Widget _buildScheduleCard(Map<String, dynamic> item) {
+    final hasAtt = stats['has_attendance'] == true;
+    final attPct = (stats['attendance_pct'] as num?)?.toDouble();
+    final hasResults = stats['has_results'] == true;
+    final avgScore = (stats['avg_score'] as num?)?.toDouble();
+    final grade = stats['overall_grade']?.toString();
+    final classRank = (stats['class_rank'] as num?)?.toInt();
+    final xpPoints = (stats['xp_points'] as num? ?? 0).toInt();
+
+    final hour = DateTime.now().hour;
+    final greeting = hour < 12
+        ? 'Good Morning'
+        : (hour < 17 ? 'Good Afternoon' : 'Good Evening');
+
+    final infoChips = [
+      if (className.isNotEmpty) className,
+      if (sectionName.isNotEmpty) 'Sec $sectionName',
+      if (rollNo.isNotEmpty) 'Roll #$rollNo',
+      if (session.isNotEmpty) 'AY $session',
+    ];
+
+    final metricCards = [
+      _DashMetric(
+        label: 'Attendance',
+        value: hasAtt && attPct != null ? '${attPct.toStringAsFixed(1)}%' : '--',
+        sub: hasAtt ? 'Live attendance ratio' : 'Not marked yet',
+        icon: Icons.fact_check_rounded,
+        color: const Color(0xFF10B981),
+        route: '/student/attendance',
+      ),
+      _DashMetric(
+        label: 'Academic Avg',
+        value: hasResults && avgScore != null
+            ? '${avgScore.toStringAsFixed(1)}%'
+            : '--',
+        sub: hasResults && grade != null
+            ? 'Overall Grade $grade'
+            : 'No graded scores yet',
+        icon: Icons.analytics_rounded,
+        color: const Color(0xFF60A5FA),
+        route: '/student/results',
+      ),
+      _DashMetric(
+        label: 'Class Standing',
+        value: classRank != null ? '$classRank${_ordinalSuffix(classRank)}' : '--',
+        sub: classRank != null ? 'Among classmates' : 'Unranked yet',
+        icon: Icons.leaderboard_rounded,
+        color: const Color(0xFFFBBF24),
+        route: '/student/leaderboard',
+      ),
+      _DashMetric(
+        label: 'XP Points',
+        value: '$xpPoints',
+        sub: '$streak day(s) active streak',
+        icon: Icons.stars_rounded,
+        color: const Color(0xFFA78BFA),
+        route: '/student/leaderboard',
+      ),
+    ];
+
     return Container(
-      margin: const EdgeInsets.only(bottom: 10),
-      padding: const EdgeInsets.all(12),
+      padding: EdgeInsets.all(isCompact ? 18 : 24),
       decoration: BoxDecoration(
-        color: Theme.of(context).cardColor,
-        borderRadius: BorderRadius.circular(15),
-      ),
-      child: Row(
-        children: [
-          Container(
-            width: 40,
-            height: 40,
-            decoration: BoxDecoration(
-              color: StudentColors.primary.withValues(alpha: 0.1),
-              borderRadius: BorderRadius.circular(10),
-            ),
-            child: Center(
-                child:
-                    Text(item['icon'], style: const TextStyle(fontSize: 20))),
+        gradient: LinearGradient(
+          colors: isDark
+              ? [const Color(0xFF1E1B4B), const Color(0xFF0F172A)]
+              : [
+                  const Color(0xFF312E81),
+                  const Color(0xFF4338CA),
+                  const Color(0xFF2563EB)
+                ],
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+        ),
+        borderRadius: BorderRadius.circular(18),
+        boxShadow: [
+          BoxShadow(
+            color:
+                const Color(0xFF4F46E5).withValues(alpha: isDark ? 0.25 : 0.22),
+            blurRadius: 20,
+            offset: const Offset(0, 8),
           ),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(item['subject'],
-                    style: const TextStyle(
-                        fontWeight: FontWeight.bold, fontSize: 13)),
-                Text(
-                    '${item['start_time']} - ${item['end_time']} | ${item['teacher']}',
-                    style: const TextStyle(
-                        fontSize: 11, color: StudentColors.text3)),
-              ],
-            ),
-          ),
-          if (item['is_now'] == true)
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-              decoration: BoxDecoration(
-                color: Colors.red.withValues(alpha: 0.1),
-                borderRadius: BorderRadius.circular(8),
-              ),
-              child: Text('● Ongoing'.tr(ref),
-                  style: const TextStyle(
-                      color: Colors.red,
-                      fontSize: 9,
-                      fontWeight: FontWeight.bold)),
-            ),
         ],
-      ),
-    );
-  }
-
-  Widget _buildAiInsightCard() {
-    return Container(
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        gradient: const LinearGradient(
-            colors: [Color(0xFFF0FDF4), Color(0xFFDCFCE7)]),
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: const Color(0xFFBBF7D0)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Text('🤖 AI INSIGHT'.tr(ref),
-                  style: const TextStyle(
-                      fontSize: 10,
-                      fontWeight: FontWeight.bold,
-                      color: Color(0xFF166534))),
-              InkWell(
-                onTap: () => setState(
-                    () => _isAiInsightCollapsed = !_isAiInsightCollapsed),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
+              GestureDetector(
+                onTap: () => context.go('/student/profile'),
+                child: Container(
+                  width: 50,
+                  height: 50,
+                  decoration: BoxDecoration(
+                    color: Colors.white.withValues(alpha: 0.16),
+                    borderRadius: BorderRadius.circular(14),
+                    border:
+                        Border.all(color: Colors.white.withValues(alpha: 0.3)),
+                  ),
+                  child: ClipRRect(
+                    borderRadius: BorderRadius.circular(13),
+                    child: avatarUrl != null && avatarUrl.isNotEmpty
+                        ? CachedNetworkImage(
+                            imageUrl: avatarUrl,
+                            fit: BoxFit.cover,
+                            errorWidget: (_, __, ___) => Center(
+                              child: Text(
+                                fullName.isNotEmpty
+                                    ? fullName[0].toUpperCase()
+                                    : 'S',
+                                style: const TextStyle(
+                                    color: Colors.white,
+                                    fontWeight: FontWeight.w800,
+                                    fontSize: 20),
+                              ),
+                            ),
+                          )
+                        : Center(
+                            child: Text(
+                              fullName.isNotEmpty
+                                  ? fullName[0].toUpperCase()
+                                  : 'S',
+                              style: const TextStyle(
+                                  color: Colors.white,
+                                  fontWeight: FontWeight.w800,
+                                  fontSize: 20),
+                            ),
+                          ),
+                  ),
+                ),
+              ),
+              const SizedBox(width: 14),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                        _isAiInsightCollapsed ? 'Show'.tr(ref) : 'Hide'.tr(ref),
-                        style: const TextStyle(
-                            fontSize: 10,
-                            fontWeight: FontWeight.bold,
-                            color: Color(0xFF166534))),
-                    Icon(
-                        _isAiInsightCollapsed
-                            ? Icons.keyboard_arrow_down
-                            : Icons.keyboard_arrow_up,
-                        size: 14,
-                        color: const Color(0xFF166534)),
+                      greeting,
+                      style: TextStyle(
+                        fontSize: 12.5,
+                        color: Colors.white.withValues(alpha: 0.78),
+                        fontWeight: FontWeight.w500,
+                      ),
+                    ),
+                    Text(
+                      fullName,
+                      style: TextStyle(
+                        fontFamily: AppFonts.heading,
+                        fontSize: isCompact ? 19 : 23,
+                        fontWeight: FontWeight.w800,
+                        color: Colors.white,
+                      ),
+                    ),
+                    if (infoChips.isNotEmpty)
+                      Padding(
+                        padding: const EdgeInsets.only(top: 3),
+                        child: Text(
+                          infoChips.join(' • '),
+                          style: TextStyle(
+                            fontSize: 12,
+                            color: Colors.white.withValues(alpha: 0.8),
+                          ),
+                        ),
+                      ),
                   ],
                 ),
               ),
+              IconButton(
+                onPressed: _loadDashboard,
+                tooltip: 'Refresh Dashboard',
+                style: IconButton.styleFrom(
+                  backgroundColor: Colors.white.withValues(alpha: 0.14),
+                  shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(11)),
+                ),
+                icon: _isLoading
+                    ? const SizedBox(
+                        width: 16,
+                        height: 16,
+                        child: CircularProgressIndicator(
+                            strokeWidth: 2, color: Colors.white))
+                    : const Icon(Icons.refresh_rounded,
+                        color: Colors.white, size: 20),
+              ),
+              const SizedBox(width: 8),
+              Stack(
+                children: [
+                  IconButton(
+                    onPressed: () => context.go('/student/alerts-notifications'),
+                    tooltip: 'Alerts & Notifications',
+                    style: IconButton.styleFrom(
+                      backgroundColor: Colors.white.withValues(alpha: 0.14),
+                      shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(11)),
+                    ),
+                    icon: const Icon(Icons.notifications_outlined,
+                        color: Colors.white, size: 20),
+                  ),
+                  if (unread > 0)
+                    Positioned(
+                      right: 4,
+                      top: 4,
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 5, vertical: 1),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFFEF4444),
+                          borderRadius: BorderRadius.circular(10),
+                        ),
+                        child: Text(
+                          '$unread',
+                          style: const TextStyle(
+                              color: Colors.white,
+                              fontSize: 9.5,
+                              fontWeight: FontWeight.w800),
+                        ),
+                      ),
+                    ),
+                ],
+              ),
             ],
           ),
-          if (!_isAiInsightCollapsed) ...[
-            const SizedBox(height: 8),
-            Text(
-                'You have a Math homework due today. Based on your past performance, you might need about 45 mins to complete it.'
-                    .tr(ref),
-                style: const TextStyle(
-                    fontSize: 12, color: Color(0xFF166534), height: 1.5)),
-          ],
+          const SizedBox(height: 20),
+          LayoutBuilder(
+            builder: (context, constraints) {
+              final cols = constraints.maxWidth >= 780 ? 4 : 2;
+              final w = (constraints.maxWidth - (12 * (cols - 1))) / cols;
+              return Wrap(
+                spacing: 12,
+                runSpacing: 12,
+                children: metricCards.map((m) {
+                  return InkWell(
+                    onTap: () => context.go(m.route),
+                    borderRadius: BorderRadius.circular(13),
+                    child: Container(
+                      width: w,
+                      padding: const EdgeInsets.all(14),
+                      decoration: BoxDecoration(
+                        color: Colors.white.withValues(alpha: 0.12),
+                        borderRadius: BorderRadius.circular(13),
+                        border: Border.all(
+                            color: Colors.white.withValues(alpha: 0.16)),
+                      ),
+                      child: Row(
+                        children: [
+                          Container(
+                            padding: const EdgeInsets.all(9),
+                            decoration: BoxDecoration(
+                              color: m.color.withValues(alpha: 0.22),
+                              borderRadius: BorderRadius.circular(10),
+                            ),
+                            child: Icon(m.icon, color: m.color, size: 19),
+                          ),
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  m.value,
+                                  style: const TextStyle(
+                                    fontFamily: AppFonts.heading,
+                                    fontSize: 20,
+                                    fontWeight: FontWeight.w800,
+                                    color: Colors.white,
+                                  ),
+                                ),
+                                Text(
+                                  m.label,
+                                  style: TextStyle(
+                                    fontSize: 12,
+                                    fontWeight: FontWeight.w600,
+                                    color: Colors.white.withValues(alpha: 0.9),
+                                  ),
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                                Text(
+                                  m.sub,
+                                  style: TextStyle(
+                                    fontSize: 10.5,
+                                    color:
+                                        Colors.white.withValues(alpha: 0.68),
+                                  ),
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                              ],
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  );
+                }).toList(),
+              );
+            },
+          ),
         ],
       ),
     );
   }
 
-  Widget _buildPendingHomework() {
-    final homework = (_dashboardData?['pending_homework'] is List)
-        ? (_dashboardData!['pending_homework'] as List)
-        : const [];
+  // ===========================================================================
+  // 2. REAL DATA-DRIVEN INSIGHTS & ACTION ALERTS
+  // ===========================================================================
+  Widget _buildLiveInsightsBanner(Map<String, dynamic> data, bool isDark) {
+    final insights = (data['insights'] as List? ?? [])
+        .whereType<Map>()
+        .map((e) => Map<String, dynamic>.from(e))
+        .toList();
 
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Row(
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+    if (insights.isEmpty) {
+      return Container(
+        width: double.infinity,
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 13),
+        decoration: BoxDecoration(
+          color: const Color(0xFF10B981).withValues(alpha: isDark ? 0.14 : 0.08),
+          borderRadius: BorderRadius.circular(12),
+          border: Border.all(
+              color: const Color(0xFF10B981).withValues(alpha: 0.3)),
+        ),
+        child: Row(
           children: [
-            Text(
-              'Pending Homework'.tr(ref),
-              style: const TextStyle(
-                fontFamily: AppFonts.heading,
-                fontSize: 14,
-                fontWeight: FontWeight.w700,
+            const Icon(Icons.verified_rounded,
+                size: 19, color: Color(0xFF10B981)),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Text(
+                'All caught up — no urgent pending exams, overdue fees, or attendance alerts.',
+                style: TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w600,
+                    color: _txtPrimary(isDark)),
               ),
-            ),
-            TextButton(
-              onPressed: () => context.push('/student/homework'),
-              child: Text('View All →'.tr(ref),
-                  style: const TextStyle(
-                      fontSize: 12, color: StudentColors.primary)),
             ),
           ],
         ),
-        ...homework.map((hw) => _buildHomeworkCard(hw)),
+      );
+    }
+
+    return Wrap(
+      spacing: 12,
+      runSpacing: 12,
+      children: insights.map((ins) {
+        final t = ins['type']?.toString().toUpperCase() ?? 'INFO';
+        final col = t == 'URGENT'
+            ? const Color(0xFF4F46E5)
+            : (t == 'WARNING'
+                ? const Color(0xFFF59E0B)
+                : (t == 'SUCCESS'
+                    ? const Color(0xFF10B981)
+                    : const Color(0xFF2563EB)));
+        final route = ins['route']?.toString();
+
+        return Container(
+          constraints: const BoxConstraints(minWidth: 280, maxWidth: 480),
+          padding: const EdgeInsets.symmetric(horizontal: 15, vertical: 12),
+          decoration: BoxDecoration(
+            color: col.withValues(alpha: isDark ? 0.14 : 0.08),
+            borderRadius: BorderRadius.circular(12),
+            border: Border.all(color: col.withValues(alpha: 0.28)),
+          ),
+          child: Row(
+            children: [
+              Icon(
+                t == 'WARNING'
+                    ? Icons.warning_amber_rounded
+                    : (t == 'SUCCESS'
+                        ? Icons.trending_up_rounded
+                        : Icons.bolt_rounded),
+                color: col,
+                size: 20,
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      ins['title']?.toString() ?? '',
+                      style: TextStyle(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w700,
+                        color: _txtPrimary(isDark),
+                      ),
+                    ),
+                    Text(
+                      ins['message']?.toString() ?? '',
+                      style:
+                          TextStyle(fontSize: 11.5, color: _txtSecondary(isDark)),
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ],
+                ),
+              ),
+              if (route != null && _allowedRoutes.contains(route))
+                TextButton(
+                  onPressed: () => context.go(route),
+                  child: Text(ins['cta']?.toString() ?? 'Open',
+                      style: TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w700,
+                          color: col)),
+                ),
+            ],
+          ),
+        );
+      }).toList(),
+    );
+  }
+
+  // ===========================================================================
+  // 3. QUICK ACCESS (ONLY VERIFIED SYSTEM ROUTES — ZERO SETTINGS / 404 LINKS)
+  // ===========================================================================
+  Widget _buildQuickAccessSection(
+      Map<String, dynamic> data, bool isDark, bool isCompact) {
+    return Container(
+      padding: const EdgeInsets.all(18),
+      decoration: BoxDecoration(
+        color: _cardBg(isDark),
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: _borderCol(isDark)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            'Quick Access',
+            style: TextStyle(
+              fontFamily: AppFonts.heading,
+              fontSize: 15,
+              fontWeight: FontWeight.w800,
+              color: _txtPrimary(isDark),
+            ),
+          ),
+          const SizedBox(height: 12),
+          LayoutBuilder(
+            builder: (context, constraints) {
+              final tileW = isCompact ? 96.0 : 106.0;
+              return Wrap(
+                spacing: 10,
+                runSpacing: 10,
+                children: _verifiedQuickAccess.map((item) {
+                  final c = Color(item['color'] as int);
+                  return InkWell(
+                    onTap: () => context.go(item['route'] as String),
+                    borderRadius: BorderRadius.circular(12),
+                    child: Container(
+                      width: tileW,
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 8, vertical: 12),
+                      decoration: BoxDecoration(
+                        color: _canvasBg(isDark),
+                        borderRadius: BorderRadius.circular(12),
+                        border: Border.all(color: _borderCol(isDark)),
+                      ),
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Container(
+                            width: 38,
+                            height: 38,
+                            decoration: BoxDecoration(
+                              color: c.withValues(alpha: 0.13),
+                              borderRadius: BorderRadius.circular(10),
+                            ),
+                            child: Icon(item['icon'] as IconData,
+                                size: 19, color: c),
+                          ),
+                          const SizedBox(height: 7),
+                          Text(
+                            item['title'] as String,
+                            style: TextStyle(
+                              fontSize: 11.5,
+                              fontWeight: FontWeight.w600,
+                              color: _txtPrimary(isDark),
+                            ),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ],
+                      ),
+                    ),
+                  );
+                }).toList(),
+              );
+            },
+          ),
+        ],
+      ),
+    );
+  }
+
+  // ===========================================================================
+  // 4. REAL LIVE FEED PANELS (EXAMS, WORK/HOMEWORK, CLASSES, NOTICES & FEES)
+  // ===========================================================================
+  Widget _buildMainWorkspaceGrid(
+      Map<String, dynamic> data, bool isDark, bool isDesktop) {
+    final examsCard = _buildUpcomingExamsCard(data, isDark);
+    final workCard = _buildPendingWorkCard(data, isDark);
+    final scheduleCard = _buildTodayScheduleCard(data, isDark);
+    final noticesFeesCard = _buildNoticesAndFeesCard(data, isDark);
+
+    if (isDesktop) {
+      return Column(
+        children: [
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Expanded(child: examsCard),
+              const SizedBox(width: 18),
+              Expanded(child: workCard),
+            ],
+          ),
+          const SizedBox(height: 18),
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Expanded(child: scheduleCard),
+              const SizedBox(width: 18),
+              Expanded(child: noticesFeesCard),
+            ],
+          ),
+        ],
+      );
+    }
+
+    return Column(
+      children: [
+        examsCard,
+        const SizedBox(height: 16),
+        workCard,
+        const SizedBox(height: 16),
+        scheduleCard,
+        const SizedBox(height: 16),
+        noticesFeesCard,
       ],
     );
   }
 
-  Widget _buildHomeworkCard(Map<String, dynamic> hw) {
-    return GestureDetector(
-      onTap: () => context.push('/student/homework'),
-      child: Container(
-        margin: const EdgeInsets.only(bottom: 10),
-        padding: const EdgeInsets.all(12),
-        decoration: BoxDecoration(
-          color: Theme.of(context).cardColor,
-          borderRadius: BorderRadius.circular(15),
-        ),
-        child: Row(
-          children: [
-            Text(hw['icon'], style: const TextStyle(fontSize: 24)),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
+  Widget _buildUpcomingExamsCard(Map<String, dynamic> data, bool isDark) {
+    final exams = (data['upcoming_exams'] as List? ?? [])
+        .whereType<Map>()
+        .map((e) => Map<String, dynamic>.from(e))
+        .toList();
+
+    return _sectionShell(
+      title: 'Examinations & Open Tests',
+      subtitle: 'Assigned scheduled & active exams',
+      actionLabel: 'All Exams →',
+      onAction: () => context.go('/student/exams'),
+      isDark: isDark,
+      child: exams.isEmpty
+          ? _emptyPlaceholder(
+              Icons.quiz_outlined, 'No ongoing or upcoming exams.', isDark)
+          : Column(
+              children: exams.map((ex) {
+                final canTake = ex['can_take_exam'] == true;
+                final col =
+                    canTake ? const Color(0xFFF59E0B) : const Color(0xFF4F46E5);
+                return Container(
+                  margin: const EdgeInsets.only(bottom: 10),
+                  padding: const EdgeInsets.all(12),
+                  decoration: BoxDecoration(
+                    color: _canvasBg(isDark),
+                    borderRadius: BorderRadius.circular(11),
+                    border: Border.all(color: _borderCol(isDark)),
+                  ),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              ex['title']?.toString() ?? 'Exam',
+                              style: TextStyle(
+                                  fontSize: 13.5,
+                                  fontWeight: FontWeight.w700,
+                                  color: _txtPrimary(isDark)),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                            const SizedBox(height: 2),
+                            Text(
+                              '${ex['subject'] ?? 'General'} • ${ex['formatted_date'] ?? '-'} • ${ex['duration_minutes'] ?? 60}m',
+                              style: TextStyle(
+                                  fontSize: 11.5, color: _txtSecondary(isDark)),
+                            ),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      if (canTake)
+                        FilledButton(
+                          onPressed: () => context.go('/student/exams'),
+                          style: FilledButton.styleFrom(
+                            backgroundColor: col,
+                            padding: const EdgeInsets.symmetric(
+                                horizontal: 12, vertical: 6),
+                          ),
+                          child: const Text('Take Exam',
+                              style: TextStyle(fontSize: 11.5)),
+                        )
+                      else
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 9, vertical: 4),
+                          decoration: BoxDecoration(
+                            color: col.withValues(alpha: 0.12),
+                            borderRadius: BorderRadius.circular(12),
+                          ),
+                          child: Text(
+                            ex['status']?.toString() ?? 'Scheduled',
+                            style: TextStyle(
+                                fontSize: 11,
+                                fontWeight: FontWeight.w700,
+                                color: col),
+                          ),
+                        ),
+                    ],
+                  ),
+                );
+              }).toList(),
+            ),
+    );
+  }
+
+  Widget _buildPendingWorkCard(Map<String, dynamic> data, bool isDark) {
+    final items = (data['pending_homework'] as List? ?? [])
+        .whereType<Map>()
+        .map((e) => Map<String, dynamic>.from(e))
+        .toList();
+
+    return _sectionShell(
+      title: 'Pending Assignments & Homework',
+      subtitle: 'Active tasks assigned to you or your class',
+      actionLabel: 'Work Hub →',
+      onAction: () => context.go('/student/work'),
+      isDark: isDark,
+      child: items.isEmpty
+          ? _emptyPlaceholder(Icons.task_alt_rounded,
+              'No pending work or homework right now.', isDark)
+          : Column(
+              children: items.map((hw) {
+                final route = hw['route']?.toString() ?? '/student/work';
+                return InkWell(
+                  onTap: () => context.go(
+                      _allowedRoutes.contains(route) ? route : '/student/work'),
+                  borderRadius: BorderRadius.circular(11),
+                  child: Container(
+                    margin: const EdgeInsets.only(bottom: 10),
+                    padding: const EdgeInsets.all(12),
+                    decoration: BoxDecoration(
+                      color: _canvasBg(isDark),
+                      borderRadius: BorderRadius.circular(11),
+                      border: Border.all(color: _borderCol(isDark)),
+                    ),
+                    child: Row(
+                      children: [
+                        Text(hw['icon']?.toString() ?? '📝',
+                            style: const TextStyle(fontSize: 20)),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                hw['title']?.toString() ?? 'Assignment',
+                                style: TextStyle(
+                                    fontSize: 13.5,
+                                    fontWeight: FontWeight.w700,
+                                    color: _txtPrimary(isDark)),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                              const SizedBox(height: 2),
+                              Text(
+                                '${hw['subject'] ?? 'Subject'} • Due: ${hw['due_date'] ?? '-'}',
+                                style: TextStyle(
+                                    fontSize: 11.5,
+                                    color: _txtSecondary(isDark)),
+                              ),
+                            ],
+                          ),
+                        ),
+                        Icon(Icons.chevron_right_rounded,
+                            color: _txtSecondary(isDark)),
+                      ],
+                    ),
+                  ),
+                );
+              }).toList(),
+            ),
+    );
+  }
+
+  Widget _buildTodayScheduleCard(Map<String, dynamic> data, bool isDark) {
+    final schedule = (data['today_schedule'] as List? ?? [])
+        .whereType<Map>()
+        .map((e) => Map<String, dynamic>.from(e))
+        .toList();
+
+    return _sectionShell(
+      title: "Today's Classes & Schedule",
+      subtitle: 'Live timetable & academic calendar sessions',
+      actionLabel: 'Calendar →',
+      onAction: () => context.go('/student/calendar'),
+      isDark: isDark,
+      child: schedule.isEmpty
+          ? _emptyPlaceholder(Icons.event_available_rounded,
+              'No classes or calendar sessions scheduled for today.', isDark)
+          : Column(
+              children: schedule.map((item) {
+                final isNow = item['is_now'] == true;
+                return Container(
+                  margin: const EdgeInsets.only(bottom: 10),
+                  padding: const EdgeInsets.all(12),
+                  decoration: BoxDecoration(
+                    color: _canvasBg(isDark),
+                    borderRadius: BorderRadius.circular(11),
+                    border: Border.all(
+                      color: isNow
+                          ? const Color(0xFF10B981).withValues(alpha: 0.45)
+                          : _borderCol(isDark),
+                    ),
+                  ),
+                  child: Row(
+                    children: [
+                      Text(item['icon']?.toString() ?? '📚',
+                          style: const TextStyle(fontSize: 20)),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              item['subject']?.toString() ?? 'Class',
+                              style: TextStyle(
+                                  fontSize: 13.5,
+                                  fontWeight: FontWeight.w700,
+                                  color: _txtPrimary(isDark)),
+                            ),
+                            Text(
+                              '${item['start_time']} - ${item['end_time']} • ${item['teacher']} • ${item['room']}',
+                              style: TextStyle(
+                                  fontSize: 11.5, color: _txtSecondary(isDark)),
+                            ),
+                          ],
+                        ),
+                      ),
+                      if (isNow)
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 8, vertical: 3),
+                          decoration: BoxDecoration(
+                            color: const Color(0xFF10B981)
+                                .withValues(alpha: 0.14),
+                            borderRadius: BorderRadius.circular(10),
+                          ),
+                          child: const Text(
+                            'NOW',
+                            style: TextStyle(
+                                color: Color(0xFF10B981),
+                                fontSize: 10,
+                                fontWeight: FontWeight.w800),
+                          ),
+                        ),
+                    ],
+                  ),
+                );
+              }).toList(),
+            ),
+    );
+  }
+
+  Widget _buildNoticesAndFeesCard(Map<String, dynamic> data, bool isDark) {
+    final notices = (data['recent_notices'] as List? ?? [])
+        .whereType<Map>()
+        .map((e) => Map<String, dynamic>.from(e))
+        .toList();
+    final fee = (data['fee_summary'] is Map)
+        ? Map<String, dynamic>.from(data['fee_summary'])
+        : const <String, dynamic>{};
+    final outAmt = (fee['outstanding_amount'] as num? ?? 0).toDouble();
+    final overdueCnt = (fee['overdue_count'] as num? ?? 0).toInt();
+
+    return _sectionShell(
+      title: 'Notices & Fee Standing',
+      subtitle: 'Recent school circulars & fee balance summary',
+      actionLabel: 'Notices →',
+      onAction: () => context.go('/student/notices'),
+      isDark: isDark,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          InkWell(
+            onTap: () => context.go('/student/fees'),
+            borderRadius: BorderRadius.circular(11),
+            child: Container(
+              width: double.infinity,
+              padding: const EdgeInsets.all(13),
+              decoration: BoxDecoration(
+                color: (outAmt > 0
+                        ? (overdueCnt > 0
+                            ? const Color(0xFFEF4444)
+                            : const Color(0xFFF59E0B))
+                        : const Color(0xFF10B981))
+                    .withValues(alpha: isDark ? 0.15 : 0.08),
+                borderRadius: BorderRadius.circular(11),
+                border: Border.all(
+                  color: (outAmt > 0
+                          ? (overdueCnt > 0
+                              ? const Color(0xFFEF4444)
+                              : const Color(0xFFF59E0B))
+                          : const Color(0xFF10B981))
+                      .withValues(alpha: 0.3),
+                ),
+              ),
+              child: Row(
                 children: [
-                  Text(hw['title'],
-                      style: const TextStyle(
-                          fontWeight: FontWeight.bold, fontSize: 13)),
-                  Text('${hw['subject']} | Due: ${hw['due_date']}',
-                      style: const TextStyle(
-                          fontSize: 11, color: StudentColors.text3)),
+                  Icon(
+                    outAmt > 0
+                        ? Icons.account_balance_wallet_rounded
+                        : Icons.check_circle_rounded,
+                    color: outAmt > 0
+                        ? (overdueCnt > 0
+                            ? const Color(0xFFEF4444)
+                            : const Color(0xFFF59E0B))
+                        : const Color(0xFF10B981),
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          outAmt > 0
+                              ? 'Pending Fees: ₹${outAmt.toStringAsFixed(0)}'
+                              : 'All Fees Cleared',
+                          style: TextStyle(
+                              fontSize: 13,
+                              fontWeight: FontWeight.w700,
+                              color: _txtPrimary(isDark)),
+                        ),
+                        Text(
+                          outAmt > 0
+                              ? (overdueCnt > 0
+                                  ? '$overdueCnt overdue invoice(s) — tap to pay'
+                                  : 'Tap to inspect invoices & receipts')
+                              : 'Zero outstanding dues on your account',
+                          style: TextStyle(
+                              fontSize: 11.5, color: _txtSecondary(isDark)),
+                        ),
+                      ],
+                    ),
+                  ),
+                  Icon(Icons.chevron_right_rounded,
+                      color: _txtSecondary(isDark)),
                 ],
               ),
             ),
-            const Icon(Icons.chevron_right,
-                size: 20, color: StudentColors.text3),
-          ],
-        ),
+          ),
+          const SizedBox(height: 12),
+          if (notices.isEmpty)
+            _emptyPlaceholder(Icons.campaign_outlined,
+                'No recent published notices.', isDark)
+          else
+            Column(
+              children: notices.map((n) {
+                final isUrg = n['is_urgent'] == true;
+                return Container(
+                  margin: const EdgeInsets.only(bottom: 8),
+                  padding: const EdgeInsets.all(11),
+                  decoration: BoxDecoration(
+                    color: _canvasBg(isDark),
+                    borderRadius: BorderRadius.circular(10),
+                    border: Border.all(color: _borderCol(isDark)),
+                  ),
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Icon(
+                        Icons.campaign_rounded,
+                        size: 17,
+                        color: isUrg
+                            ? const Color(0xFFEF4444)
+                            : const Color(0xFF4F46E5),
+                      ),
+                      const SizedBox(width: 9),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              n['title']?.toString() ?? 'Notice',
+                              style: TextStyle(
+                                  fontSize: 13,
+                                  fontWeight: FontWeight.w700,
+                                  color: _txtPrimary(isDark)),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                            Text(
+                              '${n['category']} • ${n['published_at']}',
+                              style: TextStyle(
+                                  fontSize: 11, color: _txtSecondary(isDark)),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                );
+              }).toList(),
+            ),
+        ],
       ),
     );
   }
+
+  Widget _sectionShell({
+    required String title,
+    required String subtitle,
+    required String actionLabel,
+    required VoidCallback onAction,
+    required bool isDark,
+    required Widget child,
+  }) {
+    return Container(
+      padding: const EdgeInsets.all(18),
+      decoration: BoxDecoration(
+        color: _cardBg(isDark),
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: _borderCol(isDark)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      title,
+                      style: TextStyle(
+                        fontFamily: AppFonts.heading,
+                        fontSize: 15,
+                        fontWeight: FontWeight.w800,
+                        color: _txtPrimary(isDark),
+                      ),
+                    ),
+                    Text(
+                      subtitle,
+                      style: TextStyle(
+                          fontSize: 12, color: _txtSecondary(isDark)),
+                    ),
+                  ],
+                ),
+              ),
+              TextButton(
+                onPressed: onAction,
+                child: Text(actionLabel, style: const TextStyle(fontSize: 12.5)),
+              ),
+            ],
+          ),
+          const SizedBox(height: 14),
+          child,
+        ],
+      ),
+    );
+  }
+
+  Widget _emptyPlaceholder(IconData icon, String msg, bool isDark) {
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.symmetric(vertical: 22, horizontal: 14),
+      decoration: BoxDecoration(
+        color: _canvasBg(isDark),
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: _borderCol(isDark)),
+      ),
+      child: Row(
+        children: [
+          Icon(icon, size: 22, color: _txtSecondary(isDark)),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Text(msg,
+                style: TextStyle(fontSize: 12.5, color: _txtSecondary(isDark))),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _DashMetric {
+  final String label;
+  final String value;
+  final String sub;
+  final IconData icon;
+  final Color color;
+  final String route;
+
+  const _DashMetric({
+    required this.label,
+    required this.value,
+    required this.sub,
+    required this.icon,
+    required this.color,
+    required this.route,
+  });
 }

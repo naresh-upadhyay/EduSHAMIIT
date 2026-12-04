@@ -61,10 +61,10 @@ class _GroupMembersManagementDialogState extends State<GroupMembersManagementDia
                   Container(
                     padding: const EdgeInsets.all(10),
                     decoration: BoxDecoration(
-                      color: const Color(0xFF2563EB).withValues(alpha: 0.1),
+                      color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.1),
                       borderRadius: BorderRadius.circular(10),
                     ),
-                    child: const Icon(Icons.people_outline, color: Color(0xFF2563EB), size: 22),
+                    child: Icon(Icons.people_outline, color: Theme.of(context).colorScheme.primary, size: 22),
                   ),
                   const SizedBox(width: 14),
                   Expanded(
@@ -116,7 +116,7 @@ class _GroupMembersManagementDialogState extends State<GroupMembersManagementDia
                     icon: Icon(_isAddingMode ? Icons.list : Icons.add, size: 16),
                     label: Text(_isAddingMode ? 'View Members' : 'Add Devices'),
                     style: ElevatedButton.styleFrom(
-                      backgroundColor: _isAddingMode ? const Color(0xFF475569) : const Color(0xFF2563EB),
+                      backgroundColor: _isAddingMode ? Color(0xFF475569) : Theme.of(context).colorScheme.primary,
                       foregroundColor: Colors.white,
                       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
                       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
@@ -154,7 +154,7 @@ class _GroupMembersManagementDialogState extends State<GroupMembersManagementDia
                     const SizedBox(width: 12),
                     ElevatedButton(
                       style: ElevatedButton.styleFrom(
-                        backgroundColor: const Color(0xFF2563EB),
+                        backgroundColor: Theme.of(context).colorScheme.primary,
                         foregroundColor: Colors.white,
                         padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 10),
                         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
@@ -218,10 +218,10 @@ class _GroupMembersManagementDialogState extends State<GroupMembersManagementDia
                 width: 36,
                 height: 36,
                 decoration: BoxDecoration(
-                  color: const Color(0xFF2563EB).withValues(alpha: 0.1),
+                  color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.1),
                   borderRadius: BorderRadius.circular(8),
                 ),
-                child: const Icon(Icons.devices, color: Color(0xFF2563EB), size: 18),
+                child: Icon(Icons.devices, color: Theme.of(context).colorScheme.primary, size: 18),
               ),
               const SizedBox(width: 12),
               Expanded(
@@ -299,7 +299,7 @@ class _GroupMembersManagementDialogState extends State<GroupMembersManagementDia
 
         return CheckboxListTile(
           value: isChecked,
-          activeColor: const Color(0xFF2563EB),
+          activeColor: Theme.of(context).colorScheme.primary,
           title: Text(d.deviceName, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
           subtitle: Text('${d.deviceCode} • ${d.typeName} • ${d.locationDisplay}', style: const TextStyle(fontSize: 11, color: Color(0xFF64748B))),
           onChanged: (val) {

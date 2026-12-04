@@ -31,22 +31,31 @@ router = APIRouter()
 # RBAC & SECURITY HELPERS
 # ============================================================================
 def check_onboarding_permissions(user: dict, require_admin: bool = False):
-    """Verify role authorization for Onboarding module."""
-    role = (user.get("role") or "").lower()
-    allowed_admin_roles = ["super_admin", "admin", "hr", "director", "principal", "school_admin"]
+    """Verify RBAC authorization for Onboarding module."""
+    from app.services.rbac_service import has_permission
+
+    if user.get("is_system_root"):
+        return
     if require_admin:
-        if role not in allowed_admin_roles:
-            raise HTTPException(
-                status_code=403,
-                detail="Access denied: Onboarding administration requires HR or Admin role."
-            )
-    else:
-        allowed_roles = allowed_admin_roles + ["interviewer", "teacher", "department_head"]
-        if role not in allowed_roles:
-            raise HTTPException(
-                status_code=403,
-                detail="Access denied: Insufficient privileges for onboarding module."
-            )
+        if has_permission(
+            user,
+            "hr_suite.screen.onboarding.create",
+            "hr_suite.screen.onboarding.update",
+            "hr_suite.screen.onboarding.delete",
+            "hr_suite.feature.send_reminders",
+            "hr_suite.feature.complete_onboarding",
+        ):
+            return
+        raise HTTPException(
+            status_code=403,
+            detail="Access denied: Onboarding administration requires onboarding write/manage permission.",
+        )
+    if has_permission(user, "hr_suite.screen.onboarding.view", "hr_suite.screen.onboarding.read"):
+        return
+    raise HTTPException(
+        status_code=403,
+        detail="Access denied: Insufficient privileges for onboarding module.",
+    )
 
 
 async def log_onboarding_activity(school_id: str, onboarding_id: str, action: str, description: str,
@@ -1110,15 +1119,17 @@ async def upload_document(
 async def download_onboarding_document(
     document_id: str,
     token: Optional[str] = Query(None),
-    school_id: Optional[str] = Query(None)
+    school_id: Optional[str] = Query(None),
+    user=Depends(get_current_user),
+    resolved_school_id: str = Depends(require_school_id),
 ):
     doc_res = await exec_sql("""
         SELECT d.*, c.full_name as candidate_name, o.onboarding_code
         FROM public.onboarding_documents d
         JOIN public.employee_onboarding o ON d.onboarding_id = o.id
         LEFT JOIN public.recruitment_candidates c ON o.candidate_id = c.id
-        WHERE d.id = %s;
-    """, (document_id,))
+        WHERE d.id = %s AND d.school_id = %s::uuid;
+    """, (document_id, resolved_school_id))
     if not doc_res:
         raise HTTPException(status_code=404, detail="Document not found.")
 

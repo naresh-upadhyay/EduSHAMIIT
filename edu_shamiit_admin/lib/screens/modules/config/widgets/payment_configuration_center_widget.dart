@@ -275,14 +275,14 @@ class _PaymentConfigurationCenterWidgetState
                           horizontal: 14, vertical: 8),
                       decoration: BoxDecoration(
                         color: isSelected
-                            ? const Color(0xFF2563EB)
+                            ? Theme.of(context).colorScheme.primary
                             : (isDark
                                 ? const Color(0xFF0F172A)
                                 : const Color(0xFFF1F5F9)),
                         borderRadius: BorderRadius.circular(8),
                         border: Border.all(
                           color: isSelected
-                              ? const Color(0xFF2563EB)
+                              ? Theme.of(context).colorScheme.primary
                               : (isDark
                                   ? const Color(0xFF334155)
                                   : const Color(0xFFCBD5E1)),

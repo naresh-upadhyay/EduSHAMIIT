@@ -228,7 +228,7 @@ class StaffSalaryTable extends ConsumerWidget {
                                         mainAxisSize: MainAxisSize.min,
                                         children: [
                                           IconButton(
-                                            icon: const Icon(Icons.remove_red_eye_outlined, size: 18, color: Color(0xFF2563EB)),
+                                            icon: Icon(Icons.remove_red_eye_outlined, size: 18, color: Theme.of(context).colorScheme.primary),
                                             tooltip: 'View 360 Salary Drawer',
                                             onPressed: () => notifier.openStaffDrawer(s.staffId),
                                           ),
@@ -488,7 +488,7 @@ class StaffSalaryTable extends ConsumerWidget {
             const SizedBox(width: 8),
             // Approve Payouts
             TextButton.icon(
-              style: TextButton.styleFrom(foregroundColor: const Color(0xFF2563EB)),
+              style: TextButton.styleFrom(foregroundColor: Theme.of(context).colorScheme.primary),
               icon: const Icon(Icons.check_circle_outline, size: 16),
               label: const Text('Approve Payouts', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
               onPressed: () async {
@@ -977,7 +977,7 @@ class StaffSalaryTable extends ConsumerWidget {
                                     ),
                                     DataCell(
                                       IconButton(
-                                        icon: const Icon(Icons.edit_outlined, size: 18, color: Color(0xFF2563EB)),
+                                        icon: Icon(Icons.edit_outlined, size: 18, color: Theme.of(context).colorScheme.primary),
                                         tooltip: 'Edit Base Pay & Allowances',
                                         onPressed: () {
                                           showDialog(
@@ -1090,7 +1090,7 @@ class StaffSalaryTable extends ConsumerWidget {
                 const Spacer(),
                 ElevatedButton.icon(
                   style: ElevatedButton.styleFrom(
-                    backgroundColor: const Color(0xFF2563EB),
+                    backgroundColor: Theme.of(context).colorScheme.primary,
                     foregroundColor: Colors.white,
                     padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
                     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
@@ -1100,7 +1100,7 @@ class StaffSalaryTable extends ConsumerWidget {
                   onPressed: () {
                     notifier.exportBankDisbursalFile();
                     ScaffoldMessenger.of(context).showSnackBar(
-                      const SnackBar(content: Text('Downloading Bank Disbursal File...'), backgroundColor: Color(0xFF2563EB)),
+                      SnackBar(content: Text('Downloading Bank Disbursal File...'), backgroundColor: Theme.of(context).colorScheme.primary),
                     );
                   },
                 ),
@@ -1115,10 +1115,10 @@ class StaffSalaryTable extends ConsumerWidget {
           ),
           const Divider(height: 1),
           if (state.isLoading && payslips.isNotEmpty)
-            const LinearProgressIndicator(
+            LinearProgressIndicator(
               minHeight: 2.5,
               backgroundColor: Colors.transparent,
-              valueColor: AlwaysStoppedAnimation<Color>(Color(0xFF2563EB)),
+              valueColor: AlwaysStoppedAnimation<Color>(Theme.of(context).colorScheme.primary),
             ),
 
           // Table
@@ -1177,8 +1177,8 @@ class StaffSalaryTable extends ConsumerWidget {
                                     DataCell(
                                       Container(
                                         padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                                        decoration: BoxDecoration(color: const Color(0xFF2563EB).withValues(alpha: 0.1), borderRadius: BorderRadius.circular(6)),
-                                        child: Text(p.payslipNumber, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 12, color: Color(0xFF2563EB))),
+                                        decoration: BoxDecoration(color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.1), borderRadius: BorderRadius.circular(6)),
+                                        child: Text(p.payslipNumber, style: TextStyle(fontWeight: FontWeight.w700, fontSize: 12, color: Theme.of(context).colorScheme.primary)),
                                       ),
                                     ),
                                     DataCell(
@@ -1220,7 +1220,7 @@ class StaffSalaryTable extends ConsumerWidget {
                                     DataCell(_buildStatusBadge(p.paymentStatus)),
                                     DataCell(
                                       IconButton(
-                                        icon: const Icon(Icons.print_rounded, size: 18, color: Color(0xFF2563EB)),
+                                        icon: Icon(Icons.print_rounded, size: 18, color: Theme.of(context).colorScheme.primary),
                                         tooltip: 'View & Print Payslip',
                                         onPressed: () {
                                           showDialog(
@@ -1465,7 +1465,7 @@ class StaffSalaryTable extends ConsumerWidget {
                                             child: LinearProgressIndicator(
                                               value: (a.progressPct / 100.0).clamp(0.0, 1.0),
                                               backgroundColor: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0),
-                                              color: a.progressPct >= 100 ? const Color(0xFF16A34A) : const Color(0xFF2563EB),
+                                              color: a.progressPct >= 100 ? Color(0xFF16A34A) : Theme.of(context).colorScheme.primary,
                                               minHeight: 6,
                                               borderRadius: BorderRadius.circular(3),
                                             ),
@@ -1484,7 +1484,7 @@ class StaffSalaryTable extends ConsumerWidget {
                                           if (a.status == 'Approved' && a.outstandingBalance > 0)
                                             TextButton.icon(
                                               style: TextButton.styleFrom(
-                                                foregroundColor: const Color(0xFF2563EB),
+                                                foregroundColor: Theme.of(context).colorScheme.primary,
                                                 padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
                                                 visualDensity: VisualDensity.compact,
                                               ),

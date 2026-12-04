@@ -231,7 +231,7 @@ class _BookDetailsDrawerState extends ConsumerState<BookDetailsDrawer> {
             height: 38,
             child: ElevatedButton.icon(
               style: ElevatedButton.styleFrom(
-                backgroundColor: const Color(0xFF6366F1),
+                backgroundColor: Theme.of(context).colorScheme.primary,
                 foregroundColor: Colors.white,
                 shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(8)),
@@ -300,22 +300,22 @@ class _BookDetailsDrawerState extends ConsumerState<BookDetailsDrawer> {
 
   Widget _buildFallbackBigCover(BookModel book) {
     return Container(
-      color: const Color(0xFF6366F1).withValues(alpha: 0.12),
+      color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.12),
       child: Center(
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            const Icon(Icons.auto_stories_rounded,
-                size: 28, color: Color(0xFF6366F1)),
+            Icon(Icons.auto_stories_rounded,
+                size: 28, color: Theme.of(context).colorScheme.primary),
             const SizedBox(height: 6),
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 4),
               child: Text(
                 book.title,
-                style: const TextStyle(
+                style: TextStyle(
                     fontSize: 9.5,
                     fontWeight: FontWeight.w600,
-                    color: Color(0xFF6366F1)),
+                    color: Theme.of(context).colorScheme.primary),
                 maxLines: 2,
                 textAlign: TextAlign.center,
                 overflow: TextOverflow.ellipsis,
@@ -378,7 +378,7 @@ class _BookDetailsDrawerState extends ConsumerState<BookDetailsDrawer> {
                   size: 18,
                   color: isDark
                       ? const Color(0xFF818CF8)
-                      : const Color(0xFF4F46E5),
+                      : Theme.of(context).colorScheme.primary,
                 ),
                 const SizedBox(width: 8),
                 Text(
@@ -394,15 +394,15 @@ class _BookDetailsDrawerState extends ConsumerState<BookDetailsDrawer> {
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
               decoration: BoxDecoration(
-                color: const Color(0xFF6366F1).withValues(alpha: 0.12),
+                color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.12),
                 borderRadius: BorderRadius.circular(12),
               ),
               child: Text(
                 book.requiresPermission ? '🔒 Restricted' : '🌐 Open Access',
-                style: const TextStyle(
+                style: TextStyle(
                     fontSize: 10.5,
                     fontWeight: FontWeight.w700,
-                    color: Color(0xFF6366F1)),
+                    color: Theme.of(context).colorScheme.primary),
               ),
             ),
           ],
@@ -462,7 +462,7 @@ class _BookDetailsDrawerState extends ConsumerState<BookDetailsDrawer> {
                 iconData = Icons.live_tv_rounded;
                 badgeText = 'LIVE STREAM';
               } else if (isVideo) {
-                badgeColor = const Color(0xFF6366F1);
+                badgeColor = Theme.of(context).colorScheme.primary;
                 iconData = Icons.videocam_rounded;
                 badgeText = 'VIDEO LECTURE';
               } else if (isAudio) {
@@ -644,7 +644,7 @@ class _BookDetailsDrawerState extends ConsumerState<BookDetailsDrawer> {
                     style:
                         TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
                 style: TextButton.styleFrom(
-                  foregroundColor: const Color(0xFF6366F1),
+                  foregroundColor: Theme.of(context).colorScheme.primary,
                   padding:
                       const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
                 ),
@@ -983,10 +983,10 @@ class _BookDetailsDrawerState extends ConsumerState<BookDetailsDrawer> {
             padding: const EdgeInsets.symmetric(vertical: 4),
             child: Text(
               _isDescriptionExpanded ? 'View Less ⌃' : 'View More ⌵',
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 11.5,
                 fontWeight: FontWeight.w600,
-                color: Color(0xFF6366F1),
+                color: Theme.of(context).colorScheme.primary,
               ),
             ),
           ),
@@ -1075,7 +1075,7 @@ class _BookDetailsDrawerState extends ConsumerState<BookDetailsDrawer> {
                         style: TextStyle(
                             fontWeight: FontWeight.w600, fontSize: 13)),
                     style: ElevatedButton.styleFrom(
-                      backgroundColor: const Color(0xFF6366F1),
+                      backgroundColor: Theme.of(context).colorScheme.primary,
                       foregroundColor: Colors.white,
                       elevation: 0,
                       padding: const EdgeInsets.symmetric(vertical: 12),
@@ -1164,7 +1164,7 @@ class _BookDetailsDrawerState extends ConsumerState<BookDetailsDrawer> {
                             fontWeight: FontWeight.w600, fontSize: 12.5),
                       ),
                       style: ElevatedButton.styleFrom(
-                        backgroundColor: const Color(0xFF6366F1),
+                        backgroundColor: Theme.of(context).colorScheme.primary,
                         foregroundColor: Colors.white,
                         elevation: 0,
                         padding: const EdgeInsets.symmetric(vertical: 12),
@@ -1188,7 +1188,7 @@ class _BookDetailsDrawerState extends ConsumerState<BookDetailsDrawer> {
                           style: TextStyle(
                               fontWeight: FontWeight.w600, fontSize: 12.5)),
                       style: ElevatedButton.styleFrom(
-                        backgroundColor: const Color(0xFF6366F1),
+                        backgroundColor: Theme.of(context).colorScheme.primary,
                         foregroundColor: Colors.white,
                         elevation: 0,
                         padding: const EdgeInsets.symmetric(vertical: 12),

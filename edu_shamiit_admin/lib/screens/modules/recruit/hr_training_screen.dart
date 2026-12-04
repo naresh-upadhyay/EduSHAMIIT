@@ -375,10 +375,10 @@ class _HRTrainingScreenState extends State<HRTrainingScreen> {
             Container(
               padding: const EdgeInsets.all(8),
               decoration: BoxDecoration(
-                color: const Color(0xFF4F46E5).withValues(alpha: 0.1),
+                color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.1),
                 borderRadius: BorderRadius.circular(8),
               ),
-              child: const Icon(Icons.calendar_today_rounded, color: Color(0xFF4F46E5), size: 20),
+              child: Icon(Icons.calendar_today_rounded, color: Theme.of(context).colorScheme.primary, size: 20),
             ),
             const SizedBox(width: 12),
             Expanded(
@@ -489,7 +489,7 @@ class _HRTrainingScreenState extends State<HRTrainingScreen> {
                               const SizedBox(height: 4),
                               Text(
                                 progTitle,
-                                style: const TextStyle(fontSize: 11, color: Color(0xFF4F46E5), fontWeight: FontWeight.w500),
+                                style: TextStyle(fontSize: 11, color: Theme.of(context).colorScheme.primary, fontWeight: FontWeight.w500),
                               ),
                             ],
                             const SizedBox(height: 8),
@@ -569,7 +569,7 @@ class _HRTrainingScreenState extends State<HRTrainingScreen> {
           ),
           ElevatedButton(
             style: ElevatedButton.styleFrom(
-              backgroundColor: const Color(0xFF4F46E5),
+              backgroundColor: Theme.of(context).colorScheme.primary,
               foregroundColor: Colors.white,
               shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
             ),
@@ -738,7 +738,7 @@ class _HRTrainingScreenState extends State<HRTrainingScreen> {
             actions: [
               OutlinedButton.icon(
                 onPressed: _openCalendarDialog,
-                icon: Icon(Icons.calendar_month_outlined, size: 16, color: isDark ? const Color(0xFF818CF8) : const Color(0xFF4F46E5)),
+                icon: Icon(Icons.calendar_month_outlined, size: 16, color: isDark ? Color(0xFF818CF8) : Theme.of(context).colorScheme.primary),
                 label: Text(
                   'Training Calendar',
                   style: TextStyle(
@@ -757,7 +757,7 @@ class _HRTrainingScreenState extends State<HRTrainingScreen> {
               ),
               OutlinedButton.icon(
                 onPressed: _openReportsDialog,
-                icon: Icon(Icons.analytics_outlined, size: 16, color: isDark ? const Color(0xFF818CF8) : const Color(0xFF4F46E5)),
+                icon: Icon(Icons.analytics_outlined, size: 16, color: isDark ? Color(0xFF818CF8) : Theme.of(context).colorScheme.primary),
                 label: Text(
                   'Reports',
                   style: TextStyle(
@@ -782,7 +782,7 @@ class _HRTrainingScreenState extends State<HRTrainingScreen> {
                   style: TextStyle(color: Colors.white, fontWeight: FontWeight.w600, fontFamily: 'Inter', fontSize: 13),
                 ),
                 style: ElevatedButton.styleFrom(
-                  backgroundColor: const Color(0xFF4F46E5),
+                  backgroundColor: Theme.of(context).colorScheme.primary,
                   foregroundColor: Colors.white,
                   elevation: 0,
                   padding: const EdgeInsets.symmetric(horizontal: 16),
@@ -842,14 +842,14 @@ class _HRTrainingScreenState extends State<HRTrainingScreen> {
                     ),
                   ),
                   if (_isLoading)
-                    const Positioned(
+                    Positioned(
                       top: 0,
                       left: 0,
                       right: 0,
                       child: LinearProgressIndicator(
                         minHeight: 2.5,
                         backgroundColor: Colors.transparent,
-                        valueColor: AlwaysStoppedAnimation<Color>(Color(0xFF4F46E5)),
+                        valueColor: AlwaysStoppedAnimation<Color>(Theme.of(context).colorScheme.primary),
                       ),
                     ),
                 ],
@@ -890,7 +890,7 @@ class _HRTrainingScreenState extends State<HRTrainingScreen> {
           spacing: 12,
           runSpacing: 12,
           children: [
-            _buildKpiCard('Total Trainings', '$total', totalTrend, Icons.people_outline, const Color(0xFF4F46E5), cardWidth, isDark),
+            _buildKpiCard('Total Trainings', '$total', totalTrend, Icons.people_outline, Theme.of(context).colorScheme.primary, cardWidth, isDark),
             _buildKpiCard('Completed Trainings', '$completed', completedTrend, Icons.task_alt_outlined, const Color(0xFF0284C7), cardWidth, isDark),
             _buildKpiCard('In Progress', '$inProg', inProgTrend, Icons.access_time_rounded, const Color(0xFFEC4899), cardWidth, isDark),
             _buildKpiCard('Total Participants', '$part', partTrend, Icons.groups_outlined, const Color(0xFF10B981), cardWidth, isDark),
@@ -1261,7 +1261,7 @@ class _HRTrainingScreenState extends State<HRTrainingScreen> {
                       ],
                     ),
                   ),
-                  _buildLegendDot('Completed', const Color(0xFF4F46E5)),
+                  _buildLegendDot('Completed', Theme.of(context).colorScheme.primary),
                   _buildLegendDot('In Progress', const Color(0xFF0284C7)),
                 ],
               );
@@ -1301,7 +1301,7 @@ class _HRTrainingScreenState extends State<HRTrainingScreen> {
               decoration: BoxDecoration(
                 color: isDark ? const Color(0xFF1E293B) : const Color(0xFFEEF2FF),
                 borderRadius: BorderRadius.circular(8),
-                border: Border.all(color: const Color(0xFF4F46E5).withValues(alpha: 0.3)),
+                border: Border.all(color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.3)),
               ),
               child: Wrap(
                 spacing: 12,
@@ -1311,7 +1311,7 @@ class _HRTrainingScreenState extends State<HRTrainingScreen> {
                   Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      Icon(Icons.calendar_month_rounded, size: 16, color: isDark ? const Color(0xFF818CF8) : const Color(0xFF4F46E5)),
+                      Icon(Icons.calendar_month_rounded, size: 16, color: isDark ? Color(0xFF818CF8) : Theme.of(context).colorScheme.primary),
                       const SizedBox(width: 6),
                       Text(
                         '${activeData['month']} 2026:',
@@ -1321,7 +1321,7 @@ class _HRTrainingScreenState extends State<HRTrainingScreen> {
                   ),
                   Text(
                     'Completed: ${_trendMetricMode == 'count' ? activeData['completed_programs'] ?? 0 : '${(activeData['completed_rate'] ?? 0).toStringAsFixed(1)}%'}',
-                    style: const TextStyle(color: Color(0xFF4F46E5), fontWeight: FontWeight.bold, fontSize: 12),
+                    style: TextStyle(color: Theme.of(context).colorScheme.primary, fontWeight: FontWeight.bold, fontSize: 12),
                   ),
                   Text(
                     'In Progress: ${_trendMetricMode == 'count' ? activeData['in_progress_programs'] ?? 0 : '${(activeData['in_progress_rate'] ?? 0).toStringAsFixed(1)}%'}',
@@ -1385,7 +1385,7 @@ class _HRTrainingScreenState extends State<HRTrainingScreen> {
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
         decoration: BoxDecoration(
-          color: isSelected ? const Color(0xFF4F46E5) : Colors.transparent,
+          color: isSelected ? Theme.of(context).colorScheme.primary : Colors.transparent,
           borderRadius: BorderRadius.circular(6),
         ),
         child: Text(
@@ -1485,7 +1485,7 @@ class _HRTrainingScreenState extends State<HRTrainingScreen> {
             ),
             child: Column(
               children: [
-                Text(day, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 15, color: Color(0xFF4F46E5))),
+                Text(day, style: TextStyle(fontWeight: FontWeight.bold, fontSize: 15, color: Theme.of(context).colorScheme.primary)),
                 Text(month, style: const TextStyle(fontSize: 9, fontWeight: FontWeight.bold, color: Colors.grey)),
               ],
             ),
@@ -1510,16 +1510,16 @@ class _HRTrainingScreenState extends State<HRTrainingScreen> {
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                 decoration: BoxDecoration(
-                  color: isScheduled ? const Color(0xFF4F46E5).withValues(alpha: 0.1) : const Color(0xFFF59E0B).withValues(alpha: 0.1),
+                  color: isScheduled ? Theme.of(context).colorScheme.primary.withValues(alpha: 0.1) : Color(0xFFF59E0B).withValues(alpha: 0.1),
                   borderRadius: BorderRadius.circular(10),
-                  border: Border.all(color: isScheduled ? const Color(0xFF4F46E5).withValues(alpha: 0.3) : const Color(0xFFF59E0B).withValues(alpha: 0.3)),
+                  border: Border.all(color: isScheduled ? Theme.of(context).colorScheme.primary.withValues(alpha: 0.3) : Color(0xFFF59E0B).withValues(alpha: 0.3)),
                 ),
                 child: Text(
                   stat,
                   style: TextStyle(
                     fontSize: 10,
                     fontWeight: FontWeight.bold,
-                    color: isScheduled ? const Color(0xFF4F46E5) : const Color(0xFFF59E0B),
+                    color: isScheduled ? Theme.of(context).colorScheme.primary : Color(0xFFF59E0B),
                   ),
                 ),
               ),
@@ -1787,10 +1787,10 @@ class _HRTrainingScreenState extends State<HRTrainingScreen> {
                                   Container(
                                     padding: const EdgeInsets.all(6),
                                     decoration: BoxDecoration(
-                                      color: const Color(0xFF4F46E5).withValues(alpha: 0.1),
+                                      color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.1),
                                       borderRadius: BorderRadius.circular(6),
                                     ),
-                                    child: const Icon(Icons.menu_book_rounded, size: 16, color: Color(0xFF4F46E5)),
+                                    child: Icon(Icons.menu_book_rounded, size: 16, color: Theme.of(context).colorScheme.primary),
                                   ),
                                   const SizedBox(width: 10),
                                   Expanded(
@@ -2005,9 +2005,9 @@ class _HRTrainingScreenState extends State<HRTrainingScreen> {
                           margin: const EdgeInsets.symmetric(horizontal: 3),
                           padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                           decoration: BoxDecoration(
-                            color: isCur ? const Color(0xFF4F46E5) : Colors.transparent,
+                            color: isCur ? Theme.of(context).colorScheme.primary : Colors.transparent,
                             borderRadius: BorderRadius.circular(4),
-                            border: Border.all(color: isCur ? const Color(0xFF4F46E5) : (isDark ? const Color(0xFF334155) : Colors.grey.shade300)),
+                            border: Border.all(color: isCur ? Theme.of(context).colorScheme.primary : (isDark ? Color(0xFF334155) : Colors.grey.shade300)),
                           ),
                           child: Text(
                             '$pNum',
@@ -2052,7 +2052,7 @@ class _HRTrainingScreenState extends State<HRTrainingScreen> {
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
         decoration: BoxDecoration(
-          color: isSelected ? const Color(0xFF4F46E5).withValues(alpha: 0.1) : Colors.transparent,
+          color: isSelected ? Theme.of(context).colorScheme.primary.withValues(alpha: 0.1) : Colors.transparent,
           borderRadius: BorderRadius.circular(6),
         ),
         child: Text(
@@ -2060,7 +2060,7 @@ class _HRTrainingScreenState extends State<HRTrainingScreen> {
           style: TextStyle(
             fontWeight: isSelected ? FontWeight.bold : FontWeight.w500,
             fontSize: 12,
-            color: isSelected ? const Color(0xFF4F46E5) : Colors.grey.shade600,
+            color: isSelected ? Theme.of(context).colorScheme.primary : Colors.grey.shade600,
           ),
         ),
       ),
@@ -2112,10 +2112,10 @@ class _HRTrainingScreenState extends State<HRTrainingScreen> {
         children: [
           CircleAvatar(
             radius: 18,
-            backgroundColor: const Color(0xFF4F46E5).withValues(alpha: 0.1),
+            backgroundColor: Theme.of(context).colorScheme.primary.withValues(alpha: 0.1),
             child: Text(
               name.isNotEmpty ? name[0] : 'E',
-              style: const TextStyle(color: Color(0xFF4F46E5), fontWeight: FontWeight.bold),
+              style: TextStyle(color: Theme.of(context).colorScheme.primary, fontWeight: FontWeight.bold),
             ),
           ),
           const SizedBox(width: 12),
@@ -2232,10 +2232,10 @@ class _HRTrainingScreenState extends State<HRTrainingScreen> {
                     Container(
                       padding: const EdgeInsets.all(6),
                       decoration: BoxDecoration(
-                        color: const Color(0xFF4F46E5).withValues(alpha: 0.1),
+                        color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.1),
                         borderRadius: BorderRadius.circular(6),
                       ),
-                      child: const Icon(Icons.bolt_rounded, size: 14, color: Color(0xFF4F46E5)),
+                      child: Icon(Icons.bolt_rounded, size: 14, color: Theme.of(context).colorScheme.primary),
                     ),
                     const SizedBox(width: 8),
                     Expanded(
@@ -2328,7 +2328,7 @@ class _HRTrainingScreenState extends State<HRTrainingScreen> {
                     children: [
                       const Text('Training Calendar', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 15, fontFamily: 'Outfit')),
                       const SizedBox(width: 5),
-                      Icon(Icons.open_in_new_rounded, size: 14, color: isDark ? const Color(0xFF818CF8) : const Color(0xFF4F46E5)),
+                      Icon(Icons.open_in_new_rounded, size: 14, color: isDark ? Color(0xFF818CF8) : Theme.of(context).colorScheme.primary),
                     ],
                   ),
                 ),
@@ -2352,7 +2352,7 @@ class _HRTrainingScreenState extends State<HRTrainingScreen> {
                     style: TextStyle(
                       fontSize: 12,
                       fontWeight: FontWeight.bold,
-                      color: isDark ? const Color(0xFF818CF8) : const Color(0xFF4F46E5),
+                      color: isDark ? Color(0xFF818CF8) : Theme.of(context).colorScheme.primary,
                     ),
                   ),
                   IconButton(
@@ -2378,10 +2378,10 @@ class _HRTrainingScreenState extends State<HRTrainingScreen> {
                       child: Container(
                         padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                         decoration: BoxDecoration(
-                          color: const Color(0xFF4F46E5).withValues(alpha: 0.1),
+                          color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.1),
                           borderRadius: BorderRadius.circular(4),
                         ),
-                        child: const Text('Today', style: TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: Color(0xFF4F46E5))),
+                        child: Text('Today', style: TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: Theme.of(context).colorScheme.primary)),
                       ),
                     ),
                   ],
@@ -2435,7 +2435,7 @@ class _HRTrainingScreenState extends State<HRTrainingScreen> {
                   child: InkWell(
                     customBorder: const CircleBorder(),
                     onTap: () => _onCalendarDayTapped(dayNum, sessionsOnDay, selectedDate),
-                    hoverColor: const Color(0xFF4F46E5).withValues(alpha: 0.1),
+                    hoverColor: Theme.of(context).colorScheme.primary.withValues(alpha: 0.1),
                     child: Container(
                       alignment: Alignment.center,
                       decoration: dotColor != null
@@ -2446,7 +2446,7 @@ class _HRTrainingScreenState extends State<HRTrainingScreen> {
                             )
                           : (isToday
                               ? BoxDecoration(
-                                  border: Border.all(color: const Color(0xFF4F46E5), width: 1.5),
+                                  border: Border.all(color: Theme.of(context).colorScheme.primary, width: 1.5),
                                   shape: BoxShape.circle,
                                 )
                               : null),
@@ -2455,7 +2455,7 @@ class _HRTrainingScreenState extends State<HRTrainingScreen> {
                         style: TextStyle(
                           fontSize: 11,
                           fontWeight: (dotColor != null || isToday) ? FontWeight.bold : FontWeight.normal,
-                          color: dotColor ?? (isToday ? const Color(0xFF4F46E5) : (isDark ? Colors.white70 : Colors.black87)),
+                          color: dotColor ?? (isToday ? Theme.of(context).colorScheme.primary : (isDark ? Colors.white70 : Colors.black87)),
                         ),
                       ),
                     ),
@@ -2471,7 +2471,7 @@ class _HRTrainingScreenState extends State<HRTrainingScreen> {
             spacing: 12,
             runSpacing: 4,
             children: [
-              _buildLegendDot('Scheduled', const Color(0xFF4F46E5)),
+              _buildLegendDot('Scheduled', Theme.of(context).colorScheme.primary),
               _buildLegendDot('In Progress', const Color(0xFF0284C7)),
               _buildLegendDot('Completed', const Color(0xFF10B981)),
               _buildLegendDot('Upcoming', const Color(0xFFF59E0B)),
@@ -2494,7 +2494,7 @@ class _HRTrainingScreenState extends State<HRTrainingScreen> {
           end: Alignment.bottomRight,
         ),
         borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: const Color(0xFF4F46E5).withValues(alpha: 0.2)),
+        border: Border.all(color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.2)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -2504,17 +2504,17 @@ class _HRTrainingScreenState extends State<HRTrainingScreen> {
               Container(
                 padding: const EdgeInsets.all(10),
                 decoration: BoxDecoration(
-                  color: const Color(0xFF4F46E5).withValues(alpha: 0.2),
+                  color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.2),
                   shape: BoxShape.circle,
                 ),
-                child: const Icon(Icons.rocket_launch_rounded, color: Color(0xFF4F46E5), size: 24),
+                child: Icon(Icons.rocket_launch_rounded, color: Theme.of(context).colorScheme.primary, size: 24),
               ),
               const SizedBox(width: 12),
-              const Expanded(
+              Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text('Invest in People', style: TextStyle(fontSize: 12, color: Color(0xFF4F46E5), fontWeight: FontWeight.bold)),
+                    Text('Invest in People', style: TextStyle(fontSize: 12, color: Theme.of(context).colorScheme.primary, fontWeight: FontWeight.bold)),
                     Text(
                       'Build a Stronger Tomorrow',
                       style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, fontFamily: 'Outfit'),
@@ -2535,7 +2535,7 @@ class _HRTrainingScreenState extends State<HRTrainingScreen> {
             icon: const Icon(Icons.explore_outlined, size: 16, color: Colors.white),
             label: const Text('Explore Learning Resources', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 12)),
             style: ElevatedButton.styleFrom(
-              backgroundColor: const Color(0xFF4F46E5),
+              backgroundColor: Theme.of(context).colorScheme.primary,
               padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
             ),
           ),
@@ -2595,7 +2595,7 @@ class _HRTrainingScreenState extends State<HRTrainingScreen> {
               Navigator.pop(ctx);
               _fetchPrograms();
             },
-            style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF4F46E5)),
+            style: ElevatedButton.styleFrom(backgroundColor: Theme.of(context).colorScheme.primary),
             child: const Text('Apply Filters', style: TextStyle(color: Colors.white)),
           ),
         ],

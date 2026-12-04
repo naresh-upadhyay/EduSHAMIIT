@@ -321,8 +321,8 @@ class _MemberFilterBarState extends ConsumerState<MemberFilterBar> {
       icon: const Icon(Icons.tune_rounded, size: 16),
       label: const Text('Filters', style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600)),
       style: OutlinedButton.styleFrom(
-        foregroundColor: const Color(0xFF6366F1),
-        side: const BorderSide(color: Color(0xFF6366F1)),
+        foregroundColor: Theme.of(context).colorScheme.primary,
+        side: BorderSide(color: Theme.of(context).colorScheme.primary),
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
       ),

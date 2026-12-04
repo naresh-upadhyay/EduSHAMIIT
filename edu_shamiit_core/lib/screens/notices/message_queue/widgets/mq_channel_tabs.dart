@@ -21,7 +21,7 @@ class MqChannelTabs extends ConsumerWidget {
     final totalAll = state.channelStats.fold<int>(0, (sum, c) => sum + c.totalCount);
 
     final tabs = [
-      _ChanTabSpec('ALL', 'All Messages', totalAll, Icons.all_inbox_rounded, const Color(0xFF6366F1)),
+      _ChanTabSpec('ALL', 'All Messages', totalAll, Icons.all_inbox_rounded, Theme.of(context).colorScheme.primary),
       _ChanTabSpec('EMAIL', 'Email', statsByChannel['EMAIL']?.totalCount ?? 0, Icons.mail_outline_rounded, const Color(0xFF38BDF8)),
       _ChanTabSpec('SMS', 'SMS', statsByChannel['SMS']?.totalCount ?? 0, Icons.sms_outlined, const Color(0xFFA855F7)),
       _ChanTabSpec('WHATSAPP', 'WhatsApp', statsByChannel['WHATSAPP']?.totalCount ?? 0, Icons.chat_outlined, const Color(0xFF10B981)),
@@ -61,7 +61,7 @@ class MqChannelTabs extends ConsumerWidget {
                       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
                       decoration: BoxDecoration(
                         color: isSelected
-                            ? const Color(0xFF4F46E5)
+                            ? Theme.of(context).colorScheme.primary
                             : Colors.transparent,
                         borderRadius: BorderRadius.circular(8),
                       ),

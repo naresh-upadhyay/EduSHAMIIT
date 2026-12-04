@@ -36,7 +36,7 @@ class StudentBottomNav extends StatelessWidget {
         mainAxisAlignment: MainAxisAlignment.spaceAround,
         children: [
           _buildNavItem(context, '🏠', 'Home', '/student/dashboard', location),
-          _buildNavItem(context, '📚', 'Courses', '/student/courses', location),
+          _buildNavItem(context, '🎓', 'LMS', '/student/lms', location),
           _buildNavItem(context, '📊', 'Results', '/student/results', location),
           _buildNavItem(context, '🏆', 'Achieve', '/student/achievements', location),
           _buildNavItem(context, '👤', 'Profile', '/student/profile', location),

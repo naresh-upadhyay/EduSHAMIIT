@@ -80,7 +80,7 @@ class _CreateSalesOrderDialogState extends ConsumerState<CreateSalesOrderDialog>
                     color: const Color(0xFFEFF6FF),
                     borderRadius: BorderRadius.circular(10),
                   ),
-                  child: const Icon(Icons.shopping_bag_outlined, color: Color(0xFF2563EB), size: 22),
+                  child: Icon(Icons.shopping_bag_outlined, color: Theme.of(context).colorScheme.primary, size: 22),
                 ),
                 const SizedBox(width: 14),
                 Expanded(
@@ -428,7 +428,7 @@ class _CreateSalesOrderDialogState extends ConsumerState<CreateSalesOrderDialog>
                             const Text('Order Grand Total:', style: TextStyle(fontSize: 15, fontWeight: FontWeight.bold)),
                             Text(
                               currencyFmt.format(_grandTotal),
-                              style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800, color: Color(0xFF2563EB)),
+                              style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800, color: Theme.of(context).colorScheme.primary),
                             ),
                           ],
                         ),
@@ -462,7 +462,7 @@ class _CreateSalesOrderDialogState extends ConsumerState<CreateSalesOrderDialog>
                 ElevatedButton(
                   onPressed: _isSubmitting ? null : _submit,
                   style: ElevatedButton.styleFrom(
-                    backgroundColor: const Color(0xFF2563EB),
+                    backgroundColor: Theme.of(context).colorScheme.primary,
                     foregroundColor: Colors.white,
                   ),
                   child: _isSubmitting

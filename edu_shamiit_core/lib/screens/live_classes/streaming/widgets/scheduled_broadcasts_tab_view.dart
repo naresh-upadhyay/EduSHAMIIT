@@ -81,7 +81,7 @@ class _ScheduledBroadcastsTabViewState extends State<ScheduledBroadcastsTabView>
                   icon: const Icon(Icons.add, size: 16),
                   label: const Text('Schedule Broadcast'),
                   style: ElevatedButton.styleFrom(
-                    backgroundColor: const Color(0xFF2563EB),
+                    backgroundColor: Theme.of(context).colorScheme.primary,
                     foregroundColor: Colors.white,
                     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
                     padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
@@ -140,7 +140,7 @@ class _ScheduledBroadcastsTabViewState extends State<ScheduledBroadcastsTabView>
                         children: [
                           Expanded(
                             flex: 2,
-                            child: Text(item.broadcastCode, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 11, color: Color(0xFF2563EB))),
+                            child: Text(item.broadcastCode, style: TextStyle(fontWeight: FontWeight.bold, fontSize: 11, color: Theme.of(context).colorScheme.primary)),
                           ),
                           Expanded(
                             flex: 4,
@@ -193,7 +193,7 @@ class _ScheduledBroadcastsTabViewState extends State<ScheduledBroadcastsTabView>
                               decoration: BoxDecoration(color: const Color(0xFFEFF6FF), borderRadius: BorderRadius.circular(12)),
                               child: Text(
                                 item.status.toUpperCase(),
-                                style: const TextStyle(color: Color(0xFF2563EB), fontSize: 9, fontWeight: FontWeight.bold),
+                                style: TextStyle(color: Theme.of(context).colorScheme.primary, fontSize: 9, fontWeight: FontWeight.bold),
                               ),
                             ),
                           ),

@@ -824,7 +824,7 @@ class _DeviceAutomationsSubviewState extends State<DeviceAutomationsSubview> {
                     padding: const EdgeInsets.symmetric(vertical: 3),
                     child: Row(
                       children: [
-                        const Icon(Icons.arrow_right_rounded, size: 18, color: Color(0xFF2563EB)),
+                        Icon(Icons.arrow_right_rounded, size: 18, color: Theme.of(context).colorScheme.primary),
                         const SizedBox(width: 4),
                         Expanded(
                           child: Text(
@@ -947,7 +947,7 @@ class _DeviceAutomationsSubviewState extends State<DeviceAutomationsSubview> {
                     onTap: () => setState(() => _mobileTabIndex = 0),
                     child: Container(
                       decoration: BoxDecoration(
-                        color: _mobileTabIndex == 0 ? const Color(0xFF2563EB) : Colors.transparent,
+                        color: _mobileTabIndex == 0 ? Theme.of(context).colorScheme.primary : Colors.transparent,
                         borderRadius: BorderRadius.circular(8),
                       ),
                       alignment: Alignment.center,
@@ -967,7 +967,7 @@ class _DeviceAutomationsSubviewState extends State<DeviceAutomationsSubview> {
                     onTap: () => setState(() => _mobileTabIndex = 1),
                     child: Container(
                       decoration: BoxDecoration(
-                        color: _mobileTabIndex == 1 ? const Color(0xFF2563EB) : Colors.transparent,
+                        color: _mobileTabIndex == 1 ? Theme.of(context).colorScheme.primary : Colors.transparent,
                         borderRadius: BorderRadius.circular(8),
                       ),
                       alignment: Alignment.center,
@@ -1065,7 +1065,7 @@ class _DeviceAutomationsSubviewState extends State<DeviceAutomationsSubview> {
       scrollDirection: Axis.horizontal,
       child: Row(
         children: [
-          _buildKpiCard('Total Rules', '$totalRules', Icons.psychology_rounded, const Color(0xFF2563EB), isDark),
+          _buildKpiCard('Total Rules', '$totalRules', Icons.psychology_rounded, Theme.of(context).colorScheme.primary, isDark),
           const SizedBox(width: 8),
           _buildKpiCard('Active Rules', '$activeRules', Icons.check_circle_rounded, const Color(0xFF16A34A), isDark),
           const SizedBox(width: 8),
@@ -1187,7 +1187,7 @@ class _DeviceAutomationsSubviewState extends State<DeviceAutomationsSubview> {
                       icon: const Icon(Icons.add, size: 15),
                       label: const Text('Create New Rule', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.bold)),
                       style: ElevatedButton.styleFrom(
-                        backgroundColor: const Color(0xFF2563EB),
+                        backgroundColor: Theme.of(context).colorScheme.primary,
                         foregroundColor: Colors.white,
                         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
                         elevation: 0,
@@ -1207,7 +1207,7 @@ class _DeviceAutomationsSubviewState extends State<DeviceAutomationsSubview> {
               padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
               decoration: BoxDecoration(
                 color: isDark ? const Color(0xFF1E3A8A).withValues(alpha: 0.4) : const Color(0xFFEFF6FF),
-                border: Border(bottom: BorderSide(color: isDark ? const Color(0xFF2563EB) : const Color(0xFFBFDBFE))),
+                border: Border(bottom: BorderSide(color: isDark ? Theme.of(context).colorScheme.primary : Color(0xFFBFDBFE))),
               ),
               child: Wrap(
                 alignment: WrapAlignment.spaceBetween,
@@ -1226,7 +1226,7 @@ class _DeviceAutomationsSubviewState extends State<DeviceAutomationsSubview> {
                       _buildSmallActionButton('Enable All', () => _handleBulkAction('enable'), const Color(0xFF16A34A)),
                       _buildSmallActionButton('Disable All', () => _handleBulkAction('disable'), const Color(0xFFD97706)),
                       _buildSmallActionButton('Delete Selected', () => _handleBulkAction('delete'), Colors.red),
-                      _buildSmallActionButton('Run Selected', () => _handleBulkAction('run'), const Color(0xFF2563EB)),
+                      _buildSmallActionButton('Run Selected', () => _handleBulkAction('run'), Theme.of(context).colorScheme.primary),
                       TextButton(
                         onPressed: () => setState(() => _selectedRuleIds.clear()),
                         style: TextButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2)),
@@ -1564,7 +1564,7 @@ class _DeviceAutomationsSubviewState extends State<DeviceAutomationsSubview> {
     final lowerName = name.toLowerCase();
     if (lowerName.contains('door') || lowerName.contains('gate') || lowerName.contains('entrance')) {
       icon = Icons.sensor_door_outlined;
-      iconColor = const Color(0xFF2563EB);
+      iconColor = Theme.of(context).colorScheme.primary;
     } else if (lowerName.contains('light')) {
       icon = Icons.lightbulb_outline_rounded;
       iconColor = const Color(0xFFEAB308);
@@ -1598,7 +1598,7 @@ class _DeviceAutomationsSubviewState extends State<DeviceAutomationsSubview> {
               : Colors.transparent,
           border: Border(
             left: BorderSide(
-              color: isSelected ? const Color(0xFF2563EB) : Colors.transparent,
+              color: isSelected ? Theme.of(context).colorScheme.primary : Colors.transparent,
               width: 3,
             ),
           ),
@@ -1800,7 +1800,7 @@ class _DeviceAutomationsSubviewState extends State<DeviceAutomationsSubview> {
                     style: TextStyle(
                       fontSize: 10.5,
                       fontWeight: FontWeight.bold,
-                      color: isDark ? const Color(0xFF93C5FD) : const Color(0xFF2563EB),
+                      color: isDark ? Color(0xFF93C5FD) : Theme.of(context).colorScheme.primary,
                     ),
                     items: ['Smart Rule', 'Schedule Rule', 'Threshold Rule']
                         .map((cat) => DropdownMenuItem(value: cat, child: Text(cat)))
@@ -2008,10 +2008,10 @@ class _DeviceAutomationsSubviewState extends State<DeviceAutomationsSubview> {
                 onPressed: _isTesting ? null : _handleTestRule,
                 icon: _isTesting
                     ? const SizedBox(width: 12, height: 12, child: CircularProgressIndicator(strokeWidth: 2))
-                    : const Icon(Icons.play_arrow_rounded, size: 15, color: Color(0xFF2563EB)),
-                label: const Text('Test Rule', style: TextStyle(color: Color(0xFF2563EB), fontWeight: FontWeight.bold, fontSize: 11.5)),
+                    : Icon(Icons.play_arrow_rounded, size: 15, color: Theme.of(context).colorScheme.primary),
+                label: Text('Test Rule', style: TextStyle(color: Theme.of(context).colorScheme.primary, fontWeight: FontWeight.bold, fontSize: 11.5)),
                 style: OutlinedButton.styleFrom(
-                  side: const BorderSide(color: Color(0xFF2563EB)),
+                  side: BorderSide(color: Theme.of(context).colorScheme.primary),
                   padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
                 ),
               ),
@@ -2029,7 +2029,7 @@ class _DeviceAutomationsSubviewState extends State<DeviceAutomationsSubview> {
                     icon: const Icon(Icons.save_rounded, size: 15),
                     label: Text(_editingRuleId != null ? 'Save Changes' : 'Save Rule', style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 11.5)),
                     style: ElevatedButton.styleFrom(
-                      backgroundColor: const Color(0xFF2563EB),
+                      backgroundColor: Theme.of(context).colorScheme.primary,
                       foregroundColor: Colors.white,
                       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
                     ),
@@ -2057,7 +2057,7 @@ class _DeviceAutomationsSubviewState extends State<DeviceAutomationsSubview> {
         children: [
           Row(
             children: [
-              const Icon(Icons.location_on_outlined, size: 15, color: Color(0xFF2563EB)),
+              Icon(Icons.location_on_outlined, size: 15, color: Theme.of(context).colorScheme.primary),
               const SizedBox(width: 4),
               Expanded(
                 child: Text(
@@ -2232,7 +2232,7 @@ class _DeviceAutomationsSubviewState extends State<DeviceAutomationsSubview> {
               Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  const Icon(Icons.notifications_active_outlined, color: Color(0xFF2563EB), size: 16),
+                  Icon(Icons.notifications_active_outlined, color: Theme.of(context).colorScheme.primary, size: 16),
                   const SizedBox(width: 6),
                   Text(
                     'IF (Conditions)',
@@ -2287,7 +2287,7 @@ class _DeviceAutomationsSubviewState extends State<DeviceAutomationsSubview> {
                     Icon(
                       idx == 0 ? Icons.people_outline_rounded : Icons.schedule_rounded,
                       size: 16,
-                      color: const Color(0xFF2563EB),
+                      color: Theme.of(context).colorScheme.primary,
                     ),
                     const SizedBox(width: 6),
 
@@ -2382,8 +2382,8 @@ class _DeviceAutomationsSubviewState extends State<DeviceAutomationsSubview> {
             alignment: Alignment.centerLeft,
             child: TextButton.icon(
               onPressed: _addCondition,
-              icon: const Icon(Icons.add, size: 14, color: Color(0xFF2563EB)),
-              label: const Text('Add Condition', style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Color(0xFF2563EB))),
+              icon: Icon(Icons.add, size: 14, color: Theme.of(context).colorScheme.primary),
+              label: Text('Add Condition', style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Theme.of(context).colorScheme.primary)),
               style: TextButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2)),
             ),
           ),
@@ -2657,7 +2657,7 @@ class _DeviceAutomationsSubviewState extends State<DeviceAutomationsSubview> {
             Icon(
               isSelected ? Icons.radio_button_checked : Icons.radio_button_off,
               size: 15,
-              color: isSelected ? const Color(0xFF2563EB) : const Color(0xFF94A3B8),
+              color: isSelected ? Theme.of(context).colorScheme.primary : Color(0xFF94A3B8),
             ),
             const SizedBox(width: 6),
             Expanded(

@@ -163,10 +163,10 @@ class _AssignEmployeesDialogState extends State<AssignEmployeesDialog> {
                       Container(
                         padding: const EdgeInsets.all(10),
                         decoration: BoxDecoration(
-                          color: const Color(0xFF4F46E5).withValues(alpha: 0.1),
+                          color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.1),
                           borderRadius: BorderRadius.circular(10),
                         ),
-                        child: const Icon(Icons.person_add_alt_1_rounded, color: Color(0xFF4F46E5), size: 24),
+                        child: Icon(Icons.person_add_alt_1_rounded, color: Theme.of(context).colorScheme.primary, size: 24),
                       ),
                       const SizedBox(width: 14),
                       Expanded(
@@ -256,7 +256,7 @@ class _AssignEmployeesDialogState extends State<AssignEmployeesDialog> {
                     Checkbox(
                       value: _employees.isNotEmpty && _selectedEmployeeIds.length == _employees.length,
                       onChanged: (v) => _toggleSelectAll(),
-                      activeColor: const Color(0xFF4F46E5),
+                      activeColor: Theme.of(context).colorScheme.primary,
                     ),
                     GestureDetector(
                       onTap: _toggleSelectAll,
@@ -270,13 +270,13 @@ class _AssignEmployeesDialogState extends State<AssignEmployeesDialog> {
                       Container(
                         padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
                         decoration: BoxDecoration(
-                          color: const Color(0xFF4F46E5).withValues(alpha: 0.1),
+                          color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.1),
                           borderRadius: BorderRadius.circular(12),
                         ),
                         child: Text(
                           '${_selectedEmployeeIds.length} Selected',
-                          style: const TextStyle(
-                            color: Color(0xFF4F46E5),
+                          style: TextStyle(
+                            color: Theme.of(context).colorScheme.primary,
                             fontWeight: FontWeight.bold,
                             fontSize: 11,
                           ),
@@ -291,7 +291,7 @@ class _AssignEmployeesDialogState extends State<AssignEmployeesDialog> {
                     const SizedBox(width: 8),
                     Switch(
                       value: _isMandatory,
-                      activeThumbColor: const Color(0xFF4F46E5),
+                      activeThumbColor: Theme.of(context).colorScheme.primary,
                       onChanged: (v) => setState(() => _isMandatory = v),
                     ),
                   ],
@@ -330,7 +330,7 @@ class _AssignEmployeesDialogState extends State<AssignEmployeesDialog> {
 
                             return CheckboxListTile(
                               value: isSelected,
-                              activeColor: const Color(0xFF4F46E5),
+                              activeColor: Theme.of(context).colorScheme.primary,
                               onChanged: (v) {
                                 setState(() {
                                   if (v == true) {
@@ -342,10 +342,10 @@ class _AssignEmployeesDialogState extends State<AssignEmployeesDialog> {
                               },
                               secondary: CircleAvatar(
                                 radius: 18,
-                                backgroundColor: const Color(0xFF4F46E5).withValues(alpha: 0.1),
+                                backgroundColor: Theme.of(context).colorScheme.primary.withValues(alpha: 0.1),
                                 child: Text(
                                   name.isNotEmpty ? name[0].toUpperCase() : 'E',
-                                  style: const TextStyle(color: Color(0xFF4F46E5), fontWeight: FontWeight.bold),
+                                  style: TextStyle(color: Theme.of(context).colorScheme.primary, fontWeight: FontWeight.bold),
                                 ),
                               ),
                               title: Text(name, style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13)),
@@ -376,7 +376,7 @@ class _AssignEmployeesDialogState extends State<AssignEmployeesDialog> {
                     style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
                   ),
                   style: ElevatedButton.styleFrom(
-                    backgroundColor: const Color(0xFF4F46E5),
+                    backgroundColor: Theme.of(context).colorScheme.primary,
                     padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
                   ),
                 ),

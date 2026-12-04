@@ -221,7 +221,7 @@ class _HostelMessMenuDialogState extends ConsumerState<HostelMessMenuDialog> {
 
                     Color cardColor = const Color(0xFFF59E0B);
                     if (mealType == 'LUNCH') cardColor = const Color(0xFF10B981);
-                    if (mealType == 'SNACKS') cardColor = const Color(0xFF6366F1);
+                    if (mealType == 'SNACKS') cardColor = Theme.of(context).colorScheme.primary;
                     if (mealType == 'DINNER') cardColor = const Color(0xFF8B5CF6);
 
                     return Container(
@@ -347,7 +347,7 @@ class _HostelMessMenuDialogState extends ConsumerState<HostelMessMenuDialog> {
       itemBuilder: (ctx, i) {
         final r = _rebates[i];
         return ListTile(
-          leading: const Icon(Icons.credit_card_rounded, color: Color(0xFF2563EB)),
+          leading: Icon(Icons.credit_card_rounded, color: Theme.of(context).colorScheme.primary),
           title: Text('${r['student_name']} (${r['leave_number'] ?? 'Leave'})'),
           subtitle: Text('${r['start_date']} to ${r['end_date']} • ${r['total_days']} Days @ ₹${r['rebate_rate_per_day']}/day'),
           trailing: Text(

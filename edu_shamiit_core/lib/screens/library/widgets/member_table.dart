@@ -89,11 +89,11 @@ class _MemberTableState extends ConsumerState<MemberTable> {
               borderRadius: BorderRadius.circular(12),
               border: Border.all(color: isDark ? const Color(0xFF1E293B) : const Color(0xFFE2E8F0)),
             ),
-            child: const Center(
+            child: Center(
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  CircularProgressIndicator(color: Color(0xFF6366F1), strokeWidth: 3),
+                  CircularProgressIndicator(color: Theme.of(context).colorScheme.primary, strokeWidth: 3),
                   SizedBox(height: 16),
                   Text('Loading library members directory...', style: TextStyle(fontSize: 13, color: Color(0xFF94A3B8))),
                 ],
@@ -116,7 +116,7 @@ class _MemberTableState extends ConsumerState<MemberTable> {
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
         decoration: BoxDecoration(
-          color: isSelected ? const Color(0xFF6366F1) : Colors.transparent,
+          color: isSelected ? Theme.of(context).colorScheme.primary : Colors.transparent,
           borderRadius: BorderRadius.circular(6),
         ),
         child: Icon(
@@ -179,7 +179,7 @@ class _MemberTableState extends ConsumerState<MemberTable> {
                       Row(
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          const Icon(Icons.checklist_rounded, size: 18, color: Color(0xFF4F46E5)),
+                          Icon(Icons.checklist_rounded, size: 18, color: Theme.of(context).colorScheme.primary),
                           const SizedBox(width: 8),
                           Text(
                             '${state.selectedMemberIds.length} member(s) selected',
@@ -204,7 +204,7 @@ class _MemberTableState extends ConsumerState<MemberTable> {
                             icon: const Icon(Icons.tune_rounded, size: 16),
                             label: const Text('Bulk Member Actions', style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600)),
                             style: ElevatedButton.styleFrom(
-                              backgroundColor: const Color(0xFF4F46E5),
+                              backgroundColor: Theme.of(context).colorScheme.primary,
                               foregroundColor: Colors.white,
                               elevation: 0,
                               padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
@@ -373,7 +373,7 @@ class _MemberTableState extends ConsumerState<MemberTable> {
               style: TextStyle(
                 fontWeight: FontWeight.w700,
                 fontSize: 12,
-                color: isCurrent ? const Color(0xFF6366F1) : const Color(0xFF64748B),
+                color: isCurrent ? Theme.of(context).colorScheme.primary : Color(0xFF64748B),
               ),
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
@@ -385,7 +385,7 @@ class _MemberTableState extends ConsumerState<MemberTable> {
                 ? (isAsc ? Icons.arrow_upward_rounded : Icons.arrow_downward_rounded)
                 : Icons.unfold_more_rounded,
             size: 13,
-            color: isCurrent ? const Color(0xFF6366F1) : const Color(0xFF94A3B8),
+            color: isCurrent ? Theme.of(context).colorScheme.primary : Color(0xFF94A3B8),
           ),
         ],
       ),
@@ -401,16 +401,16 @@ class _MemberTableState extends ConsumerState<MemberTable> {
     return Container(
       decoration: BoxDecoration(
         color: isSelected
-            ? const Color(0xFF6366F1).withValues(alpha: isDark ? 0.14 : 0.05)
+            ? Theme.of(context).colorScheme.primary.withValues(alpha: isDark ? 0.14 : 0.05)
             : (isDrawerActive
-                ? const Color(0xFF6366F1).withValues(alpha: isDark ? 0.16 : 0.06)
+                ? Theme.of(context).colorScheme.primary.withValues(alpha: isDark ? 0.16 : 0.06)
                 : Colors.transparent),
         border: Border(bottom: BorderSide(color: isDark ? const Color(0xFF1E293B) : const Color(0xFFF1F5F9))),
       ),
       child: Material(
         color: Colors.transparent,
         child: InkWell(
-          hoverColor: const Color(0xFF6366F1).withValues(alpha: isDark ? 0.08 : 0.03),
+          hoverColor: Theme.of(context).colorScheme.primary.withValues(alpha: isDark ? 0.08 : 0.03),
           onTap: () => notifier.openMemberDetails(member),
           child: Padding(
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
@@ -532,7 +532,7 @@ class _MemberTableState extends ConsumerState<MemberTable> {
                       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                       decoration: BoxDecoration(
                         color: member.booksIssued > 0
-                            ? const Color(0xFF6366F1).withValues(alpha: isDark ? 0.2 : 0.1)
+                            ? Theme.of(context).colorScheme.primary.withValues(alpha: isDark ? 0.2 : 0.1)
                             : Colors.transparent,
                         borderRadius: BorderRadius.circular(12),
                       ),
@@ -542,7 +542,7 @@ class _MemberTableState extends ConsumerState<MemberTable> {
                           fontSize: 12,
                           fontWeight: FontWeight.w700,
                           color: member.booksIssued > 0
-                              ? const Color(0xFF6366F1)
+                              ? Theme.of(context).colorScheme.primary
                               : (isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B)),
                         ),
                         maxLines: 1,
@@ -591,7 +591,7 @@ class _MemberTableState extends ConsumerState<MemberTable> {
                         message: 'View Details',
                         child: IconButton(
                           icon: const Icon(Icons.visibility_outlined, size: 17),
-                          color: const Color(0xFF6366F1),
+                          color: Theme.of(context).colorScheme.primary,
                           padding: EdgeInsets.zero,
                           constraints: const BoxConstraints(minWidth: 28, minHeight: 28),
                           onPressed: () => notifier.openMemberDetails(member),
@@ -794,11 +794,11 @@ class _MemberTableState extends ConsumerState<MemberTable> {
                           ),
                           Text(
                             member.memberCode,
-                            style: const TextStyle(
+                            style: TextStyle(
                               fontSize: 11,
                               fontFamily: 'monospace',
                               fontWeight: FontWeight.w600,
-                              color: Color(0xFF6366F1),
+                              color: Theme.of(context).colorScheme.primary,
                             ),
                           ),
                         ],
@@ -856,7 +856,7 @@ class _MemberTableState extends ConsumerState<MemberTable> {
                         style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: Color(0xFFEF4444)),
                       ),
                     IconButton(
-                      icon: const Icon(Icons.arrow_forward_rounded, size: 16, color: Color(0xFF6366F1)),
+                      icon: Icon(Icons.arrow_forward_rounded, size: 16, color: Theme.of(context).colorScheme.primary),
                       padding: EdgeInsets.zero,
                       constraints: const BoxConstraints(minWidth: 28, minHeight: 28),
                       onPressed: () => notifier.openMemberDetails(member),
@@ -876,7 +876,7 @@ class _MemberTableState extends ConsumerState<MemberTable> {
       return CircleAvatar(
         radius: 16,
         backgroundImage: NetworkImage(member.avatarUrl!),
-        backgroundColor: const Color(0xFF6366F1).withValues(alpha: 0.1),
+        backgroundColor: Theme.of(context).colorScheme.primary.withValues(alpha: 0.1),
       );
     }
 
@@ -886,10 +886,10 @@ class _MemberTableState extends ConsumerState<MemberTable> {
 
     return CircleAvatar(
       radius: 16,
-      backgroundColor: const Color(0xFF6366F1).withValues(alpha: isDark ? 0.2 : 0.12),
+      backgroundColor: Theme.of(context).colorScheme.primary.withValues(alpha: isDark ? 0.2 : 0.12),
       child: Text(
         initials,
-        style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: Color(0xFF6366F1)),
+        style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: Theme.of(context).colorScheme.primary),
       ),
     );
   }
@@ -1086,7 +1086,7 @@ class _MemberTableState extends ConsumerState<MemberTable> {
             height: 28,
             alignment: Alignment.center,
             decoration: BoxDecoration(
-              color: isSelected ? const Color(0xFF6366F1) : Colors.transparent,
+              color: isSelected ? Theme.of(context).colorScheme.primary : Colors.transparent,
               borderRadius: BorderRadius.circular(6),
             ),
             child: Text(
@@ -1127,10 +1127,10 @@ class _MemberTableState extends ConsumerState<MemberTable> {
             Container(
               padding: const EdgeInsets.all(16),
               decoration: BoxDecoration(
-                color: const Color(0xFF6366F1).withValues(alpha: isDark ? 0.15 : 0.08),
+                color: Theme.of(context).colorScheme.primary.withValues(alpha: isDark ? 0.15 : 0.08),
                 shape: BoxShape.circle,
               ),
-              child: const Icon(Icons.people_alt_outlined, size: 36, color: Color(0xFF6366F1)),
+              child: Icon(Icons.people_alt_outlined, size: 36, color: Theme.of(context).colorScheme.primary),
             ),
             const SizedBox(height: 16),
             Text(

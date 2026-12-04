@@ -793,7 +793,7 @@ class _CreateEditBookingDialogState extends ConsumerState<CreateEditBookingDialo
                     width: 40,
                     height: 40,
                     decoration: BoxDecoration(
-                      color: const Color(0xFF2563EB).withValues(alpha: isDark ? 0.2 : 0.1),
+                      color: Theme.of(context).colorScheme.primary.withValues(alpha: isDark ? 0.2 : 0.1),
                       borderRadius: BorderRadius.circular(10),
                     ),
                     child: const Icon(Icons.meeting_room_outlined, color: Color(0xFF3B82F6), size: 22),
@@ -1592,16 +1592,16 @@ class _CreateEditBookingDialogState extends ConsumerState<CreateEditBookingDialo
             child: InkWell(
               onTap: () => setState(() => _isAcademicBooking = true),
               borderRadius: BorderRadius.circular(6),
-              child: const Padding(
+              child: Padding(
                 padding: EdgeInsets.symmetric(vertical: 4, horizontal: 2),
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    Icon(Icons.add_circle_outline, size: 14, color: Color(0xFF2563EB)),
+                    Icon(Icons.add_circle_outline, size: 14, color: Theme.of(context).colorScheme.primary),
                     SizedBox(width: 6),
                     Text(
                       'Link this booking to a Class, Section & Subject',
-                      style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: Color(0xFF2563EB)),
+                      style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: Theme.of(context).colorScheme.primary),
                     ),
                   ],
                 ),
@@ -3046,9 +3046,9 @@ class _CreateEditBookingDialogState extends ConsumerState<CreateEditBookingDialo
           Container(
             padding: const EdgeInsets.all(12),
             decoration: BoxDecoration(
-              color: const Color(0xFF2563EB).withValues(alpha: isDark ? 0.15 : 0.08),
+              color: Theme.of(context).colorScheme.primary.withValues(alpha: isDark ? 0.15 : 0.08),
               borderRadius: BorderRadius.circular(8),
-              border: Border.all(color: const Color(0xFF2563EB).withValues(alpha: 0.25)),
+              border: Border.all(color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.25)),
             ),
             child: Row(
               children: [
@@ -3384,7 +3384,7 @@ class _CreateEditBookingDialogState extends ConsumerState<CreateEditBookingDialo
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
         decoration: BoxDecoration(
           color: selected
-              ? const Color(0xFF2563EB).withValues(alpha: isDark ? 0.2 : 0.1)
+              ? Theme.of(context).colorScheme.primary.withValues(alpha: isDark ? 0.2 : 0.1)
               : (isDark ? const Color(0xFF0F172A) : const Color(0xFFF8FAFC)),
           border: Border.all(
             color: selected ? const Color(0xFF3B82F6) : (isDark ? const Color(0xFF334155) : const Color(0xFFCBD5E1)),

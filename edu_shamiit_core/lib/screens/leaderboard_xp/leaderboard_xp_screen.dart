@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:edu_shamiit_core/providers/permission_provider.dart';
 import '../../utils/download_helper.dart';
 import '../../utils/tab_url_sync.dart';
 import 'providers/leaderboard_xp_provider.dart';
@@ -107,11 +108,30 @@ class _LeaderboardXpScreenState extends ConsumerState<LeaderboardXpScreen> {
   }
 
   bool get _canManage {
+    final perm = ref.watch(permissionProvider);
+    if (perm.isLoaded) {
+      return perm.isSystemRoot ||
+          perm.hasAnyPermission(const [
+            'leaderboard_xp.feature.award_xp',
+            'leaderboard_xp.screen.main.create',
+            'leaderboard_xp.screen.main.update',
+            'academic_teacher_portal.feature.award_xp',
+          ]);
+    }
     final role = (widget.currentUserRole ?? '').toLowerCase();
     return _adminRoles.contains(role) || role == 'teacher';
   }
 
   bool get _canManageSettings {
+    final perm = ref.watch(permissionProvider);
+    if (perm.isLoaded) {
+      return perm.isSystemRoot ||
+          perm.hasAnyPermission(const [
+            'leaderboard_xp.feature.manage_rules',
+            'leaderboard_xp.feature.approve_rewards',
+            'leaderboard_xp.screen.main.tab.settings.view',
+          ]);
+    }
     final role = (widget.currentUserRole ?? '').toLowerCase();
     return _adminRoles.contains(role);
   }

@@ -120,7 +120,7 @@ class _FloorsSubtabViewState extends State<FloorsSubtabView> {
               icon: const Icon(Icons.add, size: 14, color: Colors.white),
               label: const Text('Add Floor', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600, color: Colors.white)),
               style: ElevatedButton.styleFrom(
-                backgroundColor: const Color(0xFF2563EB),
+                backgroundColor: Theme.of(context).colorScheme.primary,
                 elevation: 0,
                 padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
                 minimumSize: Size.zero,
@@ -208,7 +208,7 @@ class _FloorsSubtabViewState extends State<FloorsSubtabView> {
 
                             return DataRow(
                               cells: [
-                                DataCell(Text('L${floor.floorLevel}', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: Color(0xFF2563EB)))),
+                                DataCell(Text('L${floor.floorLevel}', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: Theme.of(context).colorScheme.primary))),
                                 DataCell(
                                   Text(
                                     floor.name,
@@ -258,7 +258,7 @@ class _FloorsSubtabViewState extends State<FloorsSubtabView> {
                                     children: [
                                       IconButton(
                                         icon: const Icon(Icons.visibility_outlined, size: 16),
-                                        color: const Color(0xFF2563EB),
+                                        color: Theme.of(context).colorScheme.primary,
                                         tooltip: 'View Rooms',
                                         padding: EdgeInsets.zero,
                                         visualDensity: VisualDensity.compact,

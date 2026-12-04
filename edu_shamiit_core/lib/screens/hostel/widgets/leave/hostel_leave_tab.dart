@@ -165,7 +165,7 @@ class _HostelLeaveTabState extends ConsumerState<HostelLeaveTab> {
                       color: isDark ? const Color(0xFF1E3A8A).withValues(alpha: 0.4) : const Color(0xFFEFF6FF),
                       borderRadius: BorderRadius.circular(10),
                     ),
-                    child: const Icon(Icons.qr_code_2_rounded, size: 24, color: Color(0xFF2563EB)),
+                    child: Icon(Icons.qr_code_2_rounded, size: 24, color: Theme.of(context).colorScheme.primary),
                   ),
                   const SizedBox(width: 14),
                   Column(
@@ -190,7 +190,7 @@ class _HostelLeaveTabState extends ConsumerState<HostelLeaveTab> {
                             ),
                             child: Text(
                               '$total Passes',
-                              style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: Color(0xFF2563EB)),
+                              style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: Theme.of(context).colorScheme.primary),
                             ),
                           ),
                         ],
@@ -230,7 +230,7 @@ class _HostelLeaveTabState extends ConsumerState<HostelLeaveTab> {
                     icon: const Icon(Icons.qr_code_scanner_rounded, size: 16, color: Colors.white),
                     label: const Text('Open Verification Terminal', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w600)),
                     style: ElevatedButton.styleFrom(
-                      backgroundColor: const Color(0xFF2563EB),
+                      backgroundColor: Theme.of(context).colorScheme.primary,
                       padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 11),
                       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
                     ),
@@ -352,7 +352,7 @@ class _HostelLeaveTabState extends ConsumerState<HostelLeaveTab> {
                           statusColor = const Color(0xFF16A34A);
                           break;
                         case 'USED':
-                          statusColor = const Color(0xFF2563EB);
+                          statusColor = Theme.of(context).colorScheme.primary;
                           break;
                         case 'EXPIRED':
                           statusColor = const Color(0xFF64748B);
@@ -384,7 +384,7 @@ class _HostelLeaveTabState extends ConsumerState<HostelLeaveTab> {
                                 children: [
                                   Text(
                                     pass.passNumber,
-                                    style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, color: Color(0xFF2563EB)),
+                                    style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, color: Theme.of(context).colorScheme.primary),
                                   ),
                                   const SizedBox(width: 4),
                                   const Icon(Icons.copy_rounded, size: 13, color: Color(0xFF94A3B8)),
@@ -401,7 +401,7 @@ class _HostelLeaveTabState extends ConsumerState<HostelLeaveTab> {
                                   backgroundColor: const Color(0xFFEFF6FF),
                                   child: Text(
                                     pass.studentName.isNotEmpty ? pass.studentName[0] : 'S',
-                                    style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Color(0xFF2563EB)),
+                                    style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Theme.of(context).colorScheme.primary),
                                   ),
                                 ),
                                 const SizedBox(width: 8),
@@ -588,7 +588,7 @@ class _HostelLeaveTabState extends ConsumerState<HostelLeaveTab> {
                                             height: 28,
                                             decoration: BoxDecoration(
                                               color: isCurrent
-                                                  ? const Color(0xFF2563EB)
+                                                  ? Theme.of(context).colorScheme.primary
                                                   : isDark
                                                       ? const Color(0xFF334155)
                                                       : const Color(0xFFF1F5F9),

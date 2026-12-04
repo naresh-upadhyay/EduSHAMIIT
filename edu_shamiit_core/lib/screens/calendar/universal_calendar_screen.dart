@@ -27,6 +27,8 @@ class UniversalCalendarScreen extends ConsumerStatefulWidget {
 }
 
 class _UniversalCalendarScreenState extends ConsumerState<UniversalCalendarScreen> {
+  final GlobalKey<ScaffoldState> _scaffoldKey = GlobalKey<ScaffoldState>();
+
   @override
   void initState() {
     super.initState();
@@ -320,7 +322,26 @@ class _UniversalCalendarScreenState extends ConsumerState<UniversalCalendarScree
     final isDark = Theme.of(context).brightness == Brightness.dark;
 
     return Scaffold(
+      key: _scaffoldKey,
       backgroundColor: isDark ? const Color(0xFF0F172A) : const Color(0xFFF8FAFC),
+      endDrawer: !isDesktop
+          ? Drawer(
+              width: 320,
+              child: SafeArea(
+                child: CalendarRightPanelWidget(
+                  onSelectSchedule: (schedule) {
+                    Navigator.of(context).pop();
+                    _openEventDetailPopup(schedule);
+                  },
+                  onOpenCreate: () {
+                    Navigator.of(context).pop();
+                    _openCreateScheduleModal();
+                  },
+                  onClose: () => Navigator.of(context).pop(),
+                ),
+              ),
+            )
+          : null,
       body: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -333,6 +354,13 @@ class _UniversalCalendarScreenState extends ConsumerState<UniversalCalendarScree
                 CalendarHeaderWidget(
                   onCreateSchedule: () => _openCreateScheduleModal(),
                   onSelectScheduleType: (type) => _openCreateScheduleModal(scheduleType: type),
+                  onToggleRightPanel: () {
+                    if (isDesktop) {
+                      ref.read(calendarProvider.notifier).toggleRightPanel();
+                    } else {
+                      _scaffoldKey.currentState?.openEndDrawer();
+                    }
+                  },
                 ),
 
                 // Calendar Filter Pills Bar
@@ -356,6 +384,7 @@ class _UniversalCalendarScreenState extends ConsumerState<UniversalCalendarScree
             CalendarRightPanelWidget(
               onSelectSchedule: (schedule) => _openEventDetailPopup(schedule),
               onOpenCreate: () => _openCreateScheduleModal(),
+              onClose: () => ref.read(calendarProvider.notifier).toggleRightPanel(),
             ),
         ],
       ),

@@ -234,7 +234,7 @@ class _HostelStudentsFilterBarState extends ConsumerState<HostelStudentsFilterBa
           ),
           focusedBorder: OutlineInputBorder(
             borderRadius: BorderRadius.circular(8),
-            borderSide: const BorderSide(color: Color(0xFF2563EB)),
+            borderSide: BorderSide(color: Theme.of(context).colorScheme.primary),
           ),
         ),
         onChanged: (val) {
@@ -428,7 +428,7 @@ class _HostelStudentsFilterBarState extends ConsumerState<HostelStudentsFilterBa
                 notifier.setStudentsFeeStatusFilter(fee);
                 Navigator.of(ctx).pop();
               },
-              style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF2563EB)),
+              style: ElevatedButton.styleFrom(backgroundColor: Theme.of(context).colorScheme.primary),
               child: const Text('Apply', style: TextStyle(color: Colors.white)),
             ),
           ],
@@ -456,7 +456,7 @@ class _HostelStudentsFilterBarState extends ConsumerState<HostelStudentsFilterBa
       ),
       style: ElevatedButton.styleFrom(
         minimumSize: const Size(0, 38),
-        backgroundColor: const Color(0xFF2563EB),
+        backgroundColor: Theme.of(context).colorScheme.primary,
         padding: const EdgeInsets.symmetric(horizontal: 14),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
         elevation: 0,

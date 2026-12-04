@@ -84,9 +84,9 @@ class _HostelLeaveRequestTableState extends ConsumerState<HostelLeaveRequestTabl
                     showDialog(
                       context: context,
                       builder: (ctx) => AlertDialog(
-                        title: const Row(
+                        title: Row(
                           children: [
-                            Icon(Icons.view_column_rounded, color: Color(0xFF2563EB), size: 20),
+                            Icon(Icons.view_column_rounded, color: Theme.of(context).colorScheme.primary, size: 20),
                             SizedBox(width: 8),
                             Text('Table Columns Configuration', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700)),
                           ],
@@ -245,7 +245,7 @@ class _HostelLeaveRequestTableState extends ConsumerState<HostelLeaveRequestTabl
                               child: req.studentAvatar == null
                                   ? Text(
                                       req.studentName.isNotEmpty ? req.studentName[0] : 'S',
-                                      style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Color(0xFF2563EB)),
+                                      style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Theme.of(context).colorScheme.primary),
                                     )
                                   : null,
                             ),
@@ -380,11 +380,11 @@ class _HostelLeaveRequestTableState extends ConsumerState<HostelLeaveRequestTabl
                                 }
                               },
                               itemBuilder: (ctx) => [
-                                const PopupMenuItem(
+                                PopupMenuItem(
                                   value: 'view',
                                   child: Row(
                                     children: [
-                                      Icon(Icons.visibility_outlined, size: 16, color: Color(0xFF2563EB)),
+                                      Icon(Icons.visibility_outlined, size: 16, color: Theme.of(context).colorScheme.primary),
                                       SizedBox(width: 8),
                                       Text('View Details'),
                                     ],
@@ -489,7 +489,7 @@ class _HostelLeaveRequestTableState extends ConsumerState<HostelLeaveRequestTabl
                               height: 28,
                               decoration: BoxDecoration(
                                 color: isCurrent
-                                    ? const Color(0xFF2563EB)
+                                    ? Theme.of(context).colorScheme.primary
                                     : isDark
                                         ? const Color(0xFF334155)
                                         : const Color(0xFFF1F5F9),
@@ -600,7 +600,7 @@ class _HostelLeaveRequestTableState extends ConsumerState<HostelLeaveRequestTabl
           fontSize: 11.5,
           fontWeight: FontWeight.w600,
           color: isLeave
-              ? (isDark ? const Color(0xFF93C5FD) : const Color(0xFF2563EB))
+              ? (isDark ? Color(0xFF93C5FD) : Theme.of(context).colorScheme.primary)
               : (isDark ? const Color(0xFFD8B4FE) : const Color(0xFF9333EA)),
         ),
       ),
@@ -632,7 +632,7 @@ class _HostelLeaveRequestTableState extends ConsumerState<HostelLeaveRequestTabl
         break;
       case 'EXITED':
         bg = isDark ? const Color(0xFF1E3A8A).withValues(alpha: 0.5) : const Color(0xFFEFF6FF);
-        fg = isDark ? const Color(0xFF60A5FA) : const Color(0xFF2563EB);
+        fg = isDark ? Color(0xFF60A5FA) : Theme.of(context).colorScheme.primary;
         break;
       case 'RETURNED':
       case 'RESOLVED':

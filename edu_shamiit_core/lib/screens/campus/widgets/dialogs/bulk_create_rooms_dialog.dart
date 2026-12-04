@@ -140,7 +140,7 @@ class _BulkCreateRoomsDialogState extends State<BulkCreateRoomsDialog> {
                 Expanded(
                   child: Row(
                     children: [
-                      const Icon(Icons.playlist_add_rounded, color: Color(0xFF2563EB)),
+                      Icon(Icons.playlist_add_rounded, color: Theme.of(context).colorScheme.primary),
                       const SizedBox(width: 8),
                       Expanded(
                         child: Text(
@@ -262,7 +262,7 @@ class _BulkCreateRoomsDialogState extends State<BulkCreateRoomsDialog> {
                     const SizedBox(height: 6),
                     Text(
                       '${nums.length} room(s) will be generated: ${nums.join(', ')}',
-                      style: const TextStyle(fontSize: 11.5, color: Color(0xFF2563EB), fontWeight: FontWeight.w600),
+                      style: TextStyle(fontSize: 11.5, color: Theme.of(context).colorScheme.primary, fontWeight: FontWeight.w600),
                     ),
                     const SizedBox(height: 16),
 
@@ -277,7 +277,7 @@ class _BulkCreateRoomsDialogState extends State<BulkCreateRoomsDialog> {
                         return FilterChip(
                           label: Text(fac, style: TextStyle(fontSize: 11, color: isSelected ? Colors.white : (isDark ? Colors.white : Colors.black87))),
                           selected: isSelected,
-                          selectedColor: const Color(0xFF2563EB),
+                          selectedColor: Theme.of(context).colorScheme.primary,
                           checkmarkColor: Colors.white,
                           onSelected: (val) {
                             setState(() {
@@ -309,7 +309,7 @@ class _BulkCreateRoomsDialogState extends State<BulkCreateRoomsDialog> {
                 ElevatedButton(
                   onPressed: _isSaving ? null : _submit,
                   style: ElevatedButton.styleFrom(
-                    backgroundColor: const Color(0xFF2563EB),
+                    backgroundColor: Theme.of(context).colorScheme.primary,
                     foregroundColor: Colors.white,
                   ),
                   child: _isSaving

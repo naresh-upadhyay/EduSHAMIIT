@@ -82,10 +82,10 @@ class _TrainingCalendarDialogState extends State<TrainingCalendarDialog> {
                       Container(
                         padding: const EdgeInsets.all(10),
                         decoration: BoxDecoration(
-                          color: const Color(0xFF4F46E5).withValues(alpha: 0.1),
+                          color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.1),
                           borderRadius: BorderRadius.circular(10),
                         ),
-                        child: const Icon(Icons.calendar_month_rounded, color: Color(0xFF4F46E5), size: 24),
+                        child: Icon(Icons.calendar_month_rounded, color: Theme.of(context).colorScheme.primary, size: 24),
                       ),
                       const SizedBox(width: 14),
                       const Expanded(
@@ -160,10 +160,10 @@ class _TrainingCalendarDialogState extends State<TrainingCalendarDialog> {
                       child: Container(
                         padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
                         decoration: BoxDecoration(
-                          color: const Color(0xFF4F46E5).withValues(alpha: 0.1),
+                          color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.1),
                           borderRadius: BorderRadius.circular(6),
                         ),
-                        child: const Text('Today', style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: Color(0xFF4F46E5))),
+                        child: Text('Today', style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: Theme.of(context).colorScheme.primary)),
                       ),
                     ),
                   ],
@@ -172,7 +172,7 @@ class _TrainingCalendarDialogState extends State<TrainingCalendarDialog> {
                   spacing: 16,
                   runSpacing: 6,
                   children: [
-                    _buildLegendItem('Scheduled', const Color(0xFF4F46E5)),
+                    _buildLegendItem('Scheduled', Theme.of(context).colorScheme.primary),
                     _buildLegendItem('In Progress', const Color(0xFF0284C7)),
                     _buildLegendItem('Completed', const Color(0xFF10B981)),
                     _buildLegendItem('Upcoming', const Color(0xFFF59E0B)),
@@ -237,7 +237,7 @@ class _TrainingCalendarDialogState extends State<TrainingCalendarDialog> {
                                     width: 56,
                                     height: 56,
                                     decoration: BoxDecoration(
-                                      color: const Color(0xFF4F46E5).withValues(alpha: 0.1),
+                                      color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.1),
                                       borderRadius: BorderRadius.circular(8),
                                     ),
                                     child: Column(
@@ -245,13 +245,13 @@ class _TrainingCalendarDialogState extends State<TrainingCalendarDialog> {
                                       children: [
                                         Text(
                                           dayStr,
-                                          style: const TextStyle(
+                                          style: TextStyle(
                                             fontSize: 18,
                                             fontWeight: FontWeight.bold,
-                                            color: Color(0xFF4F46E5),
+                                            color: Theme.of(context).colorScheme.primary,
                                           ),
                                         ),
-                                        Text(monthStr, style: const TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: Color(0xFF4F46E5))),
+                                        Text(monthStr, style: TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: Theme.of(context).colorScheme.primary)),
                                       ],
                                     ),
                                   ),

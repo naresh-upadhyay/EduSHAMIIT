@@ -158,10 +158,10 @@ class _GenerateInvoiceDialogState extends ConsumerState<GenerateInvoiceDialog> {
                             width: 40,
                             height: 40,
                             decoration: BoxDecoration(
-                              color: const Color(0xFF2563EB).withValues(alpha: 0.12),
+                              color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.12),
                               borderRadius: BorderRadius.circular(10),
                             ),
-                            child: const Icon(Icons.receipt_long_rounded, color: Color(0xFF2563EB), size: 22),
+                            child: Icon(Icons.receipt_long_rounded, color: Theme.of(context).colorScheme.primary, size: 22),
                           ),
                           const SizedBox(width: 12),
                           Expanded(
@@ -223,7 +223,7 @@ class _GenerateInvoiceDialogState extends ConsumerState<GenerateInvoiceDialog> {
                       children: [
                         CircleAvatar(
                           radius: 14,
-                          backgroundColor: const Color(0xFF2563EB),
+                          backgroundColor: Theme.of(context).colorScheme.primary,
                           child: Text(
                             widget.student!.studentName.isNotEmpty ? widget.student!.studentName[0] : 'S',
                             style: const TextStyle(fontSize: 12, color: Colors.white, fontWeight: FontWeight.bold),
@@ -440,10 +440,10 @@ class _GenerateInvoiceDialogState extends ConsumerState<GenerateInvoiceDialog> {
                             ),
                             Text(
                               '₹ ${_totalAmount.toInt()}',
-                              style: const TextStyle(
+                              style: TextStyle(
                                 fontSize: 16,
                                 fontWeight: FontWeight.w800,
-                                color: Color(0xFF2563EB),
+                                color: Theme.of(context).colorScheme.primary,
                               ),
                             ),
                           ],
@@ -480,7 +480,7 @@ class _GenerateInvoiceDialogState extends ConsumerState<GenerateInvoiceDialog> {
                           : const Icon(Icons.check_rounded, size: 18),
                       label: Text(_isSubmitting ? 'Generating...' : 'Issue Invoice'),
                       style: ElevatedButton.styleFrom(
-                        backgroundColor: const Color(0xFF2563EB),
+                        backgroundColor: Theme.of(context).colorScheme.primary,
                         foregroundColor: Colors.white,
                         padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 12),
                         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
@@ -514,7 +514,7 @@ class _GenerateInvoiceDialogState extends ConsumerState<GenerateInvoiceDialog> {
       ),
       focusedBorder: OutlineInputBorder(
         borderRadius: BorderRadius.circular(8),
-        borderSide: const BorderSide(color: Color(0xFF2563EB), width: 1.5),
+        borderSide: BorderSide(color: Theme.of(context).colorScheme.primary, width: 1.5),
       ),
     );
   }

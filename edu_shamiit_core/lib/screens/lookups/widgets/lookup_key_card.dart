@@ -89,14 +89,14 @@ class LookupKeyCard extends ConsumerWidget {
           borderRadius: BorderRadius.circular(10),
           border: Border.all(
             color: isSelected
-                ? const Color(0xFF6366F1)
+                ? Theme.of(context).colorScheme.primary
                 : (isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0)),
             width: isSelected ? 1.5 : 1.0,
           ),
           boxShadow: isSelected
               ? [
                   BoxShadow(
-                    color: const Color(0xFF6366F1).withValues(alpha: 0.08),
+                    color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.08),
                     blurRadius: 6,
                     offset: const Offset(0, 2),
                   )
@@ -242,7 +242,7 @@ class LookupKeyCard extends ConsumerWidget {
                       padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1),
                       decoration: BoxDecoration(
                         color: lookupKey.isOwner
-                            ? const Color(0xFF6366F1).withValues(alpha: 0.12)
+                            ? Theme.of(context).colorScheme.primary.withValues(alpha: 0.12)
                             : (isDark ? const Color(0xFF334155) : const Color(0xFFF1F5F9)),
                         borderRadius: BorderRadius.circular(3),
                       ),
@@ -252,7 +252,7 @@ class LookupKeyCard extends ConsumerWidget {
                           fontSize: 9,
                           fontWeight: FontWeight.w700,
                           color: lookupKey.isOwner
-                              ? const Color(0xFF6366F1)
+                              ? Theme.of(context).colorScheme.primary
                               : (isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B)),
                         ),
                       ),
@@ -293,11 +293,11 @@ class LookupKeyCard extends ConsumerWidget {
               },
               itemBuilder: (ctx) => [
                 if (lookupKey.isOwner) ...[
-                  const PopupMenuItem(
+                  PopupMenuItem(
                     value: 'edit',
                     child: Row(
                       children: [
-                        Icon(Icons.edit_outlined, size: 15, color: Color(0xFF4F46E5)),
+                        Icon(Icons.edit_outlined, size: 15, color: Theme.of(context).colorScheme.primary),
                         SizedBox(width: 8),
                         Text('Edit Key', style: TextStyle(fontSize: 12)),
                       ],

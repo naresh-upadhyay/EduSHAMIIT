@@ -51,10 +51,10 @@ class _HostelStaffTableState extends ConsumerState<HostelStaffTable> {
 
           // 2. Loading Indicator Bar
           if (state.isStaffLoading)
-            const LinearProgressIndicator(
+            LinearProgressIndicator(
               minHeight: 2,
               backgroundColor: Colors.transparent,
-              valueColor: AlwaysStoppedAnimation<Color>(Color(0xFF2563EB)),
+              valueColor: AlwaysStoppedAnimation<Color>(Theme.of(context).colorScheme.primary),
             ),
 
           // 3. Grid or Table View
@@ -128,11 +128,11 @@ class _HostelStaffTableState extends ConsumerState<HostelStaffTable> {
                   padding: const EdgeInsets.symmetric(horizontal: 10),
                   decoration: BoxDecoration(
                     color: selectedCount > 0
-                        ? const Color(0xFF2563EB).withValues(alpha: 0.1)
+                        ? Theme.of(context).colorScheme.primary.withValues(alpha: 0.1)
                         : Colors.transparent,
                     border: Border.all(
                       color: selectedCount > 0
-                          ? const Color(0xFF2563EB)
+                          ? Theme.of(context).colorScheme.primary
                           : (isDark ? const Color(0xFF334155) : const Color(0xFFCBD5E1)),
                     ),
                     borderRadius: BorderRadius.circular(6),
@@ -146,7 +146,7 @@ class _HostelStaffTableState extends ConsumerState<HostelStaffTable> {
                           fontSize: 12.5,
                           fontWeight: FontWeight.w500,
                           color: selectedCount > 0
-                              ? const Color(0xFF2563EB)
+                              ? Theme.of(context).colorScheme.primary
                               : (isDark ? Colors.white : const Color(0xFF334155)),
                         ),
                       ),
@@ -155,7 +155,7 @@ class _HostelStaffTableState extends ConsumerState<HostelStaffTable> {
                         Icons.keyboard_arrow_down_rounded,
                         size: 16,
                         color: selectedCount > 0
-                            ? const Color(0xFF2563EB)
+                            ? Theme.of(context).colorScheme.primary
                             : (isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B)),
                       ),
                     ],
@@ -197,11 +197,11 @@ class _HostelStaffTableState extends ConsumerState<HostelStaffTable> {
                         ],
                       ),
                     ),
-                    const PopupMenuItem(
+                    PopupMenuItem(
                       value: 'transfer_selected',
                       child: Row(
                         children: [
-                          Icon(Icons.swap_horiz, size: 16, color: Color(0xFF2563EB)),
+                          Icon(Icons.swap_horiz, size: 16, color: Theme.of(context).colorScheme.primary),
                           SizedBox(width: 8),
                           Text('Transfer Selected to Hostel...', style: TextStyle(fontSize: 13)),
                         ],
@@ -257,7 +257,7 @@ class _HostelStaffTableState extends ConsumerState<HostelStaffTable> {
                         child: Icon(
                           Icons.format_list_bulleted_rounded,
                           size: 16,
-                          color: !_isGridView ? const Color(0xFF2563EB) : (isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B)),
+                          color: !_isGridView ? Theme.of(context).colorScheme.primary : (isDark ? Color(0xFF94A3B8) : Color(0xFF64748B)),
                         ),
                       ),
                     ),
@@ -275,7 +275,7 @@ class _HostelStaffTableState extends ConsumerState<HostelStaffTable> {
                         child: Icon(
                           Icons.grid_view_rounded,
                           size: 16,
-                          color: _isGridView ? const Color(0xFF2563EB) : (isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B)),
+                          color: _isGridView ? Theme.of(context).colorScheme.primary : (isDark ? Color(0xFF94A3B8) : Color(0xFF64748B)),
                         ),
                       ),
                     ),
@@ -377,7 +377,7 @@ class _HostelStaffTableState extends ConsumerState<HostelStaffTable> {
                         Icon(
                           Icons.unfold_more_rounded,
                           size: 14,
-                          color: state.staffSortBy == 'name' ? const Color(0xFF2563EB) : const Color(0xFF94A3B8),
+                          color: state.staffSortBy == 'name' ? Theme.of(context).colorScheme.primary : Color(0xFF94A3B8),
                         ),
                       ],
                     ),
@@ -395,7 +395,7 @@ class _HostelStaffTableState extends ConsumerState<HostelStaffTable> {
                         Icon(
                           Icons.unfold_more_rounded,
                           size: 14,
-                          color: state.staffSortBy == 'role' ? const Color(0xFF2563EB) : const Color(0xFF94A3B8),
+                          color: state.staffSortBy == 'role' ? Theme.of(context).colorScheme.primary : Color(0xFF94A3B8),
                         ),
                       ],
                     ),
@@ -413,7 +413,7 @@ class _HostelStaffTableState extends ConsumerState<HostelStaffTable> {
                         Icon(
                           Icons.unfold_more_rounded,
                           size: 14,
-                          color: state.staffSortBy == 'hostel' ? const Color(0xFF2563EB) : const Color(0xFF94A3B8),
+                          color: state.staffSortBy == 'hostel' ? Theme.of(context).colorScheme.primary : Color(0xFF94A3B8),
                         ),
                       ],
                     ),
@@ -431,7 +431,7 @@ class _HostelStaffTableState extends ConsumerState<HostelStaffTable> {
                         Icon(
                           Icons.unfold_more_rounded,
                           size: 14,
-                          color: state.staffSortBy == 'assigned_area' ? const Color(0xFF2563EB) : const Color(0xFF94A3B8),
+                          color: state.staffSortBy == 'assigned_area' ? Theme.of(context).colorScheme.primary : Color(0xFF94A3B8),
                         ),
                       ],
                     ),
@@ -449,7 +449,7 @@ class _HostelStaffTableState extends ConsumerState<HostelStaffTable> {
                         Icon(
                           Icons.unfold_more_rounded,
                           size: 14,
-                          color: state.staffSortBy == 'contact' ? const Color(0xFF2563EB) : const Color(0xFF94A3B8),
+                          color: state.staffSortBy == 'contact' ? Theme.of(context).colorScheme.primary : Color(0xFF94A3B8),
                         ),
                       ],
                     ),
@@ -467,7 +467,7 @@ class _HostelStaffTableState extends ConsumerState<HostelStaffTable> {
                         Icon(
                           Icons.unfold_more_rounded,
                           size: 14,
-                          color: state.staffSortBy == 'status' ? const Color(0xFF2563EB) : const Color(0xFF94A3B8),
+                          color: state.staffSortBy == 'status' ? Theme.of(context).colorScheme.primary : Color(0xFF94A3B8),
                         ),
                       ],
                     ),
@@ -489,7 +489,7 @@ class _HostelStaffTableState extends ConsumerState<HostelStaffTable> {
                     selected: isSelected,
                     color: WidgetStateProperty.resolveWith<Color?>((states) {
                       if (isSelected) {
-                        return const Color(0xFF2563EB).withValues(alpha: isDark ? 0.2 : 0.06);
+                        return Theme.of(context).colorScheme.primary.withValues(alpha: isDark ? 0.2 : 0.06);
                       }
                       if (index.isOdd) {
                         return isDark ? const Color(0xFF0F172A).withValues(alpha: 0.3) : const Color(0xFFFBFDFF);
@@ -580,7 +580,7 @@ class _HostelStaffTableState extends ConsumerState<HostelStaffTable> {
                             IconButton(
                               icon: const Icon(Icons.remove_red_eye_outlined, size: 17),
                               tooltip: 'View 360 Details',
-                              color: const Color(0xFF2563EB),
+                              color: Theme.of(context).colorScheme.primary,
                               onPressed: () => notifier.selectStaff(staff.assignmentId),
                             ),
                             IconButton(
@@ -621,11 +621,11 @@ class _HostelStaffTableState extends ConsumerState<HostelStaffTable> {
                                 }
                               },
                               itemBuilder: (context) => [
-                                const PopupMenuItem(
+                                PopupMenuItem(
                                   value: 'transfer',
                                   child: Row(
                                     children: [
-                                      Icon(Icons.swap_horiz, size: 16, color: Color(0xFF2563EB)),
+                                      Icon(Icons.swap_horiz, size: 16, color: Theme.of(context).colorScheme.primary),
                                       SizedBox(width: 8),
                                       Text('Transfer Staff', style: TextStyle(fontSize: 13)),
                                     ],
@@ -716,7 +716,7 @@ class _HostelStaffTableState extends ConsumerState<HostelStaffTable> {
                   borderRadius: BorderRadius.circular(10),
                   border: Border.all(
                     color: isSelected
-                        ? const Color(0xFF2563EB)
+                        ? Theme.of(context).colorScheme.primary
                         : (isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0)),
                     width: isSelected ? 1.5 : 1,
                   ),
@@ -903,11 +903,11 @@ class _HostelStaffTableState extends ConsumerState<HostelStaffTable> {
                     margin: const EdgeInsets.symmetric(horizontal: 2),
                     padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
                     decoration: BoxDecoration(
-                      color: isCurrent ? const Color(0xFF2563EB) : Colors.transparent,
+                      color: isCurrent ? Theme.of(context).colorScheme.primary : Colors.transparent,
                       borderRadius: BorderRadius.circular(4),
                       border: Border.all(
                         color: isCurrent
-                            ? const Color(0xFF2563EB)
+                            ? Theme.of(context).colorScheme.primary
                             : (isDark ? const Color(0xFF334155) : const Color(0xFFCBD5E1)),
                       ),
                     ),
@@ -1014,7 +1014,7 @@ class _HostelStaffTableState extends ConsumerState<HostelStaffTable> {
       backgroundColor: const Color(0xFFEFF6FF),
       child: Text(
         initials,
-        style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: Color(0xFF2563EB)),
+        style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: Theme.of(context).colorScheme.primary),
       ),
     );
   }
@@ -1026,7 +1026,7 @@ class _HostelStaffTableState extends ConsumerState<HostelStaffTable> {
 
     if (role.toLowerCase().contains('warden')) {
       bg = isDark ? const Color(0xFF1E3A8A).withValues(alpha: 0.3) : const Color(0xFFEFF6FF);
-      fg = const Color(0xFF2563EB);
+      fg = Theme.of(context).colorScheme.primary;
       border = const Color(0xFFBFDBFE);
     } else if (role.toLowerCase().contains('caretaker')) {
       bg = isDark ? const Color(0xFF581C87).withValues(alpha: 0.3) : const Color(0xFFFAF5FF);
@@ -1199,7 +1199,7 @@ class _HostelStaffTableState extends ConsumerState<HostelStaffTable> {
               actions: [
                 TextButton(onPressed: () => Navigator.of(ctx).pop(), child: const Text('Cancel')),
                 ElevatedButton(
-                  style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF2563EB)),
+                  style: ElevatedButton.styleFrom(backgroundColor: Theme.of(context).colorScheme.primary),
                   onPressed: () async {
                     if (selectedHostelId == null) return;
                     Navigator.of(ctx).pop();

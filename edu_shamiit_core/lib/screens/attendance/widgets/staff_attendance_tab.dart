@@ -235,7 +235,7 @@ class _StaffAttendanceTabState extends ConsumerState<StaffAttendanceTab> {
                         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
                         child: Row(
                           children: [
-                            Icon(Icons.calendar_today_rounded, size: 14, color: isDark ? const Color(0xFF818CF8) : const Color(0xFF4F46E5)),
+                            Icon(Icons.calendar_today_rounded, size: 14, color: isDark ? Color(0xFF818CF8) : Theme.of(context).colorScheme.primary),
                             const SizedBox(width: 8),
                             Text(
                               dateStr,
@@ -307,10 +307,10 @@ class _StaffAttendanceTabState extends ConsumerState<StaffAttendanceTab> {
                       child: Container(
                         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
                         decoration: BoxDecoration(
-                          color: state.staffManagerOnlyFilter ? const Color(0xFF4F46E5) : Colors.transparent,
+                          color: state.staffManagerOnlyFilter ? Theme.of(context).colorScheme.primary : Colors.transparent,
                           borderRadius: const BorderRadius.horizontal(right: Radius.circular(9)),
                           boxShadow: state.staffManagerOnlyFilter
-                              ? [BoxShadow(color: const Color(0xFF4F46E5).withValues(alpha: 0.25), blurRadius: 4, offset: const Offset(0, 1))]
+                              ? [BoxShadow(color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.25), blurRadius: 4, offset: Offset(0, 1))]
                               : null,
                         ),
                         child: Row(
@@ -490,7 +490,7 @@ class _StaffAttendanceTabState extends ConsumerState<StaffAttendanceTab> {
                       ),
                       focusedBorder: OutlineInputBorder(
                         borderRadius: BorderRadius.circular(8),
-                        borderSide: const BorderSide(color: Color(0xFF4F46E5), width: 1.5),
+                        borderSide: BorderSide(color: Theme.of(context).colorScheme.primary, width: 1.5),
                       ),
                     ),
                   ),
@@ -644,7 +644,7 @@ class _StaffAttendanceTabState extends ConsumerState<StaffAttendanceTab> {
               style: TextStyle(
                 fontWeight: FontWeight.bold,
                 fontSize: 11.5,
-                color: isCurrent ? const Color(0xFF4F46E5) : null,
+                color: isCurrent ? Theme.of(context).colorScheme.primary : null,
               ),
               overflow: TextOverflow.ellipsis,
             ),
@@ -655,7 +655,7 @@ class _StaffAttendanceTabState extends ConsumerState<StaffAttendanceTab> {
                 ? (isAsc ? Icons.arrow_upward_rounded : Icons.arrow_downward_rounded)
                 : Icons.unfold_more_rounded,
             size: 13,
-            color: isCurrent ? const Color(0xFF4F46E5) : const Color(0xFF94A3B8),
+            color: isCurrent ? Theme.of(context).colorScheme.primary : Color(0xFF94A3B8),
           ),
         ],
       ),
@@ -676,11 +676,11 @@ class _StaffAttendanceTabState extends ConsumerState<StaffAttendanceTab> {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
       decoration: BoxDecoration(
-        color: const Color(0xFF4F46E5),
+        color: Theme.of(context).colorScheme.primary,
         borderRadius: BorderRadius.circular(12),
         boxShadow: [
           BoxShadow(
-            color: const Color(0xFF4F46E5).withValues(alpha: 0.3),
+            color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.3),
             blurRadius: 10,
             offset: const Offset(0, 4),
           ),
@@ -771,12 +771,12 @@ class _StaffAttendanceTabState extends ConsumerState<StaffAttendanceTab> {
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            const SizedBox(
+            SizedBox(
               width: 36,
               height: 36,
               child: CircularProgressIndicator(
                 strokeWidth: 3,
-                valueColor: AlwaysStoppedAnimation<Color>(Color(0xFF4F46E5)),
+                valueColor: AlwaysStoppedAnimation<Color>(Theme.of(context).colorScheme.primary),
               ),
             ),
             const SizedBox(height: 16),
@@ -836,10 +836,10 @@ class _StaffAttendanceTabState extends ConsumerState<StaffAttendanceTab> {
           children: [
             // Linear Progress Indicator when re-fetching or filtering in background
             if (state.isStaffLoading)
-              const LinearProgressIndicator(
+              LinearProgressIndicator(
                 minHeight: 2.5,
                 backgroundColor: Colors.transparent,
-                valueColor: AlwaysStoppedAnimation<Color>(Color(0xFF4F46E5)),
+                valueColor: AlwaysStoppedAnimation<Color>(Theme.of(context).colorScheme.primary),
               ),
 
             // TABLE HEADER
@@ -854,7 +854,7 @@ class _StaffAttendanceTabState extends ConsumerState<StaffAttendanceTab> {
                     child: Checkbox(
                       value: isAllSelected,
                       onChanged: (val) => notifier.selectAllStaff(val == true),
-                      activeColor: const Color(0xFF4F46E5),
+                      activeColor: Theme.of(context).colorScheme.primary,
                       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(4)),
                     ),
                   ),
@@ -901,7 +901,7 @@ class _StaffAttendanceTabState extends ConsumerState<StaffAttendanceTab> {
                         child: Checkbox(
                           value: isSelected,
                           onChanged: (_) => notifier.toggleStaffSelection(emp.employeeId),
-                          activeColor: const Color(0xFF4F46E5),
+                          activeColor: Theme.of(context).colorScheme.primary,
                           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(4)),
                         ),
                       ),
@@ -925,8 +925,8 @@ class _StaffAttendanceTabState extends ConsumerState<StaffAttendanceTab> {
                               height: 32,
                               decoration: BoxDecoration(
                                 shape: BoxShape.circle,
-                                color: const Color(0xFF4F46E5).withValues(alpha: 0.12),
-                                border: Border.all(color: const Color(0xFF4F46E5).withValues(alpha: 0.2)),
+                                color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.12),
+                                border: Border.all(color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.2)),
                               ),
                               child: ClipOval(
                                 child: emp.avatarUrl != null
@@ -934,7 +934,7 @@ class _StaffAttendanceTabState extends ConsumerState<StaffAttendanceTab> {
                                     : Center(
                                         child: Text(
                                           emp.fullName.isNotEmpty ? emp.fullName[0].toUpperCase() : 'E',
-                                          style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 12, color: Color(0xFF4F46E5)),
+                                          style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12, color: Theme.of(context).colorScheme.primary),
                                         ),
                                       ),
                               ),
@@ -966,7 +966,7 @@ class _StaffAttendanceTabState extends ConsumerState<StaffAttendanceTab> {
                                           ),
                                           child: Text(
                                             'Mgr: ${emp.managerName}',
-                                            style: const TextStyle(fontSize: 9, fontWeight: FontWeight.w600, color: Color(0xFF6366F1)),
+                                            style: TextStyle(fontSize: 9, fontWeight: FontWeight.w600, color: Theme.of(context).colorScheme.primary),
                                           ),
                                         ),
                                       ],
@@ -1213,7 +1213,7 @@ class _StaffAttendanceTabState extends ConsumerState<StaffAttendanceTab> {
                 Icons.access_time_rounded,
                 size: 13,
                 color: hasTime
-                    ? (isCheckIn ? const Color(0xFF059669) : const Color(0xFF4F46E5))
+                    ? (isCheckIn ? Color(0xFF059669) : Theme.of(context).colorScheme.primary)
                     : (isDark ? const Color(0xFF64748B) : const Color(0xFF94A3B8)),
               ),
               const SizedBox(width: 5),
@@ -1261,7 +1261,7 @@ class _StaffAttendanceTabState extends ConsumerState<StaffAttendanceTab> {
             color: isDark ? const Color(0xFF1E293B).withValues(alpha: 0.5) : const Color(0xFFF8FAFC),
             borderRadius: BorderRadius.circular(6),
             border: Border.all(
-              color: hasRemarks ? const Color(0xFF6366F1).withValues(alpha: 0.4) : (isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0)),
+              color: hasRemarks ? Theme.of(context).colorScheme.primary.withValues(alpha: 0.4) : (isDark ? Color(0xFF334155) : Color(0xFFE2E8F0)),
             ),
           ),
           child: Row(
@@ -1269,7 +1269,7 @@ class _StaffAttendanceTabState extends ConsumerState<StaffAttendanceTab> {
               Icon(
                 hasRemarks ? Icons.chat_bubble_outline_rounded : Icons.edit_note_rounded,
                 size: 13,
-                color: hasRemarks ? const Color(0xFF6366F1) : (isDark ? const Color(0xFF64748B) : const Color(0xFF94A3B8)),
+                color: hasRemarks ? Theme.of(context).colorScheme.primary : (isDark ? Color(0xFF64748B) : Color(0xFF94A3B8)),
               ),
               const SizedBox(width: 6),
               Expanded(
@@ -1409,7 +1409,7 @@ class _StaffAttendanceTabState extends ConsumerState<StaffAttendanceTab> {
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
                 decoration: BoxDecoration(
-                  color: const Color(0xFF4F46E5),
+                  color: Theme.of(context).colorScheme.primary,
                   borderRadius: BorderRadius.circular(6),
                 ),
                 child: Text(
@@ -1456,7 +1456,7 @@ class _StaffAttendanceTabState extends ConsumerState<StaffAttendanceTab> {
                   style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700),
                 ),
                 style: ElevatedButton.styleFrom(
-                  backgroundColor: hasChanges ? const Color(0xFF10B981) : const Color(0xFF4F46E5),
+                  backgroundColor: hasChanges ? Color(0xFF10B981) : Theme.of(context).colorScheme.primary,
                   foregroundColor: Colors.white,
                   shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
                   padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 11),
@@ -1598,7 +1598,7 @@ class _StaffAttendanceTabState extends ConsumerState<StaffAttendanceTab> {
                 Navigator.of(ctx).pop();
               },
               style: ElevatedButton.styleFrom(
-                backgroundColor: const Color(0xFF4F46E5),
+                backgroundColor: Theme.of(context).colorScheme.primary,
                 foregroundColor: Colors.white,
                 shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
               ),
@@ -1729,7 +1729,7 @@ class _TimePickerDialogState extends State<_TimePickerDialog> {
               decoration: BoxDecoration(
                 color: isDark ? const Color(0xFF1E293B) : const Color(0xFFEEF2FF),
                 borderRadius: BorderRadius.circular(10),
-                border: Border.all(color: const Color(0xFF6366F1).withValues(alpha: 0.4)),
+                border: Border.all(color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.4)),
               ),
               child: Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -1737,7 +1737,7 @@ class _TimePickerDialogState extends State<_TimePickerDialog> {
                   Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      const Text('Selected Time', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: Color(0xFF6366F1))),
+                      Text('Selected Time', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: Theme.of(context).colorScheme.primary)),
                       const SizedBox(height: 2),
                       Text(
                         _selectedTime.format(context),
@@ -1753,7 +1753,7 @@ class _TimePickerDialogState extends State<_TimePickerDialog> {
                     icon: const Icon(Icons.access_time_rounded, size: 15),
                     label: const Text('Custom Picker'),
                     style: ElevatedButton.styleFrom(
-                      backgroundColor: const Color(0xFF4F46E5),
+                      backgroundColor: Theme.of(context).colorScheme.primary,
                       foregroundColor: Colors.white,
                       elevation: 0,
                       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
@@ -1792,9 +1792,9 @@ class _TimePickerDialogState extends State<_TimePickerDialog> {
                     child: Container(
                       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
                       decoration: BoxDecoration(
-                        color: isSelected ? const Color(0xFF4F46E5) : (isDark ? const Color(0xFF1E293B) : const Color(0xFFF1F5F9)),
+                        color: isSelected ? Theme.of(context).colorScheme.primary : (isDark ? Color(0xFF1E293B) : Color(0xFFF1F5F9)),
                         borderRadius: BorderRadius.circular(8),
-                        border: Border.all(color: isSelected ? const Color(0xFF4F46E5) : (isDark ? const Color(0xFF334155) : const Color(0xFFCBD5E1))),
+                        border: Border.all(color: isSelected ? Theme.of(context).colorScheme.primary : (isDark ? Color(0xFF334155) : Color(0xFFCBD5E1))),
                       ),
                       child: Text(
                         p.format(context),
@@ -1830,7 +1830,7 @@ class _TimePickerDialogState extends State<_TimePickerDialog> {
             Navigator.of(context).pop();
           },
           style: ElevatedButton.styleFrom(
-            backgroundColor: const Color(0xFF4F46E5),
+            backgroundColor: Theme.of(context).colorScheme.primary,
             foregroundColor: Colors.white,
             shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
           ),

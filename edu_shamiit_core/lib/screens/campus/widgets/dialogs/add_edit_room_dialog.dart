@@ -229,7 +229,7 @@ class _AddEditRoomDialogState extends State<AddEditRoomDialog> {
                 Expanded(
                   child: Row(
                     children: [
-                      Icon(isEdit ? Icons.edit_note_rounded : Icons.meeting_room_rounded, color: const Color(0xFF2563EB)),
+                      Icon(isEdit ? Icons.edit_note_rounded : Icons.meeting_room_rounded, color: Theme.of(context).colorScheme.primary),
                       const SizedBox(width: 8),
                       Expanded(
                         child: Text(
@@ -272,7 +272,7 @@ class _AddEditRoomDialogState extends State<AddEditRoomDialog> {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           // Section 1: Basic Information
-                          const Text('1. Space & Identity', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13, color: Color(0xFF2563EB))),
+                          Text('1. Space & Identity', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13, color: Theme.of(context).colorScheme.primary)),
                           const SizedBox(height: 10),
 
                           if (isCompact) ...[
@@ -407,7 +407,7 @@ class _AddEditRoomDialogState extends State<AddEditRoomDialog> {
                           const SizedBox(height: 18),
 
                           // Section 2: Physical Specifications
-                          const Text('2. Dimensions & Capacity', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13, color: Color(0xFF2563EB))),
+                          Text('2. Dimensions & Capacity', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13, color: Theme.of(context).colorScheme.primary)),
                           const SizedBox(height: 10),
 
                           if (isCompact) ...[
@@ -548,7 +548,7 @@ class _AddEditRoomDialogState extends State<AddEditRoomDialog> {
                           const SizedBox(height: 18),
 
                           // Section 3: Accessibility & Location Notes
-                          const Text('3. Accessibility & Safety', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13, color: Color(0xFF2563EB))),
+                          Text('3. Accessibility & Safety', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13, color: Theme.of(context).colorScheme.primary)),
                           const SizedBox(height: 10),
                           if (isCompact) ...[
                             Row(
@@ -609,7 +609,7 @@ class _AddEditRoomDialogState extends State<AddEditRoomDialog> {
                           const SizedBox(height: 18),
 
                           // Section 4: Management & Incharge
-                          const Text('4. Assignment & Department', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13, color: Color(0xFF2563EB))),
+                          Text('4. Assignment & Department', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13, color: Theme.of(context).colorScheme.primary)),
                           const SizedBox(height: 10),
                           if (isCompact) ...[
                             RawAutocomplete<String>(
@@ -895,7 +895,7 @@ class _AddEditRoomDialogState extends State<AddEditRoomDialog> {
                 ElevatedButton(
                   onPressed: _isSaving ? null : _submit,
                   style: ElevatedButton.styleFrom(
-                    backgroundColor: const Color(0xFF2563EB),
+                    backgroundColor: Theme.of(context).colorScheme.primary,
                     foregroundColor: Colors.white,
                     padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
                   ),

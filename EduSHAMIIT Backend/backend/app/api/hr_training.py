@@ -45,9 +45,12 @@ HR_VIEWER_ROLES = HR_ADMIN_ROLES | {"teacher", "staff", "employee", "interviewer
 
 
 def check_training_permission(user: dict, action: str = "training.view"):
-    """Verify role authorization for Training & Learning actions."""
-    role = (user.get("role") or "").lower()
-    
+    """Verify RBAC authorization for Training & Learning actions."""
+    from app.services.rbac_service import has_permission
+
+    if user.get("is_system_root"):
+        return
+
     admin_actions = {
         "training.create", "training.update", "training.delete", "training.publish",
         "training.archive", "training.assign", "sessions.create", "sessions.update",
@@ -55,17 +58,27 @@ def check_training_permission(user: dict, action: str = "training.view"):
     }
 
     if action in admin_actions:
-        if role not in HR_ADMIN_ROLES:
-            raise HTTPException(
-                status_code=403,
-                detail=f"Access denied: Action '{action}' requires HR or Admin authorization."
-            )
-    else:
-        if role not in HR_VIEWER_ROLES:
-            raise HTTPException(
-                status_code=403,
-                detail="Access denied: You do not have permission to view Training & Learning."
-            )
+        if has_permission(
+            user,
+            "hr_suite.screen.training.create",
+            "hr_suite.screen.training.update",
+            "hr_suite.screen.training.delete",
+            "hr_suite.feature.assign_employees",
+            "hr_suite.feature.mark_attendance",
+            "hr_suite.feature.issue_certificates",
+        ):
+            return
+        raise HTTPException(
+            status_code=403,
+            detail=f"Access denied: Action '{action}' requires HR Training administrative permission.",
+        )
+
+    if has_permission(user, "hr_suite.screen.training.view", "hr_suite.screen.training.read"):
+        return
+    raise HTTPException(
+        status_code=403,
+        detail="Access denied: You do not have permission to view Training & Learning.",
+    )
 
 
 async def log_training_activity(
@@ -1312,7 +1325,9 @@ async def submit_program_feedback(
     emp_id = user.get("id")
     if not emp_id:
         p_chk = await exec_sql("SELECT id FROM public.profiles WHERE school_id = %s LIMIT 1;", (school_id,))
-        emp_id = p_chk[0]["id"] if p_chk else "00000000-0000-0000-0000-000000000001"
+        if not p_chk:
+            raise HTTPException(status_code=400, detail="Employee profile ID is required")
+        emp_id = p_chk[0]["id"]
 
     res = await exec_sql(
         "SELECT public.fn_hr_training_submit_feedback(%s::uuid, %s::uuid, %s::uuid, %s, %s, %s, %s, %s) as data;",

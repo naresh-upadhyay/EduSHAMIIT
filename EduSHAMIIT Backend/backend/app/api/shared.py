@@ -7,6 +7,7 @@ from datetime import datetime
 
 from app.middleware.auth import get_current_user, require_school_id
 from app.services.supabase_client import get_supabase
+from app.services.db_pool import call_sp
 from app.config import settings
 
 router = APIRouter()
@@ -319,7 +320,8 @@ async def send_message(request: dict, user=Depends(get_current_user), school_id=
         if group_check.data and str(group_check.data.get("created_by")) == caller_id:
             is_creator = True
             
-        is_app_admin = caller.get("role") in ("admin", "super_admin", "principal") or user.get("role") in ("admin", "super_admin", "principal")
+        from app.services.rbac_service import has_permission
+        is_app_admin = bool(user.get("is_system_root")) or has_permission(user, "chat_messaging.feature.manage_group_admins", "chat_messaging.screen.main.update")
         
         if not (mem_check.data or is_creator or is_app_admin):
             raise HTTPException(status_code=403, detail="You are no longer a member of this group. Exited or non-members cannot send messages.")
@@ -413,16 +415,16 @@ async def get_chat(chat_id: str = "", user=Depends(get_current_user), school_id=
 
 
 @router.post("/messages/react")
-async def react_message(request: dict, user=Depends(get_current_user)):
+async def react_message(request: dict, user=Depends(get_current_user), school_id=Depends(require_school_id)):
     sb = get_supabase()
     message_id = request.get("message_id")
     emoji = request.get("emoji", "❤️")
     if not message_id:
         raise HTTPException(status_code=400, detail="message_id is required")
         
-    msg_res = await sb.table("messages").select("id, reactions").eq("id", message_id).maybe_single().aexecute()
+    msg_res = await sb.table("messages").select("id, reactions, school_id").eq("id", message_id).eq("school_id", school_id).maybe_single().aexecute()
     if not msg_res.data:
-        raise HTTPException(status_code=404, detail="Message not found")
+        raise HTTPException(status_code=404, detail="Message not found in your institute")
         
     reactions = msg_res.data.get("reactions") or {}
     user_id = user["id"]
@@ -438,19 +440,21 @@ async def react_message(request: dict, user=Depends(get_current_user)):
         users_for_emoji.append(user_id)
         reactions[emoji] = users_for_emoji
         
-    await sb.table("messages").update({"reactions": reactions}).eq("id", message_id).aexecute()
+    await sb.table("messages").update({"reactions": reactions}).eq("id", message_id).eq("school_id", school_id).aexecute()
     return {"success": True, "reactions": reactions}
 
 
 @router.post("/messages/pin")
-async def pin_message(request: dict, user=Depends(get_current_user)):
+async def pin_message(request: dict, user=Depends(get_current_user), school_id=Depends(require_school_id)):
     sb = get_supabase()
     message_id = request.get("message_id")
     is_pinned = request.get("is_pinned", True)
     if not message_id:
         raise HTTPException(status_code=400, detail="message_id is required")
         
-    await sb.table("messages").update({"is_pinned": is_pinned}).eq("id", message_id).aexecute()
+    res = await sb.table("messages").update({"is_pinned": is_pinned}).eq("id", message_id).eq("school_id", school_id).aexecute()
+    if not res.data:
+        raise HTTPException(status_code=404, detail="Message not found in your institute")
     return {"success": True, "is_pinned": is_pinned}
 
 
@@ -459,12 +463,12 @@ async def get_contact_details(contact_id: str, user=Depends(get_current_user), s
     sb = get_supabase()
     
     # Check if group
-    group_res = await sb.table("groups").select("*, group_members(*, profiles(id, full_name, avatar_url, role))").eq("id", contact_id).maybe_single().aexecute()
+    group_res = await sb.table("groups").select("*, group_members(*, profiles(id, full_name, avatar_url, role))").eq("id", contact_id).eq("school_id", school_id).maybe_single().aexecute()
     if group_res.data:
         return {"success": True, "type": "group", "data": group_res.data}
         
     # Otherwise profile
-    prof_res = await sb.table("profiles").select("*, ward_student:profiles!ward_student_id(id, full_name, class, avatar_url, phone, email)").eq("id", contact_id).maybe_single().aexecute()
+    prof_res = await sb.table("profiles").select("*, ward_student:profiles!ward_student_id(id, full_name, class, avatar_url, phone, email)").eq("id", contact_id).eq("school_id", school_id).maybe_single().aexecute()
     if not prof_res.data:
         raise HTTPException(status_code=404, detail="Contact not found")
         
@@ -925,14 +929,14 @@ async def leave_group(group_id: str, user=Depends(get_current_user)):
 
 @router.put("/groups/{group_id}")
 @router.patch("/groups/{group_id}")
-async def update_group_details(group_id: str, request: dict, user=Depends(get_current_user)):
+async def update_group_details(group_id: str, request: dict, user=Depends(get_current_user), school_id=Depends(require_school_id)):
     sb = get_supabase()
     caller = await _get_caller_profile(user, sb)
     caller_id = str(caller.get("id") or user.get("id"))
     
-    group = await sb.table("groups").select("created_by").eq("id", group_id).maybe_single().aexecute()
+    group = await sb.table("groups").select("created_by, school_id").eq("id", group_id).eq("school_id", school_id).maybe_single().aexecute()
     if not group.data:
-        raise HTTPException(status_code=404, detail="Group not found")
+        raise HTTPException(status_code=404, detail="Group not found in your institute")
         
     creator_id = str(group.data.get("created_by")) if group.data.get("created_by") else None
     is_creator = (caller_id == creator_id)
@@ -963,7 +967,7 @@ async def update_group_details(group_id: str, request: dict, user=Depends(get_cu
 
 @router.put("/groups/{group_id}/members/{member_id}")
 @router.post("/groups/{group_id}/members/{member_id}/role")
-async def update_group_member_role(group_id: str, member_id: str, request: dict, user=Depends(get_current_user)):
+async def update_group_member_role(group_id: str, member_id: str, request: dict, user=Depends(get_current_user), school_id=Depends(require_school_id)):
     sb = get_supabase()
     caller = await _get_caller_profile(user, sb)
     caller_id = str(caller.get("id") or user.get("id"))
@@ -972,9 +976,9 @@ async def update_group_member_role(group_id: str, member_id: str, request: dict,
     if new_role not in ("admin", "member"):
         raise HTTPException(status_code=400, detail="Role must be 'admin' or 'member'")
         
-    group = await sb.table("groups").select("created_by").eq("id", group_id).maybe_single().aexecute()
+    group = await sb.table("groups").select("created_by, school_id").eq("id", group_id).eq("school_id", school_id).maybe_single().aexecute()
     if not group.data:
-        raise HTTPException(status_code=404, detail="Group not found")
+        raise HTTPException(status_code=404, detail="Group not found in your institute")
         
     creator_id = str(group.data.get("created_by")) if group.data.get("created_by") else None
     is_creator = (caller_id == creator_id)
@@ -1015,14 +1019,14 @@ async def update_group_member_role(group_id: str, member_id: str, request: dict,
 
 
 @router.delete("/groups/{group_id}/members/{member_id}")
-async def remove_group_member(group_id: str, member_id: str, user=Depends(get_current_user)):
+async def remove_group_member(group_id: str, member_id: str, user=Depends(get_current_user), school_id=Depends(require_school_id)):
     sb = get_supabase()
     caller = await _get_caller_profile(user, sb)
     caller_id = str(caller.get("id") or user.get("id"))
     
-    group = await sb.table("groups").select("created_by").eq("id", group_id).maybe_single().aexecute()
+    group = await sb.table("groups").select("created_by, school_id").eq("id", group_id).eq("school_id", school_id).maybe_single().aexecute()
     if not group.data:
-        raise HTTPException(status_code=404, detail="Group not found")
+        raise HTTPException(status_code=404, detail="Group not found in your institute")
         
     creator_id = str(group.data.get("created_by")) if group.data.get("created_by") else None
     is_creator = (caller_id == creator_id)
@@ -1090,14 +1094,14 @@ async def change_password(request: dict, user=Depends(get_current_user)):
 
 
 @router.delete("/messages/{message_id}")
-async def delete_message(message_id: str, user=Depends(get_current_user)):
+async def delete_message(message_id: str, user=Depends(get_current_user), school_id=Depends(require_school_id)):
     sb = get_supabase()
     caller = await _get_caller_profile(user, sb)
     caller_id = str(caller.get("id") or user.get("id"))
     
-    msg = await sb.table("messages").select("sender_id, group_id").eq("id", message_id).maybe_single().aexecute()
+    msg = await sb.table("messages").select("sender_id, group_id, school_id").eq("id", message_id).eq("school_id", school_id).maybe_single().aexecute()
     if not msg.data:
-        raise HTTPException(status_code=404, detail="Message not found")
+        raise HTTPException(status_code=404, detail="Message not found in your institute")
         
     sender_id = str(msg.data.get("sender_id") or "")
     group_id = msg.data.get("group_id")
@@ -1215,22 +1219,21 @@ async def logout(user=Depends(get_current_user)):
 
 
 @router.post("/users/{blocked_id}/block")
-async def block_user(blocked_id: str, user=Depends(get_current_user)):
+async def block_user(blocked_id: str, user=Depends(get_current_user), school_id=Depends(require_school_id)):
     sb = get_supabase()
-    profile = await sb.table("profiles").select("id").eq("id", blocked_id).maybe_single().aexecute()
+    profile = await sb.table("profiles").select("id").eq("id", blocked_id).eq("school_id", school_id).maybe_single().aexecute()
     if not profile.data:
-        raise HTTPException(status_code=404, detail="User to block not found")
+        raise HTTPException(status_code=404, detail="User to block not found in your institute")
     
     if blocked_id == user["id"]:
         raise HTTPException(status_code=400, detail="You cannot block yourself")
         
-    try:
+    existing = await sb.table("blocked_users").select("id").eq("blocker_id", user["id"]).eq("blocked_id", blocked_id).maybe_single().aexecute()
+    if not existing.data:
         await sb.table("blocked_users").insert({
             "blocker_id": user["id"],
             "blocked_id": blocked_id
         }).aexecute()
-    except Exception:
-        pass
         
     return {"success": True, "message": "User blocked successfully"}
 
@@ -1251,14 +1254,14 @@ async def get_blocked_users(user=Depends(get_current_user)):
 
 
 @router.delete("/groups/{group_id}")
-async def delete_group(group_id: str, user=Depends(get_current_user)):
+async def delete_group(group_id: str, user=Depends(get_current_user), school_id=Depends(require_school_id)):
     sb = get_supabase()
     caller = await _get_caller_profile(user, sb)
     caller_id = str(caller.get("id") or user.get("id"))
     
-    group = await sb.table("groups").select("*").eq("id", group_id).maybe_single().aexecute()
+    group = await sb.table("groups").select("*").eq("id", group_id).eq("school_id", school_id).maybe_single().aexecute()
     if not group.data:
-        raise HTTPException(status_code=404, detail="Group not found")
+        raise HTTPException(status_code=404, detail="Group not found in your institute")
         
     creator_id = str(group.data.get("created_by")) if group.data.get("created_by") else None
     is_creator = (caller_id == creator_id)
@@ -1282,40 +1285,38 @@ async def delete_group(group_id: str, user=Depends(get_current_user)):
 @router.get("/leave")
 async def get_leave_applications(
     status: Optional[str] = None,
+    leave_type: Optional[str] = None,
+    search: Optional[str] = None,
+    from_date: Optional[str] = None,
+    to_date: Optional[str] = None,
+    academic_year: Optional[str] = None,
     user=Depends(get_current_user),
     school_id=Depends(require_school_id)
 ):
-    """Get all leave applications for the current user (student or teacher)."""
-    sb = get_supabase()
-
-    query = (sb.table("leave_applications")
-               .select("*")
-               .eq("applicant_id", user["id"])
-               .eq("school_id", school_id)
-               .order("created_at", ascending=False))
-
-    if status and status.lower() != "all":
-        query = query.eq("status", status.lower())
-
-    result = await query.aexecute()
-    applications = result.data or []
-
-    # Build stats
-    total_quota = 30 if user.get("role") == "teacher" else 15
-    approved = [a for a in applications if a["status"] == "approved"]
-    pending  = [a for a in applications if a["status"] == "pending"]
-    used     = sum(int(a.get("duration_days") or 0) for a in approved)
-    balance  = max(0, total_quota - used)
-
-    return {
-        "applications": applications,
-        "stats": {
-            "total_quota": total_quota,
-            "used": used,
-            "pending": len(pending),
-            "balance": balance,
+    """Get all leave applications, stats, policies, and balances for the current user via stored procedure."""
+    res = await call_sp(
+        "fn_get_my_leave_portal",
+        "%s::UUID, %s::UUID, %s, %s, %s, %s::DATE, %s::DATE, %s",
+        (
+            school_id,
+            user["id"],
+            status or "ALL",
+            leave_type or "ALL",
+            (search or "").strip(),
+            from_date or None,
+            to_date or None,
+            academic_year or None,
+        ),
+    )
+    if not res:
+        return {
+            "success": True,
+            "applications": [],
+            "stats": {"total_quota": 15, "used": 0, "pending": 0, "balance": 15},
+            "leave_types": [],
+            "balances": [],
         }
-    }
+    return res
 
 
 @router.post("/leave")
@@ -1324,46 +1325,50 @@ async def apply_leave(
     user=Depends(get_current_user),
     school_id=Depends(require_school_id)
 ):
-    """Apply for a leave (student or teacher)."""
-    sb = get_supabase()
-
+    """Apply for a leave (student or teacher) via stored procedure."""
     leave_type = body.get("leave_type") or body.get("type")
     start_date = body.get("start_date")
     end_date   = body.get("end_date")
-    reason     = body.get("reason", "")
+    reason     = (body.get("reason") or "").strip()
+    half_day_type = body.get("half_day_type") or "FULL_DAY"
+    attachment_url = body.get("attachment_url")
+    contact_number = body.get("contact_number")
+    billable_days = body.get("billable_days")
 
     if not all([leave_type, start_date, end_date, reason]):
         raise HTTPException(status_code=400, detail="leave_type, start_date, end_date and reason are required")
 
-    # Validate dates
     try:
         from datetime import date as _date
-        sd = _date.fromisoformat(start_date)
-        ed = _date.fromisoformat(end_date)
+        sd = _date.fromisoformat(str(start_date))
+        ed = _date.fromisoformat(str(end_date))
         if ed < sd:
             raise HTTPException(status_code=400, detail="end_date must be >= start_date")
     except ValueError:
         raise HTTPException(status_code=400, detail="Invalid date format (expected YYYY-MM-DD)")
 
-    payload = {
-        "school_id":      school_id,
-        "applicant_id":   user["id"],
-        "applicant_role": user.get("role", "student"),
-        "leave_type":     leave_type,
-        "start_date":     start_date,
-        "end_date":       end_date,
-        "reason":         reason,
-        "status":         "pending",
-    }
-
-    if body.get("attachment_url"):
-        payload["attachment_url"] = body["attachment_url"]
-
-    result = await sb.table("leave_applications").insert(payload).aexecute()
-    if not result.data:
+    res = await call_sp(
+        "fn_apply_leave_request",
+        "%s::UUID, %s::UUID, %s, %s::DATE, %s::DATE, %s, %s, %s, %s, %s::NUMERIC",
+        (
+            school_id,
+            user["id"],
+            leave_type,
+            start_date,
+            end_date,
+            reason,
+            half_day_type,
+            attachment_url,
+            contact_number,
+            billable_days,
+        ),
+    )
+    if not res:
         raise HTTPException(status_code=500, detail="Failed to create leave application")
+    if not res.get("success"):
+        raise HTTPException(status_code=400, detail=res.get("message") or res.get("error") or "Failed to submit leave")
 
-    return {"success": True, "application": result.data[0]}
+    return {"success": True, "message": res.get("message"), "application": res.get("data"), "data": res.get("data")}
 
 
 @router.patch("/leave/{leave_id}")
@@ -1373,54 +1378,47 @@ async def update_leave(
     user=Depends(get_current_user),
     school_id=Depends(require_school_id)
 ):
-    """Edit a pending leave application (only the applicant can edit their own pending leave)."""
-    sb = get_supabase()
+    """Edit a pending leave application via stored procedure."""
+    if not _is_uuid(leave_id):
+        raise HTTPException(status_code=400, detail="Invalid leave ID")
 
-    # Verify ownership and pending status
-    existing = await sb.table("leave_applications") \
-        .select("*") \
-        .eq("id", leave_id) \
-        .eq("applicant_id", user["id"]) \
-        .eq("school_id", school_id) \
-        .aexecute()
-
-    if not existing.data:
-        raise HTTPException(status_code=404, detail="Leave application not found")
-
-    leave = existing.data[0]
-    if leave["status"] != "pending":
-        raise HTTPException(status_code=400, detail="Only pending leave applications can be edited")
-
-    # Build update payload from allowed fields
-    update_payload = {}
-    allowed_fields = ["leave_type", "start_date", "end_date", "reason", "attachment_url"]
-    for field in allowed_fields:
-        if field in body and body[field] is not None:
-            update_payload[field] = body[field]
-
-    if not update_payload:
-        raise HTTPException(status_code=400, detail="No valid fields to update")
-
-    # Validate dates if provided
-    if "start_date" in update_payload or "end_date" in update_payload:
-        from datetime import date as _date
+    start_date = body.get("start_date")
+    end_date = body.get("end_date")
+    if start_date:
         try:
-            sd = _date.fromisoformat(update_payload.get("start_date", leave["start_date"]))
-            ed = _date.fromisoformat(update_payload.get("end_date",   leave["end_date"]))
-            if ed < sd:
-                raise HTTPException(status_code=400, detail="end_date must be >= start_date")
+            from datetime import date as _date
+            _date.fromisoformat(str(start_date))
         except ValueError:
-            raise HTTPException(status_code=400, detail="Invalid date format")
+            raise HTTPException(status_code=400, detail="Invalid start_date format")
+    if end_date:
+        try:
+            from datetime import date as _date
+            _date.fromisoformat(str(end_date))
+        except ValueError:
+            raise HTTPException(status_code=400, detail="Invalid end_date format")
 
-    update_payload["updated_at"] = datetime.utcnow().isoformat()
+    res = await call_sp(
+        "fn_update_my_leave_request",
+        "%s::UUID, %s::UUID, %s::UUID, %s, %s::DATE, %s::DATE, %s, %s, %s, %s",
+        (
+            school_id,
+            user["id"],
+            leave_id,
+            body.get("leave_type"),
+            start_date,
+            end_date,
+            body.get("reason"),
+            body.get("half_day_type"),
+            body.get("attachment_url") if "attachment_url" in body else None,
+            body.get("contact_number"),
+        ),
+    )
+    if not res:
+        raise HTTPException(status_code=500, detail="Failed to update leave application")
+    if not res.get("success"):
+        raise HTTPException(status_code=int(res.get("status_code") or 400), detail=res.get("message") or "Update failed")
 
-    result = await sb.table("leave_applications") \
-        .update(update_payload) \
-        .eq("id", leave_id) \
-        .eq("applicant_id", user["id"]) \
-        .aexecute()
-
-    return {"success": True, "application": result.data[0] if result.data else None}
+    return {"success": True, "message": res.get("message"), "application": res.get("application")}
 
 
 @router.delete("/leave/{leave_id}")
@@ -1429,43 +1427,21 @@ async def cancel_or_delete_leave(
     user=Depends(get_current_user),
     school_id=Depends(require_school_id)
 ):
-    """Cancel a pending leave, or delete a past (rejected/cancelled) leave application."""
-    sb = get_supabase()
+    """Cancel a pending leave or delete a rejected/cancelled leave via stored procedure."""
+    if not _is_uuid(leave_id):
+        raise HTTPException(status_code=400, detail="Invalid leave ID")
 
-    existing = await sb.table("leave_applications") \
-        .select("*") \
-        .eq("id", leave_id) \
-        .eq("applicant_id", user["id"]) \
-        .eq("school_id", school_id) \
-        .aexecute()
+    res = await call_sp(
+        "fn_cancel_or_delete_my_leave_request",
+        "%s::UUID, %s::UUID, %s::UUID",
+        (school_id, user["id"], leave_id),
+    )
+    if not res:
+        raise HTTPException(status_code=500, detail="Failed to cancel/delete leave application")
+    if not res.get("success"):
+        raise HTTPException(status_code=int(res.get("status_code") or 400), detail=res.get("message") or "Operation failed")
 
-    if not existing.data:
-        raise HTTPException(status_code=404, detail="Leave application not found")
-
-    leave = existing.data[0]
-
-    if leave["status"] == "pending":
-        # Cancel pending leave
-        await sb.table("leave_applications") \
-            .update({"status": "cancelled", "updated_at": datetime.utcnow().isoformat()}) \
-            .eq("id", leave_id) \
-            .aexecute()
-        return {"success": True, "message": "Leave application cancelled"}
-
-    elif leave["status"] in ("rejected", "cancelled"):
-        # Hard delete past rejected/cancelled leaves
-        await sb.table("leave_applications") \
-            .delete() \
-            .eq("id", leave_id) \
-            .eq("applicant_id", user["id"]) \
-            .aexecute()
-        return {"success": True, "message": "Leave application deleted"}
-
-    else:
-        raise HTTPException(
-            status_code=400,
-            detail="Cannot delete an approved leave. Contact admin to withdraw."
-        )
+    return {"success": True, "message": res.get("message")}
 
 
 @router.post("/leave/upload")

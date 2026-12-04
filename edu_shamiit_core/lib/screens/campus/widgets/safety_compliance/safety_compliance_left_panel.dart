@@ -54,17 +54,17 @@ class SafetyComplianceLeftPanel extends ConsumerWidget {
           // 2. Secondary Action Button: "+ Log Inspection"
           OutlinedButton.icon(
             onPressed: onOpenLogInspection,
-            icon: const Icon(Icons.add_task_rounded,
-                size: 17, color: Color(0xFF2563EB)),
-            label: const Text(
+            icon: Icon(Icons.add_task_rounded,
+                size: 17, color: Theme.of(context).colorScheme.primary),
+            label: Text(
               'Log Safety Inspection',
               style: TextStyle(
                   fontSize: 13,
                   fontWeight: FontWeight.w600,
-                  color: Color(0xFF2563EB)),
+                  color: Theme.of(context).colorScheme.primary),
             ),
             style: OutlinedButton.styleFrom(
-              side: const BorderSide(color: Color(0xFF2563EB)),
+              side: BorderSide(color: Theme.of(context).colorScheme.primary),
               padding: const EdgeInsets.symmetric(vertical: 11, horizontal: 12),
               shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(8)),
@@ -142,8 +142,8 @@ class SafetyComplianceLeftPanel extends ConsumerWidget {
               children: [
                 Row(
                   children: [
-                    const Icon(Icons.filter_list_rounded,
-                        size: 16, color: Color(0xFF2563EB)),
+                    Icon(Icons.filter_list_rounded,
+                        size: 16, color: Theme.of(context).colorScheme.primary),
                     const SizedBox(width: 6),
                     Expanded(
                       child: Text(

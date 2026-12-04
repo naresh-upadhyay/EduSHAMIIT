@@ -762,7 +762,7 @@ class _VisitorScheduleDialogState extends ConsumerState<VisitorScheduleDialog> {
                                                         ),
                                                         child: Text(
                                                           '${item.totalVisits} visits',
-                                                          style: const TextStyle(fontSize: 10.5, fontWeight: FontWeight.w600, color: Color(0xFF2563EB)),
+                                                          style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w600, color: Theme.of(context).colorScheme.primary),
                                                         ),
                                                       ),
                                                     ],
@@ -904,7 +904,7 @@ class _VisitorScheduleDialogState extends ConsumerState<VisitorScheduleDialog> {
                           ),
                           child: Row(
                             children: [
-                              const Icon(Icons.verified_user_rounded, color: Color(0xFF2563EB), size: 18),
+                              Icon(Icons.verified_user_rounded, color: Theme.of(context).colorScheme.primary, size: 18),
                               const SizedBox(width: 8),
                               Expanded(
                                 child: Text(
@@ -1010,7 +1010,7 @@ class _VisitorScheduleDialogState extends ConsumerState<VisitorScheduleDialog> {
                                       _buildPhotoButton(
                                         icon: Icons.camera_alt_rounded,
                                         label: 'Capture',
-                                        color: const Color(0xFF2563EB),
+                                        color: Theme.of(context).colorScheme.primary,
                                         onTap: _capturePhoto,
                                         isDark: isDark,
                                       ),
@@ -1191,7 +1191,7 @@ class _VisitorScheduleDialogState extends ConsumerState<VisitorScheduleDialog> {
                                     ),
                                     child: Row(
                                       children: [
-                                        const Icon(Icons.access_time_rounded, size: 16, color: Color(0xFF2563EB)),
+                                        Icon(Icons.access_time_rounded, size: 16, color: Theme.of(context).colorScheme.primary),
                                         const SizedBox(width: 8),
                                         Expanded(
                                           child: Column(
@@ -1683,7 +1683,7 @@ class _VisitorScheduleDialogState extends ConsumerState<VisitorScheduleDialog> {
                           child: Icon(
                             item.isStudent ? Icons.school_rounded : Icons.business_center_rounded,
                             size: 16,
-                            color: item.isStudent ? const Color(0xFF2563EB) : const Color(0xFF9333EA),
+                            color: item.isStudent ? Theme.of(context).colorScheme.primary : Color(0xFF9333EA),
                           ),
                         ),
                         title: Row(

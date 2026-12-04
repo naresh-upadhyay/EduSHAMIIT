@@ -458,7 +458,7 @@ class _EditEpicDialogState extends ConsumerState<EditEpicDialog> {
                                             child: Row(
                                               children: [
                                                 if (opt['id'] != null) ...[
-                                                  const Icon(Icons.groups_rounded, size: 14, color: Color(0xFF6366F1)),
+                                                  Icon(Icons.groups_rounded, size: 14, color: Theme.of(context).colorScheme.primary),
                                                   const SizedBox(width: 6),
                                                 ],
                                                 Expanded(

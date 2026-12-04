@@ -201,8 +201,12 @@ class DocumentModel {
       isStarred: json['is_starred'] as bool? ?? false,
       isDeleted: json['is_deleted'] as bool? ?? false,
       allowDownload: json['allow_download'] as bool? ?? true,
-      canShare: json['can_share'] as bool? ?? true,
-      canDelete: json['can_delete'] as bool? ?? true,
+      canShare: json['can_share'] as bool? ??
+          ((json['is_owner'] as bool? ?? false) ||
+              (json['current_user_permission']?.toString().toLowerCase() == 'manager')),
+      canDelete: json['can_delete'] as bool? ??
+          ((json['is_owner'] as bool? ?? false) ||
+              (json['current_user_permission']?.toString().toLowerCase() == 'manager')),
       ownerRole: json['owner_role']?.toString() ?? owner?['role']?.toString(),
       ownerAvatar: json['owner_avatar']?.toString(),
       storagePath: json['storage_path']?.toString(),
@@ -216,7 +220,7 @@ class DocumentModel {
       previewCount: (json['preview_count'] as num?)?.toInt() ?? 0,
       versionsCount: (json['versions_count'] as num?)?.toInt() ?? 0,
       sharesCount: (json['shares_count'] as num?)?.toInt() ?? 0,
-      currentUserPermission: json['current_user_permission']?.toString() ?? 'Editor',
+      currentUserPermission: json['current_user_permission']?.toString() ?? 'Viewer',
     );
   }
 
@@ -359,6 +363,13 @@ class FolderModel {
   final int totalTreeCount;
   final List<FolderModel> children;
   final String? parentId;
+  final String? ownerId;
+  final String ownerName;
+  final String currentUserPermission;
+  final bool isOwner;
+  final bool isSharedWithMe;
+  final bool isShared;
+  final int sharesCount;
 
   const FolderModel({
     required this.id,
@@ -370,7 +381,23 @@ class FolderModel {
     this.totalTreeCount = 0,
     this.children = const [],
     this.parentId,
+    this.ownerId,
+    this.ownerName = 'User',
+    this.currentUserPermission = 'Manager',
+    this.isOwner = true,
+    this.isSharedWithMe = false,
+    this.isShared = false,
+    this.sharesCount = 0,
   });
+
+  bool get canUpload =>
+      isOwner ||
+      ['editor', 'manager'].contains(currentUserPermission.toLowerCase());
+
+  bool get canShare =>
+      isOwner || currentUserPermission.toLowerCase() == 'manager';
+
+  bool get canDelete => isOwner;
 
   factory FolderModel.fromJson(Map<String, dynamic> json) {
     Color parsedColor = const Color(0xFF2563EB);
@@ -395,6 +422,8 @@ class FolderModel {
 
     final docCount = (json['document_count'] as num?)?.toInt() ?? 0;
     final treeCount = (json['total_tree_count'] as num?)?.toInt() ?? docCount;
+    final isOwn = json['is_owner'] as bool? ?? true;
+    final perm = json['current_user_permission']?.toString() ?? (isOwn ? 'Manager' : 'Viewer');
 
     return FolderModel(
       id: json['id'] as String? ?? '',
@@ -406,6 +435,13 @@ class FolderModel {
       totalTreeCount: treeCount,
       children: children,
       parentId: json['parent_id'] as String?,
+      ownerId: json['owner_id']?.toString(),
+      ownerName: json['owner_name']?.toString() ?? 'User',
+      currentUserPermission: perm,
+      isOwner: isOwn,
+      isSharedWithMe: json['is_shared_with_me'] as bool? ?? false,
+      isShared: json['is_shared'] as bool? ?? false,
+      sharesCount: (json['shares_count'] as num?)?.toInt() ?? 0,
     );
   }
 

@@ -56,11 +56,11 @@ class _BulkMembersDialogState extends ConsumerState<BulkMembersDialog> {
                   Container(
                     padding: const EdgeInsets.all(8),
                     decoration: BoxDecoration(
-                      color: const Color(0xFF6366F1).withValues(alpha: 0.12),
+                      color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.12),
                       borderRadius: BorderRadius.circular(8),
                     ),
-                    child: const Icon(Icons.checklist_rtl_rounded,
-                        color: Color(0xFF6366F1), size: 20),
+                    child: Icon(Icons.checklist_rtl_rounded,
+                        color: Theme.of(context).colorScheme.primary, size: 20),
                   ),
                   const SizedBox(width: 12),
                   Expanded(
@@ -74,9 +74,9 @@ class _BulkMembersDialogState extends ConsumerState<BulkMembersDialog> {
                         ),
                         Text(
                           '$selectedCount member(s) currently selected',
-                          style: const TextStyle(
+                          style: TextStyle(
                               fontSize: 11.5,
-                              color: Color(0xFF6366F1),
+                              color: Theme.of(context).colorScheme.primary,
                               fontWeight: FontWeight.w600),
                         ),
                       ],
@@ -263,7 +263,7 @@ class _BulkMembersDialogState extends ConsumerState<BulkMembersDialog> {
                     label: Text('Execute for $selectedCount Members',
                         style: const TextStyle(fontWeight: FontWeight.w700)),
                     style: ElevatedButton.styleFrom(
-                      backgroundColor: const Color(0xFF6366F1),
+                      backgroundColor: Theme.of(context).colorScheme.primary,
                       foregroundColor: Colors.white,
                       padding: const EdgeInsets.symmetric(
                           horizontal: 18, vertical: 12),

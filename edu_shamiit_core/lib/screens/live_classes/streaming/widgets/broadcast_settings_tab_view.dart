@@ -108,9 +108,9 @@ class _BroadcastSettingsTabViewState extends State<BroadcastSettingsTabView> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Row(
+                Row(
                   children: [
-                    Icon(Icons.tune, color: Color(0xFF2563EB), size: 20),
+                    Icon(Icons.tune, color: Theme.of(context).colorScheme.primary, size: 20),
                     SizedBox(width: 8),
                     Text(
                       'Broadcast Stream Configuration & Encoder Defaults',
@@ -221,28 +221,28 @@ class _BroadcastSettingsTabViewState extends State<BroadcastSettingsTabView> {
                   title: const Text('Auto-record broadcasts', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
                   subtitle: const Text('Automatically save live broadcast to Recordings tab upon stream completion.', style: TextStyle(fontSize: 11)),
                   value: _autoRecord,
-                  activeThumbColor: const Color(0xFF2563EB),
+                  activeThumbColor: Theme.of(context).colorScheme.primary,
                   onChanged: (v) => setState(() => _autoRecord = v),
                 ),
                 SwitchListTile(
                   title: const Text('Low-Latency Mode', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
                   subtitle: const Text('Reduces broadcast delay to under 2 seconds for real-time Q&A interaction.', style: TextStyle(fontSize: 11)),
                   value: _lowLatency,
-                  activeThumbColor: const Color(0xFF2563EB),
+                  activeThumbColor: Theme.of(context).colorScheme.primary,
                   onChanged: (v) => setState(() => _lowLatency = v),
                 ),
                 SwitchListTile(
                   title: const Text('DVR Time-Shift Buffer', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
                   subtitle: const Text('Allows students and viewers to pause and seek back during live stream.', style: TextStyle(fontSize: 11)),
                   value: _dvr,
-                  activeThumbColor: const Color(0xFF2563EB),
+                  activeThumbColor: Theme.of(context).colorScheme.primary,
                   onChanged: (v) => setState(() => _dvr = v),
                 ),
                 SwitchListTile(
                   title: const Text('Live Chat & Reactions Relay', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
                   subtitle: const Text('Relays YouTube and Facebook comments directly into classroom chat.', style: TextStyle(fontSize: 11)),
                   value: _chatRelay,
-                  activeThumbColor: const Color(0xFF2563EB),
+                  activeThumbColor: Theme.of(context).colorScheme.primary,
                   onChanged: (v) => setState(() => _chatRelay = v),
                 ),
                 const Divider(height: 32),
@@ -309,7 +309,7 @@ class _BroadcastSettingsTabViewState extends State<BroadcastSettingsTabView> {
                         : const Icon(Icons.check, size: 16),
                     label: const Text('Save Changes'),
                     style: ElevatedButton.styleFrom(
-                      backgroundColor: const Color(0xFF2563EB),
+                      backgroundColor: Theme.of(context).colorScheme.primary,
                       foregroundColor: Colors.white,
                       padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
                       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),

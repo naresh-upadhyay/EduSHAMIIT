@@ -215,13 +215,13 @@ class _AllVisitorsTabState extends ConsumerState<AllVisitorsTab> {
                     );
                   },
                   borderRadius: BorderRadius.circular(4),
-                  child: const Padding(
+                  child: Padding(
                     padding: EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                     child: Row(
                       children: [
-                        Icon(Icons.edit_outlined, size: 14, color: Color(0xFF2563EB)),
+                        Icon(Icons.edit_outlined, size: 14, color: Theme.of(context).colorScheme.primary),
                         SizedBox(width: 4),
-                        Text('Edit', style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600, color: Color(0xFF2563EB))),
+                        Text('Edit', style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600, color: Theme.of(context).colorScheme.primary)),
                       ],
                     ),
                   ),
@@ -393,7 +393,7 @@ class _AllVisitorsTabState extends ConsumerState<AllVisitorsTab> {
           decoration: BoxDecoration(
             border: Border(
               bottom: BorderSide(
-                color: isSelected ? const Color(0xFF2563EB) : Colors.transparent,
+                color: isSelected ? Theme.of(context).colorScheme.primary : Colors.transparent,
                 width: 2,
               ),
             ),
@@ -404,7 +404,7 @@ class _AllVisitorsTabState extends ConsumerState<AllVisitorsTab> {
             style: TextStyle(
               fontSize: 12,
               fontWeight: isSelected ? FontWeight.w600 : FontWeight.w500,
-              color: isSelected ? const Color(0xFF2563EB) : const Color(0xFF64748B),
+              color: isSelected ? Theme.of(context).colorScheme.primary : Color(0xFF64748B),
             ),
           ),
         ),
@@ -548,7 +548,7 @@ class _AllVisitorsTabState extends ConsumerState<AllVisitorsTab> {
                   icon: const Icon(Icons.more_time_rounded, size: 16, color: Colors.white),
                   label: const Text('Extend Visit', style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600, color: Colors.white)),
                   style: ElevatedButton.styleFrom(
-                    backgroundColor: const Color(0xFF2563EB),
+                    backgroundColor: Theme.of(context).colorScheme.primary,
                     elevation: 0,
                     padding: const EdgeInsets.symmetric(vertical: 10),
                     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
@@ -652,7 +652,7 @@ class _AllVisitorsTabState extends ConsumerState<AllVisitorsTab> {
                 icon: const Icon(Icons.add_rounded, size: 14, color: Colors.white),
                 label: const Text('Upload Document', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600, color: Colors.white)),
                 style: ElevatedButton.styleFrom(
-                  backgroundColor: const Color(0xFF2563EB),
+                  backgroundColor: Theme.of(context).colorScheme.primary,
                   elevation: 0,
                   padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
                   shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(6)),
@@ -705,7 +705,7 @@ class _AllVisitorsTabState extends ConsumerState<AllVisitorsTab> {
                         icon: const Icon(Icons.upload_file_rounded, size: 14, color: Colors.white),
                         label: const Text('Upload Document', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: Colors.white)),
                         style: ElevatedButton.styleFrom(
-                          backgroundColor: const Color(0xFF2563EB),
+                          backgroundColor: Theme.of(context).colorScheme.primary,
                           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
                           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
                         ),
@@ -722,8 +722,8 @@ class _AllVisitorsTabState extends ConsumerState<AllVisitorsTab> {
                       ),
                       const SizedBox(width: 8),
                       OutlinedButton.icon(
-                        icon: const Icon(Icons.edit_outlined, size: 14, color: Color(0xFF2563EB)),
-                        label: const Text('Full Form Edit', style: TextStyle(fontSize: 12, color: Color(0xFF2563EB))),
+                        icon: Icon(Icons.edit_outlined, size: 14, color: Theme.of(context).colorScheme.primary),
+                        label: Text('Full Form Edit', style: TextStyle(fontSize: 12, color: Theme.of(context).colorScheme.primary)),
                         style: OutlinedButton.styleFrom(
                           side: const BorderSide(color: Color(0xFF93C5FD)),
                           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
@@ -763,7 +763,7 @@ class _AllVisitorsTabState extends ConsumerState<AllVisitorsTab> {
                   children: [
                     Icon(
                       isPdf ? Icons.picture_as_pdf_outlined : Icons.description_outlined,
-                      color: isPdf ? const Color(0xFFDC2626) : const Color(0xFF2563EB),
+                      color: isPdf ? Color(0xFFDC2626) : Theme.of(context).colorScheme.primary,
                       size: 24,
                     ),
                     const SizedBox(width: 10),
@@ -999,7 +999,7 @@ class _AllVisitorsTabState extends ConsumerState<AllVisitorsTab> {
                             Container(
                               padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
                               decoration: BoxDecoration(
-                                color: const Color(0xFF2563EB),
+                                color: Theme.of(context).colorScheme.primary,
                                 borderRadius: BorderRadius.circular(4),
                               ),
                               child: const Text(

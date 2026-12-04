@@ -26,8 +26,8 @@ class _LiveChatReportsSubtabState extends State<LiveChatReportsSubtab> {
   bool _showAgentLine = true;
   bool _showResolvedLine = true;
 
-  static const List<Color> _palette = [
-    Color(0xFF6366F1),
+  static List<Color> _palette = [
+    const Color(0xFF4F46E5),
     Color(0xFF06B6D4),
     Color(0xFF10B981),
     Color(0xFFF59E0B),
@@ -186,7 +186,7 @@ class _LiveChatReportsSubtabState extends State<LiveChatReportsSubtab> {
                   Container(
                     padding: const EdgeInsets.all(10),
                     decoration: BoxDecoration(
-                      gradient: const LinearGradient(colors: [Color(0xFF6366F1), Color(0xFF4F46E5)]),
+                      gradient: LinearGradient(colors: [Theme.of(context).colorScheme.primary, Theme.of(context).colorScheme.primary]),
                       borderRadius: BorderRadius.circular(12),
                     ),
                     child: const Icon(Icons.insights_rounded, color: Colors.white, size: 20),
@@ -220,7 +220,7 @@ class _LiveChatReportsSubtabState extends State<LiveChatReportsSubtab> {
                     return ChoiceChip(
                       label: Text(entry.value, style: TextStyle(fontSize: 11.5, fontWeight: selected ? FontWeight.bold : FontWeight.w500)),
                       selected: selected,
-                      selectedColor: const Color(0xFF6366F1).withValues(alpha: isDark ? 0.3 : 0.14),
+                      selectedColor: Theme.of(context).colorScheme.primary.withValues(alpha: isDark ? 0.3 : 0.14),
                       onSelected: (_) {
                         if (_selectedDays != entry.key) {
                           setState(() => _selectedDays = entry.key);
@@ -254,7 +254,7 @@ class _LiveChatReportsSubtabState extends State<LiveChatReportsSubtab> {
               value: '$totalConvs',
               subtitle: '$resolvedCount resolved • $conversions enquiries',
               icon: Icons.forum_outlined,
-              accent: const Color(0xFF6366F1),
+              accent: Theme.of(context).colorScheme.primary,
             ),
             LcKpiStatCard(
               label: 'AI Deflection Rate',
@@ -398,7 +398,7 @@ class _LiveChatReportsSubtabState extends State<LiveChatReportsSubtab> {
         spots: spotsFor('total'),
         isCurved: true,
         preventCurveOverShooting: true,
-        color: const Color(0xFF6366F1),
+        color: Theme.of(context).colorScheme.primary,
         barWidth: 3,
         dotData: FlDotData(show: seriesData.length <= 15),
         belowBarData: BarAreaData(
@@ -406,7 +406,7 @@ class _LiveChatReportsSubtabState extends State<LiveChatReportsSubtab> {
           gradient: LinearGradient(
             begin: Alignment.topCenter,
             end: Alignment.bottomCenter,
-            colors: [const Color(0xFF6366F1).withValues(alpha: 0.25), const Color(0xFF6366F1).withValues(alpha: 0.0)],
+            colors: [Theme.of(context).colorScheme.primary.withValues(alpha: 0.25), Theme.of(context).colorScheme.primary.withValues(alpha: 0.0)],
           ),
         ),
       ));
@@ -467,7 +467,7 @@ class _LiveChatReportsSubtabState extends State<LiveChatReportsSubtab> {
                 spacing: 6,
                 runSpacing: 6,
                 children: [
-                  _seriesChip('Total', const Color(0xFF6366F1), _showTotalLine, () => setState(() => _showTotalLine = !_showTotalLine)),
+                  _seriesChip('Total', Theme.of(context).colorScheme.primary, _showTotalLine, () => setState(() => _showTotalLine = !_showTotalLine)),
                   _seriesChip('EduAI', const Color(0xFF06B6D4), _showAiLine, () => setState(() => _showAiLine = !_showAiLine)),
                   _seriesChip('Agent', const Color(0xFF10B981), _showAgentLine, () => setState(() => _showAgentLine = !_showAgentLine)),
                   _seriesChip('Resolved', const Color(0xFFF59E0B), _showResolvedLine, () => setState(() => _showResolvedLine = !_showResolvedLine)),
@@ -588,7 +588,7 @@ class _LiveChatReportsSubtabState extends State<LiveChatReportsSubtab> {
     final slices = hasData
         ? [
             {'label': 'AI-Only Automated', 'value': aiOnly, 'color': const Color(0xFF06B6D4)},
-            {'label': 'Agent Handled', 'value': agentHandled, 'color': const Color(0xFF6366F1)},
+            {'label': 'Agent Handled', 'value': agentHandled, 'color': Theme.of(context).colorScheme.primary},
           ]
         : [
             {'label': 'No Traffic Yet', 'value': 1, 'color': Colors.grey.withValues(alpha: 0.25)},
@@ -652,7 +652,7 @@ class _LiveChatReportsSubtabState extends State<LiveChatReportsSubtab> {
             runSpacing: 6,
             children: [
               LcStatusPill(label: 'AI Only: $aiOnly', color: const Color(0xFF06B6D4), showDot: true),
-              LcStatusPill(label: 'Human: $agentHandled', color: const Color(0xFF6366F1), showDot: true),
+              LcStatusPill(label: 'Human: $agentHandled', color: Theme.of(context).colorScheme.primary, showDot: true),
               ...byStatus.take(3).map((st) {
                 final sName = st['status']?.toString() ?? 'Open';
                 final sCnt = _asInt(st['count']);
@@ -699,7 +699,7 @@ class _LiveChatReportsSubtabState extends State<LiveChatReportsSubtab> {
                   ],
                 ),
               ),
-              LcStatusPill(label: '${cats.length} categories', color: const Color(0xFF6366F1)),
+              LcStatusPill(label: '${cats.length} categories', color: Theme.of(context).colorScheme.primary),
             ],
           ),
           const SizedBox(height: 16),
@@ -900,7 +900,7 @@ class _LiveChatReportsSubtabState extends State<LiveChatReportsSubtab> {
                           width: 8,
                           color: _asInt(hrs[i]['hour']) == peakHour && peakCount > 0
                               ? const Color(0xFF06B6D4)
-                              : const Color(0xFF6366F1).withValues(alpha: 0.78),
+                              : Theme.of(context).colorScheme.primary.withValues(alpha: 0.78),
                           borderRadius: const BorderRadius.vertical(top: Radius.circular(4)),
                         ),
                       ],
@@ -964,15 +964,15 @@ class _LiveChatReportsSubtabState extends State<LiveChatReportsSubtab> {
                       children: [
                         CircleAvatar(
                           radius: 14,
-                          backgroundColor: const Color(0xFF6366F1).withValues(alpha: 0.16),
+                          backgroundColor: Theme.of(context).colorScheme.primary.withValues(alpha: 0.16),
                           child: Text(name.isNotEmpty ? name[0].toUpperCase() : 'A',
-                              style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: Color(0xFF6366F1))),
+                              style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: Theme.of(context).colorScheme.primary)),
                         ),
                         const SizedBox(width: 10),
                         Expanded(
                           child: Text(name, style: GoogleFonts.outfit(fontWeight: FontWeight.bold, fontSize: 13.5), overflow: TextOverflow.ellipsis),
                         ),
-                        LcStatusPill(label: '$handled chats', color: const Color(0xFF6366F1)),
+                        LcStatusPill(label: '$handled chats', color: Theme.of(context).colorScheme.primary),
                         const SizedBox(width: 6),
                         LcStatusPill(label: '${(pct * 100).round()}% resolved', color: const Color(0xFF10B981)),
                       ],
@@ -984,7 +984,7 @@ class _LiveChatReportsSubtabState extends State<LiveChatReportsSubtab> {
                         value: pct > 0 ? pct : 0.04,
                         minHeight: 6,
                         backgroundColor: isDark ? Colors.white12 : const Color(0xFFE2E8F0),
-                        valueColor: AlwaysStoppedAnimation<Color>(pct >= 0.7 ? const Color(0xFF10B981) : const Color(0xFF6366F1)),
+                        valueColor: AlwaysStoppedAnimation<Color>(pct >= 0.7 ? Color(0xFF10B981) : Theme.of(context).colorScheme.primary),
                       ),
                     ),
                     const SizedBox(height: 6),
@@ -1042,7 +1042,7 @@ class _LiveChatReportsSubtabState extends State<LiveChatReportsSubtab> {
             label: 'Public KB Grounded Answers',
             value: totalMsgs > 0 ? '$kbGrounded of $totalMsgs replies (${kbPct.toStringAsFixed(0)}%)' : '0 AI replies yet',
             progress: totalMsgs > 0 ? (kbGrounded / totalMsgs).clamp(0.0, 1.0) : 0.0,
-            color: const Color(0xFF6366F1),
+            color: Theme.of(context).colorScheme.primary,
             isDark: isDark,
           ),
           const SizedBox(height: 14),

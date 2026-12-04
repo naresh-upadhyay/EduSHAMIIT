@@ -76,10 +76,9 @@ def _serialize_val(val: Any) -> Any:
 
 
 def get_school_id(current_user: Optional[Dict[str, Any]]) -> str:
-    """Extract authenticated school_id with fallback to Greenwood High School demo ID."""
-    if current_user and current_user.get("school_id"):
-        return str(current_user["school_id"])
-    return "11111111-1111-1111-1111-111111111111"
+    """Strictly resolve authenticated school_id."""
+    from app.middleware.auth import resolve_school_id
+    return resolve_school_id(current_user)
 
 
 def get_user_id(current_user: Optional[Dict[str, Any]]) -> Optional[str]:

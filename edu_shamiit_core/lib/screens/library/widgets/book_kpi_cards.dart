@@ -22,7 +22,7 @@ class BookKpiCards extends ConsumerWidget {
         value: formatter.format(stats.totalTitles),
         subtitle: 'All library books',
         icon: Icons.menu_book_rounded,
-        color: const Color(0xFF6366F1), // Royal Indigo / Purple
+        color: Theme.of(context).colorScheme.primary, // Royal Indigo / Purple
         filterType: 'ALL',
         isSelected: state.selectedAvailability == 'ALL',
       ),

@@ -35,7 +35,7 @@ class HostelLeaveKPICards extends ConsumerWidget {
           badgeColor: const Color(0xFF16A34A),
           badgeBg: const Color(0xFFDCFCE7),
           icon: Icons.flight_takeoff_rounded,
-          iconColor: const Color(0xFF2563EB),
+          iconColor: Theme.of(context).colorScheme.primary,
           isSelected: isAllSelected,
           tooltip: 'All leave and outing requests',
           onTap: () {

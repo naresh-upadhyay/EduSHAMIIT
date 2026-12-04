@@ -116,18 +116,18 @@ class _ClassHeaderBarState extends ConsumerState<ClassHeaderBar> {
                     padding:
                         const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                     decoration: BoxDecoration(
-                      color: const Color(0xFF4F46E5).withValues(alpha: 0.12),
+                      color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.12),
                       borderRadius: BorderRadius.circular(6),
                       border: Border.all(
                           color:
-                              const Color(0xFF4F46E5).withValues(alpha: 0.3)),
+                              Theme.of(context).colorScheme.primary.withValues(alpha: 0.3)),
                     ),
                     child: Text(
                       selectedYear,
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 11,
                         fontWeight: FontWeight.w700,
-                        color: Color(0xFF4F46E5),
+                        color: Theme.of(context).colorScheme.primary,
                       ),
                     ),
                   ),
@@ -202,7 +202,7 @@ class _ClassHeaderBarState extends ConsumerState<ClassHeaderBar> {
                         title: 'Academics — Bulk Upload & Templates',
                         subtitle: 'Import or export Classes, Sections & Subjects tagged to your institute.',
                         icon: Icons.school_outlined,
-                        accentColor: const Color(0xFF4F46E5),
+                        accentColor: Theme.of(context).colorScheme.primary,
                         initialEntityKey: initialKey,
                         entities: [
                           BulkTransferEntityConfig(
@@ -333,7 +333,7 @@ class _ClassHeaderBarState extends ConsumerState<ClassHeaderBar> {
                         fontSize: 12, fontWeight: FontWeight.w600),
                   ),
                   style: ElevatedButton.styleFrom(
-                    backgroundColor: const Color(0xFF4F46E5),
+                    backgroundColor: Theme.of(context).colorScheme.primary,
                     foregroundColor: Colors.white,
                     padding: const EdgeInsets.symmetric(
                         horizontal: 14, vertical: 10),

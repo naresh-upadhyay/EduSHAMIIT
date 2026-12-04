@@ -35,12 +35,14 @@ export 'services/lookup_event_bus.dart';
 // Providers
 export 'providers/settings_provider.dart';
 export 'providers/role_provider.dart';
+export 'providers/permission_provider.dart';
 export 'providers/api_provider.dart';
 export 'providers/cache_provider.dart';
 export 'providers/auth_provider.dart';
 export 'providers/profile_provider.dart' hide DocumentModel;
 export 'providers/teacher_profile_provider.dart';
 export 'providers/system_config_provider.dart';
+export 'providers/user_appearance_provider.dart';
 
 // Utils
 export 'utils/responsive.dart';
@@ -51,6 +53,7 @@ export 'utils/l10n.dart';
 export 'utils/download_helper.dart';
 
 // Widgets
+export 'widgets/permission_gate.dart';
 export 'widgets/ai_fab.dart';
 export 'widgets/calendar_picker.dart';
 export 'widgets/responsive_content.dart';
@@ -59,6 +62,7 @@ export 'widgets/image_preview_dialog.dart';
 export 'widgets/public_footer.dart';
 export 'widgets/public_drawer.dart';
 export 'widgets/bulk_data_transfer_dialog.dart';
+export 'widgets/desktop_viewport_scale.dart';
 
 // Shared Auth Screens
 export 'screens/auth/login_screen.dart';
@@ -252,6 +256,10 @@ export 'screens/live_chat/widgets/live_chat_auto_assignment_subtab.dart';
 export 'screens/live_chat/widgets/live_chat_reports_subtab.dart';
 export 'screens/live_chat/widgets/public_support_chat_widget.dart';
 export 'screens/live_chat/widgets/live_chat_admin_subtabs.dart';
+
+// Shared Alerts & Notifications Module
+export 'screens/alerts/alerts_notifications_screen.dart';
+
 
 
 

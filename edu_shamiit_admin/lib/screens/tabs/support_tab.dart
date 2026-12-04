@@ -565,7 +565,7 @@ class _SupportTabState extends ConsumerState<SupportTab> {
           icon: const Icon(Icons.add, size: 16, color: Colors.white),
           label: const Text('New Ticket', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
           style: ElevatedButton.styleFrom(
-            backgroundColor: const Color(0xFF4F46E5),
+            backgroundColor: Theme.of(context).colorScheme.primary,
             shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
             padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
           ),
@@ -577,7 +577,7 @@ class _SupportTabState extends ConsumerState<SupportTab> {
   Widget _buildMetricsGrid(bool isDark) {
     const double cardWidth = 150.0;
     final cardStats = [
-      {'title': 'Total Tickets', 'key': 'total', 'icon': Icons.all_inbox_rounded, 'color': const Color(0xFF4F46E5)},
+      {'title': 'Total Tickets', 'key': 'total', 'icon': Icons.all_inbox_rounded, 'color': Theme.of(context).colorScheme.primary},
       {'title': 'Open Tickets', 'key': 'open', 'icon': Icons.folder_open_rounded, 'color': const Color(0xFF3B82F6)},
       {'title': 'In Progress', 'key': 'in_progress', 'icon': Icons.loop_rounded, 'color': const Color(0xFFF59E0B)},
       {'title': 'Pending User', 'key': 'pending', 'icon': Icons.hourglass_empty_rounded, 'color': const Color(0xFFEC4899)},
@@ -901,7 +901,7 @@ class _SupportTabState extends ConsumerState<SupportTab> {
                                       Container(
                                         padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                                         decoration: BoxDecoration(
-                                          color: const Color(0xFF4F46E5).withValues(alpha: 0.1),
+                                          color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.1),
                                           borderRadius: BorderRadius.circular(4),
                                         ),
                                         child: Text(ticket['category'] ?? 'Others', style: const TextStyle(color: Color(0xFF818CF8), fontSize: 9, fontWeight: FontWeight.bold)),
@@ -927,7 +927,7 @@ class _SupportTabState extends ConsumerState<SupportTab> {
                                 children: [
                                   CircleAvatar(
                                     radius: 12,
-                                    backgroundColor: const Color(0xFF4F46E5),
+                                    backgroundColor: Theme.of(context).colorScheme.primary,
                                     backgroundImage: reqUser['avatar_url'] != null ? NetworkImage(reqUser['avatar_url']) : null,
                                     child: reqUser['avatar_url'] == null
                                         ? Text(
@@ -1145,7 +1145,7 @@ class _SupportTabState extends ConsumerState<SupportTab> {
               margin: const EdgeInsets.symmetric(horizontal: 4),
               padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
               decoration: BoxDecoration(
-                color: isCurrent ? const Color(0xFF4F46E5) : Colors.transparent,
+                color: isCurrent ? Theme.of(context).colorScheme.primary : Colors.transparent,
                 borderRadius: BorderRadius.circular(4),
               ),
               child: Text(
@@ -1391,7 +1391,7 @@ class _SupportTabState extends ConsumerState<SupportTab> {
                     child: Container(
                       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
                       decoration: BoxDecoration(
-                        color: isCurrent ? const Color(0xFF4F46E5) : (isDark ? Colors.white.withValues(alpha: 0.05) : Colors.black.withValues(alpha: 0.05)),
+                        color: isCurrent ? Theme.of(context).colorScheme.primary : (isDark ? Colors.white.withValues(alpha: 0.05) : Colors.black.withValues(alpha: 0.05)),
                         borderRadius: BorderRadius.circular(6),
                         border: Border.all(
                           color: isCurrent ? Colors.transparent : (isDark ? Colors.white10 : Colors.black12),
@@ -1433,7 +1433,7 @@ class _SupportTabState extends ConsumerState<SupportTab> {
                 child: Container(
                   padding: const EdgeInsets.symmetric(vertical: 12),
                   decoration: BoxDecoration(
-                    border: Border(bottom: BorderSide(color: isActive ? const Color(0xFF4F46E5) : Colors.transparent, width: 2)),
+                    border: Border(bottom: BorderSide(color: isActive ? Theme.of(context).colorScheme.primary : Colors.transparent, width: 2)),
                   ),
                   child: Center(
                     child: Text(
@@ -1474,8 +1474,8 @@ class _SupportTabState extends ConsumerState<SupportTab> {
                         _messageType = 'conversation';
                       });
                     },
-                    selectedColor: const Color(0xFF4F46E5).withValues(alpha: 0.2),
-                    checkmarkColor: const Color(0xFF4F46E5),
+                    selectedColor: Theme.of(context).colorScheme.primary.withValues(alpha: 0.2),
+                    checkmarkColor: Theme.of(context).colorScheme.primary,
                   ),
                   const SizedBox(width: 8),
                   ChoiceChip(
@@ -1516,7 +1516,7 @@ class _SupportTabState extends ConsumerState<SupportTab> {
                   ),
                   const SizedBox(width: 8),
                   IconButton(
-                    icon: const Icon(Icons.send_rounded, color: Color(0xFF4F46E5)),
+                    icon: Icon(Icons.send_rounded, color: Theme.of(context).colorScheme.primary),
                     onPressed: _postMessage,
                   ),
                 ],
@@ -1611,7 +1611,7 @@ class _SupportTabState extends ConsumerState<SupportTab> {
             children: [
               CircleAvatar(
                 radius: 14,
-                backgroundColor: const Color(0xFF4F46E5),
+                backgroundColor: Theme.of(context).colorScheme.primary,
                 backgroundImage: sender['avatar_url'] != null ? NetworkImage(sender['avatar_url']) : null,
                 child: sender['avatar_url'] == null
                     ? Text(
@@ -1676,7 +1676,7 @@ class _SupportTabState extends ConsumerState<SupportTab> {
                 icon: const Icon(Icons.upload_file_rounded, size: 14),
                 label: const Text("Upload File", style: TextStyle(fontSize: 11)),
                 style: ElevatedButton.styleFrom(
-                  backgroundColor: const Color(0xFF4F46E5),
+                  backgroundColor: Theme.of(context).colorScheme.primary,
                   foregroundColor: Colors.white,
                   padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
                   shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
@@ -1770,7 +1770,7 @@ class _SupportTabState extends ConsumerState<SupportTab> {
                               ),
                             ),
                             IconButton(
-                              icon: const Icon(Icons.open_in_new_rounded, color: Color(0xFF4F46E5), size: 18),
+                              icon: Icon(Icons.open_in_new_rounded, color: Theme.of(context).colorScheme.primary, size: 18),
                               onPressed: () async {
                                 final url = att['file_url']?.toString() ?? '';
                                 if (url.isNotEmpty) {
@@ -1823,10 +1823,10 @@ class _SupportTabState extends ConsumerState<SupportTab> {
               Container(
                 padding: const EdgeInsets.all(8),
                 decoration: BoxDecoration(
-                  color: const Color(0xFF4F46E5).withValues(alpha: 0.1),
+                  color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.1),
                   borderRadius: BorderRadius.circular(8),
                 ),
-                child: const Icon(Icons.support_agent_rounded, color: Color(0xFF4F46E5), size: 20),
+                child: Icon(Icons.support_agent_rounded, color: Theme.of(context).colorScheme.primary, size: 20),
               ),
               const SizedBox(width: 12),
               Expanded(
@@ -1976,7 +1976,7 @@ class _SupportTabState extends ConsumerState<SupportTab> {
                   }
                 },
                 style: ElevatedButton.styleFrom(
-                  backgroundColor: const Color(0xFF4F46E5),
+                  backgroundColor: Theme.of(context).colorScheme.primary,
                   shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
                   padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
                 ),
@@ -2087,7 +2087,7 @@ class _SupportTabState extends ConsumerState<SupportTab> {
       ),
       focusedBorder: OutlineInputBorder(
         borderRadius: BorderRadius.circular(8),
-        borderSide: const BorderSide(color: Color(0xFF4F46E5), width: 1.5),
+        borderSide: BorderSide(color: Theme.of(context).colorScheme.primary, width: 1.5),
       ),
     );
   }

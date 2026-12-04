@@ -159,7 +159,7 @@ class _UniversalNoticesScreenState extends ConsumerState<UniversalNoticesScreen>
                   notifier.resetFilters();
                   Navigator.of(ctx).pop();
                 },
-                style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF4F46E5), foregroundColor: Colors.white),
+                style: ElevatedButton.styleFrom(backgroundColor: Theme.of(context).colorScheme.primary, foregroundColor: Colors.white),
                 child: const Text('Apply & Reset Filters'),
               ),
             ],
@@ -196,7 +196,7 @@ class _UniversalNoticesScreenState extends ConsumerState<UniversalNoticesScreen>
                   await ref.read(noticeProvider.notifier).refreshAll();
                 }
               },
-              color: const Color(0xFF4F46E5),
+              color: Theme.of(context).colorScheme.primary,
               child: SingleChildScrollView(
                 physics: const AlwaysScrollableScrollPhysics(),
                 padding: EdgeInsets.symmetric(
@@ -300,8 +300,8 @@ class _UniversalNoticesScreenState extends ConsumerState<UniversalNoticesScreen>
           borderRadius: BorderRadius.circular(12),
           border: Border.all(color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0)),
         ),
-        child: const Center(
-          child: CircularProgressIndicator(color: Color(0xFF4F46E5)),
+        child: Center(
+          child: CircularProgressIndicator(color: Theme.of(context).colorScheme.primary),
         ),
       );
     }
@@ -345,10 +345,10 @@ class _UniversalNoticesScreenState extends ConsumerState<UniversalNoticesScreen>
               width: 56,
               height: 56,
               decoration: BoxDecoration(
-                color: const Color(0xFF4F46E5).withValues(alpha: 0.1),
+                color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.1),
                 shape: BoxShape.circle,
               ),
-              child: const Icon(Icons.notifications_off_outlined, size: 28, color: Color(0xFF4F46E5)),
+              child: Icon(Icons.notifications_off_outlined, size: 28, color: Theme.of(context).colorScheme.primary),
             ),
             const SizedBox(height: 14),
             Text(

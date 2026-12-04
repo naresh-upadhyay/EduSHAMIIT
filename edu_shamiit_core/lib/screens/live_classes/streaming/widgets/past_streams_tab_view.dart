@@ -29,7 +29,7 @@ class _PastStreamsTabViewState extends State<PastStreamsTabView> {
           // Header Summary Row
           Row(
             children: [
-              _buildSummaryBox('Total Recorded Streams', '${list.length}', Icons.video_library, const Color(0xFF2563EB), const Color(0xFFEFF6FF)),
+              _buildSummaryBox('Total Recorded Streams', '${list.length}', Icons.video_library, Theme.of(context).colorScheme.primary, Color(0xFFEFF6FF)),
               const SizedBox(width: 14),
               _buildSummaryBox('Total Stream Time', '124.5 hrs', Icons.schedule, const Color(0xFF16A34A), const Color(0xFFDCFCE7)),
               const SizedBox(width: 14),
@@ -118,7 +118,7 @@ class _PastStreamsTabViewState extends State<PastStreamsTabView> {
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
-                                Text('${item.totalViews} views', style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Color(0xFF2563EB))),
+                                Text('${item.totalViews} views', style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Theme.of(context).colorScheme.primary)),
                                 Text('${item.likes} likes', style: const TextStyle(fontSize: 10, color: Color(0xFFDC2626))),
                               ],
                             ),
@@ -136,7 +136,7 @@ class _PastStreamsTabViewState extends State<PastStreamsTabView> {
                                   icon: const Icon(Icons.play_circle, size: 14),
                                   label: const Text('Play', style: TextStyle(fontSize: 11)),
                                   style: ElevatedButton.styleFrom(
-                                    backgroundColor: const Color(0xFF2563EB),
+                                    backgroundColor: Theme.of(context).colorScheme.primary,
                                     foregroundColor: Colors.white,
                                     padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
                                   ),

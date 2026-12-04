@@ -111,7 +111,7 @@ class _HostelLeftTreeState extends ConsumerState<HostelLeftTree> {
                     ),
                   ),
                   style: ElevatedButton.styleFrom(
-                    backgroundColor: const Color(0xFF2563EB),
+                    backgroundColor: Theme.of(context).colorScheme.primary,
                     elevation: 0,
                     padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
                     visualDensity: VisualDensity.compact,
@@ -381,7 +381,7 @@ class _HostelLeftTreeState extends ConsumerState<HostelLeftTree> {
                                               Icon(
                                                 Icons.layers_outlined,
                                                 size: 15,
-                                                color: isFloorSelected ? const Color(0xFF2563EB) : const Color(0xFF64748B),
+                                                color: isFloorSelected ? Theme.of(context).colorScheme.primary : Color(0xFF64748B),
                                               ),
                                               const SizedBox(width: 6),
                                               Expanded(
@@ -394,7 +394,7 @@ class _HostelLeftTreeState extends ConsumerState<HostelLeftTree> {
                                                     fontSize: 12.5,
                                                     fontWeight: isFloorSelected ? FontWeight.w600 : FontWeight.w500,
                                                     color: isFloorSelected
-                                                        ? const Color(0xFF2563EB)
+                                                        ? Theme.of(context).colorScheme.primary
                                                         : (isDark ? const Color(0xFFE2E8F0) : const Color(0xFF334155)),
                                                   ),
                                                 ),
@@ -492,7 +492,7 @@ class _HostelLeftTreeState extends ConsumerState<HostelLeftTree> {
                                                   Icon(
                                                     Icons.meeting_room_outlined,
                                                     size: 14,
-                                                    color: isRoomSelected ? const Color(0xFF2563EB) : const Color(0xFF94A3B8),
+                                                    color: isRoomSelected ? Theme.of(context).colorScheme.primary : Color(0xFF94A3B8),
                                                   ),
                                                   const SizedBox(width: 6),
                                                   Expanded(
@@ -505,7 +505,7 @@ class _HostelLeftTreeState extends ConsumerState<HostelLeftTree> {
                                                         fontSize: 12,
                                                         fontWeight: isRoomSelected ? FontWeight.w600 : FontWeight.w400,
                                                         color: isRoomSelected
-                                                            ? const Color(0xFF2563EB)
+                                                            ? Theme.of(context).colorScheme.primary
                                                             : (isDark ? const Color(0xFFCBD5E1) : const Color(0xFF475569)),
                                                       ),
                                                     ),

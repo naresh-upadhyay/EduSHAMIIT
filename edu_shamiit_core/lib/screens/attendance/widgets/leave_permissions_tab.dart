@@ -163,8 +163,8 @@ class _LeavePermissionsTabState extends ConsumerState<LeavePermissionsTab> {
             value: '${kpi.totalRequests}',
             subtitle: 'This Month',
             icon: Icons.assignment_outlined,
-            iconColor: const Color(0xFF6366F1),
-            bgColor: const Color(0xFF6366F1).withValues(alpha: 0.1),
+            iconColor: Theme.of(context).colorScheme.primary,
+            bgColor: Theme.of(context).colorScheme.primary.withValues(alpha: 0.1),
             isDark: isDark,
           ),
           _buildKpiCard(
@@ -389,7 +389,7 @@ class _LeavePermissionsTabState extends ConsumerState<LeavePermissionsTab> {
                 fillColor: isDark ? const Color(0xFF0F172A) : const Color(0xFFF8FAFC),
                 border: OutlineInputBorder(borderRadius: BorderRadius.circular(8), borderSide: BorderSide(color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0))),
                 enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(8), borderSide: BorderSide(color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0))),
-                focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(8), borderSide: const BorderSide(color: Color(0xFF4F46E5), width: 1.5)),
+                focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(8), borderSide: BorderSide(color: Theme.of(context).colorScheme.primary, width: 1.5)),
               ),
             ),
           ),
@@ -529,7 +529,7 @@ class _LeavePermissionsTabState extends ConsumerState<LeavePermissionsTab> {
                 style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700),
               ),
               style: ElevatedButton.styleFrom(
-                backgroundColor: const Color(0xFF4F46E5),
+                backgroundColor: Theme.of(context).colorScheme.primary,
                 foregroundColor: Colors.white,
                 padding: const EdgeInsets.symmetric(horizontal: 14),
                 shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
@@ -575,7 +575,7 @@ class _LeavePermissionsTabState extends ConsumerState<LeavePermissionsTab> {
         borderRadius: BorderRadius.circular(8),
         border: Border.all(
           color: isNonDefault
-              ? const Color(0xFF4F46E5)
+              ? Theme.of(context).colorScheme.primary
               : (isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0)),
           width: isNonDefault ? 1.2 : 1.0,
         ),
@@ -634,7 +634,7 @@ class _LeavePermissionsTabState extends ConsumerState<LeavePermissionsTab> {
         borderRadius: BorderRadius.circular(8),
         border: Border.all(
           color: isSelected
-              ? const Color(0xFF4F46E5)
+              ? Theme.of(context).colorScheme.primary
               : (isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0)),
           width: isSelected ? 1.2 : 1.0,
         ),
@@ -651,7 +651,7 @@ class _LeavePermissionsTabState extends ConsumerState<LeavePermissionsTab> {
                 icon,
                 size: 14,
                 color: isSelected
-                    ? const Color(0xFF4F46E5)
+                    ? Theme.of(context).colorScheme.primary
                     : (isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B)),
               ),
               const SizedBox(width: 6),
@@ -765,7 +765,7 @@ class _LeavePermissionsTabState extends ConsumerState<LeavePermissionsTab> {
                       icon: const Icon(Icons.add, size: 15, color: Colors.white),
                       label: const Text('Apply Leave', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700)),
                       style: ElevatedButton.styleFrom(
-                        backgroundColor: const Color(0xFF4F46E5),
+                        backgroundColor: Theme.of(context).colorScheme.primary,
                         foregroundColor: Colors.white,
                         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
                         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
@@ -840,7 +840,7 @@ class _LeavePermissionsTabState extends ConsumerState<LeavePermissionsTab> {
         decoration: BoxDecoration(
           border: Border(
             bottom: BorderSide(
-              color: isSelected ? const Color(0xFF4F46E5) : Colors.transparent,
+              color: isSelected ? Theme.of(context).colorScheme.primary : Colors.transparent,
               width: 2.5,
             ),
           ),
@@ -851,7 +851,7 @@ class _LeavePermissionsTabState extends ConsumerState<LeavePermissionsTab> {
             fontSize: 13,
             fontWeight: isSelected ? FontWeight.w800 : FontWeight.w600,
             color: isSelected
-                ? const Color(0xFF4F46E5)
+                ? Theme.of(context).colorScheme.primary
                 : (isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B)),
           ),
         ),
@@ -1025,7 +1025,7 @@ class _LeavePermissionsTabState extends ConsumerState<LeavePermissionsTab> {
                                   width: 85,
                                   child: Text(
                                     req.requestCode.isNotEmpty ? req.requestCode : 'LV-${req.id.length >= 4 ? req.id.substring(0, 4).toUpperCase() : req.id}',
-                                    style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700, color: Color(0xFF4F46E5), decoration: TextDecoration.underline),
+                                    style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700, color: Theme.of(context).colorScheme.primary, decoration: TextDecoration.underline),
                                     maxLines: 1,
                                     overflow: TextOverflow.ellipsis,
                                   ),
@@ -1040,10 +1040,10 @@ class _LeavePermissionsTabState extends ConsumerState<LeavePermissionsTab> {
                                   children: [
                                     CircleAvatar(
                                       radius: 13,
-                                      backgroundColor: const Color(0xFF4F46E5).withValues(alpha: 0.15),
+                                      backgroundColor: Theme.of(context).colorScheme.primary.withValues(alpha: 0.15),
                                       backgroundImage: (req.avatarUrl != null && req.avatarUrl!.isNotEmpty) ? NetworkImage(req.avatarUrl!) : null,
                                       child: (req.avatarUrl == null || req.avatarUrl!.isEmpty)
-                                          ? Text(req.applicantName.isNotEmpty ? req.applicantName[0].toUpperCase() : 'A', style: const TextStyle(fontSize: 10.5, fontWeight: FontWeight.w800, color: Color(0xFF4F46E5)))
+                                          ? Text(req.applicantName.isNotEmpty ? req.applicantName[0].toUpperCase() : 'A', style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w800, color: Theme.of(context).colorScheme.primary))
                                           : null,
                                     ),
                                     const SizedBox(width: 6),
@@ -1168,7 +1168,7 @@ class _LeavePermissionsTabState extends ConsumerState<LeavePermissionsTab> {
                                   mainAxisSize: MainAxisSize.min,
                                   children: [
                                     IconButton(
-                                      icon: const Icon(Icons.visibility_outlined, size: 17, color: Color(0xFF4F46E5)),
+                                      icon: Icon(Icons.visibility_outlined, size: 17, color: Theme.of(context).colorScheme.primary),
                                       tooltip: 'View Details',
                                       padding: EdgeInsets.zero,
                                       constraints: const BoxConstraints(minWidth: 26, minHeight: 26),
@@ -1329,9 +1329,9 @@ class _LeavePermissionsTabState extends ConsumerState<LeavePermissionsTab> {
     return Column(
       children: [
         if (state.isLeaveBalancesLoading)
-          const LinearProgressIndicator(
+          LinearProgressIndicator(
             backgroundColor: Colors.transparent,
-            valueColor: AlwaysStoppedAnimation<Color>(Color(0xFF4F46E5)),
+            valueColor: AlwaysStoppedAnimation<Color>(Theme.of(context).colorScheme.primary),
             minHeight: 2.5,
           ),
         // View Mode Toggle Bar (Cards vs Table)
@@ -1347,12 +1347,12 @@ class _LeavePermissionsTabState extends ConsumerState<LeavePermissionsTab> {
               Row(
                 children: [
                   IconButton(
-                    icon: Icon(Icons.table_rows_rounded, size: 18, color: !_balanceViewAsCards ? const Color(0xFF4F46E5) : Colors.grey),
+                    icon: Icon(Icons.table_rows_rounded, size: 18, color: !_balanceViewAsCards ? Theme.of(context).colorScheme.primary : Colors.grey),
                     tooltip: 'Full Width Table View',
                     onPressed: () => setState(() => _balanceViewAsCards = false),
                   ),
                   IconButton(
-                    icon: Icon(Icons.grid_view_rounded, size: 18, color: _balanceViewAsCards ? const Color(0xFF4F46E5) : Colors.grey),
+                    icon: Icon(Icons.grid_view_rounded, size: 18, color: _balanceViewAsCards ? Theme.of(context).colorScheme.primary : Colors.grey),
                     tooltip: 'Grouped Cards View',
                     onPressed: () => setState(() => _balanceViewAsCards = true),
                   ),
@@ -1455,10 +1455,10 @@ class _LeavePermissionsTabState extends ConsumerState<LeavePermissionsTab> {
                 children: [
                   CircleAvatar(
                     radius: 16,
-                    backgroundColor: const Color(0xFF4F46E5).withValues(alpha: 0.15),
+                    backgroundColor: Theme.of(context).colorScheme.primary.withValues(alpha: 0.15),
                     backgroundImage: (emp.avatarUrl != null && emp.avatarUrl!.isNotEmpty) ? NetworkImage(emp.avatarUrl!) : null,
                     child: (emp.avatarUrl == null || emp.avatarUrl!.isEmpty)
-                        ? Text(emp.fullName.isNotEmpty ? emp.fullName[0].toUpperCase() : 'A', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: Color(0xFF4F46E5)))
+                        ? Text(emp.fullName.isNotEmpty ? emp.fullName[0].toUpperCase() : 'A', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: Theme.of(context).colorScheme.primary))
                         : null,
                   ),
                   const SizedBox(width: 10),
@@ -1624,7 +1624,7 @@ class _LeavePermissionsTabState extends ConsumerState<LeavePermissionsTab> {
                             icon: const Icon(Icons.tune, size: 13),
                             label: const Text('Adjust', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700)),
                             style: ElevatedButton.styleFrom(
-                              backgroundColor: const Color(0xFF6366F1),
+                              backgroundColor: Theme.of(context).colorScheme.primary,
                               foregroundColor: Colors.white,
                               padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
                               elevation: 0,
@@ -1739,16 +1739,16 @@ class _LeavePermissionsTabState extends ConsumerState<LeavePermissionsTab> {
       return Container(
         padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
         decoration: BoxDecoration(
-          color: const Color(0xFF4F46E5).withValues(alpha: 0.12),
+          color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.12),
           borderRadius: BorderRadius.circular(6),
-          border: Border.all(color: const Color(0xFF4F46E5).withValues(alpha: 0.3)),
+          border: Border.all(color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.3)),
         ),
-        child: const Row(
+        child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(Icons.public, size: 12, color: Color(0xFF4F46E5)),
+            Icon(Icons.public, size: 12, color: Theme.of(context).colorScheme.primary),
             SizedBox(width: 4),
-            Text('All Roles', style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w700, color: Color(0xFF4F46E5))),
+            Text('All Roles', style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w700, color: Theme.of(context).colorScheme.primary)),
           ],
         ),
       );
@@ -2192,7 +2192,7 @@ class _LeavePermissionsTabState extends ConsumerState<LeavePermissionsTab> {
               if (isNarrow) {
                 return Column(
                   children: [
-                    _buildWorkflowNode(1, 'Applicant Submits', 'Teacher / Staff / Student submits request with reason and proof.', Icons.send_rounded, const Color(0xFF6366F1), isDark),
+                    _buildWorkflowNode(1, 'Applicant Submits', 'Teacher / Staff / Student submits request with reason and proof.', Icons.send_rounded, Theme.of(context).colorScheme.primary, isDark),
                     const SizedBox(height: 12),
                     const Icon(Icons.arrow_downward_rounded, color: Colors.grey, size: 24),
                     const SizedBox(height: 12),
@@ -2207,7 +2207,7 @@ class _LeavePermissionsTabState extends ConsumerState<LeavePermissionsTab> {
               return Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  _buildWorkflowNode(1, 'Applicant Submits', 'Teacher / Staff / Student submits request with reason and proof.', Icons.send_rounded, const Color(0xFF6366F1), isDark),
+                  _buildWorkflowNode(1, 'Applicant Submits', 'Teacher / Staff / Student submits request with reason and proof.', Icons.send_rounded, Theme.of(context).colorScheme.primary, isDark),
                   const Icon(Icons.arrow_forward_rounded, color: Colors.grey, size: 24),
                   _buildWorkflowNode(2, 'Reporting Manager Review', 'HOD or Assigned Manager reviews within 24h SLA.', Icons.supervisor_account_rounded, const Color(0xFFF59E0B), isDark),
                   const Icon(Icons.arrow_forward_rounded, color: Colors.grey, size: 24),
@@ -2364,7 +2364,7 @@ class _LeavePermissionsTabState extends ConsumerState<LeavePermissionsTab> {
             physics: const NeverScrollableScrollPhysics(),
             childAspectRatio: 2.1,
             children: [
-              _buildQuickActionTile('Apply Leave', Icons.add_circle_outline, const Color(0xFF4F46E5), () => _openApplyLeaveDialog(), isDark),
+              _buildQuickActionTile('Apply Leave', Icons.add_circle_outline, Theme.of(context).colorScheme.primary, () => _openApplyLeaveDialog(), isDark),
               _buildQuickActionTile('Permission Req', Icons.timer_outlined, const Color(0xFF06B6D4), () => showDialog(context: context, builder: (_) => const PermissionRequestDialog()), isDark),
               _buildQuickActionTile('My Balance', Icons.account_balance_wallet_outlined, const Color(0xFF10B981), () => notifier.setLeaveSubTab('BALANCES'), isDark),
               _buildQuickActionTile('Leave Calendar', Icons.calendar_month_outlined, const Color(0xFF8B5CF6), () => _showLeaveCalendarDialog(), isDark),
@@ -2438,7 +2438,7 @@ class _LeavePermissionsTabState extends ConsumerState<LeavePermissionsTab> {
                 onTap: onAction,
                 child: Text(
                   actionText,
-                  style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: Color(0xFF4F46E5)),
+                  style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: Theme.of(context).colorScheme.primary),
                 ),
               ),
             ),
@@ -2555,10 +2555,10 @@ class _LeavePermissionsTabState extends ConsumerState<LeavePermissionsTab> {
         children: [
           CircleAvatar(
             radius: 14,
-            backgroundColor: const Color(0xFF4F46E5).withValues(alpha: 0.15),
+            backgroundColor: Theme.of(context).colorScheme.primary.withValues(alpha: 0.15),
             backgroundImage: (item.avatarUrl != null && item.avatarUrl!.isNotEmpty) ? NetworkImage(item.avatarUrl!) : null,
             child: (item.avatarUrl == null || item.avatarUrl!.isEmpty)
-                ? Text(item.employeeName.isNotEmpty ? item.employeeName[0].toUpperCase() : 'A', style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: Color(0xFF4F46E5)))
+                ? Text(item.employeeName.isNotEmpty ? item.employeeName[0].toUpperCase() : 'A', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: Theme.of(context).colorScheme.primary))
                 : null,
           ),
           const SizedBox(width: 10),
@@ -2867,7 +2867,7 @@ class _LeavePermissionsTabState extends ConsumerState<LeavePermissionsTab> {
         margin: const EdgeInsets.symmetric(horizontal: 2),
         padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
         decoration: BoxDecoration(
-          color: isSelected ? const Color(0xFF4F46E5) : Colors.transparent,
+          color: isSelected ? Theme.of(context).colorScheme.primary : Colors.transparent,
           borderRadius: BorderRadius.circular(4),
         ),
         child: Text(

@@ -794,7 +794,7 @@ class _MqConfigPanelState extends ConsumerState<MqConfigPanel> {
                         style: const TextStyle(
                             fontSize: 12.5, fontWeight: FontWeight.w700)),
                     style: ElevatedButton.styleFrom(
-                      backgroundColor: const Color(0xFF4F46E5),
+                      backgroundColor: Theme.of(context).colorScheme.primary,
                       foregroundColor: Colors.white,
                       padding: const EdgeInsets.symmetric(vertical: 12),
                       shape: RoundedRectangleBorder(
@@ -929,7 +929,7 @@ class _MqConfigPanelState extends ConsumerState<MqConfigPanel> {
                         ),
                         Switch(
                           value: ch.isEnabled,
-                          activeThumbColor: const Color(0xFF4F46E5),
+                          activeThumbColor: Theme.of(context).colorScheme.primary,
                           onChanged: (val) =>
                               notifier.toggleChannelEnabled(ch.channel, val),
                         ),
@@ -999,7 +999,7 @@ class _MqConfigPanelState extends ConsumerState<MqConfigPanel> {
       child: Container(
         padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 8),
         decoration: BoxDecoration(
-          color: selected ? const Color(0xFF4F46E5) : Colors.transparent,
+          color: selected ? Theme.of(context).colorScheme.primary : Colors.transparent,
           borderRadius: BorderRadius.circular(8),
         ),
         child: Row(
@@ -1043,12 +1043,12 @@ class _MqConfigPanelState extends ConsumerState<MqConfigPanel> {
         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
         decoration: BoxDecoration(
           color: selected
-              ? const Color(0xFF4F46E5).withValues(alpha: 0.14)
+              ? Theme.of(context).colorScheme.primary.withValues(alpha: 0.14)
               : (isDark ? const Color(0xFF0F172A) : const Color(0xFFF8FAFC)),
           borderRadius: BorderRadius.circular(8),
           border: Border.all(
             color: selected
-                ? const Color(0xFF4F46E5)
+                ? Theme.of(context).colorScheme.primary
                 : (isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0)),
           ),
         ),
@@ -1060,7 +1060,7 @@ class _MqConfigPanelState extends ConsumerState<MqConfigPanel> {
                   : Icons.radio_button_off_rounded,
               size: 16,
               color:
-                  selected ? const Color(0xFF4F46E5) : const Color(0xFF64748B),
+                  selected ? Theme.of(context).colorScheme.primary : Color(0xFF64748B),
             ),
             const SizedBox(width: 6),
             Flexible(
@@ -1086,7 +1086,7 @@ class _MqConfigPanelState extends ConsumerState<MqConfigPanel> {
         children: [
           Switch(
             value: val,
-            activeThumbColor: const Color(0xFF4F46E5),
+            activeThumbColor: Theme.of(context).colorScheme.primary,
             onChanged: onChanged,
           ),
           const SizedBox(width: 6),

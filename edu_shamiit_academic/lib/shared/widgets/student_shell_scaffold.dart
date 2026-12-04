@@ -9,18 +9,23 @@ import 'package:edu_shamiit_academic/shared/widgets/student_bottom_nav.dart';
 import 'package:edu_shamiit_core/widgets/ai_fab.dart';
 import 'package:edu_shamiit_core/widgets/in_app_notification_overlay.dart';
 import 'package:edu_shamiit_core/providers/auth_provider.dart';
+import 'package:edu_shamiit_core/providers/permission_provider.dart';
+import 'package:edu_shamiit_core/utils/nav_helper.dart';
 
 /// Shell scaffold that wraps all student screens.
-/// On desktop (≥1100px) shows a full sidebar with all routes.
-/// On mobile/tablet shows bottom nav with 5 key routes.
-class StudentShellScaffold extends ConsumerWidget {
+/// Supports flexible navigation across Mobile, Tablet, and Desktop:
+/// - Slide-from-left edge Drawer on every device
+/// - Top-left corner toggle / menu button accessible on every screen
+/// - Collapsible Desktop sidebar (Expanded 228px / Compact Rail 72px / Hidden)
+enum _SidebarMode { expanded, rail }
+
+class StudentShellScaffold extends ConsumerStatefulWidget {
   final Widget child;
   final String? location;
 
   const StudentShellScaffold({super.key, required this.child, this.location});
 
-
-  // Full sidebar items (desktop) — all routes with proper icons
+  // Full sidebar items (all devices) — all routes with proper icons
   static const _sidebarItems = [
     _NavItem(
         icon: Icons.dashboard_rounded,
@@ -32,11 +37,6 @@ class StudentShellScaffold extends ConsumerWidget {
         emoji: '🎓',
         label: 'LMS (Learning)',
         route: '/student/lms'),
-    _NavItem(
-        icon: Icons.menu_book_rounded,
-        emoji: '📚',
-        label: 'Courses',
-        route: '/student/courses'),
     _NavItem(
         icon: Icons.calendar_month_rounded,
         emoji: '📅',
@@ -50,7 +50,7 @@ class StudentShellScaffold extends ConsumerWidget {
     _NavItem(
         icon: Icons.assignment_rounded,
         emoji: '📝',
-        label: 'Homework',
+        label: 'Work Assignments',
         route: '/student/homework'),
     _NavItem(
         icon: Icons.fact_check_rounded,
@@ -72,6 +72,11 @@ class StudentShellScaffold extends ConsumerWidget {
         emoji: '📢',
         label: 'Notices',
         route: '/student/notices'),
+    _NavItem(
+        icon: Icons.notifications_active_rounded,
+        emoji: '🔔',
+        label: 'Alerts & Notifications',
+        route: '/student/alerts-notifications'),
     _NavItem(
         icon: Icons.local_library_rounded,
         emoji: '📖',
@@ -118,14 +123,9 @@ class StudentShellScaffold extends ConsumerWidget {
         emoji: '👤',
         label: 'Profile',
         route: '/student/profile'),
-    _NavItem(
-        icon: Icons.settings_rounded,
-        emoji: '⚙️',
-        label: 'Settings',
-        route: '/student/settings'),
   ];
 
-  int _selectedIndex(String location, List<_NavItem> items) {
+  static int _selectedIndex(String location, List<_NavItem> items) {
     for (int i = 0; i < items.length; i++) {
       if (location == items[i].route) return i;
     }
@@ -154,9 +154,39 @@ class StudentShellScaffold extends ConsumerWidget {
   }
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<StudentShellScaffold> createState() => _StudentShellScaffoldState();
+}
+
+class _StudentShellScaffoldState extends ConsumerState<StudentShellScaffold> {
+  final GlobalKey<ScaffoldState> _scaffoldKey = GlobalKey<ScaffoldState>();
+  _SidebarMode _desktopMode = _SidebarMode.expanded;
+  bool _desktopInitialized = false;
+
+  void _navigateTo(_NavItem item) {
+    final shellNav = studentShellKey.currentState;
+    if (shellNav != null) {
+      while (shellNav.canPop()) {
+        shellNav.pop();
+      }
+    }
+    if (_scaffoldKey.currentState?.isDrawerOpen == true) {
+      _scaffoldKey.currentState?.closeDrawer();
+    }
+    context.go(item.route);
+  }
+
+  void _toggleExpandRail() {
+    setState(() {
+      _desktopMode = _desktopMode == _SidebarMode.expanded
+          ? _SidebarMode.rail
+          : _SidebarMode.expanded;
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
     final userId = ref.watch(authProvider).userData?['id'] as String? ?? '';
-    String currentLoc = location ?? '';
+    String currentLoc = widget.location ?? '';
     if (currentLoc.isEmpty) {
       try {
         currentLoc = GoRouterState.of(context).uri.toString();
@@ -167,59 +197,129 @@ class StudentShellScaffold extends ConsumerWidget {
       }
     }
 
-    // Don't wrap AI chat in SelectionArea — its streaming ListView
-    // causes !debugNeedsLayout assertions in SelectableRegion.
+    final width = MediaQuery.sizeOf(context).width;
+    if (!_desktopInitialized) {
+      _desktopInitialized = true;
+      _desktopMode = width >= 1200 ? _SidebarMode.expanded : _SidebarMode.rail;
+    }
+
+    final perm = ref.watch(permissionProvider);
+    final visibleItems = perm.isLoaded
+        ? StudentShellScaffold._sidebarItems
+            .where((item) => perm.canAccessRoute(item.route))
+            .toList()
+        : StudentShellScaffold._sidebarItems;
+    final selected = StudentShellScaffold._selectedIndex(currentLoc, visibleItems);
+    final currentLabel = (selected >= 0 && selected < visibleItems.length)
+        ? visibleItems[selected].label
+        : 'Student Portal';
+
+    final parsedLoc = Uri.tryParse(currentLoc);
+    final currentPath = (parsedLoc?.path ?? currentLoc).isEmpty ? '/' : (parsedLoc?.path ?? currentLoc);
+    final hasFromOverlayParam = (parsedLoc?.queryParameters['from'] ?? '').isNotEmpty;
+    const topLevelAliases = <String>{
+      '/student/work',
+      '/student/notifications',
+      '/student/leaderboard',
+      '/student/live-classes/recordings',
+      '/student/live-classes/whiteboard',
+    };
+    final bool isTopLevelDrawerRoute = !hasFromOverlayParam &&
+        (StudentShellScaffold._sidebarItems.any((i) => i.route == currentPath) ||
+            topLevelAliases.contains(currentPath));
+
     final isAiChat = currentLoc.contains('/ai-chat');
     final isMessaging = currentLoc.contains('/messaging');
     final isExam = currentLoc.contains('/student/exams');
-    final pageChild = child;
+    final isDesktop = Responsive.isDesktop(context);
+    final showDockedSidebar = isDesktop;
+    final isSidebarExtended = _desktopMode == _SidebarMode.expanded;
 
-    Widget shell;
+    final drawerWidget = Drawer(
+      width: 268,
+      backgroundColor: Colors.white,
+      surfaceTintColor: Colors.transparent,
+      child: SafeArea(
+        child: _DesktopSidebar(
+          items: visibleItems,
+          selectedIndex: selected,
+          isExtended: true,
+          isDrawer: true,
+          onToggle: () => _scaffoldKey.currentState?.closeDrawer(),
+          onItemTap: _navigateTo,
+        ),
+      ),
+    );
 
-    // ── Desktop / wide: Custom sidebar with all routes ──
-    if (Responsive.isDesktop(context)) {
-      final selected = _selectedIndex(currentLoc, _sidebarItems);
-      final isExtended = MediaQuery.sizeOf(context).width >= 1200;
+    final scopedChild = AppShellNavigationScope(
+      hasLeftDrawer: true,
+      isTopLevelDrawerRoute: isTopLevelDrawerRoute,
+      showShellTopBar: !showDockedSidebar,
+      activeScreenLabel: currentLabel,
+      child: widget.child,
+    );
 
-      shell = Scaffold(
-        body: Row(
-          children: [
-            // Custom sidebar
-            _DesktopSidebar(
-              items: _sidebarItems,
-              selectedIndex: selected,
-              isExtended: isExtended,
-              onItemTap: (item) {
-                final shellNav = studentShellKey.currentState;
-                if (shellNav != null) {
-                  while (shellNav.canPop()) {
-                    shellNav.pop();
+    final Widget bodyContent = showDockedSidebar
+        ? Row(
+            children: [
+              GestureDetector(
+                onHorizontalDragEnd: (details) {
+                  final vx = details.primaryVelocity ?? 0;
+                  if (vx < -220 && _desktopMode == _SidebarMode.expanded) {
+                    setState(() => _desktopMode = _SidebarMode.rail);
+                  } else if (vx > 220 && _desktopMode == _SidebarMode.rail) {
+                    setState(() => _desktopMode = _SidebarMode.expanded);
                   }
-                }
-                context.go(item.route);
-              },
+                },
+                child: _DesktopSidebar(
+                  items: visibleItems,
+                  selectedIndex: selected,
+                  isExtended: isSidebarExtended,
+                  onToggle: _toggleExpandRail,
+                  onItemTap: _navigateTo,
+                ),
+              ),
+              const VerticalDivider(
+                thickness: 1,
+                width: 1,
+                color: Color(0xFFE2E8F0),
+              ),
+              Expanded(child: scopedChild),
+            ],
+          )
+        : Column(
+            children: [
+              _TopCornerNavBar(
+                currentLabel: currentLabel,
+                showPinSidebarButton: false,
+                onMenuTap: () => _scaffoldKey.currentState?.openDrawer(),
+                onPinSidebar: null,
+              ),
+              Expanded(
+                child: MediaQuery.removePadding(
+                  context: context,
+                  removeTop: true,
+                  child: scopedChild,
+                ),
+              ),
+            ],
+          );
+
+    final Widget shell = Scaffold(
+      key: _scaffoldKey,
+      drawer: drawerWidget,
+      drawerEdgeDragWidth: 52,
+      drawerEnableOpenDragGesture: true,
+      body: bodyContent,
+      bottomNavigationBar: isDesktop ? null : StudentBottomNav(currentLocation: currentLoc),
+      floatingActionButton: (isAiChat || isMessaging || isExam)
+          ? null
+          : AiFab(
+              gradient: AppGradients.studentPrimary,
+              onPressed: () =>
+                  context.push('/student/ai-chat?from=${Uri.encodeComponent(currentLoc)}'),
             ),
-            const VerticalDivider(
-                thickness: 1, width: 1, color: Color(0xFFE2E8F0)),
-            Expanded(child: pageChild),
-          ],
-        ),
-        floatingActionButton: (isAiChat || isMessaging || isExam) ? null : AiFab(
-          gradient: AppGradients.studentPrimary,
-          onPressed: () => context.push('/student/ai-chat?from=${Uri.encodeComponent(currentLoc)}'),
-        ),
-      );
-    } else {
-      // ── Mobile / tablet: bottom nav bar ──
-      shell = Scaffold(
-        body: child,
-        bottomNavigationBar: StudentBottomNav(currentLocation: currentLoc),
-        floatingActionButton: (isAiChat || isMessaging || isExam) ? null : AiFab(
-          gradient: AppGradients.studentPrimary,
-          onPressed: () => context.push('/student/ai-chat?from=${Uri.encodeComponent(currentLoc)}'),
-        ),
-      );
-    }
+    );
 
     if (userId.isEmpty) return shell;
     return InAppNotificationOverlay(
@@ -230,17 +330,114 @@ class StudentShellScaffold extends ConsumerWidget {
   }
 }
 
-/// A premium custom sidebar widget for desktop view.
+class _TopCornerNavBar extends StatelessWidget {
+  final String currentLabel;
+  final bool showPinSidebarButton;
+  final VoidCallback onMenuTap;
+  final VoidCallback? onPinSidebar;
+
+  const _TopCornerNavBar({
+    required this.currentLabel,
+    required this.showPinSidebarButton,
+    required this.onMenuTap,
+    this.onPinSidebar,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final topPad = MediaQuery.paddingOf(context).top;
+    return Container(
+      padding: EdgeInsets.fromLTRB(8, topPad + 4, 12, 4),
+      decoration: const BoxDecoration(
+        color: Colors.white,
+        border: Border(bottom: BorderSide(color: Color(0xFFE2E8F0))),
+      ),
+      child: SizedBox(
+        height: 40,
+        child: Row(
+          children: [
+            IconButton(
+              icon: const Icon(Icons.menu_rounded, color: Color(0xFF0F172A), size: 22),
+              tooltip: 'Open Navigation Sidebar',
+              onPressed: onMenuTap,
+              visualDensity: VisualDensity.compact,
+            ),
+            Container(
+              width: 28,
+              height: 28,
+              decoration: BoxDecoration(
+                gradient: const LinearGradient(
+                  colors: [Color(0xFF4F46E5), Color(0xFF6366F1)],
+                ),
+                borderRadius: BorderRadius.circular(8),
+              ),
+              child: const Center(
+                child: Text('📖', style: TextStyle(fontSize: 14)),
+              ),
+            ),
+            const SizedBox(width: 8),
+            const Text(
+              'EduSHAMIIT',
+              style: TextStyle(
+                fontFamily: AppFonts.heading,
+                fontSize: 14,
+                fontWeight: FontWeight.w800,
+                color: Color(0xFF0F172A),
+              ),
+            ),
+            const SizedBox(width: 8),
+            Flexible(
+              child: Container(
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                decoration: BoxDecoration(
+                  color: const Color(0xFFEEF2FF),
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                child: Text(
+                  currentLabel,
+                  style: const TextStyle(
+                    fontSize: 11,
+                    fontWeight: FontWeight.w700,
+                    color: Color(0xFF4F46E5),
+                  ),
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ),
+            ),
+            if (showPinSidebarButton && onPinSidebar != null) ...[
+              const Spacer(),
+              TextButton.icon(
+                onPressed: onPinSidebar,
+                icon: const Icon(Icons.view_sidebar_rounded, size: 16),
+                label: const Text('Pin Sidebar', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700)),
+                style: TextButton.styleFrom(
+                  foregroundColor: const Color(0xFF4F46E5),
+                  visualDensity: VisualDensity.compact,
+                ),
+              ),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// A flexible sidebar widget supporting expanded desktop, compact icon rail, and slide drawer.
 class _DesktopSidebar extends StatelessWidget {
   final List<_NavItem> items;
   final int selectedIndex;
   final bool isExtended;
+  final bool isDrawer;
+  final VoidCallback? onToggle;
   final void Function(_NavItem) onItemTap;
 
   const _DesktopSidebar({
     required this.items,
     required this.selectedIndex,
     required this.isExtended,
+    this.isDrawer = false,
+    this.onToggle,
     required this.onItemTap,
   });
 
@@ -248,65 +445,98 @@ class _DesktopSidebar extends StatelessWidget {
   Widget build(BuildContext context) {
     return AnimatedContainer(
       duration: const Duration(milliseconds: 200),
-      width: isExtended ? 220 : 72,
+      width: isDrawer ? double.infinity : (isExtended ? 236 : 72),
       decoration: BoxDecoration(
         color: const Color(0xFFFFFFFF),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.06),
-            blurRadius: 12,
-            offset: const Offset(2, 0),
-          ),
-        ],
+        boxShadow: isDrawer
+            ? null
+            : [
+                BoxShadow(
+                  color: Colors.black.withValues(alpha: 0.06),
+                  blurRadius: 12,
+                  offset: const Offset(2, 0),
+                ),
+              ],
       ),
       child: Column(
         children: [
-          // App logo / brand
+          // App logo / brand + top-left corner flexible sidebar toggle
           LayoutBuilder(
             builder: (context, constraints) {
-              final canShowLabel = isExtended && constraints.maxWidth > 160;
+              final canShowLabel = (isExtended || isDrawer) && constraints.maxWidth > 160;
               return Padding(
-                padding: const EdgeInsets.symmetric(vertical: 20, horizontal: 12),
+                padding: EdgeInsets.symmetric(
+                  vertical: 14,
+                  horizontal: canShowLabel ? 12 : 8,
+                ),
                 child: Row(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  mainAxisSize: MainAxisSize.max,
+                  mainAxisAlignment: canShowLabel
+                      ? MainAxisAlignment.spaceBetween
+                      : MainAxisAlignment.center,
                   children: [
-                    Container(
-                      width: 40,
-                      height: 40,
-                      decoration: BoxDecoration(
-                        gradient: const LinearGradient(
-                          colors: [Color(0xFF4F46E5), Color(0xFF6366F1)],
+                    if (canShowLabel)
+                      Expanded(
+                        child: Row(
+                          children: [
+                            Container(
+                              width: 36,
+                              height: 36,
+                              decoration: BoxDecoration(
+                                gradient: const LinearGradient(
+                                  colors: [Color(0xFF4F46E5), Color(0xFF6366F1)],
+                                ),
+                                borderRadius: BorderRadius.circular(10),
+                              ),
+                              child: const Center(
+                                child: Text('📖', style: TextStyle(fontSize: 18)),
+                              ),
+                            ),
+                            const SizedBox(width: 10),
+                            const Flexible(
+                              child: Text(
+                                'EduSHAMIIT',
+                                style: TextStyle(
+                                  fontFamily: AppFonts.heading,
+                                  fontSize: 15.5,
+                                  fontWeight: FontWeight.w800,
+                                  color: Color(0xFF0F172A),
+                                ),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                            ),
+                          ],
                         ),
-                        borderRadius: BorderRadius.circular(12),
                       ),
-                      child: const Center(
-                        child: Text('📖', style: TextStyle(fontSize: 20)),
-                      ),
-                    ),
-                    if (canShowLabel) ...[
-                      const SizedBox(width: 12),
-                      const Flexible(
-                        child: Text(
-                          'EduSHAMIIT',
-                          style: TextStyle(
-                            fontFamily: AppFonts.heading,
-                            fontSize: 16,
-                            fontWeight: FontWeight.w800,
-                            color: Color(0xFF0F172A),
+                    Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        if (onToggle != null)
+                          IconButton(
+                            onPressed: onToggle,
+                            visualDensity: VisualDensity.compact,
+                            tooltip: isDrawer
+                                ? 'Close Menu'
+                                : (isExtended ? 'Collapse to Icon Rail' : 'Expand Sidebar'),
+                            icon: Icon(
+                              isDrawer
+                                  ? Icons.close_rounded
+                                  : (isExtended
+                                      ? Icons.menu_open_rounded
+                                      : Icons.menu_rounded),
+                              size: 20,
+                              color: const Color(0xFF475569),
+                            ),
                           ),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                      ),
-                    ],
+                      ],
+                    ),
                   ],
                 ),
               );
             },
           ),
           const Divider(height: 1, color: Color(0xFFE2E8F0)),
-          const SizedBox(height: 8),
+          const SizedBox(height: 6),
           // Nav items (scrollable)
           Expanded(
             child: ListView.builder(
@@ -318,7 +548,7 @@ class _DesktopSidebar extends StatelessWidget {
                 return _SidebarItem(
                   item: item,
                   isSelected: isSelected,
-                  isExtended: isExtended,
+                  isExtended: isExtended || isDrawer,
                   onTap: () => onItemTap(item),
                 );
               },

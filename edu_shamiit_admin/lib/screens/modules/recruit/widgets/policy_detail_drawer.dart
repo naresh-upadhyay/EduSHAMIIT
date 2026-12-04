@@ -168,10 +168,10 @@ class _PolicyDetailDrawerState extends State<PolicyDetailDrawer> with SingleTick
               Container(
                 padding: const EdgeInsets.all(8),
                 decoration: BoxDecoration(
-                  color: const Color(0xFF4F46E5).withValues(alpha: 0.1),
+                  color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.1),
                   borderRadius: BorderRadius.circular(8),
                 ),
-                child: const Icon(Icons.rate_review_rounded, color: Color(0xFF4F46E5), size: 20),
+                child: Icon(Icons.rate_review_rounded, color: Theme.of(context).colorScheme.primary, size: 20),
               ),
               const SizedBox(width: 10),
               const Text('Submit Policy for Review', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
@@ -229,7 +229,7 @@ class _PolicyDetailDrawerState extends State<PolicyDetailDrawer> with SingleTick
               },
               icon: const Icon(Icons.send_rounded, size: 14, color: Colors.white),
               label: const Text('Submit for Review', style: TextStyle(color: Colors.white)),
-              style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF4F46E5)),
+              style: ElevatedButton.styleFrom(backgroundColor: Theme.of(context).colorScheme.primary),
             ),
           ],
         ),
@@ -447,7 +447,7 @@ class _PolicyDetailDrawerState extends State<PolicyDetailDrawer> with SingleTick
         return const Color(0xFF64748B);
       case 'DRAFT':
       default:
-        return const Color(0xFF4F46E5);
+        return Theme.of(context).colorScheme.primary;
     }
   }
 
@@ -500,12 +500,12 @@ class _PolicyDetailDrawerState extends State<PolicyDetailDrawer> with SingleTick
                                   Container(
                                     padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
                                     decoration: BoxDecoration(
-                                      color: const Color(0xFF4F46E5).withValues(alpha: 0.1),
+                                      color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.1),
                                       borderRadius: BorderRadius.circular(6),
                                     ),
                                     child: Text(
                                       'v${_policyData?['current_version'] ?? '1.0'}',
-                                      style: const TextStyle(color: Color(0xFF4F46E5), fontWeight: FontWeight.bold, fontSize: 12),
+                                      style: TextStyle(color: Theme.of(context).colorScheme.primary, fontWeight: FontWeight.bold, fontSize: 12),
                                     ),
                                   ),
                                 ],
@@ -535,8 +535,8 @@ class _PolicyDetailDrawerState extends State<PolicyDetailDrawer> with SingleTick
                     // Navigation Tabs
                     TabBar(
                       controller: _tabController,
-                      indicatorColor: const Color(0xFF4F46E5),
-                      labelColor: const Color(0xFF4F46E5),
+                      indicatorColor: Theme.of(context).colorScheme.primary,
+                      labelColor: Theme.of(context).colorScheme.primary,
                       unselectedLabelColor: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B),
                       tabs: const [
                         Tab(text: 'Overview'),
@@ -576,7 +576,7 @@ class _PolicyDetailDrawerState extends State<PolicyDetailDrawer> with SingleTick
             onPressed: _showSubmitForReviewDialog,
             icon: const Icon(Icons.send_rounded, size: 14, color: Colors.white),
             label: const Text('Submit for Review', style: TextStyle(color: Colors.white, fontSize: 12)),
-            style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF4F46E5)),
+            style: ElevatedButton.styleFrom(backgroundColor: Theme.of(context).colorScheme.primary),
           ),
         ],
         if (status == 'PENDING_REVIEW') ...[
@@ -590,7 +590,7 @@ class _PolicyDetailDrawerState extends State<PolicyDetailDrawer> with SingleTick
             onPressed: () => _transitionStatus('publish'),
             icon: const Icon(Icons.publish_rounded, size: 14, color: Colors.white),
             label: const Text('Approve & Publish', style: TextStyle(color: Colors.white, fontSize: 12)),
-            style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF4F46E5)),
+            style: ElevatedButton.styleFrom(backgroundColor: Theme.of(context).colorScheme.primary),
           ),
           OutlinedButton.icon(
             onPressed: _showRejectDialog,
@@ -603,7 +603,7 @@ class _PolicyDetailDrawerState extends State<PolicyDetailDrawer> with SingleTick
             onPressed: () => _transitionStatus('publish'),
             icon: const Icon(Icons.publish_rounded, size: 14, color: Colors.white),
             label: const Text('Publish & Activate', style: TextStyle(color: Colors.white, fontSize: 12)),
-            style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF4F46E5)),
+            style: ElevatedButton.styleFrom(backgroundColor: Theme.of(context).colorScheme.primary),
           ),
         ],
         if (status == 'ACTIVE' || status == 'PUBLISHED') ...[
@@ -713,9 +713,9 @@ class _PolicyDetailDrawerState extends State<PolicyDetailDrawer> with SingleTick
           Container(
             padding: const EdgeInsets.all(16),
             decoration: BoxDecoration(
-              color: const Color(0xFF4F46E5).withValues(alpha: 0.06),
+              color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.06),
               borderRadius: BorderRadius.circular(12),
-              border: Border.all(color: const Color(0xFF4F46E5).withValues(alpha: 0.2)),
+              border: Border.all(color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.2)),
             ),
             child: Row(
               children: [
@@ -868,7 +868,7 @@ class _PolicyDetailDrawerState extends State<PolicyDetailDrawer> with SingleTick
             color: isDark ? const Color(0xFF1E293B) : const Color(0xFFF8FAFC),
             borderRadius: BorderRadius.circular(10),
             border: Border.all(
-              color: isCurrent ? const Color(0xFF4F46E5) : (isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0)),
+              color: isCurrent ? Theme.of(context).colorScheme.primary : (isDark ? Color(0xFF334155) : Color(0xFFE2E8F0)),
               width: isCurrent ? 1.5 : 1.0,
             ),
           ),
@@ -885,7 +885,7 @@ class _PolicyDetailDrawerState extends State<PolicyDetailDrawer> with SingleTick
                         const SizedBox(width: 8),
                         Container(
                           padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                          decoration: BoxDecoration(color: const Color(0xFF4F46E5), borderRadius: BorderRadius.circular(4)),
+                          decoration: BoxDecoration(color: Theme.of(context).colorScheme.primary, borderRadius: BorderRadius.circular(4)),
                           child: const Text('CURRENT ACTIVE', style: TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.bold)),
                         ),
                       ],
@@ -963,7 +963,7 @@ class _PolicyDetailDrawerState extends State<PolicyDetailDrawer> with SingleTick
                     style: const TextStyle(fontSize: 11.5, color: Colors.white, fontWeight: FontWeight.bold),
                   ),
                   style: ElevatedButton.styleFrom(
-                    backgroundColor: const Color(0xFF4F46E5),
+                    backgroundColor: Theme.of(context).colorScheme.primary,
                     padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
                     minimumSize: const Size(0, 32),
                     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(6)),
@@ -1107,10 +1107,10 @@ class _PolicyDetailDrawerState extends State<PolicyDetailDrawer> with SingleTick
             Container(
               padding: const EdgeInsets.all(6),
               decoration: BoxDecoration(
-                color: const Color(0xFF4F46E5).withValues(alpha: 0.1),
+                color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.1),
                 shape: BoxShape.circle,
               ),
-              child: const Icon(Icons.history_rounded, size: 14, color: Color(0xFF4F46E5)),
+              child: Icon(Icons.history_rounded, size: 14, color: Theme.of(context).colorScheme.primary),
             ),
             const SizedBox(width: 12),
             Expanded(

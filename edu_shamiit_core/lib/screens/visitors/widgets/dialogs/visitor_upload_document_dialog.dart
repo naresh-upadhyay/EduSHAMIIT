@@ -96,28 +96,26 @@ class _VisitorUploadDocumentDialogState extends ConsumerState<VisitorUploadDocum
       }
     } catch (e) {
       if (mounted) {
-        // Fallback default sample file for simulated environments
-        setState(() {
-          _fileName = 'document_${DateTime.now().millisecondsSinceEpoch}.pdf';
-          _fileBytes = Uint8List.fromList(utf8.encode('PDF Mock Content'));
-          _fileSize = 1048576; // 1 MB
-        });
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Failed to pick file: $e'), backgroundColor: Colors.red),
+        );
       }
     }
   }
 
   Future<void> _submit() async {
     if (!_formKey.currentState!.validate()) return;
+    if (_fileBytes == null || _fileBytes!.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Please select a document file to upload'), backgroundColor: Colors.orange),
+      );
+      return;
+    }
 
     setState(() => _isUploading = true);
 
-    String fileUrl = '';
-    if (_fileBytes != null && _fileBytes!.isNotEmpty) {
-      final b64 = base64Encode(_fileBytes!);
-      fileUrl = 'data:application/octet-stream;base64,$b64';
-    } else {
-      fileUrl = 'https://storage.edushamiit.internal/documents/${Uri.encodeComponent(_nameController.text.trim())}.pdf';
-    }
+    final b64 = base64Encode(_fileBytes!);
+    final String fileUrl = 'data:application/octet-stream;base64,$b64';
 
     final success = await ref.read(visitorsProvider.notifier).uploadDocument(
       visitorId: widget.visitorId,
@@ -182,10 +180,10 @@ class _VisitorUploadDocumentDialogState extends ConsumerState<VisitorUploadDocum
                     Container(
                       padding: const EdgeInsets.all(10),
                       decoration: BoxDecoration(
-                        color: const Color(0xFF2563EB).withValues(alpha: 0.12),
+                        color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.12),
                         borderRadius: BorderRadius.circular(10),
                       ),
-                      child: const Icon(Icons.upload_file_rounded, color: Color(0xFF2563EB), size: 22),
+                      child: Icon(Icons.upload_file_rounded, color: Theme.of(context).colorScheme.primary, size: 22),
                     ),
                     const SizedBox(width: 14),
                     Expanded(
@@ -310,7 +308,7 @@ class _VisitorUploadDocumentDialogState extends ConsumerState<VisitorUploadDocum
                             color: inputBg,
                             borderRadius: BorderRadius.circular(10),
                             border: Border.all(
-                              color: _fileName != null ? const Color(0xFF2563EB) : borderColor,
+                              color: _fileName != null ? Theme.of(context).colorScheme.primary : borderColor,
                               style: BorderStyle.solid,
                               width: _fileName != null ? 1.5 : 1.0,
                             ),
@@ -323,10 +321,10 @@ class _VisitorUploadDocumentDialogState extends ConsumerState<VisitorUploadDocum
                                     Container(
                                       padding: const EdgeInsets.all(8),
                                       decoration: BoxDecoration(
-                                        color: const Color(0xFF2563EB).withValues(alpha: 0.1),
+                                        color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.1),
                                         borderRadius: BorderRadius.circular(8),
                                       ),
-                                      child: const Icon(Icons.description_rounded, color: Color(0xFF2563EB), size: 24),
+                                      child: Icon(Icons.description_rounded, color: Theme.of(context).colorScheme.primary, size: 24),
                                     ),
                                     const SizedBox(width: 12),
                                     Expanded(
@@ -385,10 +383,10 @@ class _VisitorUploadDocumentDialogState extends ConsumerState<VisitorUploadDocum
                                 children: [
                                   OutlinedButton.icon(
                                     onPressed: () => _pickFile(source: ImageSource.gallery),
-                                    icon: const Icon(Icons.folder_open_rounded, size: 15, color: Color(0xFF2563EB)),
+                                    icon: Icon(Icons.folder_open_rounded, size: 15, color: Theme.of(context).colorScheme.primary),
                                     label: Text(
                                       _fileName == null ? 'Browse Files' : 'Change File',
-                                      style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: Color(0xFF2563EB)),
+                                      style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: Theme.of(context).colorScheme.primary),
                                     ),
                                     style: OutlinedButton.styleFrom(
                                       side: const BorderSide(color: Color(0xFF93C5FD)),
@@ -399,10 +397,10 @@ class _VisitorUploadDocumentDialogState extends ConsumerState<VisitorUploadDocum
                                   const SizedBox(width: 10),
                                   OutlinedButton.icon(
                                     onPressed: () => _pickFile(source: ImageSource.camera),
-                                    icon: const Icon(Icons.camera_alt_outlined, size: 15, color: Color(0xFF2563EB)),
-                                    label: const Text(
+                                    icon: Icon(Icons.camera_alt_outlined, size: 15, color: Theme.of(context).colorScheme.primary),
+                                    label: Text(
                                       'Take Photo',
-                                      style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: Color(0xFF2563EB)),
+                                      style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: Theme.of(context).colorScheme.primary),
                                     ),
                                     style: OutlinedButton.styleFrom(
                                       side: const BorderSide(color: Color(0xFF93C5FD)),
@@ -489,7 +487,7 @@ class _VisitorUploadDocumentDialogState extends ConsumerState<VisitorUploadDocum
                         style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: Colors.white),
                       ),
                       style: ElevatedButton.styleFrom(
-                        backgroundColor: const Color(0xFF2563EB),
+                        backgroundColor: Theme.of(context).colorScheme.primary,
                         padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
                         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
                       ),

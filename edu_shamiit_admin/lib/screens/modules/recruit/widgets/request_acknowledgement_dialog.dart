@@ -294,10 +294,10 @@ class _RequestAcknowledgementDialogState extends State<RequestAcknowledgementDia
                         Container(
                           padding: const EdgeInsets.all(10),
                           decoration: BoxDecoration(
-                            color: const Color(0xFF4F46E5).withValues(alpha: 0.1),
+                            color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.1),
                             borderRadius: BorderRadius.circular(10),
                           ),
-                          child: const Icon(Icons.how_to_reg_rounded, color: Color(0xFF4F46E5), size: 22),
+                          child: Icon(Icons.how_to_reg_rounded, color: Theme.of(context).colorScheme.primary, size: 22),
                         ),
                         const SizedBox(width: 14),
                         Expanded(
@@ -483,7 +483,7 @@ class _RequestAcknowledgementDialogState extends State<RequestAcknowledgementDia
                           decoration: InputDecoration(
                             labelText: 'Search Employee / Staff to Assign *',
                             hintText: 'Type name, email, department, or role...',
-                            prefixIcon: const Icon(Icons.person_search_rounded, color: Color(0xFF4F46E5)),
+                            prefixIcon: Icon(Icons.person_search_rounded, color: Theme.of(context).colorScheme.primary),
                             suffixIcon: _isSearchingEmployees
                                 ? const Padding(
                                     padding: EdgeInsets.all(12),
@@ -510,9 +510,9 @@ class _RequestAcknowledgementDialogState extends State<RequestAcknowledgementDia
                             width: double.infinity,
                             padding: const EdgeInsets.all(12),
                             decoration: BoxDecoration(
-                              color: const Color(0xFF4F46E5).withValues(alpha: 0.05),
+                              color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.05),
                               borderRadius: BorderRadius.circular(8),
-                              border: Border.all(color: const Color(0xFF4F46E5).withValues(alpha: 0.2)),
+                              border: Border.all(color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.2)),
                             ),
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
@@ -522,7 +522,7 @@ class _RequestAcknowledgementDialogState extends State<RequestAcknowledgementDia
                                   children: [
                                     Text(
                                       'Selected Signees (${_selectedEmployees.length})',
-                                      style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 12, color: Color(0xFF4F46E5)),
+                                      style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12, color: Theme.of(context).colorScheme.primary),
                                     ),
                                     TextButton(
                                       onPressed: () => setState(() => _selectedEmployees.clear()),
@@ -540,7 +540,7 @@ class _RequestAcknowledgementDialogState extends State<RequestAcknowledgementDia
                                     final initial = name.isNotEmpty ? name[0].toUpperCase() : 'U';
                                     return Chip(
                                       avatar: CircleAvatar(
-                                        backgroundColor: const Color(0xFF4F46E5),
+                                        backgroundColor: Theme.of(context).colorScheme.primary,
                                         child: Text(initial, style: const TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.bold)),
                                       ),
                                       label: Text(
@@ -550,7 +550,7 @@ class _RequestAcknowledgementDialogState extends State<RequestAcknowledgementDia
                                       deleteIcon: const Icon(Icons.close_rounded, size: 14),
                                       onDeleted: () => _toggleEmployee(emp),
                                       backgroundColor: isDark ? const Color(0xFF1E293B) : Colors.white,
-                                      side: BorderSide(color: const Color(0xFF4F46E5).withValues(alpha: 0.3)),
+                                      side: BorderSide(color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.3)),
                                     );
                                   }).toList(),
                                 ),
@@ -597,7 +597,7 @@ class _RequestAcknowledgementDialogState extends State<RequestAcknowledgementDia
                                           dense: true,
                                           leading: CircleAvatar(
                                             radius: 14,
-                                            backgroundColor: isSelected ? const Color(0xFF4F46E5) : const Color(0xFF64748B).withValues(alpha: 0.2),
+                                            backgroundColor: isSelected ? Theme.of(context).colorScheme.primary : Color(0xFF64748B).withValues(alpha: 0.2),
                                             child: Text(
                                               initial,
                                               style: TextStyle(
@@ -612,7 +612,7 @@ class _RequestAcknowledgementDialogState extends State<RequestAcknowledgementDia
                                             style: TextStyle(
                                               fontWeight: isSelected ? FontWeight.bold : FontWeight.w500,
                                               fontSize: 13,
-                                              color: isSelected ? const Color(0xFF4F46E5) : null,
+                                              color: isSelected ? Theme.of(context).colorScheme.primary : null,
                                             ),
                                           ),
                                           subtitle: Text(
@@ -621,7 +621,7 @@ class _RequestAcknowledgementDialogState extends State<RequestAcknowledgementDia
                                           ),
                                           trailing: Checkbox(
                                             value: isSelected,
-                                            activeColor: const Color(0xFF4F46E5),
+                                            activeColor: Theme.of(context).colorScheme.primary,
                                             onChanged: (_) => _toggleEmployee(emp),
                                           ),
                                           onTap: () => _toggleEmployee(emp),
@@ -669,7 +669,7 @@ class _RequestAcknowledgementDialogState extends State<RequestAcknowledgementDia
                             children: [
                               Checkbox(
                                 value: _isMandatory,
-                                activeColor: const Color(0xFF4F46E5),
+                                activeColor: Theme.of(context).colorScheme.primary,
                                 onChanged: (v) => setState(() => _isMandatory = v ?? true),
                               ),
                               const Text('Mandatory sign-off requirement', style: TextStyle(fontSize: 13)),
@@ -680,7 +680,7 @@ class _RequestAcknowledgementDialogState extends State<RequestAcknowledgementDia
                             children: [
                               Checkbox(
                                 value: _sendInAppNotification,
-                                activeColor: const Color(0xFF4F46E5),
+                                activeColor: Theme.of(context).colorScheme.primary,
                                 onChanged: (v) => setState(() => _sendInAppNotification = v ?? true),
                               ),
                               const Text('Send in-app notification', style: TextStyle(fontSize: 13)),
@@ -691,7 +691,7 @@ class _RequestAcknowledgementDialogState extends State<RequestAcknowledgementDia
                             children: [
                               Checkbox(
                                 value: _sendEmail,
-                                activeColor: const Color(0xFF4F46E5),
+                                activeColor: Theme.of(context).colorScheme.primary,
                                 onChanged: (v) => setState(() => _sendEmail = v ?? true),
                               ),
                               const Text('Send email notification to employees', style: TextStyle(fontSize: 13)),
@@ -727,7 +727,7 @@ class _RequestAcknowledgementDialogState extends State<RequestAcknowledgementDia
                       style: const TextStyle(color: Colors.white),
                     ),
                     style: ElevatedButton.styleFrom(
-                      backgroundColor: const Color(0xFF4F46E5),
+                      backgroundColor: Theme.of(context).colorScheme.primary,
                       padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
                       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
                     ),

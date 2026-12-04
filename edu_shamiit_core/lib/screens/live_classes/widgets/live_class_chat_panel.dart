@@ -38,15 +38,6 @@ class LiveClassChatPanelState extends ConsumerState<LiveClassChatPanel>
   final Map<String, String> _userSelectedPollOptions = {};
   bool _isSubmittingQuestion = false;
 
-  final List<Map<String, dynamic>> _mockChat = [
-    {
-      'sender': 'Classroom System',
-      'message': 'Welcome to the live interactive classroom! Use Chat and Q&A to collaborate in real-time.',
-      'time': 'Just now',
-      'isTeacher': true,
-    },
-  ];
-
   final List<Map<String, dynamic>> _customQA = [];
   final List<LiveClassPollItem> _customPolls = [];
   StreamSubscription? _pollSub;
@@ -254,9 +245,9 @@ class LiveClassChatPanelState extends ConsumerState<LiveClassChatPanel>
       builder: (ctx) => AlertDialog(
         backgroundColor: isDark ? const Color(0xFF1E222D) : Colors.white,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-        title: const Row(
+        title: Row(
           children: [
-            Icon(Icons.reply_rounded, color: Color(0xFF2563EB), size: 20),
+            Icon(Icons.reply_rounded, color: Theme.of(context).colorScheme.primary, size: 20),
             SizedBox(width: 8),
             Text('Reply to Question', style: TextStyle(fontSize: 15, fontWeight: FontWeight.bold)),
           ],
@@ -285,7 +276,7 @@ class LiveClassChatPanelState extends ConsumerState<LiveClassChatPanel>
           TextButton(onPressed: () => Navigator.pop(ctx), child: Text('Cancel', style: TextStyle(color: isDark ? Colors.white60 : Colors.black54))),
           ElevatedButton(
             style: ElevatedButton.styleFrom(
-              backgroundColor: const Color(0xFF2563EB),
+              backgroundColor: Theme.of(context).colorScheme.primary,
               foregroundColor: Colors.white,
               shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
             ),
@@ -379,9 +370,9 @@ class LiveClassChatPanelState extends ConsumerState<LiveClassChatPanel>
       builder: (ctx) => AlertDialog(
         backgroundColor: isDark ? const Color(0xFF1E222D) : Colors.white,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-        title: const Row(
+        title: Row(
           children: [
-            Icon(Icons.insights_rounded, color: Color(0xFF2563EB), size: 22),
+            Icon(Icons.insights_rounded, color: Theme.of(context).colorScheme.primary, size: 22),
             SizedBox(width: 8),
             Text('Live Class Engagement Diagnostics', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
           ],
@@ -407,7 +398,7 @@ class LiveClassChatPanelState extends ConsumerState<LiveClassChatPanel>
         ),
         actions: [
           ElevatedButton(
-            style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF2563EB), foregroundColor: Colors.white),
+            style: ElevatedButton.styleFrom(backgroundColor: Theme.of(context).colorScheme.primary, foregroundColor: Colors.white),
             onPressed: () => Navigator.pop(ctx),
             child: const Text('Close'),
           ),
@@ -568,10 +559,10 @@ class LiveClassChatPanelState extends ConsumerState<LiveClassChatPanel>
                 Expanded(
                   child: TabBar(
                     controller: _tabController,
-                    labelColor: const Color(0xFF2563EB),
+                    labelColor: Theme.of(context).colorScheme.primary,
                     unselectedLabelColor: textSecondary,
                     labelStyle: const TextStyle(fontWeight: FontWeight.bold, fontSize: 12),
-                    indicatorColor: const Color(0xFF2563EB),
+                    indicatorColor: Theme.of(context).colorScheme.primary,
                     indicatorWeight: 2.5,
                     tabs: [
                       Tab(text: 'Participants ($count)'),
@@ -1147,7 +1138,6 @@ class LiveClassChatPanelState extends ConsumerState<LiveClassChatPanel>
     final isReactionsDisabled = isStudentUser && !roomService.allowReactions;
 
     final displayMessages = <Map<String, dynamic>>[
-      ..._mockChat,
       ...roomService.chatMessages.map((msg) {
         final isSenderHost = (trueHostId.isNotEmpty && msg.senderId == trueHostId) ||
             msg.senderRole.toLowerCase() == 'host';

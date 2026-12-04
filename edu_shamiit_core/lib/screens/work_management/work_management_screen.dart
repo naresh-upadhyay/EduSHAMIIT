@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../../providers/auth_provider.dart';
+import '../../providers/role_provider.dart';
 import '../../utils/js_helper.dart';
 import 'package:edu_shamiit_core/utils/tab_url_sync.dart';
 import 'models/work_models.dart';
@@ -40,6 +42,12 @@ class _WorkManagementScreenState extends ConsumerState<WorkManagementScreen> {
 
   String _resolveBasePath() {
     final path = Uri.base.path;
+    if (path == '/student/homework' || path.startsWith('/student/homework/')) {
+      return '/student/homework';
+    }
+    if (path == '/student/work' || path.startsWith('/student/work/')) {
+      return '/student/work';
+    }
     if (path == '/work' || path.startsWith('/work/')) {
       return '/work';
     }
@@ -209,9 +217,9 @@ class _WorkManagementScreenState extends ConsumerState<WorkManagementScreen> {
     showDialog(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Row(
+        title: Row(
           children: [
-            Icon(Icons.filter_list_rounded, color: Color(0xFF2563EB)),
+            Icon(Icons.filter_list_rounded, color: Theme.of(context).colorScheme.primary),
             SizedBox(width: 8),
             Text('Quick Filters & Search', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
           ],
@@ -240,7 +248,7 @@ class _WorkManagementScreenState extends ConsumerState<WorkManagementScreen> {
             mainAxisSize: MainAxisSize.min,
             children: [
               ListTile(
-                leading: const Icon(Icons.refresh_rounded, color: Color(0xFF2563EB)),
+                leading: Icon(Icons.refresh_rounded, color: Theme.of(context).colorScheme.primary),
                 title: const Text('Refresh All Work Data', style: TextStyle(fontWeight: FontWeight.w600)),
                 subtitle: const Text('Re-fetch boards, backlog, sprints and live metrics from DB'),
                 onTap: () {
@@ -331,6 +339,9 @@ class _WorkManagementScreenState extends ConsumerState<WorkManagementScreen> {
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
+    final authRole = ref.watch(authProvider).role;
+    final isRestricted = authRole == UserRole.student || authRole == UserRole.parent;
+    final effectiveTabIndex = isRestricted ? _activeTabIndex.clamp(0, 1) : _activeTabIndex.clamp(0, 4);
 
     return Scaffold(
       backgroundColor: isDark ? const Color(0xFF090B15) : const Color(0xFFF8FAFC),
@@ -340,7 +351,11 @@ class _WorkManagementScreenState extends ConsumerState<WorkManagementScreen> {
             children: [
               // 1. Universal Top Header
               WorkHeaderBar(
+                canCreate: !isRestricted,
+                titleOverride: isRestricted ? 'My Work Assignments' : null,
+                subtitleOverride: isRestricted ? 'View and track homework, assignments, and tasks assigned to you.' : null,
                 onCreateWorkItem: () {
+                  if (isRestricted) return;
                   String? defaultParentId;
                   if (_activeTabIndex == 2) {
                     final selEpic = ref.read(workBacklogProvider).selectedEpic;
@@ -352,6 +367,7 @@ class _WorkManagementScreenState extends ConsumerState<WorkManagementScreen> {
                   );
                 },
                 onCreateSpecificType: (type) {
+                  if (isRestricted) return;
                   String? defaultParentId;
                   if (_activeTabIndex == 2 && type.toUpperCase() == 'STORY') {
                     final selEpic = ref.read(workBacklogProvider).selectedEpic;
@@ -362,11 +378,12 @@ class _WorkManagementScreenState extends ConsumerState<WorkManagementScreen> {
                 onMoreOptions: _openMoreOptionsMenu,
               ),
 
-              // 2. Primary Tabs (Board | List | Backlog | Sprints | Teams)
+              // 2. Primary Tabs (Board | List | Backlog | Sprints | Teams — restricted to Board | List for Students/Parents)
               WorkTabsBar(
-                activeTab: _activeTabIndex,
+                activeTab: effectiveTabIndex,
+                tabs: isRestricted ? const ['Board', 'List'] : WorkTabsBar.tabTitles,
                 onTabSelected: (idx) {
-                  final clampedIdx = idx.clamp(0, 4);
+                  final clampedIdx = isRestricted ? idx.clamp(0, 1) : idx.clamp(0, 4);
                   setState(() {
                     _activeTabIndex = clampedIdx;
                     _loadedTabs.add(clampedIdx);
@@ -380,7 +397,7 @@ class _WorkManagementScreenState extends ConsumerState<WorkManagementScreen> {
               // 3. Tab Views Content (Lazily loaded for fast startup)
               Expanded(
                 child: IndexedStack(
-                  index: _activeTabIndex.clamp(0, 4),
+                  index: effectiveTabIndex,
                   children: [
                     // Tab 0: Board
                     _loadedTabs.contains(0)

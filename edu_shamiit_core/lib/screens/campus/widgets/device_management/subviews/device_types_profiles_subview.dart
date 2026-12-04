@@ -132,7 +132,7 @@ class _DeviceTypesProfilesSubviewState extends ConsumerState<DeviceTypesProfiles
               title: 'Default Profiles',
               value: '${kpis.defaultProfiles}',
               icon: Icons.tune_rounded,
-              iconColor: const Color(0xFF2563EB),
+              iconColor: Theme.of(context).colorScheme.primary,
               bgColor: const Color(0xFFEFF6FF),
               width: cardWidth,
               isDark: isDark,
@@ -141,7 +141,7 @@ class _DeviceTypesProfilesSubviewState extends ConsumerState<DeviceTypesProfiles
               title: 'Custom Profiles',
               value: '${kpis.customProfiles}',
               icon: Icons.view_in_ar_rounded,
-              iconColor: const Color(0xFF4F46E5),
+              iconColor: Theme.of(context).colorScheme.primary,
               bgColor: const Color(0xFFEEF2FF),
               width: cardWidth,
               isDark: isDark,
@@ -255,10 +255,10 @@ class _DeviceTypesProfilesSubviewState extends ConsumerState<DeviceTypesProfiles
         Container(
           padding: const EdgeInsets.all(8),
           decoration: BoxDecoration(
-            color: isDark ? const Color(0xFF2563EB).withValues(alpha: 0.2) : const Color(0xFFEFF6FF),
+            color: isDark ? Theme.of(context).colorScheme.primary.withValues(alpha: 0.2) : Color(0xFFEFF6FF),
             borderRadius: BorderRadius.circular(8),
           ),
-          child: const Icon(Icons.layers_rounded, color: Color(0xFF2563EB), size: 22),
+          child: Icon(Icons.layers_rounded, color: Theme.of(context).colorScheme.primary, size: 22),
         ),
         const SizedBox(width: 12),
         Expanded(
@@ -289,7 +289,7 @@ class _DeviceTypesProfilesSubviewState extends ConsumerState<DeviceTypesProfiles
           icon: const Icon(Icons.add_rounded, size: 16),
           label: const Text('Add Device Type'),
           style: ElevatedButton.styleFrom(
-            backgroundColor: const Color(0xFF2563EB),
+            backgroundColor: Theme.of(context).colorScheme.primary,
             foregroundColor: Colors.white,
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 11),
             elevation: 0,
@@ -340,18 +340,18 @@ class _DeviceTypesProfilesSubviewState extends ConsumerState<DeviceTypesProfiles
                 padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
                 decoration: BoxDecoration(
                   color: isSelected
-                      ? const Color(0xFF2563EB)
+                      ? Theme.of(context).colorScheme.primary
                       : (isDark ? const Color(0xFF1E293B) : const Color(0xFFF8FAFC)),
                   borderRadius: BorderRadius.circular(8),
                   border: Border.all(
                     color: isSelected
-                        ? const Color(0xFF2563EB)
+                        ? Theme.of(context).colorScheme.primary
                         : (isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0)),
                   ),
                   boxShadow: isSelected
                       ? [
                           BoxShadow(
-                            color: const Color(0xFF2563EB).withValues(alpha: 0.2),
+                            color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.2),
                             blurRadius: 4,
                             offset: const Offset(0, 2),
                           ),
@@ -537,7 +537,7 @@ class _DeviceTypesProfilesSubviewState extends ConsumerState<DeviceTypesProfiles
             icon: Icon(
               Icons.grid_view_rounded,
               size: 16,
-              color: state.typesIsGridView ? const Color(0xFF2563EB) : (isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B)),
+              color: state.typesIsGridView ? Theme.of(context).colorScheme.primary : (isDark ? Color(0xFF94A3B8) : Color(0xFF64748B)),
             ),
             splashRadius: 18,
             tooltip: 'Grid View',
@@ -548,7 +548,7 @@ class _DeviceTypesProfilesSubviewState extends ConsumerState<DeviceTypesProfiles
             icon: Icon(
               Icons.view_list_rounded,
               size: 18,
-              color: !state.typesIsGridView ? const Color(0xFF2563EB) : (isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B)),
+              color: !state.typesIsGridView ? Theme.of(context).colorScheme.primary : (isDark ? Color(0xFF94A3B8) : Color(0xFF64748B)),
             ),
             splashRadius: 18,
             tooltip: 'Table / List View',
@@ -581,10 +581,10 @@ class _DeviceTypesProfilesSubviewState extends ConsumerState<DeviceTypesProfiles
 
     // Default: Device Types (24) with Table & Right Inspector
     if (state.isTypesLoading && state.deviceTypesList.isEmpty) {
-      return const Center(
+      return Center(
         child: Padding(
           padding: EdgeInsets.all(40),
-          child: CircularProgressIndicator(color: Color(0xFF2563EB)),
+          child: CircularProgressIndicator(color: Theme.of(context).colorScheme.primary),
         ),
       );
     }
@@ -1145,7 +1145,7 @@ class _DeviceTypesProfilesSubviewState extends ConsumerState<DeviceTypesProfiles
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   IconButton(
-                    icon: const Icon(Icons.edit_outlined, size: 16, color: Color(0xFF2563EB)),
+                    icon: Icon(Icons.edit_outlined, size: 16, color: Theme.of(context).colorScheme.primary),
                     splashRadius: 16,
                     tooltip: 'Edit Device Type',
                     padding: EdgeInsets.zero,
@@ -1250,8 +1250,8 @@ class _DeviceTypesProfilesSubviewState extends ConsumerState<DeviceTypesProfiles
   }
 
   Widget _buildCategoryBadge(String categoryName, bool isDark) {
-    Color bg = isDark ? const Color(0xFF2563EB).withValues(alpha: 0.2) : const Color(0xFFEFF6FF);
-    Color border = isDark ? const Color(0xFF2563EB).withValues(alpha: 0.35) : const Color(0xFFBFDBFE);
+    Color bg = isDark ? Theme.of(context).colorScheme.primary.withValues(alpha: 0.2) : Color(0xFFEFF6FF);
+    Color border = isDark ? Theme.of(context).colorScheme.primary.withValues(alpha: 0.35) : Color(0xFFBFDBFE);
     Color text = isDark ? const Color(0xFF60A5FA) : const Color(0xFF1D4ED8);
     IconData icon = Icons.circle_outlined;
 
@@ -1267,9 +1267,9 @@ class _DeviceTypesProfilesSubviewState extends ConsumerState<DeviceTypesProfiles
       text = isDark ? const Color(0xFFC084FC) : const Color(0xFF9333EA);
       icon = Icons.play_circle_outline_rounded;
     } else if (lower.contains('network')) {
-      bg = isDark ? const Color(0xFF2563EB).withValues(alpha: 0.2) : const Color(0xFFEFF6FF);
-      border = isDark ? const Color(0xFF2563EB).withValues(alpha: 0.35) : const Color(0xFFBFDBFE);
-      text = isDark ? const Color(0xFF60A5FA) : const Color(0xFF2563EB);
+      bg = isDark ? Theme.of(context).colorScheme.primary.withValues(alpha: 0.2) : Color(0xFFEFF6FF);
+      border = isDark ? Theme.of(context).colorScheme.primary.withValues(alpha: 0.35) : Color(0xFFBFDBFE);
+      text = isDark ? Color(0xFF60A5FA) : Theme.of(context).colorScheme.primary;
       icon = Icons.wifi_rounded;
     } else if (lower.contains('power') || lower.contains('energy')) {
       bg = isDark ? const Color(0xFFD97706).withValues(alpha: 0.2) : const Color(0xFFFFFBEB);
@@ -1546,7 +1546,7 @@ class _DeviceTypesProfilesSubviewState extends ConsumerState<DeviceTypesProfiles
             ),
             child: Row(
               children: [
-                const Icon(Icons.dvr_rounded, size: 18, color: Color(0xFF2563EB)),
+                Icon(Icons.dvr_rounded, size: 18, color: Theme.of(context).colorScheme.primary),
                 const SizedBox(width: 8),
                 Text(
                   'Device Type Details',
@@ -1583,7 +1583,7 @@ class _DeviceTypesProfilesSubviewState extends ConsumerState<DeviceTypesProfiles
                       child: Icon(
                         _resolveTypeIcon(type.icon),
                         size: 30,
-                        color: const Color(0xFF2563EB),
+                        color: Theme.of(context).colorScheme.primary,
                       ),
                     ),
                     const SizedBox(width: 14),
@@ -1660,16 +1660,16 @@ class _DeviceTypesProfilesSubviewState extends ConsumerState<DeviceTypesProfiles
                     return Container(
                       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                       decoration: BoxDecoration(
-                        color: isDark ? const Color(0xFF2563EB).withValues(alpha: 0.15) : const Color(0xFFEFF6FF),
+                        color: isDark ? Theme.of(context).colorScheme.primary.withValues(alpha: 0.15) : Color(0xFFEFF6FF),
                         borderRadius: BorderRadius.circular(6),
-                        border: Border.all(color: isDark ? const Color(0xFF2563EB).withValues(alpha: 0.3) : const Color(0xFFBFDBFE)),
+                        border: Border.all(color: isDark ? Theme.of(context).colorScheme.primary.withValues(alpha: 0.3) : Color(0xFFBFDBFE)),
                       ),
                       child: Text(
                         cap,
                         style: TextStyle(
                           fontSize: 10,
                           fontWeight: FontWeight.w600,
-                          color: isDark ? const Color(0xFF60A5FA) : const Color(0xFF2563EB),
+                          color: isDark ? Color(0xFF60A5FA) : Theme.of(context).colorScheme.primary,
                         ),
                       ),
                     );
@@ -1687,7 +1687,7 @@ class _DeviceTypesProfilesSubviewState extends ConsumerState<DeviceTypesProfiles
                     Expanded(
                       child: Row(
                         children: [
-                          const Icon(Icons.tune_rounded, size: 16, color: Color(0xFF2563EB)),
+                          Icon(Icons.tune_rounded, size: 16, color: Theme.of(context).colorScheme.primary),
                           const SizedBox(width: 6),
                           Flexible(
                             child: Text(
@@ -1704,9 +1704,9 @@ class _DeviceTypesProfilesSubviewState extends ConsumerState<DeviceTypesProfiles
                       icon: const Icon(Icons.add_rounded, size: 14),
                       label: const Text('Add Profile'),
                       style: OutlinedButton.styleFrom(
-                        foregroundColor: isDark ? const Color(0xFF60A5FA) : const Color(0xFF2563EB),
+                        foregroundColor: isDark ? Color(0xFF60A5FA) : Theme.of(context).colorScheme.primary,
                         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-                        side: BorderSide(color: isDark ? const Color(0xFF2563EB).withValues(alpha: 0.5) : const Color(0xFFBFDBFE)),
+                        side: BorderSide(color: isDark ? Theme.of(context).colorScheme.primary.withValues(alpha: 0.5) : Color(0xFFBFDBFE)),
                         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(6)),
                         textStyle: const TextStyle(fontSize: 11, fontWeight: FontWeight.w600),
                       ),
@@ -1860,7 +1860,7 @@ class _DeviceTypesProfilesSubviewState extends ConsumerState<DeviceTypesProfiles
                       padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                       decoration: BoxDecoration(
                         color: p.isDefault
-                            ? (isDark ? const Color(0xFF2563EB).withValues(alpha: 0.2) : const Color(0xFFEFF6FF))
+                            ? (isDark ? Theme.of(context).colorScheme.primary.withValues(alpha: 0.2) : Color(0xFFEFF6FF))
                             : (isDark ? const Color(0xFF7C3AED).withValues(alpha: 0.2) : const Color(0xFFF3E8FF)),
                         borderRadius: BorderRadius.circular(4),
                       ),
@@ -1870,7 +1870,7 @@ class _DeviceTypesProfilesSubviewState extends ConsumerState<DeviceTypesProfiles
                           fontSize: 9,
                           fontWeight: FontWeight.w600,
                           color: p.isDefault
-                              ? (isDark ? const Color(0xFF60A5FA) : const Color(0xFF2563EB))
+                              ? (isDark ? Color(0xFF60A5FA) : Theme.of(context).colorScheme.primary)
                               : (isDark ? const Color(0xFFA78BFA) : const Color(0xFF9333EA)),
                         ),
                       ),
@@ -1963,7 +1963,7 @@ class _DeviceTypesProfilesSubviewState extends ConsumerState<DeviceTypesProfiles
               padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
               child: Row(
                 children: [
-                  Icon(icon, size: 16, color: const Color(0xFF2563EB)),
+                  Icon(icon, size: 16, color: Theme.of(context).colorScheme.primary),
                   const SizedBox(width: 8),
                   Expanded(
                     child: Text(
@@ -2095,7 +2095,7 @@ class _DeviceTypesProfilesSubviewState extends ConsumerState<DeviceTypesProfiles
                 icon: const Icon(Icons.add_rounded, size: 16),
                 label: const Text('Add Profile'),
                 style: ElevatedButton.styleFrom(
-                  backgroundColor: const Color(0xFF2563EB),
+                  backgroundColor: Theme.of(context).colorScheme.primary,
                   foregroundColor: Colors.white,
                   padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
                   shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
@@ -2149,7 +2149,7 @@ class _DeviceTypesProfilesSubviewState extends ConsumerState<DeviceTypesProfiles
                         padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
                         decoration: BoxDecoration(
                           color: p.isDefault
-                              ? (isDark ? const Color(0xFF2563EB).withValues(alpha: 0.2) : const Color(0xFFEFF6FF))
+                              ? (isDark ? Theme.of(context).colorScheme.primary.withValues(alpha: 0.2) : Color(0xFFEFF6FF))
                               : (isDark ? const Color(0xFF7C3AED).withValues(alpha: 0.2) : const Color(0xFFF3E8FF)),
                           borderRadius: BorderRadius.circular(4),
                         ),
@@ -2159,7 +2159,7 @@ class _DeviceTypesProfilesSubviewState extends ConsumerState<DeviceTypesProfiles
                             fontSize: 10,
                             fontWeight: FontWeight.w600,
                             color: p.isDefault
-                                ? (isDark ? const Color(0xFF60A5FA) : const Color(0xFF2563EB))
+                                ? (isDark ? Color(0xFF60A5FA) : Theme.of(context).colorScheme.primary)
                                 : (isDark ? const Color(0xFFA78BFA) : const Color(0xFF9333EA)),
                           ),
                         ),
@@ -2174,8 +2174,8 @@ class _DeviceTypesProfilesSubviewState extends ConsumerState<DeviceTypesProfiles
                         children: [
                           ElevatedButton(
                             style: ElevatedButton.styleFrom(
-                              backgroundColor: isDark ? const Color(0xFF2563EB).withValues(alpha: 0.2) : const Color(0xFFEFF6FF),
-                              foregroundColor: isDark ? const Color(0xFF60A5FA) : const Color(0xFF2563EB),
+                              backgroundColor: isDark ? Theme.of(context).colorScheme.primary.withValues(alpha: 0.2) : Color(0xFFEFF6FF),
+                              foregroundColor: isDark ? Color(0xFF60A5FA) : Theme.of(context).colorScheme.primary,
                               elevation: 0,
                               padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
                             ),
@@ -2193,7 +2193,7 @@ class _DeviceTypesProfilesSubviewState extends ConsumerState<DeviceTypesProfiles
                           ),
                           const SizedBox(width: 8),
                           IconButton(
-                            icon: const Icon(Icons.edit_outlined, size: 16, color: Color(0xFF2563EB)),
+                            icon: Icon(Icons.edit_outlined, size: 16, color: Theme.of(context).colorScheme.primary),
                             splashRadius: 16,
                             onPressed: () {
                               showDialog(
@@ -2293,10 +2293,10 @@ class _DeviceTypesProfilesSubviewState extends ConsumerState<DeviceTypesProfiles
                         Container(
                           padding: const EdgeInsets.all(6),
                           decoration: BoxDecoration(
-                            color: isDark ? const Color(0xFF2563EB).withValues(alpha: 0.2) : const Color(0xFFEFF6FF),
+                            color: isDark ? Theme.of(context).colorScheme.primary.withValues(alpha: 0.2) : Color(0xFFEFF6FF),
                             borderRadius: BorderRadius.circular(6),
                           ),
-                          child: Icon(_resolveTypeIcon(cap.icon), size: 18, color: const Color(0xFF2563EB)),
+                          child: Icon(_resolveTypeIcon(cap.icon), size: 18, color: Theme.of(context).colorScheme.primary),
                         ),
                         const SizedBox(width: 8),
                         Expanded(
@@ -2418,10 +2418,10 @@ class _DeviceTypesProfilesSubviewState extends ConsumerState<DeviceTypesProfiles
                     Container(
                       padding: const EdgeInsets.all(10),
                       decoration: BoxDecoration(
-                        color: isDark ? const Color(0xFF2563EB).withValues(alpha: 0.2) : const Color(0xFFEFF6FF),
+                        color: isDark ? Theme.of(context).colorScheme.primary.withValues(alpha: 0.2) : Color(0xFFEFF6FF),
                         borderRadius: BorderRadius.circular(8),
                       ),
-                      child: const Icon(Icons.palette_rounded, size: 22, color: Color(0xFF2563EB)),
+                      child: Icon(Icons.palette_rounded, size: 22, color: Theme.of(context).colorScheme.primary),
                     ),
                     const SizedBox(width: 12),
                     Expanded(

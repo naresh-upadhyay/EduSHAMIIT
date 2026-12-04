@@ -73,7 +73,7 @@ class _HostelGatePassPrintDialogState extends State<HostelGatePassPrintDialog> {
                             color: const Color(0xFFEFF6FF),
                             borderRadius: BorderRadius.circular(6),
                           ),
-                          child: const Icon(Icons.badge_outlined, color: Color(0xFF2563EB), size: 20),
+                          child: Icon(Icons.badge_outlined, color: Theme.of(context).colorScheme.primary, size: 20),
                         ),
                         const SizedBox(width: 8),
                         Flexible(
@@ -115,7 +115,7 @@ class _HostelGatePassPrintDialogState extends State<HostelGatePassPrintDialog> {
                         child: Container(
                           padding: const EdgeInsets.symmetric(vertical: 8),
                           decoration: BoxDecoration(
-                            color: !_isThermal ? const Color(0xFF2563EB) : Colors.transparent,
+                            color: !_isThermal ? Theme.of(context).colorScheme.primary : Colors.transparent,
                             borderRadius: BorderRadius.circular(6),
                           ),
                           alignment: Alignment.center,
@@ -195,7 +195,7 @@ class _HostelGatePassPrintDialogState extends State<HostelGatePassPrintDialog> {
                   border: Border.all(
                     color: _isThermal
                         ? const Color(0xFF0D9488).withValues(alpha: 0.5)
-                        : const Color(0xFF2563EB).withValues(alpha: 0.4),
+                        : Theme.of(context).colorScheme.primary.withValues(alpha: 0.4),
                     width: 1.5,
                   ),
                 ),
@@ -214,7 +214,7 @@ class _HostelGatePassPrintDialogState extends State<HostelGatePassPrintDialog> {
                                 style: TextStyle(
                                   fontSize: 14,
                                   fontWeight: FontWeight.w800,
-                                  color: _isThermal ? const Color(0xFF0D9488) : const Color(0xFF2563EB),
+                                  color: _isThermal ? Color(0xFF0D9488) : Theme.of(context).colorScheme.primary,
                                 ),
                               ),
                               Text(
@@ -373,7 +373,7 @@ class _HostelGatePassPrintDialogState extends State<HostelGatePassPrintDialog> {
                       style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
                     ),
                     style: ElevatedButton.styleFrom(
-                      backgroundColor: _isThermal ? const Color(0xFF0D9488) : const Color(0xFF2563EB),
+                      backgroundColor: _isThermal ? Color(0xFF0D9488) : Theme.of(context).colorScheme.primary,
                     ),
                   ),
                 ],

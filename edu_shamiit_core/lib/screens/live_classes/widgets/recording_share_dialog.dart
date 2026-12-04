@@ -219,7 +219,7 @@ class _RecordingShareDialogState extends ConsumerState<RecordingShareDialog> {
                   Container(
                     padding: const EdgeInsets.all(8),
                     decoration: BoxDecoration(
-                      color: const Color(0xFF2563EB).withValues(alpha: 0.14),
+                      color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.14),
                       borderRadius: BorderRadius.circular(8),
                     ),
                     child: const Icon(Icons.share_rounded, color: Color(0xFF3B82F6), size: 20),
@@ -299,10 +299,10 @@ class _RecordingShareDialogState extends ConsumerState<RecordingShareDialog> {
                                     return FilterChip(
                                       selected: active,
                                       label: Text(sname, style: TextStyle(fontSize: 11, color: active ? Colors.white : textPrimary)),
-                                      selectedColor: const Color(0xFF2563EB),
+                                      selectedColor: Theme.of(context).colorScheme.primary,
                                       checkmarkColor: Colors.white,
                                       backgroundColor: card,
-                                      side: BorderSide(color: active ? const Color(0xFF2563EB) : border),
+                                      side: BorderSide(color: active ? Theme.of(context).colorScheme.primary : border),
                                       onSelected: (val) {
                                         setState(() {
                                           if (val) {
@@ -561,7 +561,7 @@ class _RecordingShareDialogState extends ConsumerState<RecordingShareDialog> {
                         : const Icon(Icons.send_rounded, size: 16),
                     label: Text(_isSubmitting ? 'Sharing...' : 'Share Recording'),
                     style: ElevatedButton.styleFrom(
-                      backgroundColor: const Color(0xFF2563EB),
+                      backgroundColor: Theme.of(context).colorScheme.primary,
                       foregroundColor: Colors.white,
                       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
                     ),
@@ -584,7 +584,7 @@ class _RecordingShareDialogState extends ConsumerState<RecordingShareDialog> {
         child: Container(
           padding: const EdgeInsets.symmetric(vertical: 8),
           decoration: BoxDecoration(
-            color: active ? const Color(0xFF2563EB) : Colors.transparent,
+            color: active ? Theme.of(context).colorScheme.primary : Colors.transparent,
             borderRadius: BorderRadius.circular(7),
           ),
           child: Row(

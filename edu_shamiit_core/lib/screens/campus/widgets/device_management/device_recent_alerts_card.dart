@@ -86,14 +86,14 @@ class DeviceRecentAlertsCard extends StatelessWidget {
                         style: TextStyle(
                           fontSize: 11.5,
                           fontWeight: FontWeight.w600,
-                          color: isDark ? const Color(0xFF60A5FA) : const Color(0xFF2563EB),
+                          color: isDark ? Color(0xFF60A5FA) : Theme.of(context).colorScheme.primary,
                         ),
                       ),
                       const SizedBox(width: 2),
                       Icon(
                         Icons.arrow_forward_rounded,
                         size: 13,
-                        color: isDark ? const Color(0xFF60A5FA) : const Color(0xFF2563EB),
+                        color: isDark ? Color(0xFF60A5FA) : Theme.of(context).colorScheme.primary,
                       ),
                     ],
                   ),

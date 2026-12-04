@@ -21,7 +21,7 @@ from psycopg2.extras import RealDictCursor, register_uuid
 register_uuid()
 
 from app.config import settings
-from app.middleware.auth import get_current_user, get_current_user_optional
+from app.middleware.auth import get_current_user, get_current_user_optional, require_school_id
 from app.services.mqtt_service import mqtt_service
 
 logger = logging.getLogger(__name__)
@@ -82,11 +82,8 @@ def dispatch_mqtt_command(topic: str, payload: Union[dict, str]):
 
 
 def resolve_school_id(school_id: Optional[str], current_user: Optional[Dict[str, Any]]) -> str:
-    if school_id:
-        return school_id
-    if current_user and current_user.get("school_id"):
-        return str(current_user["school_id"])
-    return "11111111-1111-1111-1111-111111111111"
+    from app.middleware.auth import resolve_school_id as _auth_resolve_school_id
+    return _auth_resolve_school_id(current_user, explicit_school_id=school_id)
 
 
 # ============================================================================
@@ -529,7 +526,7 @@ async def get_device_management_overview(
     - Scenes & Presets
     - Recent Alerts & Events
     """
-    sid = school_id or (current_user.get("school_id") if current_user else None) or "11111111-1111-1111-1111-111111111111"
+    sid = resolve_school_id(school_id, current_user)
     try:
         rows = await exec_sql("SELECT fn_device_management_get_overview(%s) AS overview;", (sid,))
         if rows and rows[0].get("overview"):
@@ -548,7 +545,7 @@ async def get_device_registry_kpis(
     """
     Get dynamic real-time Device Registry fleet KPIs directly from PostgreSQL stored procedure fn_get_device_registry_kpis.
     """
-    sid = school_id or (current_user.get("school_id") if current_user else None) or "11111111-1111-1111-1111-111111111111"
+    sid = resolve_school_id(school_id, current_user)
     try:
         rows = await exec_sql("SELECT fn_get_device_registry_kpis(%s) AS kpis;", (sid,))
         if rows and rows[0].get("kpis"):
@@ -588,7 +585,7 @@ async def list_devices(
     """
     List devices with multi-criteria filtering, database sorting, and server pagination.
     """
-    sid = school_id or (current_user.get("school_id") if current_user else None) or "11111111-1111-1111-1111-111111111111"
+    sid = resolve_school_id(school_id, current_user)
     try:
         rows = await exec_sql(
             "SELECT sp_list_devices(%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s) AS result;",
@@ -608,7 +605,7 @@ async def get_device_location_tree(
     current_user: Optional[Dict[str, Any]] = Depends(get_current_user)
 ):
     """Get location hierarchy tree (Campus -> Buildings -> Floors -> Rooms) with device counts."""
-    sid = school_id or (current_user.get("school_id") if current_user else None) or "11111111-1111-1111-1111-111111111111"
+    sid = resolve_school_id(school_id, current_user)
     try:
         rows = await exec_sql("SELECT sp_get_location_tree(%s) AS tree;", (sid,))
         if rows and rows[0].get("tree"):
@@ -627,7 +624,7 @@ async def execute_device_command(
     current_user: Optional[Dict[str, Any]] = Depends(get_current_user)
 ):
     """Execute command on a single device, publish to MQTT, and persist state in database."""
-    sid = school_id or (current_user.get("school_id") if current_user else None) or "11111111-1111-1111-1111-111111111111"
+    sid = resolve_school_id(school_id, current_user)
     uid = current_user.get("id") if current_user else None
 
     try:
@@ -676,7 +673,7 @@ async def execute_bulk_device_commands(
     current_user: Optional[Dict[str, Any]] = Depends(get_current_user)
 ):
     """Execute command on multiple devices simultaneously."""
-    sid = school_id or (current_user.get("school_id") if current_user else None) or "11111111-1111-1111-1111-111111111111"
+    sid = resolve_school_id(school_id, current_user)
     uid = current_user.get("id") if current_user else None
 
     try:
@@ -703,7 +700,7 @@ async def execute_scene(
     current_user: Optional[Dict[str, Any]] = Depends(get_current_user)
 ):
     """Execute an automated scene / preset (e.g. Classroom, Lecture, Examination, Event, Energy Save)."""
-    sid = school_id or (current_user.get("school_id") if current_user else None) or "11111111-1111-1111-1111-111111111111"
+    sid = resolve_school_id(school_id, current_user)
     uid = current_user.get("id") if current_user else None
 
     try:
@@ -724,7 +721,7 @@ async def create_device(
     current_user: Optional[Dict[str, Any]] = Depends(get_current_user)
 ):
     """Register a new device into the inventory using stored procedure sp_create_device."""
-    sid = school_id or (current_user.get("school_id") if current_user else None) or "11111111-1111-1111-1111-111111111111"
+    sid = resolve_school_id(school_id, current_user)
     uid = current_user.get("id") if current_user else None
 
     try:
@@ -749,7 +746,7 @@ async def get_device(
     current_user: Optional[Dict[str, Any]] = Depends(get_current_user_optional)
 ):
     """Get single device detailed metadata and operational telemetry."""
-    sid = school_id or (current_user.get("school_id") if current_user else None) or "11111111-1111-1111-1111-111111111111"
+    sid = resolve_school_id(school_id, current_user)
     try:
         rows = await exec_sql("SELECT sp_get_device_detail(%s, %s) AS result;", (sid, str(device_id)))
         if rows and rows[0].get("result") and rows[0]["result"].get("success"):
@@ -771,7 +768,7 @@ async def update_device(
     current_user: Optional[Dict[str, Any]] = Depends(get_current_user)
 ):
     """Update device specifications, location, or metadata using stored procedure sp_update_device."""
-    sid = school_id or (current_user.get("school_id") if current_user else None) or "11111111-1111-1111-1111-111111111111"
+    sid = resolve_school_id(school_id, current_user)
     try:
         rows = await exec_sql(
             "SELECT sp_update_device(%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s) AS result;",
@@ -798,7 +795,7 @@ async def delete_device(
     current_user: Optional[Dict[str, Any]] = Depends(get_current_user)
 ):
     """Soft delete a device using stored procedure sp_delete_device."""
-    sid = school_id or (current_user.get("school_id") if current_user else None) or "11111111-1111-1111-1111-111111111111"
+    sid = resolve_school_id(school_id, current_user)
     try:
         rows = await exec_sql("SELECT sp_delete_device(%s, %s) AS result;", (sid, device_id))
         if rows and rows[0].get("result"):
@@ -821,7 +818,7 @@ async def bulk_delete_devices(
     current_user: Optional[Dict[str, Any]] = Depends(get_current_user)
 ):
     """Bulk soft delete devices using stored procedure sp_bulk_delete_devices."""
-    sid = school_id or (current_user.get("school_id") if current_user else None) or "11111111-1111-1111-1111-111111111111"
+    sid = resolve_school_id(school_id, current_user)
     try:
         rows = await exec_sql("SELECT sp_bulk_delete_devices(%s, %s::UUID[]) AS result;", (sid, req.device_ids))
         if rows and rows[0].get("result"):
@@ -839,7 +836,7 @@ async def ping_device(
     current_user: Optional[Dict[str, Any]] = Depends(get_current_user)
 ):
     """Test device connectivity via MQTT ping packet."""
-    sid = school_id or (current_user.get("school_id") if current_user else None) or "11111111-1111-1111-1111-111111111111"
+    sid = resolve_school_id(school_id, current_user)
     try:
         rows = await exec_sql("SELECT sp_get_device_detail(%s, %s) AS result;", (sid, device_id))
         if not rows or not rows[0].get("result") or not rows[0]["result"].get("success"):
@@ -868,7 +865,7 @@ async def reboot_device(
     current_user: Optional[Dict[str, Any]] = Depends(get_current_user)
 ):
     """Dispatch reboot hardware command via MQTT."""
-    sid = school_id or (current_user.get("school_id") if current_user else None) or "11111111-1111-1111-1111-111111111111"
+    sid = resolve_school_id(school_id, current_user)
     try:
         rows = await exec_sql("SELECT sp_get_device_detail(%s, %s) AS result;", (sid, device_id))
         if not rows or not rows[0].get("result") or not rows[0]["result"].get("success"):
@@ -889,7 +886,7 @@ async def get_device_groups_kpis(
     current_user: Optional[Dict[str, Any]] = Depends(get_current_user_optional)
 ):
     """Fetch aggregated KPIs for Device Groups dashboard via stored procedure."""
-    sid = school_id or (current_user.get("school_id") if current_user else None) or "11111111-1111-1111-1111-111111111111"
+    sid = resolve_school_id(school_id, current_user)
     try:
         rows = await exec_sql("SELECT fn_device_groups_kpis(%s::UUID) as kpis;", (sid,))
         if rows and rows[0]["kpis"]:
@@ -926,7 +923,7 @@ async def get_device_groups_filter_options(
     current_user: Optional[Dict[str, Any]] = Depends(get_current_user_optional)
 ):
     """Dynamically get distinct location scopes, group types, and profiles from DB via stored procedure."""
-    sid = school_id or (current_user.get("school_id") if current_user else None) or "11111111-1111-1111-1111-111111111111"
+    sid = resolve_school_id(school_id, current_user)
     try:
         rows = await exec_sql("SELECT fn_get_device_groups_filter_options(%s::UUID) as options;", (sid,))
         if rows and rows[0]["options"]:
@@ -943,7 +940,7 @@ async def export_device_groups(
     current_user: Optional[Dict[str, Any]] = Depends(get_current_user_optional)
 ):
     """Export device groups dataset for backup and reporting."""
-    sid = school_id or (current_user.get("school_id") if current_user else None) or "11111111-1111-1111-1111-111111111111"
+    sid = resolve_school_id(school_id, current_user)
     try:
         rows = await exec_sql(
             "SELECT fn_device_groups_list(%s::UUID, NULL, NULL, NULL, NULL, NULL, 1, 1000, 'created_at', 'DESC') as result;",
@@ -963,7 +960,7 @@ async def import_device_groups(
     current_user: Optional[Dict[str, Any]] = Depends(get_current_user_optional)
 ):
     """Import device groups from structured payload using stored procedure."""
-    sid = school_id or (current_user.get("school_id") if current_user else None) or "11111111-1111-1111-1111-111111111111"
+    sid = resolve_school_id(school_id, current_user)
     try:
         items = payload.get("groups") or []
         imported = 0
@@ -1006,7 +1003,7 @@ async def list_device_groups(
     current_user: Optional[Dict[str, Any]] = Depends(get_current_user_optional)
 ):
     """List device groups with filtering, database sorting, and server-side pagination via stored procedure."""
-    sid = school_id or (current_user.get("school_id") if current_user else None) or "11111111-1111-1111-1111-111111111111"
+    sid = resolve_school_id(school_id, current_user)
     try:
         rows = await exec_sql(
             "SELECT fn_device_groups_list(%s::UUID, %s, %s, %s, %s, %s, %s, %s, %s, %s) as result;",
@@ -1033,7 +1030,7 @@ async def get_device_group_detail(
     current_user: Optional[Dict[str, Any]] = Depends(get_current_user_optional)
 ):
     """Retrieve full group details including member breakdown and resolved capabilities."""
-    sid = school_id or (current_user.get("school_id") if current_user else None) or "11111111-1111-1111-1111-111111111111"
+    sid = resolve_school_id(school_id, current_user)
     try:
         sql = """
             SELECT g.id, g.name, g.code, g.description, g.group_type, g.icon, g.color,
@@ -1107,7 +1104,7 @@ async def create_device_group(
     current_user: Optional[Dict[str, Any]] = Depends(get_current_user_optional)
 ):
     """Create a new device group and assign member devices via stored procedure."""
-    sid = school_id or (current_user.get("school_id") if current_user else None) or "11111111-1111-1111-1111-111111111111"
+    sid = resolve_school_id(school_id, current_user)
     try:
         dev_ids = [d for d in (req.device_ids or []) if d]
         rows = await exec_sql(
@@ -1142,7 +1139,7 @@ async def update_device_group(
     current_user: Optional[Dict[str, Any]] = Depends(get_current_user_optional)
 ):
     """Update device group specifications and membership via stored procedure."""
-    sid = school_id or (current_user.get("school_id") if current_user else None) or "11111111-1111-1111-1111-111111111111"
+    sid = resolve_school_id(school_id, current_user)
     try:
         dev_ids = [d for d in req.device_ids if d] if req.device_ids is not None else None
         rows = await exec_sql(
@@ -1185,7 +1182,7 @@ async def delete_device_group(
     current_user: Optional[Dict[str, Any]] = Depends(get_current_user_optional)
 ):
     """Delete a device group via stored procedure."""
-    sid = school_id or (current_user.get("school_id") if current_user else None) or "11111111-1111-1111-1111-111111111111"
+    sid = resolve_school_id(school_id, current_user)
     try:
         rows = await exec_sql(
             "SELECT sp_delete_device_group(%s::UUID, %s::UUID) as result;",
@@ -1206,7 +1203,7 @@ async def bulk_delete_device_groups(
     current_user: Optional[Dict[str, Any]] = Depends(get_current_user_optional)
 ):
     """Bulk delete device groups via stored procedure."""
-    sid = school_id or (current_user.get("school_id") if current_user else None) or "11111111-1111-1111-1111-111111111111"
+    sid = resolve_school_id(school_id, current_user)
     try:
         if not req.group_ids:
             return {"success": True, "deleted_count": 0}
@@ -1227,7 +1224,7 @@ async def bulk_toggle_device_groups_status(
     current_user: Optional[Dict[str, Any]] = Depends(get_current_user_optional)
 ):
     """Bulk toggle device groups status via stored procedure."""
-    sid = school_id or (current_user.get("school_id") if current_user else None) or "11111111-1111-1111-1111-111111111111"
+    sid = resolve_school_id(school_id, current_user)
     try:
         if not req.group_ids:
             return {"success": True, "updated_count": 0}
@@ -1249,7 +1246,7 @@ async def duplicate_device_group(
     current_user: Optional[Dict[str, Any]] = Depends(get_current_user_optional)
 ):
     """Duplicate an existing device group using stored procedure."""
-    sid = school_id or (current_user.get("school_id") if current_user else None) or "11111111-1111-1111-1111-111111111111"
+    sid = resolve_school_id(school_id, current_user)
     try:
         rows = await exec_sql("SELECT * FROM device_groups WHERE id = %s AND school_id = %s;", (group_id, sid))
         if not rows:
@@ -1296,7 +1293,7 @@ async def toggle_device_group_status(
     current_user: Optional[Dict[str, Any]] = Depends(get_current_user_optional)
 ):
     """Toggle group active/inactive status via stored procedure."""
-    sid = school_id or (current_user.get("school_id") if current_user else None) or "11111111-1111-1111-1111-111111111111"
+    sid = resolve_school_id(school_id, current_user)
     try:
         rows = await exec_sql(
             "SELECT sp_bulk_toggle_device_groups_status(%s::UUID, ARRAY[%s::UUID], %s) as result;",
@@ -1318,7 +1315,7 @@ async def get_device_group_members(
     current_user: Optional[Dict[str, Any]] = Depends(get_current_user_optional)
 ):
     """List member devices of a device group."""
-    sid = school_id or (current_user.get("school_id") if current_user else None) or "11111111-1111-1111-1111-111111111111"
+    sid = resolve_school_id(school_id, current_user)
     try:
         sql = """
             SELECT d.id, d.device_name, d.device_code, d.power_state, d.is_online,
@@ -1350,7 +1347,7 @@ async def add_device_group_members(
     current_user: Optional[Dict[str, Any]] = Depends(get_current_user_optional)
 ):
     """Add member devices to group."""
-    sid = school_id or (current_user.get("school_id") if current_user else None) or "11111111-1111-1111-1111-111111111111"
+    sid = resolve_school_id(school_id, current_user)
     try:
         added = 0
         for dev_id in req.device_ids:
@@ -1379,7 +1376,7 @@ async def remove_device_group_member(
     current_user: Optional[Dict[str, Any]] = Depends(get_current_user_optional)
 ):
     """Remove a device from group."""
-    sid = school_id or (current_user.get("school_id") if current_user else None) or "11111111-1111-1111-1111-111111111111"
+    sid = resolve_school_id(school_id, current_user)
     try:
         await exec_sql("DELETE FROM device_group_members WHERE group_id = %s AND device_id = %s;", (group_id, device_id), fetch=False)
         cnt_rows = await exec_sql("SELECT COUNT(*)::int as cnt FROM device_group_members WHERE group_id = %s;", (group_id,))
@@ -1399,7 +1396,7 @@ async def execute_group_command(
     current_user: Optional[Dict[str, Any]] = Depends(get_current_user_optional)
 ):
     """Capability-aware group command execution engine with MQTT dispatch and persistence."""
-    sid = school_id or (current_user.get("school_id") if current_user else None) or "11111111-1111-1111-1111-111111111111"
+    sid = resolve_school_id(school_id, current_user)
     try:
         g_rows = await exec_sql("SELECT name, member_count, online_count FROM device_groups WHERE id = %s AND school_id = %s;", (group_id, sid))
         if not g_rows:
@@ -1543,7 +1540,7 @@ async def list_automations(
     current_user: Optional[Dict[str, Any]] = Depends(get_current_user_optional)
 ):
     """List automation rules using stored procedure with database pagination & sorting."""
-    sid = school_id or (current_user.get("school_id") if current_user else None) or "11111111-1111-1111-1111-111111111111"
+    sid = resolve_school_id(school_id, current_user)
     try:
         sql = "SELECT fn_list_automation_rules(%s::UUID, %s, %s::UUID, %s, %s, %s, %s, %s, %s, %s);"
         b_id = building_id if building_id and building_id != 'All Buildings' and building_id != '' else None
@@ -1572,7 +1569,7 @@ async def get_automation_kpis(
     current_user: Optional[Dict[str, Any]] = Depends(get_current_user_optional)
 ):
     """Get live automation rules KPIs computed dynamically from PostgreSQL."""
-    sid = school_id or (current_user.get("school_id") if current_user else None) or "11111111-1111-1111-1111-111111111111"
+    sid = resolve_school_id(school_id, current_user)
     try:
         rows = await exec_sql("SELECT fn_automation_rules_kpis(%s::UUID);", (sid,))
         kpis = rows[0]["fn_automation_rules_kpis"] if rows else {}
@@ -1590,7 +1587,7 @@ async def get_automation_cascading_options(
     current_user: Optional[Dict[str, Any]] = Depends(get_current_user_optional)
 ):
     """Cascading options: Building -> Floor -> Room, Device Types, Groups, Devices, Scenes."""
-    sid = school_id or (current_user.get("school_id") if current_user else None) or "11111111-1111-1111-1111-111111111111"
+    sid = resolve_school_id(school_id, current_user)
     try:
         b_id = building_id if building_id and building_id != 'All Buildings' and building_id != '' else None
         f_id = floor_id if floor_id and floor_id != 'All Floors' and floor_id != '' else None
@@ -1610,7 +1607,7 @@ async def create_automation(
     current_user: Optional[Dict[str, Any]] = Depends(get_current_user)
 ):
     """Create a new automation rule with condition and action payloads via sp_create_automation_rule."""
-    sid = school_id or (current_user.get("school_id") if current_user else None) or "11111111-1111-1111-1111-111111111111"
+    sid = resolve_school_id(school_id, current_user)
     try:
         loc_json = json.dumps(req.location_scope or {})
         tgt_json = json.dumps(req.target_scope or {})
@@ -1647,7 +1644,7 @@ async def update_automation(
     current_user: Optional[Dict[str, Any]] = Depends(get_current_user)
 ):
     """Update an existing automation rule via sp_update_automation_rule."""
-    sid = school_id or (current_user.get("school_id") if current_user else None) or "11111111-1111-1111-1111-111111111111"
+    sid = resolve_school_id(school_id, current_user)
     try:
         loc_json = json.dumps(req.location_scope) if req.location_scope is not None else None
         tgt_json = json.dumps(req.target_scope) if req.target_scope is not None else None
@@ -1683,7 +1680,7 @@ async def delete_automation(
     current_user: Optional[Dict[str, Any]] = Depends(get_current_user)
 ):
     """Delete an automation rule via sp_delete_automation_rule."""
-    sid = school_id or (current_user.get("school_id") if current_user else None) or "11111111-1111-1111-1111-111111111111"
+    sid = resolve_school_id(school_id, current_user)
     try:
         sql = """
             DO $$
@@ -1707,7 +1704,7 @@ async def duplicate_automation(
     current_user: Optional[Dict[str, Any]] = Depends(get_current_user)
 ):
     """Duplicate an automation rule via sp_duplicate_automation_rule."""
-    sid = school_id or (current_user.get("school_id") if current_user else None) or "11111111-1111-1111-1111-111111111111"
+    sid = resolve_school_id(school_id, current_user)
     try:
         sql = """
             DO $$
@@ -1735,7 +1732,7 @@ async def test_automation_rule(
     current_user: Optional[Dict[str, Any]] = Depends(get_current_user)
 ):
     """Test and simulate an automation rule against live telemetry using fn_test_automation_rule."""
-    sid = school_id or (current_user.get("school_id") if current_user else None) or "11111111-1111-1111-1111-111111111111"
+    sid = resolve_school_id(school_id, current_user)
     try:
         loc_json = json.dumps(req.location_scope or {})
         tgt_json = json.dumps(req.target_scope or {})
@@ -1757,7 +1754,7 @@ async def toggle_automation(
     current_user: Optional[Dict[str, Any]] = Depends(get_current_user)
 ):
     """Toggle automation rule active status via sp_toggle_automation_rule."""
-    sid = school_id or (current_user.get("school_id") if current_user else None) or "11111111-1111-1111-1111-111111111111"
+    sid = resolve_school_id(school_id, current_user)
     try:
         sql = """
             DO $$
@@ -1785,7 +1782,7 @@ async def bulk_automation_action(
     current_user: Optional[Dict[str, Any]] = Depends(get_current_user)
 ):
     """Execute bulk batch action (enable, disable, delete, run) on selected automation rules."""
-    sid = school_id or (current_user.get("school_id") if current_user else None) or "11111111-1111-1111-1111-111111111111"
+    sid = resolve_school_id(school_id, current_user)
     try:
         sql = """
             DO $$
@@ -1810,7 +1807,7 @@ async def execute_automation_endpoint(
     current_user: Optional[Dict[str, Any]] = Depends(get_current_user)
 ):
     """Immediately execute an automation rule on real campus devices via sp_execute_automation_rule."""
-    sid = school_id or (current_user.get("school_id") if current_user else None) or "11111111-1111-1111-1111-111111111111"
+    sid = resolve_school_id(school_id, current_user)
     try:
         sql = """
             DO $$
@@ -2061,7 +2058,7 @@ async def run_automation_cron_endpoint(
     current_user: Optional[Dict[str, Any]] = Depends(get_current_user_optional)
 ):
     """Manually trigger an immediate execution cycle of the automation rules cron engine."""
-    sid = school_id or (current_user.get("school_id") if current_user else None) or "11111111-1111-1111-1111-111111111111"
+    sid = resolve_school_id(school_id, current_user)
     res = await execute_automation_cron(sid)
     return res
 
@@ -2072,7 +2069,7 @@ async def get_automation_cron_status(
     current_user: Optional[Dict[str, Any]] = Depends(get_current_user_optional)
 ):
     """Get the live status and metrics of the automation cron engine via fn_automation_rules_kpis."""
-    sid = school_id or (current_user.get("school_id") if current_user else None) or "11111111-1111-1111-1111-111111111111"
+    sid = resolve_school_id(school_id, current_user)
     try:
         rows = await exec_sql("SELECT fn_automation_rules_kpis(%s::UUID);", (sid,))
         kpis = rows[0]["fn_automation_rules_kpis"] if rows else {}
@@ -2461,7 +2458,7 @@ async def list_alerts(
     current_user: Optional[Dict[str, Any]] = Depends(get_current_user)
 ):
     """List alerts."""
-    sid = school_id or (current_user.get("school_id") if current_user else None) or "11111111-1111-1111-1111-111111111111"
+    sid = resolve_school_id(school_id, current_user)
     try:
         sql = """
             SELECT a.*, d.device_name, d.device_code
@@ -2485,7 +2482,7 @@ async def resolve_alert(
     current_user: Optional[Dict[str, Any]] = Depends(get_current_user)
 ):
     """Resolve an alert."""
-    sid = school_id or (current_user.get("school_id") if current_user else None) or "11111111-1111-1111-1111-111111111111"
+    sid = resolve_school_id(school_id, current_user)
     uid = current_user.get("id") if current_user else None
     try:
         rows = await exec_sql(
@@ -2512,7 +2509,7 @@ async def get_audit_dashboard_summary(
     current_user: Optional[Dict[str, Any]] = Depends(get_current_user_optional)
 ):
     """Fetch high-performance KPIs, distribution donut slices, 30-day trends, and top activities."""
-    sid = school_id or (current_user.get("school_id") if current_user else None) or "11111111-1111-1111-1111-111111111111"
+    sid = resolve_school_id(school_id, current_user)
     try:
         metrics_rows = await exec_sql("""
             SELECT total_logs, device_commands, access_changes, configuration_changes,
@@ -2618,7 +2615,7 @@ async def get_audit_retention_policies(
     current_user: Optional[Dict[str, Any]] = Depends(get_current_user_optional)
 ):
     """Fetch all audit retention and archival policies."""
-    sid = school_id or (current_user.get("school_id") if current_user else None) or "11111111-1111-1111-1111-111111111111"
+    sid = resolve_school_id(school_id, current_user)
     try:
         rows = await exec_sql("""
             SELECT id, policy_name, category, retention_days, auto_archive, archive_storage, is_immutable, last_archived_at, status
@@ -2639,7 +2636,7 @@ async def save_audit_retention_policy(
     current_user: Optional[Dict[str, Any]] = Depends(get_current_user_optional)
 ):
     """Create or update an audit retention policy."""
-    sid = school_id or (current_user.get("school_id") if current_user else None) or "11111111-1111-1111-1111-111111111111"
+    sid = resolve_school_id(school_id, current_user)
     try:
         policy_id = policy_data.get("id")
         name = policy_data.get("policy_name", "Custom Retention Policy")
@@ -2676,7 +2673,7 @@ async def get_audit_reports_list(
     current_user: Optional[Dict[str, Any]] = Depends(get_current_user_optional)
 ):
     """Fetch historical audit export reports."""
-    sid = school_id or (current_user.get("school_id") if current_user else None) or "11111111-1111-1111-1111-111111111111"
+    sid = resolve_school_id(school_id, current_user)
     try:
         rows = await exec_sql("""
             SELECT id, report_title, report_type, requested_by, format, date_range, records_count, file_size, status, created_at
@@ -2697,7 +2694,7 @@ async def export_audit_logs(
     current_user: Optional[Dict[str, Any]] = Depends(get_current_user_optional)
 ):
     """Generate and export audit reports in CSV, XLSX, or streaming download."""
-    sid = school_id or (current_user.get("school_id") if current_user else None) or "11111111-1111-1111-1111-111111111111"
+    sid = resolve_school_id(school_id, current_user)
     try:
         exp_format = export_req.get("format", "CSV").upper()
         category = export_req.get("category")
@@ -2771,7 +2768,7 @@ async def list_audit_logs(
     current_user: Optional[Dict[str, Any]] = Depends(get_current_user_optional)
 ):
     """List paginated audit logs with multi-factor filtering."""
-    sid = school_id or (current_user.get("school_id") if current_user else None) or "11111111-1111-1111-1111-111111111111"
+    sid = resolve_school_id(school_id, current_user)
     try:
         where_clauses = ["(school_id = %s OR school_id IS NULL)"]
         params = [sid]
@@ -2906,7 +2903,7 @@ async def get_audit_log_detail(
     current_user: Optional[Dict[str, Any]] = Depends(get_current_user_optional)
 ):
     """Get full event details, JSON diff, technical metadata, and hash chain verification."""
-    sid = school_id or (current_user.get("school_id") if current_user else None) or "11111111-1111-1111-1111-111111111111"
+    sid = resolve_school_id(school_id, current_user)
     try:
         rows = await exec_sql("""
             SELECT id, event_id, correlation_id, causation_id, school_id,
@@ -2978,7 +2975,7 @@ async def create_custom_scene(
     current_user: Optional[Dict[str, Any]] = Depends(get_current_user)
 ):
     """Create custom scene."""
-    sid = school_id or (current_user.get("school_id") if current_user else None) or "11111111-1111-1111-1111-111111111111"
+    sid = resolve_school_id(school_id, current_user)
     try:
         sql = """
             INSERT INTO device_scenes (school_id, name, code, description, icon, color, is_preset, is_active)
@@ -3001,7 +2998,7 @@ async def export_devices_csv(
     current_user: Optional[Dict[str, Any]] = Depends(get_current_user)
 ):
     """Export all devices in CSV format."""
-    sid = school_id or (current_user.get("school_id") if current_user else None) or "11111111-1111-1111-1111-111111111111"
+    sid = resolve_school_id(school_id, current_user)
     try:
         sql = """
             SELECT 
@@ -3045,7 +3042,7 @@ async def get_types_and_profiles_kpis(
     current_user: Optional[Dict[str, Any]] = Depends(get_current_user_optional)
 ):
     """Return summary KPIs for Device Types & Profiles screen."""
-    sid = school_id or (current_user.get("school_id") if current_user else None) or "11111111-1111-1111-1111-111111111111"
+    sid = resolve_school_id(school_id, current_user)
     try:
         sql = "SELECT fn_device_types_and_profiles_kpis(%s::UUID) as kpis;"
         rows = await exec_sql(sql, (sid,))
@@ -3070,7 +3067,7 @@ async def get_device_categories(
     current_user: Optional[Dict[str, Any]] = Depends(get_current_user_optional)
 ):
     """Return distinct active device categories dynamically from the database."""
-    sid = school_id or (current_user.get("school_id") if current_user else None) or "11111111-1111-1111-1111-111111111111"
+    sid = resolve_school_id(school_id, current_user)
     try:
         rows = await exec_sql("SELECT fn_get_device_categories(%s::UUID) as categories;", (sid,))
         cats = rows[0]["categories"] if rows and rows[0].get("categories") else []
@@ -3093,7 +3090,7 @@ async def list_device_types(
     current_user: Optional[Dict[str, Any]] = Depends(get_current_user_optional)
 ):
     """List device types with pagination, category filtering, search, database-driven sorting, and profile counts."""
-    sid = school_id or (current_user.get("school_id") if current_user else None) or "11111111-1111-1111-1111-111111111111"
+    sid = resolve_school_id(school_id, current_user)
     try:
         sql = "SELECT fn_device_types_list(%s::UUID, %s, %s, %s, %s, %s, %s, %s) as result;"
         rows = await exec_sql(sql, (sid, category, status, search, page, page_size, sort_by, sort_order))
@@ -3117,7 +3114,7 @@ async def bulk_delete_device_types(
     current_user: Optional[Dict[str, Any]] = Depends(get_current_user_optional)
 ):
     """Bulk deactivate/delete device types."""
-    sid = school_id or (current_user.get("school_id") if current_user else None) or "11111111-1111-1111-1111-111111111111"
+    sid = resolve_school_id(school_id, current_user)
     try:
         rows = await exec_sql("SELECT sp_bulk_delete_device_types(%s::UUID, %s::UUID[]) as result;", (sid, req.type_ids))
         res = rows[0]["result"] if rows else {}
@@ -3134,7 +3131,7 @@ async def bulk_toggle_device_types_status(
     current_user: Optional[Dict[str, Any]] = Depends(get_current_user_optional)
 ):
     """Bulk activate or deactivate device types."""
-    sid = school_id or (current_user.get("school_id") if current_user else None) or "11111111-1111-1111-1111-111111111111"
+    sid = resolve_school_id(school_id, current_user)
     try:
         is_active = True if req.is_active is None else req.is_active
         rows = await exec_sql("SELECT sp_bulk_toggle_device_types_status(%s::UUID, %s::UUID[], %s::BOOLEAN) as result;", (sid, req.type_ids, is_active))
@@ -3152,7 +3149,7 @@ async def create_device_type(
     current_user: Optional[Dict[str, Any]] = Depends(get_current_user_optional)
 ):
     """Create a new device type with automatic default profile."""
-    sid = school_id or (current_user.get("school_id") if current_user else None) or "11111111-1111-1111-1111-111111111111"
+    sid = resolve_school_id(school_id, current_user)
     try:
         cat_id = req.category_id
         if not cat_id and req.system_category:
@@ -3205,7 +3202,7 @@ async def get_device_type_detail(
     current_user: Optional[Dict[str, Any]] = Depends(get_current_user_optional)
 ):
     """Get full details of a device type including its profiles and specs."""
-    sid = school_id or (current_user.get("school_id") if current_user else None) or "11111111-1111-1111-1111-111111111111"
+    sid = resolve_school_id(school_id, current_user)
     try:
         t_sql = """
             SELECT 
@@ -3255,7 +3252,7 @@ async def update_device_type(
     current_user: Optional[Dict[str, Any]] = Depends(get_current_user_optional)
 ):
     """Update device type attributes."""
-    sid = school_id or (current_user.get("school_id") if current_user else None) or "11111111-1111-1111-1111-111111111111"
+    sid = resolve_school_id(school_id, current_user)
     try:
         fields = []
         params = []
@@ -3326,7 +3323,7 @@ async def delete_device_type(
     current_user: Optional[Dict[str, Any]] = Depends(get_current_user_optional)
 ):
     """Deactivate or delete device type."""
-    sid = school_id or (current_user.get("school_id") if current_user else None) or "11111111-1111-1111-1111-111111111111"
+    sid = resolve_school_id(school_id, current_user)
     try:
         d_rows = await exec_sql("SELECT COUNT(*) as count FROM devices WHERE device_type_id = %s AND school_id = %s AND deleted_at IS NULL;", (type_id, sid))
         if d_rows and d_rows[0]["count"] > 0:
@@ -3347,7 +3344,7 @@ async def duplicate_device_type(
     current_user: Optional[Dict[str, Any]] = Depends(get_current_user_optional)
 ):
     """Clone a device type with all capabilities and a fresh default profile."""
-    sid = school_id or (current_user.get("school_id") if current_user else None) or "11111111-1111-1111-1111-111111111111"
+    sid = resolve_school_id(school_id, current_user)
     try:
         t_rows = await exec_sql("SELECT * FROM device_types WHERE id = %s AND school_id = %s;", (type_id, sid))
         if not t_rows:
@@ -3408,7 +3405,7 @@ async def list_device_profiles(
     current_user: Optional[Dict[str, Any]] = Depends(get_current_user_optional)
 ):
     """List device profiles (both default and custom) across device types using stored procedure."""
-    sid = school_id or (current_user.get("school_id") if current_user else None) or "11111111-1111-1111-1111-111111111111"
+    sid = resolve_school_id(school_id, current_user)
     try:
         sql = "SELECT fn_device_profiles_list(%s::UUID, %s::UUID, %s, %s, %s, %s, %s, %s, %s) as result;"
         rows = await exec_sql(sql, (sid, device_type_id, profile_type, status, search, page, page_size, sort_by, sort_order))
@@ -3432,7 +3429,7 @@ async def create_device_profile(
     current_user: Optional[Dict[str, Any]] = Depends(get_current_user_optional)
 ):
     """Create a new control profile for a device type."""
-    sid = school_id or (current_user.get("school_id") if current_user else None) or "11111111-1111-1111-1111-111111111111"
+    sid = resolve_school_id(school_id, current_user)
     try:
         if req.is_default:
             await exec_sql(
@@ -3477,7 +3474,7 @@ async def get_device_profile(
     current_user: Optional[Dict[str, Any]] = Depends(get_current_user_optional)
 ):
     """Get single device profile with full specifications and overrides."""
-    sid = school_id or (current_user.get("school_id") if current_user else None) or "11111111-1111-1111-1111-111111111111"
+    sid = resolve_school_id(school_id, current_user)
     try:
         sql = """
             SELECT 
@@ -3511,7 +3508,7 @@ async def update_device_profile(
     current_user: Optional[Dict[str, Any]] = Depends(get_current_user_optional)
 ):
     """Update device profile configurations."""
-    sid = school_id or (current_user.get("school_id") if current_user else None) or "11111111-1111-1111-1111-111111111111"
+    sid = resolve_school_id(school_id, current_user)
     try:
         existing = await exec_sql("SELECT * FROM device_profiles WHERE id = %s AND school_id = %s;", (profile_id, sid))
         if not existing:
@@ -3585,7 +3582,7 @@ async def delete_device_profile(
     current_user: Optional[Dict[str, Any]] = Depends(get_current_user_optional)
 ):
     """Delete or archive device profile."""
-    sid = school_id or (current_user.get("school_id") if current_user else None) or "11111111-1111-1111-1111-111111111111"
+    sid = resolve_school_id(school_id, current_user)
     try:
         p_rows = await exec_sql("SELECT * FROM device_profiles WHERE id = %s AND school_id = %s;", (profile_id, sid))
         if not p_rows:
@@ -3610,7 +3607,7 @@ async def duplicate_device_profile(
     current_user: Optional[Dict[str, Any]] = Depends(get_current_user_optional)
 ):
     """Clone a device profile."""
-    sid = school_id or (current_user.get("school_id") if current_user else None) or "11111111-1111-1111-1111-111111111111"
+    sid = resolve_school_id(school_id, current_user)
     try:
         p_rows = await exec_sql("SELECT * FROM device_profiles WHERE id = %s AND school_id = %s;", (profile_id, sid))
         if not p_rows:
@@ -3655,7 +3652,7 @@ async def deploy_device_profile(
     current_user: Optional[Dict[str, Any]] = Depends(get_current_user_optional)
 ):
     """Deploy a control profile across campus devices."""
-    sid = school_id or (current_user.get("school_id") if current_user else None) or "11111111-1111-1111-1111-111111111111"
+    sid = resolve_school_id(school_id, current_user)
     try:
         p_rows = await exec_sql("SELECT * FROM device_profiles WHERE id = %s AND school_id = %s;", (profile_id, sid))
         if not p_rows:
@@ -3871,26 +3868,31 @@ async def get_capabilities_library():
 
 
 @router.post("/capabilities")
-async def create_custom_capability(req: CreateCustomCapabilityRequest):
+async def create_custom_capability(
+    req: CreateCustomCapabilityRequest,
+    current_user: dict = Depends(get_current_user),
+    resolved_school_id: str = Depends(require_school_id),
+):
     """Register custom capability schema."""
     return {
         "success": True,
+        "school_id": resolved_school_id,
         "message": f"Custom capability '{req.name}' created successfully",
         "capability": req.dict()
     }
 
 
 @router.get("/protocols/mappings")
-async def get_protocol_mappings():
+async def get_protocol_mappings(current_user: dict = Depends(get_current_user)):
     """Return supported protocol adapters and gateway bridges."""
     return {
         "protocols": [
             {"id": "mqtt", "name": "MQTT v3.1.1 / v5.0", "port": 1883, "status": "Online", "qos_levels": [0, 1, 2]},
-            {"id": "bacnet", "name": "BACnet/IP (Annex J)", "port": 47808, "status": "Online", "devices_count": 874},
-            {"id": "modbus", "name": "Modbus TCP", "port": 502, "status": "Online", "devices_count": 412},
-            {"id": "onvif", "name": "ONVIF / RTSP Surveillance", "port": 554, "status": "Online", "devices_count": 1284},
-            {"id": "zigbee", "name": "Zigbee 3.0 Mesh Coordinator", "port": 8443, "status": "Online", "devices_count": 3420},
-            {"id": "http", "name": "REST Webhook / HTTP Gateway", "port": 8000, "status": "Online", "devices_count": 2752}
+            {"id": "bacnet", "name": "BACnet/IP (Annex J)", "port": 47808, "status": "Online"},
+            {"id": "modbus", "name": "Modbus TCP", "port": 502, "status": "Online"},
+            {"id": "onvif", "name": "ONVIF / RTSP Surveillance", "port": 554, "status": "Online"},
+            {"id": "zigbee", "name": "Zigbee 3.0 Mesh Coordinator", "port": 8443, "status": "Online"},
+            {"id": "http", "name": "REST Webhook / HTTP Gateway", "port": 8000, "status": "Online"}
         ]
     }
 
@@ -3948,7 +3950,7 @@ async def get_locations_mapping_kpis(
     current_user: Optional[Dict[str, Any]] = Depends(get_current_user_optional)
 ):
     """Retrieve high-level KPIs for campus spatial mapping via fn_get_locations_kpis."""
-    sid = school_id or (current_user.get("school_id") if current_user else None) or "11111111-1111-1111-1111-111111111111"
+    sid = resolve_school_id(school_id, current_user)
     try:
         rows = await exec_sql("SELECT fn_get_locations_kpis(%s::UUID) AS kpis;", (sid,))
         if rows and rows[0].get("kpis"):
@@ -3965,7 +3967,7 @@ async def get_locations_hierarchy(
     current_user: Optional[Dict[str, Any]] = Depends(get_current_user_optional)
 ):
     """Retrieve full hierarchical tree of campus, buildings, and floors via fn_get_locations_hierarchy."""
-    sid = school_id or (current_user.get("school_id") if current_user else None) or "11111111-1111-1111-1111-111111111111"
+    sid = resolve_school_id(school_id, current_user)
     try:
         rows = await exec_sql("SELECT fn_get_locations_hierarchy(%s::UUID) AS result;", (sid,))
         if rows and rows[0].get("result"):
@@ -3984,7 +3986,7 @@ async def get_location_details(
     current_user: Optional[Dict[str, Any]] = Depends(get_current_user_optional)
 ):
     """Retrieve detailed specifications and child resources for selected location via fn_get_location_details."""
-    sid = school_id or (current_user.get("school_id") if current_user else None) or "11111111-1111-1111-1111-111111111111"
+    sid = resolve_school_id(school_id, current_user)
     target_floor_id = floor_id or "d1b49946-edcc-46e0-9d26-57c09dbb6306"
     try:
         rows = await exec_sql("SELECT fn_get_location_details(%s::UUID, %s::UUID) AS result;", (target_floor_id, sid))
@@ -4014,7 +4016,7 @@ async def get_location_mapped_devices(
     current_user: Optional[Dict[str, Any]] = Depends(get_current_user_optional)
 ):
     """Retrieve paginated, filtered, and sorted devices for location via fn_get_location_devices."""
-    sid = school_id or (current_user.get("school_id") if current_user else None) or "11111111-1111-1111-1111-111111111111"
+    sid = resolve_school_id(school_id, current_user)
     fid = None if (not floor_id or floor_id.lower() in ("all", "none")) else floor_id
     bid = None if (not building_id or building_id.lower() in ("all", "none")) else building_id
     rid = None if (not room_id or room_id.lower() in ("all", "none")) else room_id
@@ -4062,7 +4064,7 @@ async def map_devices_to_location(
     current_user: Optional[Dict[str, Any]] = Depends(get_current_user_optional)
 ):
     """Assign devices to a building, floor, and room location via sp_bulk_map_devices."""
-    sid = school_id or (current_user.get("school_id") if current_user else None) or "11111111-1111-1111-1111-111111111111"
+    sid = resolve_school_id(school_id, current_user)
     user_id = current_user.get("id") if current_user else None
 
     if not req.device_ids:
@@ -4121,7 +4123,7 @@ async def unmap_devices_from_location(
     current_user: Optional[Dict[str, Any]] = Depends(get_current_user_optional)
 ):
     """Unmap devices from physical room/floor via sp_bulk_unmap_devices."""
-    sid = school_id or (current_user.get("school_id") if current_user else None) or "11111111-1111-1111-1111-111111111111"
+    sid = resolve_school_id(school_id, current_user)
     user_id = current_user.get("id") if current_user else None
 
     if not req.device_ids:
@@ -4154,7 +4156,7 @@ async def move_device_to_location(
     current_user: Optional[Dict[str, Any]] = Depends(get_current_user_optional)
 ):
     """Relocate a device to a new physical room/floor via sp_relocate_device."""
-    sid = school_id or (current_user.get("school_id") if current_user else None) or "11111111-1111-1111-1111-111111111111"
+    sid = resolve_school_id(school_id, current_user)
     user_id = current_user.get("id") if current_user else None
 
     try:
@@ -4183,7 +4185,7 @@ async def get_floor_plan_and_markers(
     current_user: Optional[Dict[str, Any]] = Depends(get_current_user_optional)
 ):
     """Retrieve 2D floor plan asset, room spatial layouts, device markers, and synchronized category metrics via fn_get_floor_plan_and_markers."""
-    sid = school_id or (current_user.get("school_id") if current_user else None) or "11111111-1111-1111-1111-111111111111"
+    sid = resolve_school_id(school_id, current_user)
     try:
         rows = await exec_sql("SELECT fn_get_floor_plan_and_markers(%s::UUID, %s::UUID) AS result;", (floor_id, sid))
         if rows and rows[0].get("result"):
@@ -4202,7 +4204,7 @@ async def save_floor_plan_marker(
     current_user: Optional[Dict[str, Any]] = Depends(get_current_user_optional)
 ):
     """Save or reposition a device marker on the floor plan via sp_save_floor_plan_marker."""
-    sid = school_id or (current_user.get("school_id") if current_user else None) or "11111111-1111-1111-1111-111111111111"
+    sid = resolve_school_id(school_id, current_user)
     try:
         await exec_sql(
             "CALL sp_save_floor_plan_marker(%s::UUID, %s::UUID, %s::NUMERIC, %s::NUMERIC, %s::NUMERIC, %s, %s::UUID, %s::UUID, %s::UUID);",
@@ -4218,7 +4220,9 @@ async def save_floor_plan_marker(
 @router.delete("/locations/floor-plan/{floor_id}/markers/{marker_id}")
 async def delete_floor_plan_marker(
     floor_id: str,
-    marker_id: str
+    marker_id: str,
+    current_user: dict = Depends(get_current_user),
+    resolved_school_id: str = Depends(require_school_id),
 ):
     """Delete a marker from the floor plan via sp_delete_floor_plan_marker."""
     try:
@@ -4239,7 +4243,7 @@ async def export_locations_mapping(
     current_user: Optional[Dict[str, Any]] = Depends(get_current_user_optional)
 ):
     """Export location-to-device spatial mappings as CSV."""
-    sid = school_id or (current_user.get("school_id") if current_user else None) or "11111111-1111-1111-1111-111111111111"
+    sid = resolve_school_id(school_id, current_user)
     try:
         rows = await exec_sql("""
             SELECT d.device_code, d.device_name, dt.name AS device_type,
@@ -4308,7 +4312,7 @@ async def get_live_control_kpis(
     - Running Automations
     - Active Schedules
     """
-    sid = school_id or (current_user.get("school_id") if current_user else None) or "11111111-1111-1111-1111-111111111111"
+    sid = resolve_school_id(school_id, current_user)
     try:
         rows = await exec_sql("SELECT fn_live_control_kpis(%s::UUID) AS kpis;", (sid,))
         if rows and rows[0].get("kpis"):
@@ -4349,7 +4353,7 @@ async def get_live_control_devices(
     Get controllable devices for the selected location hierarchy with real-time state,
     dynamic sorting from database, and server-side pagination via fn_live_control_devices.
     """
-    sid = school_id or (current_user.get("school_id") if current_user else None) or "11111111-1111-1111-1111-111111111111"
+    sid = resolve_school_id(school_id, current_user)
     try:
         rows = await exec_sql(
             """
@@ -4391,7 +4395,7 @@ async def execute_live_control_command(
     Execute real-time command on a device via stored procedure sp_execute_live_control_command,
     synchronize PostgreSQL current_state, record audit log in device_commands, and publish MQTT packet.
     """
-    sid = school_id or (current_user.get("school_id") if current_user else None) or "11111111-1111-1111-1111-111111111111"
+    sid = resolve_school_id(school_id, current_user)
     uid = current_user.get("id") if current_user else None
 
     try:
@@ -4442,7 +4446,7 @@ async def bulk_execute_live_control_commands(
     """
     Bulk execute real-time command across multiple selected devices via stored procedure.
     """
-    sid = school_id or (current_user.get("school_id") if current_user else None) or "11111111-1111-1111-1111-111111111111"
+    sid = resolve_school_id(school_id, current_user)
     uid = current_user.get("id") if current_user else None
 
     try:
@@ -4475,7 +4479,7 @@ async def get_live_control_device_details(
     """
     Get deep specifications, command audit logs, usage stats, and status via fn_get_live_control_device_details.
     """
-    sid = school_id or (current_user.get("school_id") if current_user else None) or "11111111-1111-1111-1111-111111111111"
+    sid = resolve_school_id(school_id, current_user)
     try:
         rows = await exec_sql(
             "SELECT fn_get_live_control_device_details(%s::UUID, %s::UUID) AS details;",
@@ -4522,11 +4526,8 @@ class CreateBulkTemplateRequest(BaseModel):
 
 
 def resolve_school_id(school_id: Optional[str], current_user: Optional[Dict[str, Any]]) -> str:
-    if school_id:
-        return school_id
-    if current_user and current_user.get("school_id"):
-        return str(current_user["school_id"])
-    return "11111111-1111-1111-1111-111111111111"
+    from app.middleware.auth import resolve_school_id as _auth_resolve_school_id
+    return _auth_resolve_school_id(current_user, explicit_school_id=school_id)
 
 
 @router.get("/bulk-operations/overview")
@@ -6911,28 +6912,38 @@ async def list_integration_logs(
 # ============================================================================
 
 @router.get("/access-permissions/dashboard")
-async def get_access_permissions_dashboard(school_id: Optional[str] = None):
+async def get_access_permissions_dashboard(
+    school_id: Optional[str] = None,
+    current_user: dict = Depends(get_current_user),
+):
     """Retrieve dynamic real-time Access & Permissions dashboard KPIs and analytics directly from PostgreSQL stored procedure fn_device_access_permissions_dashboard."""
     try:
-        sid = school_id or "11111111-1111-1111-1111-111111111111"
+        sid = resolve_school_id(school_id, current_user)
         rows = await exec_sql("SELECT public.fn_device_access_permissions_dashboard(%s::UUID) AS result;", (sid,))
         if rows and rows[0].get("result"):
             return rows[0]["result"]
         return {"success": False, "message": "Failed to load access dashboard metrics"}
+    except HTTPException:
+        raise
     except Exception as e:
         logger.error(f"[Access Dashboard Error]: {e}")
         raise HTTPException(status_code=500, detail=str(e))
 
 
 @router.get("/access-permissions/dropdown-options")
-async def get_access_dropdown_options(school_id: Optional[str] = None):
+async def get_access_dropdown_options(
+    school_id: Optional[str] = None,
+    current_user: dict = Depends(get_current_user),
+):
     """Retrieve canonical active roles (from app_roles), users (from profiles), and buildings from PostgreSQL stored procedure fn_device_access_dropdown_options."""
     try:
-        sid = school_id or "11111111-1111-1111-1111-111111111111"
+        sid = resolve_school_id(school_id, current_user)
         rows = await exec_sql("SELECT public.fn_device_access_dropdown_options(%s::UUID) AS result;", (sid,))
         if rows and rows[0].get("result"):
             return rows[0]["result"]
         return {"success": False, "roles": [], "users": [], "locations": []}
+    except HTTPException:
+        raise
     except Exception as e:
         logger.error(f"[Access Dropdown Options Error]: {e}")
         raise HTTPException(status_code=500, detail=str(e))
@@ -6946,11 +6957,12 @@ async def list_enterprise_roles(
     sort_by: str = "priority",
     sort_asc: bool = False,
     page: int = 1,
-    page_size: int = 10
+    page_size: int = 10,
+    current_user: dict = Depends(get_current_user),
 ):
     """List canonical enterprise roles with member counts, key permissions, and scopes from stored procedure fn_list_device_roles."""
     try:
-        sid = school_id or "11111111-1111-1111-1111-111111111111"
+        sid = resolve_school_id(school_id, current_user)
         status_filter = status if status and status.lower() not in ["all", "all status"] else None
         search_filter = search.strip() if search and search.strip() else None
         
@@ -6961,13 +6973,18 @@ async def list_enterprise_roles(
         if rows and rows[0].get("result"):
             return rows[0]["result"]
         return {"success": True, "total": 0, "total_count": 0, "roles": []}
+    except HTTPException:
+        raise
     except Exception as e:
         logger.error(f"[List Roles Error]: {e}")
         raise HTTPException(status_code=500, detail=str(e))
 
 
 @router.get("/access-permissions/matrix")
-async def get_permission_matrix(role_id: Optional[str] = None):
+async def get_permission_matrix(
+    role_id: Optional[str] = None,
+    current_user: dict = Depends(get_current_user),
+):
     """Retrieve full Permission Matrix for roles via PostgreSQL stored procedure fn_get_role_permissions_matrix."""
     try:
         rid = role_id if role_id and role_id.strip() else None
@@ -6981,7 +6998,12 @@ async def get_permission_matrix(role_id: Optional[str] = None):
 
 
 @router.put("/access-permissions/matrix/{role_id}")
-async def update_permission_matrix(role_id: str, payload: List[Dict[str, Any]]):
+async def update_permission_matrix(
+    role_id: str,
+    payload: List[Dict[str, Any]],
+    current_user: dict = Depends(get_current_user),
+    resolved_school_id: str = Depends(require_school_id),
+):
     """Update role-permission matrix via PostgreSQL stored procedure sp_save_role_permissions_matrix."""
     try:
         payload_json = json.dumps(payload)
@@ -7007,11 +7029,12 @@ async def list_enterprise_users(
     status: Optional[str] = None,
     search: Optional[str] = None,
     sort_by: str = "user_name",
-    sort_asc: bool = True
+    sort_asc: bool = True,
+    current_user: dict = Depends(get_current_user),
 ):
     """Retrieve paginated, sorted, and filtered users sourced directly from profiles via stored procedure fn_list_device_user_access."""
     try:
-        sid = school_id or "11111111-1111-1111-1111-111111111111"
+        sid = resolve_school_id(school_id, current_user)
         rid = role_id if role_id and role_id.strip() else None
         rname = role if role and role.lower() not in ["all", "all roles"] else None
         status_filter = status if status and status.lower() not in ["all", "all status"] else None
@@ -7027,13 +7050,19 @@ async def list_enterprise_users(
                 res["total"] = res["total_count"]
             return res
         return {"success": True, "total": 0, "page": page, "page_size": page_size, "users": []}
+    except HTTPException:
+        raise
     except Exception as e:
         logger.error(f"[List Users Error]: {e}")
         raise HTTPException(status_code=500, detail=str(e))
 
 
 @router.post("/access-permissions/users/assign")
-async def assign_user_access_direct(payload: Dict[str, Any]):
+async def assign_user_access_direct(
+    payload: Dict[str, Any],
+    current_user: dict = Depends(get_current_user),
+    resolved_school_id: str = Depends(require_school_id),
+):
     """Assign or update user access permissions using canonical dropdown selections via stored procedure sp_assign_device_user_access."""
     try:
         user_id = payload.get("user_id")
@@ -7060,7 +7089,12 @@ async def assign_user_access_direct(payload: Dict[str, Any]):
 
 
 @router.post("/access-permissions/users/{user_id}/assign")
-async def assign_user_access_by_id(user_id: str, payload: Dict[str, Any]):
+async def assign_user_access_by_id(
+    user_id: str,
+    payload: Dict[str, Any],
+    current_user: dict = Depends(get_current_user),
+    resolved_school_id: str = Depends(require_school_id),
+):
     """Update user access by ID using canonical dropdown selections via stored procedure sp_assign_device_user_access."""
     try:
         role_id = payload.get("role_id")
@@ -7094,7 +7128,11 @@ async def assign_user_access_by_id(user_id: str, payload: Dict[str, Any]):
 
 
 @router.delete("/access-permissions/users/{user_id}")
-async def revoke_user_access(user_id: str):
+async def revoke_user_access(
+    user_id: str,
+    current_user: dict = Depends(get_current_user),
+    resolved_school_id: str = Depends(require_school_id),
+):
     """Revoke user device access via PostgreSQL stored procedure sp_revoke_device_user_access."""
     try:
         rows = await exec_sql("SELECT public.sp_revoke_device_user_access(%s::UUID) AS result;", (user_id,))
@@ -7107,7 +7145,11 @@ async def revoke_user_access(user_id: str):
 
 
 @router.post("/access-permissions/users/bulk-action")
-async def bulk_device_user_access_action(payload: Dict[str, Any]):
+async def bulk_device_user_access_action(
+    payload: Dict[str, Any],
+    current_user: dict = Depends(get_current_user),
+    resolved_school_id: str = Depends(require_school_id),
+):
     """Execute bulk operations on selected users (activate, deactivate, revoke, update scope) via stored procedure sp_bulk_device_user_access_action."""
     try:
         action = payload.get("action", "").lower().strip()
@@ -7131,49 +7173,70 @@ async def bulk_device_user_access_action(payload: Dict[str, Any]):
 
 
 @router.get("/access-permissions/policies")
-async def list_enterprise_policies(school_id: Optional[str] = None):
+async def list_enterprise_policies(
+    school_id: Optional[str] = None,
+    current_user: dict = Depends(get_current_user),
+):
     """List ABAC security policies via stored procedure fn_list_device_access_policies."""
     try:
-        sid = school_id or "11111111-1111-1111-1111-111111111111"
+        sid = resolve_school_id(school_id, current_user)
         rows = await exec_sql("SELECT public.fn_list_device_access_policies(%s::UUID) AS result;", (sid,))
         if rows and rows[0].get("result"):
             return rows[0]["result"]
         return {"success": True, "total": 0, "policies": []}
+    except HTTPException:
+        raise
     except Exception as e:
         logger.error(f"[List Policies Error]: {e}")
         raise HTTPException(status_code=500, detail=str(e))
 
 
 @router.get("/access-permissions/delegations")
-async def list_enterprise_delegations(school_id: Optional[str] = None):
+async def list_enterprise_delegations(
+    school_id: Optional[str] = None,
+    current_user: dict = Depends(get_current_user),
+):
     """List temporary access delegations via stored procedure fn_list_device_access_delegations."""
     try:
-        sid = school_id or "11111111-1111-1111-1111-111111111111"
+        sid = resolve_school_id(school_id, current_user)
         rows = await exec_sql("SELECT public.fn_list_device_access_delegations(%s::UUID) AS result;", (sid,))
         if rows and rows[0].get("result"):
             return rows[0]["result"]
         return {"success": True, "total": 0, "delegations": []}
+    except HTTPException:
+        raise
     except Exception as e:
         logger.error(f"[List Delegations Error]: {e}")
         raise HTTPException(status_code=500, detail=str(e))
 
 
 @router.get("/access-permissions/requests")
-async def list_enterprise_access_requests(school_id: Optional[str] = None):
+async def list_enterprise_access_requests(
+    school_id: Optional[str] = None,
+    current_user: dict = Depends(get_current_user),
+):
     """List access permission requests via stored procedure fn_list_device_access_requests."""
     try:
-        sid = school_id or "11111111-1111-1111-1111-111111111111"
+        sid = resolve_school_id(school_id, current_user)
         rows = await exec_sql("SELECT public.fn_list_device_access_requests(%s::UUID) AS result;", (sid,))
         if rows and rows[0].get("result"):
             return rows[0]["result"]
         return {"success": True, "total": 0, "requests": []}
+    except HTTPException:
+        raise
     except Exception as e:
         logger.error(f"[List Requests Error]: {e}")
         raise HTTPException(status_code=500, detail=str(e))
 
 
 @router.get("/access-permissions/audit-logs")
-async def list_enterprise_audit_logs(school_id: Optional[str] = None, limit: int = 50, search: Optional[str] = None):
+async def list_enterprise_audit_logs(
+    school_id: Optional[str] = None,
+    limit: int = 50,
+    search: Optional[str] = None,
+    current_user: dict = Depends(get_current_user),
+    resolved_school_id: str = Depends(require_school_id),
+):
     """List device security audit trail records via stored procedure fn_list_device_security_audit_logs."""
     try:
         s_filter = search.strip() if search and search.strip() else None
@@ -7181,13 +7244,19 @@ async def list_enterprise_audit_logs(school_id: Optional[str] = None, limit: int
         if rows and rows[0].get("result"):
             return rows[0]["result"]
         return {"success": True, "logs": []}
+    except HTTPException:
+        raise
     except Exception as e:
         logger.error(f"[List Audit Logs Error]: {e}")
         raise HTTPException(status_code=500, detail=str(e))
 
 
 @router.post("/access-permissions/authorize")
-async def evaluate_authorization(payload: Dict[str, Any]):
+async def evaluate_authorization(
+    payload: Dict[str, Any],
+    current_user: dict = Depends(get_current_user),
+    resolved_school_id: str = Depends(require_school_id),
+):
     """Central authorization decision engine evaluating RBAC, ABAC, and Location Scopes."""
     try:
         user_name = payload.get("user_name", "Current User")
@@ -7228,17 +7297,21 @@ async def evaluate_authorization(payload: Dict[str, Any]):
 
 @router.get("/import-export/dashboard")
 async def get_import_export_dashboard(
-    school_id: str = "11111111-1111-1111-1111-111111111111"
+    school_id: Optional[str] = None,
+    current_user: dict = Depends(get_current_user),
 ):
     """Retrieve top 6 KPI metrics, 30-day operation trend series, supported operations, and templates via fn_get_import_export_dashboard."""
     try:
+        sid = resolve_school_id(school_id, current_user)
         rows = await exec_sql(
             "SELECT public.fn_get_import_export_dashboard(%s::UUID) AS res;",
-            (school_id,)
+            (sid,)
         )
         if rows and rows[0].get("res"):
             return rows[0]["res"]
         return {"success": False, "message": "Failed to retrieve dashboard metrics"}
+    except HTTPException:
+        raise
     except Exception as e:
         logger.error(f"[Import/Export Dashboard Error]: {e}")
         raise HTTPException(status_code=500, detail=str(e))
@@ -7254,10 +7327,12 @@ async def get_import_export_history(
     sort_asc: Optional[bool] = Query(False),
     page: int = Query(1, ge=1),
     page_size: int = Query(10, ge=1, le=100),
-    school_id: str = "11111111-1111-1111-1111-111111111111"
+    school_id: Optional[str] = None,
+    current_user: dict = Depends(get_current_user),
 ):
     """Fetch paginated, filtered, sorted import & export operation history logs via fn_list_import_export_history."""
     try:
+        sid = resolve_school_id(school_id, current_user)
         rows = await exec_sql(
             """
             SELECT public.fn_list_import_export_history(
@@ -7265,7 +7340,7 @@ async def get_import_export_history(
             ) AS res;
             """,
             (
-                school_id,
+                sid,
                 operation_type if operation_type not in ["All Operations", "All"] else None,
                 status if status not in ["All Status", "All"] else None,
                 date_range if date_range not in ["All Time", "All"] else None,
@@ -7279,6 +7354,8 @@ async def get_import_export_history(
         if rows and rows[0].get("res"):
             return rows[0]["res"]
         return {"success": True, "total_count": 0, "page": page, "page_size": page_size, "operations": []}
+    except HTTPException:
+        raise
     except Exception as e:
         logger.error(f"[Import/Export History Error]: {e}")
         raise HTTPException(status_code=500, detail=str(e))
@@ -7288,14 +7365,16 @@ async def get_import_export_history(
 async def list_import_export_templates(
     template_type: Optional[str] = Query(None),
     module_name: Optional[str] = Query(None),
-    school_id: str = "11111111-1111-1111-1111-111111111111"
+    school_id: Optional[str] = None,
+    current_user: dict = Depends(get_current_user),
 ):
     """Retrieve templates catalog for imports and exports via fn_list_import_export_templates."""
     try:
+        sid = resolve_school_id(school_id, current_user)
         rows = await exec_sql(
             "SELECT public.fn_list_import_export_templates(%s::UUID, %s, %s) AS res;",
             (
-                school_id,
+                sid,
                 template_type if template_type != "All" else None,
                 module_name if module_name != "All" else None
             )
@@ -7309,7 +7388,7 @@ async def list_import_export_templates(
 
 
 @router.get("/import-export/templates/download/{template_name}")
-async def download_template_file(template_name: str):
+async def download_template_file(template_name: str, current_user: dict = Depends(get_current_user)):
     """Generate and stream a sample template file in CSV or JSON format."""
     try:
         output = io.StringIO()
@@ -7363,14 +7442,14 @@ async def download_template_file(template_name: str):
 
 
 @router.post("/import-export/execute-export")
-async def execute_data_export(payload: Dict[str, Any]):
+async def execute_data_export(payload: Dict[str, Any], current_user: dict = Depends(get_current_user)):
     """Execute real-time data export of devices, configurations, schedules, or logs via sp_execute_import_export_operation."""
     try:
         module = payload.get("module", "Device Registry")
         file_format = (payload.get("file_format") or "CSV").upper()
-        user_name = payload.get("user_name", "Admin")
-        school_id = payload.get("school_id", "11111111-1111-1111-1111-111111111111")
-        user_id = payload.get("user_id")
+        user_name = current_user.get("full_name") or payload.get("user_name") or "Admin"
+        school_id = resolve_school_id(payload.get("school_id"), current_user)
+        user_id = current_user.get("id") or payload.get("user_id")
 
         op_id = f"EXP-{datetime.utcnow().strftime('%Y%m%d')}-{uuid.uuid4().hex[:4].upper()}"
         file_name = f"{module.lower().replace(' ', '_')}_{datetime.utcnow().strftime('%Y%m%d')}.{file_format.lower()}"
@@ -7407,15 +7486,15 @@ async def execute_data_export(payload: Dict[str, Any]):
 
 
 @router.post("/import-export/execute-import")
-async def execute_data_import(payload: Dict[str, Any]):
+async def execute_data_import(payload: Dict[str, Any], current_user: dict = Depends(get_current_user)):
     """Execute real-time or staged batch import via sp_execute_import_export_operation."""
     try:
         module = payload.get("module", "Devices")
         file_name = payload.get("file_name", "uploaded_devices.xlsx")
         file_format = (payload.get("file_format") or "XLSX").upper()
-        user_name = payload.get("user_name", "Admin")
-        school_id = payload.get("school_id", "11111111-1111-1111-1111-111111111111")
-        user_id = payload.get("user_id")
+        user_name = current_user.get("full_name") or payload.get("user_name") or "Admin"
+        school_id = resolve_school_id(payload.get("school_id"), current_user)
+        user_id = current_user.get("id") or payload.get("user_id")
         items = payload.get("items") or []
 
         op_id = f"IMP-{datetime.utcnow().strftime('%Y%m%d')}-{uuid.uuid4().hex[:4].upper()}"
@@ -7456,27 +7535,31 @@ async def execute_data_import(payload: Dict[str, Any]):
 
 @router.get("/import-export/schedules")
 async def get_import_export_schedules(
-    school_id: str = "11111111-1111-1111-1111-111111111111"
+    school_id: Optional[str] = None,
+    current_user: dict = Depends(get_current_user),
 ):
     """Retrieve recurring scheduled export configurations via fn_list_import_export_schedules."""
     try:
+        sid = resolve_school_id(school_id, current_user)
         rows = await exec_sql(
             "SELECT public.fn_list_import_export_schedules(%s::UUID) AS res;",
-            (school_id,)
+            (sid,)
         )
         if rows and rows[0].get("res"):
             return rows[0]["res"]
         return {"success": True, "schedules": []}
+    except HTTPException:
+        raise
     except Exception as e:
         logger.error(f"[Get Schedules Error]: {e}")
         raise HTTPException(status_code=500, detail=str(e))
 
 
 @router.post("/import-export/schedules")
-async def create_import_export_schedule(payload: Dict[str, Any]):
+async def create_import_export_schedule(payload: Dict[str, Any], current_user: dict = Depends(get_current_user)):
     """Create a recurring scheduled export via sp_create_import_export_schedule."""
     try:
-        school_id = payload.get("school_id", "11111111-1111-1111-1111-111111111111")
+        school_id = resolve_school_id(payload.get("school_id"), current_user)
         name = payload.get("name", "Custom Export Schedule")
         module = payload.get("module", "Device Registry")
         file_format = payload.get("format", "XLSX")
@@ -7504,27 +7587,31 @@ async def create_import_export_schedule(payload: Dict[str, Any]):
 async def toggle_import_export_schedule(
     schedule_id: str,
     payload: Dict[str, Any],
-    school_id: str = "11111111-1111-1111-1111-111111111111"
+    school_id: Optional[str] = None,
+    current_user: dict = Depends(get_current_user),
 ):
     """Toggle a scheduled export on or off via sp_toggle_import_export_schedule."""
     try:
+        sid = resolve_school_id(school_id, current_user)
         enabled = bool(payload.get("is_enabled", True))
         await exec_sql(
             "CALL public.sp_toggle_import_export_schedule(%s::UUID, %s::UUID, %s);",
-            (school_id, schedule_id, enabled),
+            (sid, schedule_id, enabled),
             fetch=False
         )
         return {"success": True, "is_enabled": enabled, "message": f"Schedule {'enabled' if enabled else 'disabled'} successfully."}
+    except HTTPException:
+        raise
     except Exception as e:
         logger.error(f"[Toggle Schedule Error]: {e}")
         raise HTTPException(status_code=500, detail=str(e))
 
 
 @router.post("/import-export/bulk-action")
-async def bulk_import_export_action(payload: Dict[str, Any]):
+async def bulk_import_export_action(payload: Dict[str, Any], current_user: dict = Depends(get_current_user)):
     """Execute bulk actions (delete, archive) on selected operations via sp_bulk_import_export_action."""
     try:
-        school_id = payload.get("school_id", "11111111-1111-1111-1111-111111111111")
+        school_id = resolve_school_id(payload.get("school_id"), current_user)
         action = payload.get("action", "delete")
         op_ids = payload.get("operation_ids") or []
         if not op_ids:
@@ -7536,6 +7623,8 @@ async def bulk_import_export_action(payload: Dict[str, Any]):
             fetch=False
         )
         return {"success": True, "action": action, "count": len(op_ids), "message": f"Successfully performed {action} on {len(op_ids)} operations."}
+    except HTTPException:
+        raise
     except Exception as e:
         logger.error(f"[Bulk Action Error]: {e}")
         raise HTTPException(status_code=500, detail=str(e))
@@ -7544,13 +7633,15 @@ async def bulk_import_export_action(payload: Dict[str, Any]):
 @router.delete("/import-export/history/{operation_id}")
 async def delete_import_export_operation(
     operation_id: str,
-    school_id: str = "11111111-1111-1111-1111-111111111111"
+    school_id: Optional[str] = None,
+    current_user: dict = Depends(get_current_user),
 ):
     """Delete a single operation record via sp_delete_import_export_operation."""
     try:
+        sid = resolve_school_id(school_id, current_user)
         await exec_sql(
             "CALL public.sp_delete_import_export_operation(%s::UUID, %s);",
-            (school_id, operation_id),
+            (sid, operation_id),
             fetch=False
         )
         return {"success": True, "operation_id": operation_id, "message": "Operation deleted successfully."}

@@ -1166,7 +1166,7 @@ class _LmsCourseEditorScreenState extends State<LmsCourseEditorScreen> with Sing
                   case 'presentation':
                     return p.warning;
                   case 'interactive':
-                    return const Color(0xFF6366F1);
+                    return Theme.of(context).colorScheme.primary;
                   case 'text':
                     return const Color(0xFF0EA5E9);
                   default:

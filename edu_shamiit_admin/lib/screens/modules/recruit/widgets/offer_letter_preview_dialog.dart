@@ -216,9 +216,9 @@ class _OfferLetterPreviewDialogState extends State<OfferLetterPreviewDialog> {
 
     Clipboard.setData(ClipboardData(text: buffer.toString()));
     ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(
+      SnackBar(
         content: Text('Offer letter text copied to clipboard!'),
-        backgroundColor: Color(0xFF4F46E5),
+        backgroundColor: Theme.of(context).colorScheme.primary,
       ),
     );
   }
@@ -327,8 +327,8 @@ class _OfferLetterPreviewDialogState extends State<OfferLetterPreviewDialog> {
                                   width: 44,
                                   height: 44,
                                   decoration: BoxDecoration(
-                                    gradient: const LinearGradient(
-                                      colors: [Color(0xFF4F46E5), Color(0xFF7C3AED)],
+                                    gradient: LinearGradient(
+                                      colors: [Theme.of(context).colorScheme.primary, Color(0xFF7C3AED)],
                                     ),
                                     borderRadius: BorderRadius.circular(10),
                                   ),
@@ -362,7 +362,7 @@ class _OfferLetterPreviewDialogState extends State<OfferLetterPreviewDialog> {
                             children: [
                               Text(
                                 'REF: ${widget.applicationReference ?? "EDU-REC-2026"}',
-                                style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Color(0xFF4F46E5)),
+                                style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Theme.of(context).colorScheme.primary),
                               ),
                               Text(
                                 DateFormat('dd MMMM yyyy').format(DateTime.now()),
@@ -387,12 +387,12 @@ class _OfferLetterPreviewDialogState extends State<OfferLetterPreviewDialog> {
                         width: double.infinity,
                         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
                         decoration: BoxDecoration(
-                          color: const Color(0xFF4F46E5).withValues(alpha: 0.08),
+                          color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.08),
                           borderRadius: BorderRadius.circular(6),
                         ),
                         child: Text(
                           'SUB: FORMAL APPOINTMENT OFFER - ${off['job_title'] ?? "POSITION"}',
-                          style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 12, color: Color(0xFF4F46E5)),
+                          style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12, color: Theme.of(context).colorScheme.primary),
                         ),
                       ),
                       const SizedBox(height: 14),
@@ -448,7 +448,7 @@ class _OfferLetterPreviewDialogState extends State<OfferLetterPreviewDialog> {
                                       const SizedBox(height: 2),
                                       Text(
                                         formatter.format(annualCtc),
-                                        style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16, color: Color(0xFF4F46E5)),
+                                        style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16, color: Theme.of(context).colorScheme.primary),
                                       ),
                                     ],
                                   ),
@@ -562,7 +562,7 @@ class _OfferLetterPreviewDialogState extends State<OfferLetterPreviewDialog> {
                           : const Icon(Icons.picture_as_pdf_rounded, size: 14),
                       label: const Text('Download PDF', style: TextStyle(fontSize: 12)),
                       style: ElevatedButton.styleFrom(
-                        backgroundColor: const Color(0xFF4F46E5),
+                        backgroundColor: Theme.of(context).colorScheme.primary,
                         foregroundColor: Colors.white,
                       ),
                     ),

@@ -892,6 +892,7 @@ async def download_book_label_pdf(
     isbn: str = Query("", description="Book ISBN"),
     barcode: str = Query(..., description="Barcode string"),
     accession_number: str = Query("", description="Accession number"),
+    user=Depends(get_current_user),
 ):
     """Generate and stream a print-ready vector PDF label for a book copy."""
     try:
@@ -1017,35 +1018,20 @@ async def stream_digital_content(token: str, request: Request):
     school_id = token_data.get("school_id")
     user_name = token_data.get("user_name", "Student")
 
-    # Fetch file record
+    # Fetch file record strictly scoped to school_id
     if file_id:
         file_rows = await exec_sql(
-            "SELECT * FROM public.library_digital_files WHERE id = %s AND book_id = %s",
-            (file_id, book_id)
+            "SELECT * FROM public.library_digital_files WHERE id = %s AND book_id = %s AND school_id = %s::uuid",
+            (file_id, book_id, school_id)
         )
     else:
         file_rows = await exec_sql(
-            "SELECT * FROM public.library_digital_files WHERE book_id = %s ORDER BY is_primary DESC, created_at ASC LIMIT 1",
-            (book_id,)
+            "SELECT * FROM public.library_digital_files WHERE book_id = %s AND school_id = %s::uuid ORDER BY is_primary DESC, created_at ASC LIMIT 1",
+            (book_id, school_id)
         )
 
-    # If no file found, check if book has sample or digital_url
     if not file_rows:
-        book_rows = await exec_sql("SELECT title, author, description FROM public.library_books WHERE id = %s", (book_id,))
-        title = book_rows[0]["title"] if book_rows else "EduSHAMIIT Digital Publication"
-        author = book_rows[0]["author"] if book_rows else "EduSHAMIIT Library"
-        # Generate inline mock stream text content for testing
-        content = f"Title: {title}\nAuthor: {author}\nWatermark: Licensed to {user_name}\n\nEduSHAMIIT Unified Digital Library Content."
-        return Response(
-            content=content.encode("utf-8"),
-            media_type="text/plain",
-            headers={
-                "Content-Disposition": "inline",
-                "Cache-Control": "private, no-store, max-age=0",
-                "X-Content-Type-Options": "nosniff",
-                "X-EduSHAMIIT-Watermark": user_name
-            }
-        )
+        raise HTTPException(status_code=404, detail="Digital book file not found in your institute")
 
     digital_file = file_rows[0]
     mime_type = digital_file.get("mime_type") or "application/pdf"
@@ -1260,8 +1246,14 @@ async def create_digital_stream_token(
     )
     access = access_res[0]["access"] if (access_res and access_res[0].get("access")) else {"has_access": False}
     
-    # Allow super admins / librarians or users with granted access
-    is_admin = str(current_user.get("role", "")).upper() in ("SUPER_ADMIN", "ADMIN", "LIBRARIAN", "LIBRARY")
+    # Allow authorized library/digital-access permissions or users with granted access
+    from app.services.rbac_service import has_permission
+    is_admin = bool(current_user.get("is_system_root")) or has_permission(
+        current_user,
+        "library_catalog.feature.digital_access",
+        "library_catalog.screen.main.update",
+        "library_catalog.screen.main.create",
+    )
     if not is_admin and not access.get("has_access", False):
         raise HTTPException(
             status_code=403,
@@ -2404,14 +2396,14 @@ async def lookup_by_scan(
 
 
 @router.get("/barcode/{code}")
-async def generate_barcode(code: str):
+async def generate_barcode(code: str, user=Depends(get_current_user)):
     """Generate and return SVG Code128 barcode."""
     svg = _generate_barcode_svg(code)
     return Response(content=svg, media_type="image/svg+xml")
 
 
 @router.get("/qr/{code}")
-async def generate_qr(code: str):
+async def generate_qr(code: str, user=Depends(get_current_user)):
     """Generate and return SVG QR code."""
     svg = _generate_qr_svg(code)
     return Response(content=svg, media_type="image/svg+xml")

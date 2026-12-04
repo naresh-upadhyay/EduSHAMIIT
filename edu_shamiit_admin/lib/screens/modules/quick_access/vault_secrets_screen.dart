@@ -288,12 +288,12 @@ class _VaultSecretsScreenState extends State<VaultSecretsScreen> {
                           Container(
                             padding: const EdgeInsets.all(10),
                             decoration: BoxDecoration(
-                              color: const Color(0xFF4F46E5).withValues(alpha: 0.1),
+                              color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.1),
                               borderRadius: BorderRadius.circular(12),
                             ),
                             child: Icon(
                               isEdit ? Icons.rotate_right_rounded : Icons.add_moderator_rounded,
-                              color: const Color(0xFF4F46E5),
+                              color: Theme.of(context).colorScheme.primary,
                               size: 24,
                             ),
                           ),
@@ -354,7 +354,7 @@ class _VaultSecretsScreenState extends State<VaultSecretsScreen> {
                                 decoration: BoxDecoration(
                                   color: selectedScope.toLowerCase() == 'individual'
                                       ? const Color(0xFF10B981).withValues(alpha: 0.15)
-                                      : const Color(0xFF4F46E5).withValues(alpha: 0.15),
+                                      : Theme.of(context).colorScheme.primary.withValues(alpha: 0.15),
                                   borderRadius: BorderRadius.circular(4),
                                 ),
                                 child: Text(
@@ -362,7 +362,7 @@ class _VaultSecretsScreenState extends State<VaultSecretsScreen> {
                                   style: GoogleFonts.dmSans(
                                     fontSize: 9,
                                     fontWeight: FontWeight.bold,
-                                    color: selectedScope.toLowerCase() == 'individual' ? const Color(0xFF10B981) : const Color(0xFF4F46E5),
+                                    color: selectedScope.toLowerCase() == 'individual' ? Color(0xFF10B981) : Theme.of(context).colorScheme.primary,
                                   ),
                                 ),
                               ),
@@ -391,7 +391,7 @@ class _VaultSecretsScreenState extends State<VaultSecretsScreen> {
                                     value: 'Global',
                                     child: Row(
                                       children: [
-                                        const Icon(Icons.public, size: 14, color: Color(0xFF4F46E5)),
+                                        Icon(Icons.public, size: 14, color: Theme.of(context).colorScheme.primary),
                                         const SizedBox(width: 8),
                                         Text('Global (System & School-wide Default)', style: GoogleFonts.dmSans(fontSize: 13, color: isDark ? Colors.white : const Color(0xFF0F172A))),
                                       ],
@@ -589,7 +589,7 @@ class _VaultSecretsScreenState extends State<VaultSecretsScreen> {
                               );
                             },
                             style: ElevatedButton.styleFrom(
-                              backgroundColor: const Color(0xFF4F46E5),
+                              backgroundColor: Theme.of(context).colorScheme.primary,
                               foregroundColor: Colors.white,
                               padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 16),
                               shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
@@ -661,8 +661,8 @@ class _VaultSecretsScreenState extends State<VaultSecretsScreen> {
                                     return ListTile(
                                       contentPadding: EdgeInsets.zero,
                                       leading: CircleAvatar(
-                                        backgroundColor: const Color(0xFF4F46E5).withValues(alpha: 0.1),
-                                        child: Text('v${ver['version']}', style: GoogleFonts.dmSans(color: const Color(0xFF4F46E5), fontWeight: FontWeight.bold, fontSize: 13)),
+                                        backgroundColor: Theme.of(context).colorScheme.primary.withValues(alpha: 0.1),
+                                        child: Text('v${ver['version']}', style: GoogleFonts.dmSans(color: Theme.of(context).colorScheme.primary, fontWeight: FontWeight.bold, fontSize: 13)),
                                       ),
                                       title: Text('Version ${ver['version']}', style: GoogleFonts.dmSans(fontWeight: FontWeight.bold, fontSize: 14)),
                                       subtitle: Text('Rotated by ${ver['created_by']} on $dateStr', style: GoogleFonts.dmSans(fontSize: 11, color: Colors.grey)),
@@ -865,7 +865,7 @@ class _VaultSecretsScreenState extends State<VaultSecretsScreen> {
       child: Scaffold(
         backgroundColor: scaffoldBg,
         body: _isLoading && _secrets.isEmpty
-            ? const Center(child: CircularProgressIndicator(color: Color(0xFF4F46E5)))
+            ? Center(child: CircularProgressIndicator(color: Theme.of(context).colorScheme.primary))
             : Padding(
                 padding: EdgeInsets.all(isMobile ? 12.0 : 24.0),
                 child: isMobile
@@ -1414,7 +1414,7 @@ class _VaultSecretsScreenState extends State<VaultSecretsScreen> {
                                                   decoration: BoxDecoration(
                                                     color: (sec['scope'] ?? 'global').toString().toLowerCase() == 'individual'
                                                         ? const Color(0xFF10B981).withValues(alpha: 0.15)
-                                                        : const Color(0xFF4F46E5).withValues(alpha: 0.15),
+                                                        : Theme.of(context).colorScheme.primary.withValues(alpha: 0.15),
                                                     borderRadius: BorderRadius.circular(4),
                                                   ),
                                                   child: Text(
@@ -1424,7 +1424,7 @@ class _VaultSecretsScreenState extends State<VaultSecretsScreen> {
                                                       fontWeight: FontWeight.bold,
                                                       color: (sec['scope'] ?? 'global').toString().toLowerCase() == 'individual'
                                                           ? const Color(0xFF10B981)
-                                                          : const Color(0xFF4F46E5),
+                                                          : Theme.of(context).colorScheme.primary,
                                                     ),
                                                   ),
                                                 ),

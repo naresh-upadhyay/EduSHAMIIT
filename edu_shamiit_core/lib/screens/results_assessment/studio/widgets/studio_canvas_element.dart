@@ -548,7 +548,7 @@ class StudioCanvasElementWidget extends StatelessWidget {
                           final avg = double.tryParse('${rows[i]['class_avg_pct'] ?? pct}') ?? pct;
                           final highest = double.tryParse('${rows[i]['class_highest_pct'] ?? pct}') ?? pct;
                           return BarChartGroupData(x: i, barRods: [
-                            if (props['show_highest'] != false) BarChartRodData(toY: highest, color: const Color(0xFF6366F1), width: 8),
+                            if (props['show_highest'] != false) BarChartRodData(toY: highest, color: Theme.of(context).colorScheme.primary, width: 8),
                             if (props['show_average'] != false) BarChartRodData(toY: avg, color: Colors.amber, width: 8),
                             BarChartRodData(toY: pct, color: pCol, width: 10),
                           ]);

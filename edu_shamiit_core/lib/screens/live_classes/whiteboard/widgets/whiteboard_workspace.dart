@@ -484,9 +484,9 @@ class _WhiteboardWorkspaceState extends ConsumerState<WhiteboardWorkspace> {
           decoration: BoxDecoration(
             color: isDark ? const Color(0xFF1E3A8A).withValues(alpha: 0.3) : const Color(0xFFEFF6FF),
             borderRadius: BorderRadius.circular(8),
-            border: Border.all(color: isDark ? const Color(0xFF2563EB).withValues(alpha: 0.5) : const Color(0xFFBFDBFE)),
+            border: Border.all(color: isDark ? Theme.of(context).colorScheme.primary.withValues(alpha: 0.5) : Color(0xFFBFDBFE)),
           ),
-          child: const Icon(Icons.draw_outlined, color: Color(0xFF2563EB), size: 18),
+          child: Icon(Icons.draw_outlined, color: Theme.of(context).colorScheme.primary, size: 18),
         ),
         const SizedBox(width: 10),
         Expanded(
@@ -710,7 +710,7 @@ class _WhiteboardWorkspaceState extends ConsumerState<WhiteboardWorkspace> {
             if ((widget.isFullscreenRoute || widget.isEmbeddedInStage) && widget.onBackToClassroom != null) ...[
               TextButton.icon(
                 style: TextButton.styleFrom(
-                  foregroundColor: isDark ? const Color(0xFF93C5FD) : const Color(0xFF2563EB),
+                  foregroundColor: isDark ? Color(0xFF93C5FD) : Theme.of(context).colorScheme.primary,
                   backgroundColor: isDark ? const Color(0xFF1E3A8A).withValues(alpha: 0.4) : const Color(0xFFEFF6FF),
                   padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                   shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(6)),
@@ -736,11 +736,11 @@ class _WhiteboardWorkspaceState extends ConsumerState<WhiteboardWorkspace> {
                   padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
                   decoration: BoxDecoration(
                     color: _historyDrawerOpen
-                        ? const Color(0xFF2563EB)
+                        ? Theme.of(context).colorScheme.primary
                         : (isDark ? const Color(0xFF13182C) : const Color(0xFFF8FAFC)),
                     borderRadius: BorderRadius.circular(8),
                     border: Border.all(
-                      color: _historyDrawerOpen ? const Color(0xFF2563EB) : borderColor,
+                      color: _historyDrawerOpen ? Theme.of(context).colorScheme.primary : borderColor,
                     ),
                   ),
                   child: Row(
@@ -749,7 +749,7 @@ class _WhiteboardWorkspaceState extends ConsumerState<WhiteboardWorkspace> {
                       Icon(
                         _historyDrawerOpen ? Icons.menu_open_rounded : Icons.history_rounded,
                         size: 15,
-                        color: _historyDrawerOpen ? Colors.white : const Color(0xFF2563EB),
+                        color: _historyDrawerOpen ? Colors.white : Theme.of(context).colorScheme.primary,
                       ),
                       const SizedBox(width: 5),
                       Text(
@@ -772,7 +772,7 @@ class _WhiteboardWorkspaceState extends ConsumerState<WhiteboardWorkspace> {
                 color: isDark ? const Color(0xFF1E3A8A).withValues(alpha: 0.4) : const Color(0xFFEFF6FF),
                 borderRadius: BorderRadius.circular(8),
               ),
-              child: Icon(Icons.co_present_rounded, color: isDark ? const Color(0xFF60A5FA) : const Color(0xFF2563EB), size: 16),
+              child: Icon(Icons.co_present_rounded, color: isDark ? Color(0xFF60A5FA) : Theme.of(context).colorScheme.primary, size: 16),
             ),
             const SizedBox(width: 8),
             InkWell(
@@ -834,7 +834,7 @@ class _WhiteboardWorkspaceState extends ConsumerState<WhiteboardWorkspace> {
                           Icon(
                             isCurrent ? Icons.check_circle_rounded : Icons.dashboard_outlined,
                             size: 14,
-                            color: isCurrent ? const Color(0xFF2563EB) : textSecondary,
+                            color: isCurrent ? Theme.of(context).colorScheme.primary : textSecondary,
                           ),
                           const SizedBox(width: 8),
                           ConstrainedBox(
@@ -1000,7 +1000,7 @@ class _WhiteboardWorkspaceState extends ConsumerState<WhiteboardWorkspace> {
               icon: const Icon(Icons.add_rounded, size: 15),
               label: const Text('New Board', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.bold)),
               style: ElevatedButton.styleFrom(
-                backgroundColor: const Color(0xFF2563EB),
+                backgroundColor: Theme.of(context).colorScheme.primary,
                 foregroundColor: Colors.white,
                 padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
                 minimumSize: const Size(0, 32),
@@ -1053,7 +1053,7 @@ class _WhiteboardWorkspaceState extends ConsumerState<WhiteboardWorkspace> {
                 icon: Icon(
                   _showRightPanel ? Icons.view_sidebar_rounded : Icons.view_sidebar_outlined,
                   size: 17,
-                  color: _showRightPanel ? const Color(0xFF2563EB) : textSecondary,
+                  color: _showRightPanel ? Theme.of(context).colorScheme.primary : textSecondary,
                 ),
                 onPressed: () => setState(() => _showRightPanel = !_showRightPanel),
               ),
@@ -1077,7 +1077,7 @@ class _WhiteboardWorkspaceState extends ConsumerState<WhiteboardWorkspace> {
     switch (state) {
       case WhiteboardSaveState.saving:
         bg = isDark ? const Color(0xFF1E3A8A).withValues(alpha: 0.35) : const Color(0xFFEFF6FF);
-        fg = isDark ? const Color(0xFF93C5FD) : const Color(0xFF2563EB);
+        fg = isDark ? Color(0xFF93C5FD) : Theme.of(context).colorScheme.primary;
         txt = 'Saving...';
         icon = Icons.sync_rounded;
         break;
@@ -1146,7 +1146,7 @@ class _WhiteboardWorkspaceState extends ConsumerState<WhiteboardWorkspace> {
         scrollDirection: Axis.horizontal,
         child: Row(
           children: [
-            Text('Tool: ${s.activeTool.name.toUpperCase()}', style: const TextStyle(fontSize: 10.5, fontWeight: FontWeight.bold, color: Color(0xFF2563EB))),
+            Text('Tool: ${s.activeTool.name.toUpperCase()}', style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.bold, color: Theme.of(context).colorScheme.primary)),
             const SizedBox(width: 12),
             // Background quick switcher
             Text('Canvas:', style: TextStyle(fontSize: 11, color: textSecondary)),
@@ -1186,7 +1186,7 @@ class _WhiteboardWorkspaceState extends ConsumerState<WhiteboardWorkspace> {
                   child: ChoiceChip(
                     label: Text(m.name, style: TextStyle(fontSize: 10, color: s.eraserMode == m ? Colors.white : textPrimary)),
                     selected: s.eraserMode == m,
-                    selectedColor: const Color(0xFF2563EB),
+                    selectedColor: Theme.of(context).colorScheme.primary,
                     backgroundColor: isDark ? const Color(0xFF1E2235) : const Color(0xFFF1F5F9),
                     visualDensity: VisualDensity.compact,
                     onSelected: (_) => notifier.setEraserMode(m),
@@ -1209,7 +1209,7 @@ class _WhiteboardWorkspaceState extends ConsumerState<WhiteboardWorkspace> {
                         style: FilledButton.styleFrom(
                           padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 0),
                           visualDensity: VisualDensity.compact,
-                          backgroundColor: const Color(0xFF2563EB).withValues(alpha: isDark ? 0.25 : 0.12),
+                          backgroundColor: Theme.of(context).colorScheme.primary.withValues(alpha: isDark ? 0.25 : 0.12),
                           foregroundColor: isDark ? const Color(0xFF93C5FD) : const Color(0xFF1D4ED8),
                         ),
                         onPressed: () => _handleEditEdge(sel, Offset.zero),
@@ -1301,7 +1301,7 @@ class _WhiteboardWorkspaceState extends ConsumerState<WhiteboardWorkspace> {
                     decoration: BoxDecoration(
                       color: isDark ? const Color(0xFF1E2235) : Colors.white,
                       shape: BoxShape.circle,
-                      border: Border.all(color: s.fillColor == null ? const Color(0xFF2563EB) : borderColor, width: 1.8),
+                      border: Border.all(color: s.fillColor == null ? Theme.of(context).colorScheme.primary : borderColor, width: 1.8),
                     ),
                     child: Icon(Icons.close, size: 11, color: textSecondary),
                   ),
@@ -1317,7 +1317,7 @@ class _WhiteboardWorkspaceState extends ConsumerState<WhiteboardWorkspace> {
                       decoration: BoxDecoration(
                         color: fc,
                         shape: BoxShape.circle,
-                        border: Border.all(color: s.fillColor == fc ? const Color(0xFF2563EB) : borderColor, width: 1.6),
+                        border: Border.all(color: s.fillColor == fc ? Theme.of(context).colorScheme.primary : borderColor, width: 1.6),
                       ),
                     ),
                   ),
@@ -1360,7 +1360,7 @@ class _WhiteboardWorkspaceState extends ConsumerState<WhiteboardWorkspace> {
           ),
           child: Row(
             children: [
-              const Icon(Icons.history_rounded, size: 17, color: Color(0xFF2563EB)),
+              Icon(Icons.history_rounded, size: 17, color: Theme.of(context).colorScheme.primary),
               const SizedBox(width: 7),
               Expanded(
                 child: Column(
@@ -1408,7 +1408,7 @@ class _WhiteboardWorkspaceState extends ConsumerState<WhiteboardWorkspace> {
                   icon: const Icon(Icons.add_rounded, size: 15),
                   label: const Text('New Fresh Session', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.bold)),
                   style: ElevatedButton.styleFrom(
-                    backgroundColor: const Color(0xFF2563EB),
+                    backgroundColor: Theme.of(context).colorScheme.primary,
                     foregroundColor: Colors.white,
                     padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 9),
                     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
@@ -1421,7 +1421,7 @@ class _WhiteboardWorkspaceState extends ConsumerState<WhiteboardWorkspace> {
                 child: OutlinedButton(
                   onPressed: _createFreshBlankSession,
                   style: OutlinedButton.styleFrom(
-                    foregroundColor: const Color(0xFF2563EB),
+                    foregroundColor: Theme.of(context).colorScheme.primary,
                     side: BorderSide(color: borderColor),
                     padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 9),
                     minimumSize: const Size(38, 36),
@@ -1480,11 +1480,11 @@ class _WhiteboardWorkspaceState extends ConsumerState<WhiteboardWorkspace> {
                         alignment: Alignment.center,
                         decoration: BoxDecoration(
                           color: _historyFilter == f
-                              ? const Color(0xFF2563EB).withValues(alpha: isDark ? 0.35 : 0.12)
+                              ? Theme.of(context).colorScheme.primary.withValues(alpha: isDark ? 0.35 : 0.12)
                               : cardBg,
                           borderRadius: BorderRadius.circular(6),
                           border: Border.all(
-                            color: _historyFilter == f ? const Color(0xFF2563EB) : borderColor,
+                            color: _historyFilter == f ? Theme.of(context).colorScheme.primary : borderColor,
                           ),
                         ),
                         child: Text(
@@ -1565,7 +1565,7 @@ class _WhiteboardWorkspaceState extends ConsumerState<WhiteboardWorkspace> {
                               : cardBg,
                           borderRadius: BorderRadius.circular(10),
                           border: Border.all(
-                            color: isActive ? const Color(0xFF2563EB) : borderColor,
+                            color: isActive ? Theme.of(context).colorScheme.primary : borderColor,
                             width: isActive ? 1.5 : 1,
                           ),
                         ),
@@ -1621,7 +1621,7 @@ class _WhiteboardWorkspaceState extends ConsumerState<WhiteboardWorkspace> {
                                   decoration: BoxDecoration(
                                     color: hasSession
                                         ? const Color(0xFF10B981).withValues(alpha: 0.14)
-                                        : const Color(0xFF2563EB).withValues(alpha: 0.14),
+                                        : Theme.of(context).colorScheme.primary.withValues(alpha: 0.14),
                                     borderRadius: BorderRadius.circular(4),
                                   ),
                                   child: Text(
@@ -1666,7 +1666,7 @@ class _WhiteboardWorkspaceState extends ConsumerState<WhiteboardWorkspace> {
                                           Icon(
                                             Icons.edit_note_rounded,
                                             size: 14,
-                                            color: isActive ? const Color(0xFF16A34A) : const Color(0xFF2563EB),
+                                            color: isActive ? Color(0xFF16A34A) : Theme.of(context).colorScheme.primary,
                                           ),
                                           const SizedBox(width: 3),
                                           Flexible(
@@ -1676,7 +1676,7 @@ class _WhiteboardWorkspaceState extends ConsumerState<WhiteboardWorkspace> {
                                               style: TextStyle(
                                                 fontSize: 10.5,
                                                 fontWeight: FontWeight.w700,
-                                                color: isActive ? const Color(0xFF16A34A) : const Color(0xFF2563EB),
+                                                color: isActive ? Color(0xFF16A34A) : Theme.of(context).colorScheme.primary,
                                               ),
                                             ),
                                           ),
@@ -1802,7 +1802,7 @@ class _WhiteboardWorkspaceState extends ConsumerState<WhiteboardWorkspace> {
                       color: cardBg,
                       borderRadius: BorderRadius.circular(8),
                       border: Border.all(
-                        color: active ? const Color(0xFF2563EB) : borderColor,
+                        color: active ? Theme.of(context).colorScheme.primary : borderColor,
                         width: active ? 2 : 1,
                       ),
                     ),
@@ -1873,8 +1873,8 @@ class _WhiteboardWorkspaceState extends ConsumerState<WhiteboardWorkspace> {
               icon: const Icon(Icons.add_rounded, size: 15),
               label: const Text('Add Board', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600)),
               style: OutlinedButton.styleFrom(
-                foregroundColor: const Color(0xFF2563EB),
-                side: BorderSide(color: isDark ? const Color(0xFF2563EB).withValues(alpha: 0.5) : const Color(0xFFBFDBFE)),
+                foregroundColor: Theme.of(context).colorScheme.primary,
+                side: BorderSide(color: isDark ? Theme.of(context).colorScheme.primary.withValues(alpha: 0.5) : Color(0xFFBFDBFE)),
                 backgroundColor: isDark ? const Color(0xFF1E3A8A).withValues(alpha: 0.2) : Colors.transparent,
                 minimumSize: const Size(double.infinity, 32),
                 padding: const EdgeInsets.symmetric(horizontal: 8),
@@ -1941,7 +1941,7 @@ class _WhiteboardWorkspaceState extends ConsumerState<WhiteboardWorkspace> {
                     height: 32,
                     margin: const EdgeInsets.symmetric(vertical: 2),
                     decoration: BoxDecoration(
-                      color: s.activeTool == item['tool'] ? const Color(0xFF2563EB) : Colors.transparent,
+                      color: s.activeTool == item['tool'] ? Theme.of(context).colorScheme.primary : Colors.transparent,
                       borderRadius: BorderRadius.circular(8),
                     ),
                     child: Icon(
@@ -1992,7 +1992,7 @@ class _WhiteboardWorkspaceState extends ConsumerState<WhiteboardWorkspace> {
     final colors = [
       isDark ? Colors.white : const Color(0xFF0F172A),
       const Color(0xFFDC2626),
-      const Color(0xFF2563EB),
+      Theme.of(context).colorScheme.primary,
       const Color(0xFF16A34A),
       const Color(0xFF06B6D4),
       const Color(0xFF7C3AED),
@@ -2029,7 +2029,7 @@ class _WhiteboardWorkspaceState extends ConsumerState<WhiteboardWorkspace> {
                           color: c,
                           shape: BoxShape.circle,
                           border: Border.all(
-                            color: s.strokeColor == c ? const Color(0xFF2563EB) : (c == Colors.white || c == const Color(0xFF0F172A) ? borderColor : Colors.transparent),
+                            color: s.strokeColor == c ? Theme.of(context).colorScheme.primary : (c == Colors.white || c == Color(0xFF0F172A) ? borderColor : Colors.transparent),
                             width: 2.2,
                           ),
                         ),
@@ -2074,7 +2074,7 @@ class _WhiteboardWorkspaceState extends ConsumerState<WhiteboardWorkspace> {
                           width: 16,
                           height: w * 0.65,
                           decoration: BoxDecoration(
-                            color: s.strokeWidth == w ? const Color(0xFF2563EB) : (isDark ? const Color(0xFF94A3B8) : const Color(0xFF475569)),
+                            color: s.strokeWidth == w ? Theme.of(context).colorScheme.primary : (isDark ? Color(0xFF94A3B8) : Color(0xFF475569)),
                             borderRadius: BorderRadius.circular(4),
                           ),
                         ),
@@ -2102,7 +2102,7 @@ class _WhiteboardWorkspaceState extends ConsumerState<WhiteboardWorkspace> {
                     onTap: () => notifier.setTool(WhiteboardTool.pen),
                     child: Padding(
                       padding: const EdgeInsets.all(5),
-                      child: Icon(Icons.edit_outlined, size: 16, color: s.activeTool == WhiteboardTool.pen ? const Color(0xFF2563EB) : textSecondary),
+                      child: Icon(Icons.edit_outlined, size: 16, color: s.activeTool == WhiteboardTool.pen ? Theme.of(context).colorScheme.primary : textSecondary),
                     ),
                   ),
                   Container(width: 1, height: 16, color: borderColor),

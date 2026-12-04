@@ -255,6 +255,97 @@ class AttendanceApiService {
     return LeaveDashboardModel(kpi: LeaveDashboardKpiModel());
   }
 
+  /// Get dedicated Student Leave Management Dashboard
+  Future<StudentLeaveDashboardModel> getStudentLeaveDashboard({
+    String classFilter = 'ALL',
+    String sectionFilter = 'ALL',
+    String status = 'ALL',
+    String leaveType = 'ALL',
+    String search = '',
+    String? fromDate,
+    String? toDate,
+    int page = 1,
+    int pageSize = 10,
+  }) async {
+    try {
+      final query = <String, String>{
+        'class_filter': classFilter,
+        'section_filter': sectionFilter,
+        'status': status,
+        'leave_type': leaveType,
+        'search': search,
+        'page': page.toString(),
+        'page_size': pageSize.toString(),
+      };
+      if (fromDate != null && fromDate.isNotEmpty) query['from_date'] = fromDate;
+      if (toDate != null && toDate.isNotEmpty) query['to_date'] = toDate;
+
+      final res = await _api.get('/attendance/student-leave/dashboard', query: query, useCache: false);
+      if (res['success'] == true && res['data'] != null) {
+        return StudentLeaveDashboardModel.fromJson(res['data'] as Map<String, dynamic>);
+      }
+    } catch (_) {}
+    return StudentLeaveDashboardModel(kpi: StudentLeaveKpiModel());
+  }
+
+  /// Get paginated Student Leave Balances
+  Future<Map<String, dynamic>> getStudentLeaveBalances({
+    String academicYear = '2026-2027',
+    String classFilter = 'ALL',
+    String sectionFilter = 'ALL',
+    String search = '',
+    int page = 1,
+    int pageSize = 10,
+  }) async {
+    try {
+      final query = <String, String>{
+        'academic_year': academicYear,
+        'class_filter': classFilter,
+        'section_filter': sectionFilter,
+        'search': search,
+        'page': page.toString(),
+        'page_size': pageSize.toString(),
+      };
+      final res = await _api.get('/attendance/student-leave/balances', query: query, useCache: false);
+      final data = res['data'] as Map<String, dynamic>? ?? {};
+      final rawStudents = data['students'] as List? ?? [];
+      final students = rawStudents
+          .map((e) => StudentLeaveBalanceModel.fromJson(e as Map<String, dynamic>))
+          .toList();
+      return {
+        'students': students,
+        'page': (data['page'] as num?)?.toInt() ?? page,
+        'pageSize': (data['page_size'] as num?)?.toInt() ?? pageSize,
+        'totalCount': (data['total_count'] as num?)?.toInt() ?? students.length,
+        'totalPages': (data['total_pages'] as num?)?.toInt() ?? 1,
+      };
+    } catch (_) {
+      return {
+        'students': <StudentLeaveBalanceModel>[],
+        'page': 1,
+        'pageSize': 10,
+        'totalCount': 0,
+        'totalPages': 1,
+      };
+    }
+  }
+
+  /// Get active students for Admin Apply Student Leave picker
+  Future<List<StudentPickerItem>> getStudentsForLeavePicker({String search = ''}) async {
+    try {
+      final res = await _api.get(
+        '/attendance/student-leave/students',
+        query: search.isNotEmpty ? {'search': search} : null,
+        useCache: false,
+      );
+      final data = res['data'] as Map<String, dynamic>? ?? {};
+      final list = data['students'] as List? ?? [];
+      return list.map((e) => StudentPickerItem.fromJson(e as Map<String, dynamic>)).toList();
+    } catch (_) {
+      return [];
+    }
+  }
+
   /// Get integrated leave requests list
   Future<List<AttendanceLeaveRequestModel>> getLeaveRequests({
     String status = 'ALL',
@@ -662,5 +753,36 @@ class AttendanceApiService {
       }
     } catch (_) {}
     return {'is_manager': false, 'direct_reports_count': 0};
+  }
+
+  /// List student attendance correction/regularization requests for Admin review
+  Future<Map<String, dynamic>> getCorrectionRequests({
+    String status = 'ALL',
+    String? classId,
+    String search = '',
+    int page = 1,
+    int pageSize = 20,
+  }) async {
+    final query = <String, String>{
+      'status': status,
+      'search': search,
+      'page': page.toString(),
+      'page_size': pageSize.toString(),
+    };
+    if (classId != null && classId.isNotEmpty) query['class_id'] = classId;
+    final res = await _api.get('/attendance/correction-requests', query: query, useCache: false);
+    return Map<String, dynamic>.from(res['data'] as Map? ?? {});
+  }
+
+  /// Approve or reject a student attendance correction request (auto-syncs records)
+  Future<Map<String, dynamic>> processCorrectionRequest({
+    required String requestId,
+    required String action,
+    String remarks = '',
+  }) async {
+    return await _api.post('/attendance/correction-requests/$requestId/action', {
+      'action': action,
+      'remarks': remarks,
+    });
   }
 }

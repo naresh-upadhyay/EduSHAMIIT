@@ -103,10 +103,10 @@ class _CirculationQuickIssueReturnCardState extends ConsumerState<CirculationQui
                   child: Text('or', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: isDark ? const Color(0xFF64748B) : const Color(0xFF94A3B8))),
                 ),
                 OutlinedButton.icon(
-                  icon: const Icon(Icons.qr_code_scanner_rounded, size: 16, color: Color(0xFF6366F1)),
-                  label: const Text('Scan / Enter Member ID', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: Color(0xFF6366F1))),
+                  icon: Icon(Icons.qr_code_scanner_rounded, size: 16, color: Theme.of(context).colorScheme.primary),
+                  label: Text('Scan / Enter Member ID', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: Theme.of(context).colorScheme.primary)),
                   style: OutlinedButton.styleFrom(
-                    side: const BorderSide(color: Color(0xFF6366F1)),
+                    side: BorderSide(color: Theme.of(context).colorScheme.primary),
                     padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
                     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
                   ),
@@ -131,7 +131,7 @@ class _CirculationQuickIssueReturnCardState extends ConsumerState<CirculationQui
                       hintStyle: TextStyle(fontSize: 12.5, color: isDark ? const Color(0xFF64748B) : const Color(0xFF94A3B8)),
                       filled: true,
                       fillColor: isDark ? const Color(0xFF1E293B) : const Color(0xFFF8FAFC),
-                      prefixIcon: const Icon(Icons.qr_code_scanner_rounded, size: 18, color: Color(0xFF6366F1)),
+                      prefixIcon: Icon(Icons.qr_code_scanner_rounded, size: 18, color: Theme.of(context).colorScheme.primary),
                       contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
                       border: OutlineInputBorder(
                         borderRadius: BorderRadius.circular(8),
@@ -196,7 +196,7 @@ class _CirculationQuickIssueReturnCardState extends ConsumerState<CirculationQui
               height: 2.5,
               width: 32,
               decoration: BoxDecoration(
-                color: const Color(0xFF6366F1),
+                color: Theme.of(context).colorScheme.primary,
                 borderRadius: BorderRadius.circular(2),
               ),
             )
@@ -213,7 +213,7 @@ class _CirculationQuickIssueReturnCardState extends ConsumerState<CirculationQui
       children: [
         CircleAvatar(
           radius: 10,
-          backgroundColor: isCurrent ? const Color(0xFF6366F1) : (isDark ? const Color(0xFF334155) : const Color(0xFFCBD5E1)),
+          backgroundColor: isCurrent ? Theme.of(context).colorScheme.primary : (isDark ? Color(0xFF334155) : Color(0xFFCBD5E1)),
           child: Text(
             number,
             style: const TextStyle(fontSize: 10, fontWeight: FontWeight.w700, color: Colors.white),

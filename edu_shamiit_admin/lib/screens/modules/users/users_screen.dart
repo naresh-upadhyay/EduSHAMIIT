@@ -1,5 +1,5 @@
 import 'dart:convert';
-import 'dart:html' as html;
+import 'package:edu_shamiit_admin/core/file_download_helper.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -254,28 +254,30 @@ class _AdminUsersScreenState extends ConsumerState<AdminUsersScreen> {
       _loadingSchools = true;
     });
     try {
-      final res = await ApiService().get('/admin/schools', useCache: false);
-      if (res['success'] == true && res['data'] != null && res['data']['schools'] != null) {
-        final rawSchools = List<Map<String, dynamic>>.from(res['data']['schools']);
-        final Map<String, Map<String, dynamic>> uniqueSchools = {};
-        for (var s in rawSchools) {
-          final name = (s['name'] ?? '').toString().trim();
-          if (name.isNotEmpty && !uniqueSchools.containsKey(name.toLowerCase())) {
-            uniqueSchools[name.toLowerCase()] = s;
+      if (ref.read(permissionProvider).hasCrossInstitutionAccess) {
+        final res = await ApiService().get('/admin/schools', useCache: true);
+        if (res['success'] == true && res['data'] != null && res['data']['schools'] != null) {
+          final rawSchools = List<Map<String, dynamic>>.from(res['data']['schools']);
+          final Map<String, Map<String, dynamic>> uniqueSchools = {};
+          for (var s in rawSchools) {
+            final name = (s['name'] ?? '').toString().trim();
+            if (name.isNotEmpty && !uniqueSchools.containsKey(name.toLowerCase())) {
+              uniqueSchools[name.toLowerCase()] = s;
+            }
           }
+          if (mounted) {
+            setState(() {
+              _schools = uniqueSchools.values.toList();
+            });
+          }
+          return;
         }
-        if (mounted) {
-          setState(() {
-            _schools = uniqueSchools.values.toList();
-          });
-        }
-        return;
       }
     } catch (_) {
       // Non-super_admin users fall back to their own institute endpoint
     }
     try {
-      final myRes = await ApiService().get('/auth/my-institute', useCache: false);
+      final myRes = await ApiService().get('/auth/my-institute', useCache: true);
       if (myRes['success'] == true && myRes['data'] is Map) {
         final mySchool = Map<String, dynamic>.from(myRes['data'] as Map);
         if (mounted) {
@@ -411,13 +413,7 @@ class _AdminUsersScreenState extends ConsumerState<AdminUsersScreen> {
       ].join(','));
     }
     
-    final bytes = utf8.encode(csv.toString());
-    final blob = html.Blob([bytes], 'text/csv');
-    final url = html.Url.createObjectUrlFromBlob(blob);
-    html.AnchorElement(href: url)
-      ..setAttribute("download", "exported_users.csv")
-      ..click();
-    html.Url.revokeObjectUrl(url);
+    downloadFile(csv.toString(), "exported_users.csv");
     _showSnackBar('Exported ${usersToExport.length} users successfully');
   }
 
@@ -432,7 +428,7 @@ class _AdminUsersScreenState extends ConsumerState<AdminUsersScreen> {
     final textPrimary = isDark ? Colors.white : Colors.black87;
     final textSecondary = isDark ? Colors.white70 : Colors.black54;
     final textMuted = isDark ? Colors.white30 : Colors.black38;
-    const accentColor = Color(0xFF6366F1);
+    final accentColor = Theme.of(context).colorScheme.primary;
 
     final totalCount = _statsData?['total_users'] ?? 1248;
     final activeCount = _statsData?['active_users'] ?? 1102;
@@ -488,13 +484,13 @@ class _AdminUsersScreenState extends ConsumerState<AdminUsersScreen> {
                     // 1. Title/Header Row
                     _buildHeader(isDark, textPrimary, textSecondary, accentColor),
                     const SizedBox(height: 12),
-                    if (_loadingUsers || _loadingSchools)
-                      const ClipRRect(
+                    if (_loadingUsers)
+                      ClipRRect(
                         borderRadius: BorderRadius.all(Radius.circular(2)),
                         child: LinearProgressIndicator(
                           minHeight: 3,
                           backgroundColor: Colors.transparent,
-                          valueColor: AlwaysStoppedAnimation<Color>(Color(0xFF6366F1)),
+                          valueColor: AlwaysStoppedAnimation<Color>(Theme.of(context).colorScheme.primary),
                         ),
                       )
                     else
@@ -615,7 +611,7 @@ class _AdminUsersScreenState extends ConsumerState<AdminUsersScreen> {
             if (val == 'tpl_xlsx') _downloadUserTemplateFromBackend('xlsx');
             if (val == 'tpl_csv') _downloadUserTemplateFromBackend('csv');
           },
-          itemBuilder: (_) => const [
+          itemBuilder: (_) => [
             PopupMenuItem(
               value: 'export_xlsx',
               child: Row(
@@ -641,7 +637,7 @@ class _AdminUsersScreenState extends ConsumerState<AdminUsersScreen> {
               value: 'tpl_xlsx',
               child: Row(
                 children: [
-                  Icon(Icons.description_outlined, size: 16, color: Color(0xFF6366F1)),
+                  Icon(Icons.description_outlined, size: 16, color: Theme.of(context).colorScheme.primary),
                   SizedBox(width: 8),
                   Text('Download Template (.xlsx)', style: TextStyle(fontSize: 12.5)),
                 ],
@@ -651,7 +647,7 @@ class _AdminUsersScreenState extends ConsumerState<AdminUsersScreen> {
               value: 'tpl_csv',
               child: Row(
                 children: [
-                  Icon(Icons.text_snippet_outlined, size: 16, color: Color(0xFF6366F1)),
+                  Icon(Icons.text_snippet_outlined, size: 16, color: Theme.of(context).colorScheme.primary),
                   SizedBox(width: 8),
                   Text('Download Template (.csv)', style: TextStyle(fontSize: 12.5)),
                 ],
@@ -668,7 +664,7 @@ class _AdminUsersScreenState extends ConsumerState<AdminUsersScreen> {
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                const Icon(Icons.download_rounded, size: 16, color: Color(0xFF10B981)),
+                Icon(Icons.download_rounded, size: 16, color: Color(0xFF10B981)),
                 const SizedBox(width: 6),
                 Text(
                   'Download / Template',
@@ -692,8 +688,8 @@ class _AdminUsersScreenState extends ConsumerState<AdminUsersScreen> {
             style: GoogleFonts.dmSans(fontWeight: FontWeight.bold, fontSize: 12.5),
           ),
           style: OutlinedButton.styleFrom(
-            foregroundColor: const Color(0xFF6366F1),
-            side: const BorderSide(color: Color(0xFF6366F1)),
+            foregroundColor: Theme.of(context).colorScheme.primary,
+            side: BorderSide(color: Theme.of(context).colorScheme.primary),
             padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
             shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
           ),
@@ -758,7 +754,7 @@ class _AdminUsersScreenState extends ConsumerState<AdminUsersScreen> {
               totalCount.toString(),
               '8.8% up',
               true,
-              const Color(0xFF6366F1),
+              Theme.of(context).colorScheme.primary,
               Icons.people_outline,
               cardBg,
               borderColor,
@@ -2078,7 +2074,7 @@ class _AdminUsersScreenState extends ConsumerState<AdminUsersScreen> {
                 style: GoogleFonts.outfit(color: textPrimary, fontSize: 14, fontWeight: FontWeight.bold),
               ),
               const SizedBox(height: 16),
-              _buildOverviewRow('Total Users', totalCount.toString(), textSecondary, textPrimary, Icons.people_alt_outlined, const Color(0xFF6366F1)),
+              _buildOverviewRow('Total Users', totalCount.toString(), textSecondary, textPrimary, Icons.people_alt_outlined, Theme.of(context).colorScheme.primary),
               _buildOverviewRow('Active Users', '$activeCount (${totalCount == 0 ? 0 : (activeCount/totalCount*100).toStringAsFixed(1)}%)', textSecondary, textPrimary, Icons.person_outline, const Color(0xFF10B981)),
               _buildOverviewRow('Inactive Users', '$inactiveCount (${totalCount == 0 ? 0 : (inactiveCount/totalCount*100).toStringAsFixed(1)}%)', textSecondary, textPrimary, Icons.person_off_outlined, const Color(0xFFF59E0B)),
               _buildOverviewRow('Locked Users', '$lockedCount (${totalCount == 0 ? 0 : (lockedCount/totalCount*100).toStringAsFixed(1)}%)', textSecondary, textPrimary, Icons.lock_outline, const Color(0xFFEF4444)),
@@ -2782,7 +2778,7 @@ class _AdminUsersScreenState extends ConsumerState<AdminUsersScreen> {
                                           Container(
                                             padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
                                             decoration: BoxDecoration(
-                                              color: const Color(0xFF6366F1).withValues(alpha: 0.15),
+                                              color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.15),
                                               borderRadius: BorderRadius.circular(4),
                                             ),
                                             child: Text(
@@ -2801,9 +2797,9 @@ class _AdminUsersScreenState extends ConsumerState<AdminUsersScreen> {
                               Container(
                                 padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
                                 decoration: BoxDecoration(
-                                  color: const Color(0xFF6366F1).withValues(alpha: 0.08),
+                                  color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.08),
                                   borderRadius: BorderRadius.circular(6),
-                                  border: Border.all(color: const Color(0xFF6366F1).withValues(alpha: 0.2)),
+                                  border: Border.all(color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.2)),
                                 ),
                                 child: Row(
                                   children: [
@@ -3335,7 +3331,7 @@ class _AdminUsersScreenState extends ConsumerState<AdminUsersScreen> {
                           }
                         },
                   style: ElevatedButton.styleFrom(
-                    backgroundColor: const Color(0xFF4F46E5),
+                    backgroundColor: Theme.of(context).colorScheme.primary,
                     foregroundColor: Colors.white,
                   ),
                   child: const Text('Change School'),
@@ -3546,8 +3542,7 @@ class _AdminUsersScreenState extends ConsumerState<AdminUsersScreen> {
     final authUser = ref.read(authProvider).userData;
     final loggedInSchoolId = authUser?['school_id']?.toString();
     final loggedInSchoolName = authUser?['school_name']?.toString() ?? 'Your Institute';
-    final callerRole = (authUser?['role'] ?? '').toString().toLowerCase();
-    final isSuperAdmin = callerRole == 'super_admin';
+    final isSuperAdmin = ref.read(permissionProvider).hasCrossInstitutionAccess;
 
     String selectedRole = 'student';
     String? selectedSchoolId = loggedInSchoolId;
@@ -3649,7 +3644,7 @@ class _AdminUsersScreenState extends ConsumerState<AdminUsersScreen> {
               shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
               title: Row(
                 children: [
-                  const Icon(Icons.cloud_upload_outlined, color: Color(0xFF4F46E5)),
+                  Icon(Icons.cloud_upload_outlined, color: Theme.of(context).colorScheme.primary),
                   const SizedBox(width: 10),
                   Expanded(
                     child: Text(
@@ -3825,10 +3820,10 @@ class _AdminUsersScreenState extends ConsumerState<AdminUsersScreen> {
                                         });
                                       }
                                     },
-                              icon: const Icon(Icons.upload_file, size: 16),
+                              icon: Icon(Icons.upload_file, size: 16),
                               label: const Text('Choose File (.xlsx/.csv)'),
                               style: ElevatedButton.styleFrom(
-                                backgroundColor: const Color(0xFF4F46E5),
+                                backgroundColor: Theme.of(context).colorScheme.primary,
                                 foregroundColor: Colors.white,
                               ),
                             ),
@@ -4304,7 +4299,7 @@ class _AdminUsersScreenState extends ConsumerState<AdminUsersScreen> {
                           }
                         },
                   style: ElevatedButton.styleFrom(
-                    backgroundColor: const Color(0xFF4F46E5),
+                    backgroundColor: Theme.of(context).colorScheme.primary,
                     foregroundColor: Colors.white,
                   ),
                   child: const Text('Save'),
@@ -4714,7 +4709,7 @@ class _AdminUsersScreenState extends ConsumerState<AdminUsersScreen> {
                           }
                         },
                   style: ElevatedButton.styleFrom(
-                    backgroundColor: const Color(0xFF4F46E5),
+                    backgroundColor: Theme.of(context).colorScheme.primary,
                     foregroundColor: Colors.white,
                   ),
                   child: const Text('Save'),

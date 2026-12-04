@@ -85,10 +85,10 @@ class _MapDeviceLocationDialogState extends ConsumerState<MapDeviceLocationDialo
                     Container(
                       padding: const EdgeInsets.all(10),
                       decoration: BoxDecoration(
-                        color: const Color(0xFF2563EB).withValues(alpha: 0.12),
+                        color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.12),
                         borderRadius: BorderRadius.circular(10),
                       ),
-                      child: const Icon(Icons.add_location_alt_rounded, color: Color(0xFF2563EB), size: 24),
+                      child: Icon(Icons.add_location_alt_rounded, color: Theme.of(context).colorScheme.primary, size: 24),
                     ),
                     const SizedBox(width: 12),
                     Expanded(
@@ -141,7 +141,7 @@ class _MapDeviceLocationDialogState extends ConsumerState<MapDeviceLocationDialo
                             ),
                             child: Row(
                               children: [
-                                const Icon(Icons.devices_rounded, color: Color(0xFF2563EB), size: 20),
+                                Icon(Icons.devices_rounded, color: Theme.of(context).colorScheme.primary, size: 20),
                                 const SizedBox(width: 10),
                                 Text(
                                   widget.initialDeviceName ?? widget.initialDeviceId!,

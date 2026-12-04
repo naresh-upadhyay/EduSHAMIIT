@@ -126,10 +126,10 @@ class _AddEditLookupValueDialogState extends ConsumerState<AddEditLookupValueDia
                     width: 36,
                     height: 36,
                     decoration: BoxDecoration(
-                      color: const Color(0xFF4F46E5).withValues(alpha: 0.1),
+                      color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.1),
                       borderRadius: BorderRadius.circular(8),
                     ),
-                    child: const Icon(Icons.add_circle_outline_rounded, color: Color(0xFF4F46E5), size: 20),
+                    child: Icon(Icons.add_circle_outline_rounded, color: Theme.of(context).colorScheme.primary, size: 20),
                   ),
                   const SizedBox(width: 12),
                   Expanded(
@@ -201,7 +201,7 @@ class _AddEditLookupValueDialogState extends ConsumerState<AddEditLookupValueDia
                       children: [
                         Checkbox(
                           value: _autoCode,
-                          activeColor: const Color(0xFF4F46E5),
+                          activeColor: Theme.of(context).colorScheme.primary,
                           onChanged: (val) => setState(() => _autoCode = val ?? true),
                         ),
                         const Text('Auto-generate', style: TextStyle(fontSize: 11)),
@@ -326,7 +326,7 @@ class _AddEditLookupValueDialogState extends ConsumerState<AddEditLookupValueDia
                   ElevatedButton(
                     onPressed: state.isSaving ? null : _submit,
                     style: ElevatedButton.styleFrom(
-                      backgroundColor: const Color(0xFF4F46E5),
+                      backgroundColor: Theme.of(context).colorScheme.primary,
                       foregroundColor: Colors.white,
                       padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 10),
                       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),

@@ -64,9 +64,9 @@ class _VisitorsMoreFiltersDialogState extends ConsumerState<VisitorsMoreFiltersD
     );
     Navigator.of(context).pop();
     ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(
+      SnackBar(
         content: Text('Advanced filters applied successfully.'),
-        backgroundColor: Color(0xFF2563EB),
+        backgroundColor: Theme.of(context).colorScheme.primary,
         duration: Duration(seconds: 2),
       ),
     );
@@ -106,7 +106,7 @@ class _VisitorsMoreFiltersDialogState extends ConsumerState<VisitorsMoreFiltersD
                   Container(
                     padding: const EdgeInsets.all(8),
                     decoration: BoxDecoration(
-                      color: const Color(0xFF2563EB).withValues(alpha: 0.15),
+                      color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.15),
                       borderRadius: BorderRadius.circular(10),
                     ),
                     child: const Icon(Icons.tune_rounded, color: Color(0xFF3B82F6), size: 20),
@@ -325,7 +325,7 @@ class _VisitorsMoreFiltersDialogState extends ConsumerState<VisitorsMoreFiltersD
                     child: ElevatedButton(
                       onPressed: _applyFilters,
                       style: ElevatedButton.styleFrom(
-                        backgroundColor: const Color(0xFF2563EB),
+                        backgroundColor: Theme.of(context).colorScheme.primary,
                         padding: const EdgeInsets.symmetric(vertical: 12),
                         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
                       ),

@@ -1,5 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'auth_provider.dart';
+import 'permission_provider.dart';
 
 /// User role enumeration
 enum UserRole {
@@ -216,6 +217,18 @@ final roleProvider = StateNotifierProvider<RoleNotifier, RoleState>((ref) {
 
 /// Dedicated provider to check if the current user has library administrative & full CRUD permissions
 final isLibraryAdminProvider = Provider<bool>((ref) {
+  final perm = ref.watch(permissionProvider);
+  if (perm.isLoaded) {
+    return perm.isSystemRoot ||
+        perm.hasAnyPermission(const [
+          'library_catalog.screen.main.create',
+          'library_catalog.screen.main.update',
+          'library_catalog.screen.main.delete',
+          'library_catalog.feature.issue_return',
+          'library_catalog.feature.approve_requests',
+        ]);
+  }
+
   final roleState = ref.watch(roleProvider);
   if (roleState.isLibraryAdmin) return true;
 
@@ -243,8 +256,18 @@ final isLibraryAdminProvider = Provider<bool>((ref) {
       roleStr == 'librarian';
 });
 
-/// Strict provider returning true ONLY for Institute Admin (`admin`) or Super Admin (`super_admin`)
+/// Provider checking bulk upload / import / export privileges dynamically via RBAC
 final isBulkAdminProvider = Provider<bool>((ref) {
+  final perm = ref.watch(permissionProvider);
+  if (perm.isLoaded) {
+    return perm.isSystemRoot ||
+        perm.hasAnyPermission(const [
+          'users.feature.bulk_import',
+          'users.feature.bulk_status_delete',
+          'users.screen.main.create',
+        ]);
+  }
+
   final roleState = ref.watch(roleProvider);
   if (roleState.isBulkAdmin) return true;
 

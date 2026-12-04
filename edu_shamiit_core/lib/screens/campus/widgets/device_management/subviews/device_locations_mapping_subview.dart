@@ -416,7 +416,7 @@ class _DeviceLocationsMappingSubviewState extends ConsumerState<DeviceLocationsM
       {'room': 'Physics Lab 1', 'floor': 'First Floor (1F)', 'area': '920 sq ft', 'devices': 12, 'density': '1 / 76 sq ft', 'status': 'Optimal', 'statusColor': const Color(0xFF16A34A)},
       {'room': 'Seminar Hall A', 'floor': 'Ground Floor (GF)', 'area': '1,400 sq ft', 'devices': 18, 'density': '1 / 77 sq ft', 'status': 'Optimal', 'statusColor': const Color(0xFF16A34A)},
       {'room': 'Admin Server Room', 'floor': 'Ground Floor (GF)', 'area': '320 sq ft', 'devices': 14, 'density': '1 / 22 sq ft', 'status': 'High Density', 'statusColor': const Color(0xFFD97706)},
-      {'room': 'Library Reading Hall', 'floor': 'Second Floor (2F)', 'area': '1,800 sq ft', 'devices': 8, 'density': '1 / 225 sq ft', 'status': 'Underutilized', 'statusColor': const Color(0xFF2563EB)},
+      {'room': 'Library Reading Hall', 'floor': 'Second Floor (2F)', 'area': '1,800 sq ft', 'devices': 8, 'density': '1 / 225 sq ft', 'status': 'Underutilized', 'statusColor': Theme.of(context).colorScheme.primary},
       {'room': 'Chemistry Lab 2', 'floor': 'Second Floor (2F)', 'area': '850 sq ft', 'devices': 10, 'density': '1 / 85 sq ft', 'status': 'Optimal', 'statusColor': const Color(0xFF16A34A)},
       {'room': 'Computer Lab 3', 'floor': 'Third Floor (3F)', 'area': '1,100 sq ft', 'devices': 32, 'density': '1 / 34 sq ft', 'status': 'High Density', 'statusColor': const Color(0xFFD97706)},
     ];
@@ -481,7 +481,7 @@ class _DeviceLocationsMappingSubviewState extends ConsumerState<DeviceLocationsM
                 childAspectRatio: 2.2,
                 children: [
                   _buildCoverageMetricCard('Wi-Fi Coverage', '98.4%', '42 / 44 Rooms Covered', Icons.wifi_rounded, const Color(0xFF16A34A), isDark),
-                  _buildCoverageMetricCard('Security Reach', '96.2%', 'All Exits & Corridors', Icons.videocam_rounded, const Color(0xFF2563EB), isDark),
+                  _buildCoverageMetricCard('Security Reach', '96.2%', 'All Exits & Corridors', Icons.videocam_rounded, Theme.of(context).colorScheme.primary, isDark),
                   _buildCoverageMetricCard('Automation Rate', '91.0%', 'Smart HVAC & Relays', Icons.speed_rounded, const Color(0xFFD97706), isDark),
                   _buildCoverageMetricCard('Space Efficiency', '${kpis.coveragePct.toStringAsFixed(1)}%', '${kpis.locationsWithDevices} Active Spaces', Icons.pie_chart_outline_rounded, primaryColor, isDark),
                 ],
@@ -601,10 +601,10 @@ class _DeviceLocationsMappingSubviewState extends ConsumerState<DeviceLocationsM
             Container(
               padding: const EdgeInsets.all(10),
               decoration: BoxDecoration(
-                color: const Color(0xFF2563EB).withValues(alpha: 0.12),
+                color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.12),
                 borderRadius: BorderRadius.circular(12),
               ),
-              child: const Icon(Icons.devices_other_rounded, color: Color(0xFF2563EB), size: 28),
+              child: Icon(Icons.devices_other_rounded, color: Theme.of(context).colorScheme.primary, size: 28),
             ),
             const SizedBox(width: 14),
             Expanded(
@@ -633,7 +633,7 @@ class _DeviceLocationsMappingSubviewState extends ConsumerState<DeviceLocationsM
         );
 
         final cardsList = [
-          _buildKpiCard('Buildings', '${kpis.buildings}', Icons.apartment_rounded, const Color(0xFF2563EB), isDark),
+          _buildKpiCard('Buildings', '${kpis.buildings}', Icons.apartment_rounded, Theme.of(context).colorScheme.primary, isDark),
           _buildKpiCard('Floors', '${kpis.floors}', Icons.layers_rounded, const Color(0xFF0284C7), isDark),
           _buildKpiCard('Rooms / Spaces', '${kpis.rooms}', Icons.meeting_room_outlined, const Color(0xFF0D9488), isDark),
           _buildKpiCard(
@@ -656,7 +656,7 @@ class _DeviceLocationsMappingSubviewState extends ConsumerState<DeviceLocationsM
             'Locations with Devices',
             '${kpis.locationsWithDevices} (${kpis.coveragePct.toStringAsFixed(1)}%)',
             Icons.pin_drop_outlined,
-            const Color(0xFF2563EB),
+            Theme.of(context).colorScheme.primary,
             isDark,
             pctColor: const Color(0xFF16A34A),
           ),
@@ -756,10 +756,10 @@ class _DeviceLocationsMappingSubviewState extends ConsumerState<DeviceLocationsM
                   Container(
                     padding: const EdgeInsets.all(8),
                     decoration: BoxDecoration(
-                      color: const Color(0xFF2563EB).withValues(alpha: 0.1),
+                      color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.1),
                       borderRadius: BorderRadius.circular(10),
                     ),
-                    child: const Icon(Icons.location_on_outlined, color: Color(0xFF2563EB), size: 22),
+                    child: Icon(Icons.location_on_outlined, color: Theme.of(context).colorScheme.primary, size: 22),
                   ),
                   const SizedBox(width: 10),
                   Expanded(
@@ -792,7 +792,7 @@ class _DeviceLocationsMappingSubviewState extends ConsumerState<DeviceLocationsM
                   children: [
                     ElevatedButton.icon(
                       style: ElevatedButton.styleFrom(
-                        backgroundColor: const Color(0xFF2563EB),
+                        backgroundColor: Theme.of(context).colorScheme.primary,
                         foregroundColor: Colors.white,
                         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
                         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
@@ -849,10 +849,10 @@ class _DeviceLocationsMappingSubviewState extends ConsumerState<DeviceLocationsM
                   Container(
                     padding: const EdgeInsets.all(8),
                     decoration: BoxDecoration(
-                      color: const Color(0xFF2563EB).withValues(alpha: 0.1),
+                      color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.1),
                       borderRadius: BorderRadius.circular(10),
                     ),
-                    child: const Icon(Icons.location_on_outlined, color: Color(0xFF2563EB), size: 22),
+                    child: Icon(Icons.location_on_outlined, color: Theme.of(context).colorScheme.primary, size: 22),
                   ),
                   const SizedBox(width: 12),
                   Expanded(
@@ -880,7 +880,7 @@ class _DeviceLocationsMappingSubviewState extends ConsumerState<DeviceLocationsM
                   // + Add Location
                   ElevatedButton.icon(
                     style: ElevatedButton.styleFrom(
-                      backgroundColor: const Color(0xFF2563EB),
+                      backgroundColor: Theme.of(context).colorScheme.primary,
                       foregroundColor: Colors.white,
                       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
                       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
@@ -951,10 +951,10 @@ class _DeviceLocationsMappingSubviewState extends ConsumerState<DeviceLocationsM
                       child: Container(
                         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
                         decoration: BoxDecoration(
-                          color: isSelected ? const Color(0xFF2563EB) : (isDark ? const Color(0xFF1E293B) : const Color(0xFFF1F5F9)),
+                          color: isSelected ? Theme.of(context).colorScheme.primary : (isDark ? Color(0xFF1E293B) : Color(0xFFF1F5F9)),
                           borderRadius: BorderRadius.circular(8),
                           border: Border.all(
-                            color: isSelected ? const Color(0xFF2563EB) : (isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0)),
+                            color: isSelected ? Theme.of(context).colorScheme.primary : (isDark ? Color(0xFF334155) : Color(0xFFE2E8F0)),
                           ),
                         ),
                         child: Text(
@@ -1000,7 +1000,7 @@ class _DeviceLocationsMappingSubviewState extends ConsumerState<DeviceLocationsM
           // Title
           Row(
             children: [
-              const Icon(Icons.account_tree_outlined, color: Color(0xFF2563EB), size: 18),
+              Icon(Icons.account_tree_outlined, color: Theme.of(context).colorScheme.primary, size: 18),
               const SizedBox(width: 8),
               Expanded(
                 child: Text(
@@ -1040,7 +1040,7 @@ class _DeviceLocationsMappingSubviewState extends ConsumerState<DeviceLocationsM
           // Root Node: Greenwood High School
           Row(
             children: [
-              const Icon(Icons.school_rounded, color: Color(0xFF2563EB), size: 18),
+              Icon(Icons.school_rounded, color: Theme.of(context).colorScheme.primary, size: 18),
               const SizedBox(width: 8),
               Expanded(
                 child: Text(
@@ -1122,16 +1122,16 @@ class _DeviceLocationsMappingSubviewState extends ConsumerState<DeviceLocationsM
                       margin: const EdgeInsets.symmetric(vertical: 2),
                       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
                       decoration: BoxDecoration(
-                        color: isSelected ? const Color(0xFF2563EB).withValues(alpha: 0.12) : Colors.transparent,
+                        color: isSelected ? Theme.of(context).colorScheme.primary.withValues(alpha: 0.12) : Colors.transparent,
                         borderRadius: BorderRadius.circular(6),
-                        border: isSelected ? Border.all(color: const Color(0xFF2563EB).withValues(alpha: 0.4)) : null,
+                        border: isSelected ? Border.all(color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.4)) : null,
                       ),
                       child: Row(
                         children: [
                           Icon(
                             Icons.layers_rounded,
                             size: 14,
-                            color: isSelected ? const Color(0xFF2563EB) : (isDark ? Colors.white60 : Colors.black45),
+                            color: isSelected ? Theme.of(context).colorScheme.primary : (isDark ? Colors.white60 : Colors.black45),
                           ),
                           const SizedBox(width: 6),
                           Expanded(
@@ -1140,7 +1140,7 @@ class _DeviceLocationsMappingSubviewState extends ConsumerState<DeviceLocationsM
                               style: TextStyle(
                                 fontSize: 11,
                                 fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
-                                color: isSelected ? const Color(0xFF2563EB) : (isDark ? Colors.white70 : const Color(0xFF334155)),
+                                color: isSelected ? Theme.of(context).colorScheme.primary : (isDark ? Colors.white70 : Color(0xFF334155)),
                               ),
                               overflow: TextOverflow.ellipsis,
                             ),
@@ -1204,8 +1204,8 @@ class _DeviceLocationsMappingSubviewState extends ConsumerState<DeviceLocationsM
                 children: [
                   OutlinedButton.icon(
                     style: OutlinedButton.styleFrom(
-                      foregroundColor: const Color(0xFF2563EB),
-                      side: const BorderSide(color: Color(0xFF2563EB)),
+                      foregroundColor: Theme.of(context).colorScheme.primary,
+                      side: BorderSide(color: Theme.of(context).colorScheme.primary),
                       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
                       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
                     ),
@@ -1242,10 +1242,10 @@ class _DeviceLocationsMappingSubviewState extends ConsumerState<DeviceLocationsM
                         Container(
                           padding: const EdgeInsets.all(7),
                           decoration: BoxDecoration(
-                            color: const Color(0xFF2563EB).withValues(alpha: 0.12),
+                            color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.12),
                             borderRadius: BorderRadius.circular(8),
                           ),
-                          child: const Icon(Icons.layers_outlined, color: Color(0xFF2563EB), size: 18),
+                          child: Icon(Icons.layers_outlined, color: Theme.of(context).colorScheme.primary, size: 18),
                         ),
                         const SizedBox(width: 10),
                         Expanded(
@@ -1272,10 +1272,10 @@ class _DeviceLocationsMappingSubviewState extends ConsumerState<DeviceLocationsM
                   Container(
                     padding: const EdgeInsets.all(7),
                     decoration: BoxDecoration(
-                      color: const Color(0xFF2563EB).withValues(alpha: 0.12),
+                      color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.12),
                       borderRadius: BorderRadius.circular(8),
                     ),
-                    child: const Icon(Icons.layers_outlined, color: Color(0xFF2563EB), size: 18),
+                    child: Icon(Icons.layers_outlined, color: Theme.of(context).colorScheme.primary, size: 18),
                   ),
                   const SizedBox(width: 10),
                   Expanded(
@@ -1569,7 +1569,7 @@ class _DeviceLocationsMappingSubviewState extends ConsumerState<DeviceLocationsM
     return TableRow(
       decoration: BoxDecoration(
         color: isSelected
-            ? const Color(0xFF2563EB).withValues(alpha: 0.08)
+            ? Theme.of(context).colorScheme.primary.withValues(alpha: 0.08)
             : (isDark ? const Color(0xFF1E293B) : Colors.white),
         border: Border(bottom: BorderSide(color: isDark ? const Color(0xFF334155) : const Color(0xFFF1F5F9))),
       ),
@@ -1595,7 +1595,7 @@ class _DeviceLocationsMappingSubviewState extends ConsumerState<DeviceLocationsM
           padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
           child: Row(
             children: [
-              Icon(_getIconForType(dev.deviceType), size: 16, color: const Color(0xFF2563EB)),
+              Icon(_getIconForType(dev.deviceType), size: 16, color: Theme.of(context).colorScheme.primary),
               const SizedBox(width: 8),
               Expanded(
                 child: Text(
@@ -1676,7 +1676,7 @@ class _DeviceLocationsMappingSubviewState extends ConsumerState<DeviceLocationsM
             children: [
               IconButton(
                 icon: const Icon(Icons.edit_outlined, size: 16),
-                color: const Color(0xFF2563EB),
+                color: Theme.of(context).colorScheme.primary,
                 tooltip: 'Relocate Device',
                 padding: EdgeInsets.zero,
                 constraints: const BoxConstraints(minWidth: 28, minHeight: 28),
@@ -1811,14 +1811,14 @@ class _DeviceLocationsMappingSubviewState extends ConsumerState<DeviceLocationsM
                     onTap: () => notifier.setLocationViewMode(true),
                     child: Padding(
                       padding: const EdgeInsets.all(6),
-                      child: Icon(Icons.grid_view_rounded, size: 16, color: state.locationIsGridView ? const Color(0xFF2563EB) : Colors.grey),
+                      child: Icon(Icons.grid_view_rounded, size: 16, color: state.locationIsGridView ? Theme.of(context).colorScheme.primary : Colors.grey),
                     ),
                   ),
                   InkWell(
                     onTap: () => notifier.setLocationViewMode(false),
                     child: Padding(
                       padding: const EdgeInsets.all(6),
-                      child: Icon(Icons.view_list_rounded, size: 16, color: !state.locationIsGridView ? const Color(0xFF2563EB) : Colors.grey),
+                      child: Icon(Icons.view_list_rounded, size: 16, color: !state.locationIsGridView ? Theme.of(context).colorScheme.primary : Colors.grey),
                     ),
                   ),
                 ],
@@ -2110,10 +2110,10 @@ class _DeviceLocationsMappingSubviewState extends ConsumerState<DeviceLocationsM
                         Container(
                           padding: const EdgeInsets.all(7),
                           decoration: BoxDecoration(
-                            color: const Color(0xFF2563EB).withValues(alpha: 0.12),
+                            color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.12),
                             borderRadius: BorderRadius.circular(8),
                           ),
-                          child: const Icon(Icons.map_outlined, color: Color(0xFF2563EB), size: 18),
+                          child: Icon(Icons.map_outlined, color: Theme.of(context).colorScheme.primary, size: 18),
                         ),
                         const SizedBox(width: 8),
                         Expanded(
@@ -2129,7 +2129,7 @@ class _DeviceLocationsMappingSubviewState extends ConsumerState<DeviceLocationsM
                         ),
                         const SizedBox(width: 6),
                         IconButton(
-                          icon: const Icon(Icons.open_in_new, size: 16, color: Color(0xFF2563EB)),
+                          icon: Icon(Icons.open_in_new, size: 16, color: Theme.of(context).colorScheme.primary),
                           tooltip: 'Open Full Plan',
                           onPressed: () => _openFullScreenFloorPlan(context),
                         ),
@@ -2182,10 +2182,10 @@ class _DeviceLocationsMappingSubviewState extends ConsumerState<DeviceLocationsM
                         Container(
                           padding: const EdgeInsets.all(7),
                           decoration: BoxDecoration(
-                            color: const Color(0xFF2563EB).withValues(alpha: 0.12),
+                            color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.12),
                             borderRadius: BorderRadius.circular(8),
                           ),
-                          child: const Icon(Icons.map_outlined, color: Color(0xFF2563EB), size: 18),
+                          child: Icon(Icons.map_outlined, color: Theme.of(context).colorScheme.primary, size: 18),
                         ),
                         const SizedBox(width: 10),
                         Expanded(
@@ -2245,8 +2245,8 @@ class _DeviceLocationsMappingSubviewState extends ConsumerState<DeviceLocationsM
 
                         OutlinedButton.icon(
                           style: OutlinedButton.styleFrom(
-                            foregroundColor: const Color(0xFF2563EB),
-                            side: const BorderSide(color: Color(0xFF2563EB)),
+                            foregroundColor: Theme.of(context).colorScheme.primary,
+                            side: BorderSide(color: Theme.of(context).colorScheme.primary),
                             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
                             shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
                           ),
@@ -2274,7 +2274,7 @@ class _DeviceLocationsMappingSubviewState extends ConsumerState<DeviceLocationsM
                         const SizedBox(width: 6),
                         _buildCategoryFilterChip('Projector', projCount, isDark, icon: Icons.tv_rounded, color: const Color(0xFF8B5CF6)),
                         const SizedBox(width: 6),
-                        _buildCategoryFilterChip('Access Point', apCount, isDark, icon: Icons.wifi_rounded, color: const Color(0xFF2563EB)),
+                        _buildCategoryFilterChip('Access Point', apCount, isDark, icon: Icons.wifi_rounded, color: Theme.of(context).colorScheme.primary),
                         const SizedBox(width: 6),
                         _buildCategoryFilterChip('Audio', audioCount, isDark, icon: Icons.volume_up_rounded, color: const Color(0xFF10B981)),
                         const SizedBox(width: 6),
@@ -2396,12 +2396,12 @@ class _DeviceLocationsMappingSubviewState extends ConsumerState<DeviceLocationsM
                               Container(
                                 padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
                                 decoration: BoxDecoration(
-                                  color: const Color(0xFF2563EB).withValues(alpha: 0.12),
+                                  color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.12),
                                   borderRadius: BorderRadius.circular(6),
                                 ),
                                 child: Text(
                                   '${markers.length}',
-                                  style: const TextStyle(fontSize: 9, fontWeight: FontWeight.bold, color: Color(0xFF2563EB)),
+                                  style: TextStyle(fontSize: 9, fontWeight: FontWeight.bold, color: Theme.of(context).colorScheme.primary),
                                 ),
                               ),
                             ],
@@ -2426,7 +2426,7 @@ class _DeviceLocationsMappingSubviewState extends ConsumerState<DeviceLocationsM
                           _buildLegendItem(Icons.lightbulb_outline_rounded, 'Lighting', 'Lighting', lightingCount, const Color(0xFFEAB308)),
                           _buildLegendItem(Icons.ac_unit_rounded, 'HVAC', 'HVAC', hvacCount, const Color(0xFF0EA5E9)),
                           _buildLegendItem(Icons.tv_rounded, 'Projector', 'Projector', projCount, const Color(0xFF8B5CF6)),
-                          _buildLegendItem(Icons.wifi_rounded, 'Access Point', 'Access Point', apCount, const Color(0xFF2563EB)),
+                          _buildLegendItem(Icons.wifi_rounded, 'Access Point', 'Access Point', apCount, Theme.of(context).colorScheme.primary),
                           _buildLegendItem(Icons.volume_up_rounded, 'Audio', 'Audio', audioCount, const Color(0xFF10B981)),
                           _buildLegendItem(Icons.mode_fan_off_rounded, 'Fan', 'Fan', fanCount, const Color(0xFF14B8A6)),
                         ],
@@ -2463,12 +2463,12 @@ class _DeviceLocationsMappingSubviewState extends ConsumerState<DeviceLocationsM
         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
         decoration: BoxDecoration(
           color: isSelected
-              ? (color ?? const Color(0xFF2563EB))
+              ? (color ?? Theme.of(context).colorScheme.primary)
               : (isDark ? const Color(0xFF1E293B) : const Color(0xFFF1F5F9)),
           borderRadius: BorderRadius.circular(20),
           border: Border.all(
             color: isSelected
-                ? (color ?? const Color(0xFF2563EB))
+                ? (color ?? Theme.of(context).colorScheme.primary)
                 : (isDark ? const Color(0xFF334155) : const Color(0xFFCBD5E1)),
           ),
         ),
@@ -2591,12 +2591,12 @@ class _DeviceLocationsMappingSubviewState extends ConsumerState<DeviceLocationsM
                     Container(
                       padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1),
                       decoration: BoxDecoration(
-                        color: const Color(0xFF2563EB).withValues(alpha: 0.15),
+                        color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.15),
                         borderRadius: BorderRadius.circular(4),
                       ),
                       child: Text(
                         '$devCount',
-                        style: const TextStyle(fontSize: 8, fontWeight: FontWeight.bold, color: Color(0xFF2563EB)),
+                        style: TextStyle(fontSize: 8, fontWeight: FontWeight.bold, color: Theme.of(context).colorScheme.primary),
                       ),
                     ),
                 ],
@@ -2660,7 +2660,7 @@ class _DeviceLocationsMappingSubviewState extends ConsumerState<DeviceLocationsM
     } else if (typeLower.contains('fan')) {
       markerColor = const Color(0xFF14B8A6);
     } else if (typeLower.contains('access') || typeLower.contains('wifi') || typeLower.contains('point')) {
-      markerColor = const Color(0xFF2563EB);
+      markerColor = Theme.of(context).colorScheme.primary;
     }
 
     final isCategoryMatch = _floorPlanCategoryFilter == 'All' ||
@@ -2862,7 +2862,7 @@ class _DeviceLocationsMappingSubviewState extends ConsumerState<DeviceLocationsM
             padding: const EdgeInsets.fromLTRB(16, 14, 12, 10),
             child: Row(
               children: [
-                const Icon(Icons.info_outline_rounded, color: Color(0xFF2563EB), size: 18),
+                Icon(Icons.info_outline_rounded, color: Theme.of(context).colorScheme.primary, size: 18),
                 const SizedBox(width: 8),
                 Expanded(
                   child: Text(
@@ -3213,7 +3213,7 @@ class _DeviceLocationsMappingSubviewState extends ConsumerState<DeviceLocationsM
         ),
         child: Column(
           children: [
-            Icon(icon, size: 16, color: const Color(0xFF2563EB)),
+            Icon(icon, size: 16, color: Theme.of(context).colorScheme.primary),
             const SizedBox(height: 4),
             Text(
               label,
@@ -3255,7 +3255,7 @@ class _DeviceLocationsMappingSubviewState extends ConsumerState<DeviceLocationsM
               padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
               child: Row(
                 children: [
-                  Icon(icon, size: 15, color: const Color(0xFF2563EB)),
+                  Icon(icon, size: 15, color: Theme.of(context).colorScheme.primary),
                   const SizedBox(width: 8),
                   Expanded(
                     child: Text(

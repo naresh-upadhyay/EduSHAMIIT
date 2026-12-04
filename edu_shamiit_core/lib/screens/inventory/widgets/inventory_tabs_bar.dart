@@ -64,7 +64,7 @@ class InventoryTabsBar extends ConsumerWidget {
                 decoration: BoxDecoration(
                   border: Border(
                     bottom: BorderSide(
-                      color: isActive ? const Color(0xFF2563EB) : Colors.transparent,
+                      color: isActive ? Theme.of(context).colorScheme.primary : Colors.transparent,
                       width: 2.5,
                     ),
                   ),
@@ -76,7 +76,7 @@ class InventoryTabsBar extends ConsumerWidget {
                       tab.icon,
                       size: 18,
                       color: isActive
-                          ? const Color(0xFF2563EB)
+                          ? Theme.of(context).colorScheme.primary
                           : (isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B)),
                     ),
                     const SizedBox(width: 8),
@@ -86,7 +86,7 @@ class InventoryTabsBar extends ConsumerWidget {
                         fontSize: 13.5,
                         fontWeight: isActive ? FontWeight.w600 : FontWeight.w500,
                         color: isActive
-                            ? const Color(0xFF2563EB)
+                            ? Theme.of(context).colorScheme.primary
                             : (isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B)),
                         fontFamily: 'Inter',
                       ),

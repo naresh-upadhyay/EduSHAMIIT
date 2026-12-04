@@ -55,6 +55,10 @@ class _ExamPrestartScreenState extends ConsumerState<ExamPrestartScreen> {
   Map<String, List<Map<String, dynamic>>> _instructions = {};
   List<String> _warnings = [];
   Map<String, dynamic> _policy = {};
+  Map<String, dynamic> _timingGate = {};
+  Duration _serverClockOffset = Duration.zero;
+  Timer? _timingTickTimer;
+  Timer? _grantPollTimer;
 
   // Role permissions & Setter view toggle
   bool _canCustomize = false;
@@ -145,6 +149,8 @@ class _ExamPrestartScreenState extends ConsumerState<ExamPrestartScreen> {
 
   @override
   void dispose() {
+    _timingTickTimer?.cancel();
+    _grantPollTimer?.cancel();
     _waveformTimer?.cancel();
     _stopCameraStream();
     _stopMicStream();
@@ -266,6 +272,15 @@ class _ExamPrestartScreenState extends ConsumerState<ExamPrestartScreen> {
       _canCustomize = permissions['can_customize'] == true;
 
       _policy = _asMap(data['readiness_policy']);
+      _timingGate = _asMap(data['timing_gate']);
+      final srvIso = _timingGate['server_now_iso']?.toString();
+      if (srvIso != null) {
+        final srv = DateTime.tryParse(srvIso)?.toUtc();
+        if (srv != null) {
+          _serverClockOffset = srv.difference(DateTime.now().toUtc());
+        }
+      }
+      _configureTimingWatchers();
       _cameraMode = (_policy['camera_mode'] ?? (_policy['camera_required'] == true ? 'REQUIRED' : 'OPTIONAL')).toString().toUpperCase();
       _micMode = (_policy['microphone_mode'] ?? (_policy['microphone_required'] == true ? 'REQUIRED' : 'OPTIONAL')).toString().toUpperCase();
       _screenMode = (_policy['screen_share_mode'] ?? (_policy['screen_sharing_required'] == true ? 'REQUIRED' : 'OPTIONAL')).toString().toUpperCase();
@@ -603,8 +618,122 @@ class _ExamPrestartScreenState extends ConsumerState<ExamPrestartScreen> {
   bool get _isAllMandatoryReady =>
       _isCameraSatisfied && _isMicSatisfied && _isScreenSatisfied && _isDeviceSatisfied;
 
+  DateTime get _serverNow => DateTime.now().toUtc().add(_serverClockOffset);
+
+  bool get _isTimingFlexible {
+    if (_timingGate.isEmpty) {
+      final st = (_examData['start_time'] ?? '').toString().toLowerCase();
+      return st.isEmpty || st.contains('flexible');
+    }
+    return _timingGate['is_flexible_timing'] == true;
+  }
+
+  bool get _hasInvigilatorGrant => _timingGate['has_invigilator_grant'] == true;
+
+  bool get _isStartWindowOpen {
+    if (_isCustomizeMode) return false;
+    if (_timingGate.isEmpty) return true;
+    if (_timingGate['is_submitted'] == true || _timingGate['is_terminated'] == true) {
+      return false;
+    }
+    if (_isTimingFlexible || _hasInvigilatorGrant) return true;
+
+    final startIso = _timingGate['start_time_iso']?.toString();
+    final endIso = _timingGate['end_time_iso']?.toString();
+    final startDt = startIso != null ? DateTime.tryParse(startIso)?.toUtc() : null;
+    final endDt = endIso != null ? DateTime.tryParse(endIso)?.toUtc() : null;
+    final now = _serverNow;
+
+    if (endDt != null && now.isAfter(endDt)) return false;
+    if (startDt != null && now.isBefore(startDt)) return false;
+    return _timingGate['can_start_exam'] == true || startDt != null;
+  }
+
+  Duration? get _timeUntilStart {
+    if (_isTimingFlexible || _hasInvigilatorGrant) return null;
+    final startIso = _timingGate['start_time_iso']?.toString();
+    final startDt = startIso != null ? DateTime.tryParse(startIso)?.toUtc() : null;
+    if (startDt == null) return null;
+    final diff = startDt.difference(_serverNow);
+    return diff.isNegative ? null : diff;
+  }
+
+  String _formatGateDuration(Duration d) {
+    final total = d.inSeconds < 0 ? 0 : d.inSeconds;
+    final hrs = total ~/ 3600;
+    final mins = (total % 3600) ~/ 60;
+    final secs = total % 60;
+    if (hrs > 0) {
+      return '${hrs}h ${mins.toString().padLeft(2, '0')}m ${secs.toString().padLeft(2, '0')}s';
+    }
+    return '${mins.toString().padLeft(2, '0')}:${secs.toString().padLeft(2, '0')}';
+  }
+
+  String get _startGateHintMessage {
+    if (_hasInvigilatorGrant) {
+      return _timingGate['grant_reason']?.toString() ??
+          'Special exam start access granted by Invigilator.';
+    }
+    if (_isTimingFlexible) {
+      return 'Flexible exam window: you can start anytime once readiness checks pass.';
+    }
+    final rem = _timeUntilStart;
+    if (rem != null) {
+      return 'Scheduled window starts in ${_formatGateDuration(rem)}. Start Exam enables at ${_examData['start_time'] ?? 'scheduled time'} (or via Invigilator Start Grant).';
+    }
+    final endIso = _timingGate['end_time_iso']?.toString();
+    final endDt = endIso != null ? DateTime.tryParse(endIso)?.toUtc() : null;
+    if (endDt != null && _serverNow.isAfter(endDt)) {
+      return 'Scheduled examination window has ended. Ask your invigilator for Start Grant on the Exam Monitoring screen.';
+    }
+    return _timingGate['start_gate_reason']?.toString() ??
+        'Exam window is currently locked outside scheduled timing.';
+  }
+
+  void _configureTimingWatchers() {
+    _timingTickTimer?.cancel();
+    _grantPollTimer?.cancel();
+    if (_timingGate.isEmpty || _isTimingFlexible) return;
+
+    _timingTickTimer = Timer.periodic(const Duration(seconds: 1), (_) {
+      if (mounted) setState(() {});
+    });
+
+    if (!_isStartWindowOpen && widget.initialSeedData == null && (widget.examId ?? '').isNotEmpty) {
+      _grantPollTimer = Timer.periodic(const Duration(seconds: 8), (_) {
+        _refreshTimingGateOnly();
+      });
+    }
+  }
+
+  Future<void> _refreshTimingGateOnly() async {
+    final examId = widget.examId ?? '';
+    if (examId.isEmpty || !mounted) return;
+    try {
+      final data = await _apiService.getExamPrestartInfo(examId);
+      final tg = _asMap(data['timing_gate']);
+      if (!mounted || tg.isEmpty) return;
+      final srvIso = tg['server_now_iso']?.toString();
+      if (srvIso != null) {
+        final srv = DateTime.tryParse(srvIso)?.toUtc();
+        if (srv != null) {
+          _serverClockOffset = srv.difference(DateTime.now().toUtc());
+        }
+      }
+      setState(() {
+        _timingGate = tg;
+      });
+      if (_isStartWindowOpen) {
+        _grantPollTimer?.cancel();
+      }
+    } catch (_) {}
+  }
+
   bool get _canStartExam =>
-      _isAllMandatoryReady && (!_acknowledgmentRequired || _isAcknowledged) && !_isCustomizeMode;
+      _isAllMandatoryReady &&
+      (!_acknowledgmentRequired || _isAcknowledged) &&
+      !_isCustomizeMode &&
+      _isStartWindowOpen;
 
   List<String> get _missingMandatoryItems {
     final missing = <String>[];
@@ -828,12 +957,12 @@ class _ExamPrestartScreenState extends ConsumerState<ExamPrestartScreen> {
             Container(
               padding: const EdgeInsets.all(8),
               decoration: BoxDecoration(
-                color: const Color(0xFF2563EB).withValues(alpha: 0.15),
+                color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.15),
                 borderRadius: BorderRadius.circular(10),
               ),
-              child: const Icon(
+              child: Icon(
                 Icons.play_circle_fill_rounded,
-                color: Color(0xFF2563EB),
+                color: Theme.of(context).colorScheme.primary,
                 size: 24,
               ),
             ),
@@ -1125,11 +1254,11 @@ class _ExamPrestartScreenState extends ConsumerState<ExamPrestartScreen> {
               width: 46,
               height: 46,
               decoration: BoxDecoration(
-                color: const Color(0xFF2563EB),
+                color: Theme.of(context).colorScheme.primary,
                 borderRadius: BorderRadius.circular(12),
                 boxShadow: [
                   BoxShadow(
-                    color: const Color(0xFF2563EB).withValues(alpha: 0.28),
+                    color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.28),
                     blurRadius: 10,
                     offset: const Offset(0, 4),
                   ),
@@ -1258,7 +1387,7 @@ class _ExamPrestartScreenState extends ConsumerState<ExamPrestartScreen> {
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
         decoration: BoxDecoration(
-          color: active ? const Color(0xFF2563EB) : Colors.transparent,
+          color: active ? Theme.of(context).colorScheme.primary : Colors.transparent,
           borderRadius: BorderRadius.circular(8),
         ),
         child: Row(
@@ -1315,7 +1444,7 @@ class _ExamPrestartScreenState extends ConsumerState<ExamPrestartScreen> {
                 width: 44,
                 height: 44,
                 decoration: BoxDecoration(
-                  color: const Color(0xFF2563EB).withValues(alpha: 0.14),
+                  color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.14),
                   borderRadius: BorderRadius.circular(10),
                 ),
                 child: Icon(Icons.description_rounded, color: palette.accentBlue, size: 24),
@@ -1473,7 +1602,7 @@ class _ExamPrestartScreenState extends ConsumerState<ExamPrestartScreen> {
                   Container(
                     padding: const EdgeInsets.all(8),
                     decoration: BoxDecoration(
-                      color: const Color(0xFF2563EB).withValues(alpha: 0.15),
+                      color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.15),
                       borderRadius: BorderRadius.circular(8),
                     ),
                     child: Icon(Icons.admin_panel_settings_rounded, color: palette.accentBlue, size: 22),
@@ -1503,7 +1632,7 @@ class _ExamPrestartScreenState extends ConsumerState<ExamPrestartScreen> {
                     : const Icon(Icons.save_rounded, size: 16),
                 label: const Text('Save Policy Changes', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13)),
                 style: ElevatedButton.styleFrom(
-                  backgroundColor: const Color(0xFF2563EB),
+                  backgroundColor: Theme.of(context).colorScheme.primary,
                   foregroundColor: Colors.white,
                   padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
                   shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
@@ -1598,7 +1727,7 @@ class _ExamPrestartScreenState extends ConsumerState<ExamPrestartScreen> {
                   children: [
                     Switch(
                       value: _fullscreenRequired,
-                      activeThumbColor: const Color(0xFF2563EB),
+                      activeThumbColor: Theme.of(context).colorScheme.primary,
                       onChanged: (v) => setState(() => _fullscreenRequired = v),
                     ),
                     const SizedBox(width: 6),
@@ -1614,7 +1743,7 @@ class _ExamPrestartScreenState extends ConsumerState<ExamPrestartScreen> {
                   children: [
                     Switch(
                       value: _acknowledgmentRequired,
-                      activeThumbColor: const Color(0xFF2563EB),
+                      activeThumbColor: Theme.of(context).colorScheme.primary,
                       onChanged: (v) => setState(() => _acknowledgmentRequired = v),
                     ),
                     const SizedBox(width: 6),
@@ -1760,7 +1889,7 @@ class _ExamPrestartScreenState extends ConsumerState<ExamPrestartScreen> {
                   Container(
                     padding: const EdgeInsets.all(8),
                     decoration: BoxDecoration(
-                      color: const Color(0xFF2563EB).withValues(alpha: 0.14),
+                      color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.14),
                       borderRadius: BorderRadius.circular(8),
                     ),
                     child: Icon(Icons.shield_outlined, color: palette.accentBlue, size: 20),
@@ -1881,8 +2010,65 @@ class _ExamPrestartScreenState extends ConsumerState<ExamPrestartScreen> {
   }
 
   Widget _buildSystemSummaryBanner(_ThemePalette palette) {
+    final List<Widget> banners = [];
+
+    if (!_isStartWindowOpen && !_isCustomizeMode) {
+      banners.add(
+        Container(
+          margin: const EdgeInsets.only(bottom: 10),
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+          decoration: BoxDecoration(
+            color: palette.redBg,
+            borderRadius: BorderRadius.circular(10),
+            border: Border.all(color: palette.redText.withValues(alpha: 0.4)),
+          ),
+          child: Row(
+            children: [
+              Icon(Icons.lock_clock_rounded, color: palette.redText, size: 20),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Text(
+                  _startGateHintMessage,
+                  style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: palette.redText),
+                ),
+              ),
+              TextButton.icon(
+                onPressed: _refreshTimingGateOnly,
+                icon: Icon(Icons.refresh_rounded, size: 16, color: palette.redText),
+                label: Text('Check Grant', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: palette.redText)),
+              ),
+            ],
+          ),
+        ),
+      );
+    } else if (_hasInvigilatorGrant && !_isCustomizeMode) {
+      banners.add(
+        Container(
+          margin: const EdgeInsets.only(bottom: 10),
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+          decoration: BoxDecoration(
+            color: palette.greenBg,
+            borderRadius: BorderRadius.circular(10),
+            border: Border.all(color: palette.greenText.withValues(alpha: 0.35)),
+          ),
+          child: Row(
+            children: [
+              Icon(Icons.verified_user_rounded, color: palette.greenText, size: 19),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Text(
+                  'Invigilator Start Grant Active: You are cleared to start this examination.',
+                  style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600, color: palette.greenText),
+                ),
+              ),
+            ],
+          ),
+        ),
+      );
+    }
+
     if (_isAllMandatoryReady) {
-      return Container(
+      banners.add(Container(
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
         decoration: BoxDecoration(
           color: palette.greenBg,
@@ -1901,29 +2087,31 @@ class _ExamPrestartScreenState extends ConsumerState<ExamPrestartScreen> {
             ),
           ],
         ),
-      );
+      ));
+    } else {
+      banners.add(Container(
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+        decoration: BoxDecoration(
+          color: palette.amberBg,
+          borderRadius: BorderRadius.circular(10),
+          border: Border.all(color: palette.amberText.withValues(alpha: 0.4)),
+        ),
+        child: Row(
+          children: [
+            Icon(Icons.pending_actions_rounded, color: palette.amberText, size: 20),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Text(
+                'Action Required: Please complete mandatory permissions (${_missingMandatoryItems.join(", ")}) to unlock Start Exam.',
+                style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: palette.amberText),
+              ),
+            ),
+          ],
+        ),
+      ));
     }
 
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-      decoration: BoxDecoration(
-        color: palette.amberBg,
-        borderRadius: BorderRadius.circular(10),
-        border: Border.all(color: palette.amberText.withValues(alpha: 0.4)),
-      ),
-      child: Row(
-        children: [
-          Icon(Icons.pending_actions_rounded, color: palette.amberText, size: 20),
-          const SizedBox(width: 10),
-          Expanded(
-            child: Text(
-              'Action Required: Please complete mandatory permissions (${_missingMandatoryItems.join(", ")}) to unlock Start Exam.',
-              style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: palette.amberText),
-            ),
-          ),
-        ],
-      ),
-    );
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: banners);
   }
 
   // --- 1. INTERACTIVE CAMERA CARD ---
@@ -2053,7 +2241,7 @@ class _ExamPrestartScreenState extends ConsumerState<ExamPrestartScreen> {
                       icon: const Icon(Icons.videocam_rounded, size: 14),
                       label: Text(_cameraStatus == 'denied' ? 'Retry Camera' : 'Enable Camera', style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600)),
                       style: ElevatedButton.styleFrom(
-                        backgroundColor: const Color(0xFF2563EB),
+                        backgroundColor: Theme.of(context).colorScheme.primary,
                         foregroundColor: Colors.white,
                         padding: const EdgeInsets.symmetric(vertical: 8),
                       ),
@@ -2190,7 +2378,7 @@ class _ExamPrestartScreenState extends ConsumerState<ExamPrestartScreen> {
                       icon: const Icon(Icons.mic_rounded, size: 14),
                       label: Text(_micStatus == 'denied' ? 'Retry Microphone' : 'Enable Microphone', style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600)),
                       style: ElevatedButton.styleFrom(
-                        backgroundColor: const Color(0xFF2563EB),
+                        backgroundColor: Theme.of(context).colorScheme.primary,
                         foregroundColor: Colors.white,
                         padding: const EdgeInsets.symmetric(vertical: 8),
                       ),
@@ -2306,7 +2494,7 @@ class _ExamPrestartScreenState extends ConsumerState<ExamPrestartScreen> {
                       icon: const Icon(Icons.screen_share_rounded, size: 14),
                       label: Text(_screenStatus == 'denied' ? 'Retry Share Screen' : 'Share Screen', style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600)),
                       style: ElevatedButton.styleFrom(
-                        backgroundColor: const Color(0xFF2563EB),
+                        backgroundColor: Theme.of(context).colorScheme.primary,
                         foregroundColor: Colors.white,
                         padding: const EdgeInsets.symmetric(vertical: 8),
                       ),
@@ -2536,7 +2724,7 @@ class _ExamPrestartScreenState extends ConsumerState<ExamPrestartScreen> {
                   Container(
                     padding: const EdgeInsets.all(6),
                     decoration: BoxDecoration(
-                      color: const Color(0xFF2563EB).withValues(alpha: 0.14),
+                      color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.14),
                       borderRadius: BorderRadius.circular(8),
                     ),
                     child: Icon(Icons.info_outline_rounded, color: palette.accentBlue, size: 20),
@@ -2707,7 +2895,7 @@ class _ExamPrestartScreenState extends ConsumerState<ExamPrestartScreen> {
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
         decoration: BoxDecoration(
-          color: isSelected ? const Color(0xFF2563EB) : palette.tabUnselectedBg,
+          color: isSelected ? Theme.of(context).colorScheme.primary : palette.tabUnselectedBg,
           borderRadius: BorderRadius.circular(8),
         ),
         child: Row(
@@ -2746,7 +2934,7 @@ class _ExamPrestartScreenState extends ConsumerState<ExamPrestartScreen> {
               Container(
                 padding: const EdgeInsets.all(6),
                 decoration: BoxDecoration(
-                  color: const Color(0xFF2563EB).withValues(alpha: 0.14),
+                  color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.14),
                   borderRadius: BorderRadius.circular(8),
                 ),
                 child: Icon(Icons.verified_outlined, color: palette.accentBlue, size: 20),
@@ -2984,7 +3172,7 @@ class _ExamPrestartScreenState extends ConsumerState<ExamPrestartScreen> {
               height: 22,
               child: Checkbox(
                 value: _isAcknowledged,
-                activeColor: const Color(0xFF2563EB),
+                activeColor: Theme.of(context).colorScheme.primary,
                 shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(4)),
                 onChanged: (val) => setState(() => _isAcknowledged = val ?? false),
               ),
@@ -3012,6 +3200,8 @@ class _ExamPrestartScreenState extends ConsumerState<ExamPrestartScreen> {
     String? disabledHint;
     if (_isCustomizeMode) {
       disabledHint = 'Switch back to "Candidate View" to start or preview taking the exam';
+    } else if (!_isStartWindowOpen) {
+      disabledHint = _startGateHintMessage;
     } else if (!_isAllMandatoryReady) {
       disabledHint = 'Mandatory checks pending: ${_missingMandatoryItems.join(", ")}';
     } else if (_acknowledgmentRequired && !_isAcknowledged) {

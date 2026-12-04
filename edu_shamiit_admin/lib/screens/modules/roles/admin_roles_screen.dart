@@ -1,21 +1,25 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/foundation.dart' show kIsWeb;
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:edu_shamiit_core/edu_shamiit_core.dart';
 import 'package:intl/intl.dart';
 import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
-import 'dart:html' as html;
+import 'package:edu_shamiit_admin/core/admin_web_helper.dart';
+import 'package:edu_shamiit_admin/core/file_download_helper.dart';
+import 'rbac_matrix_editor.dart';
+import 'rbac_draft_diff_and_tools.dart';
 
-class AdminRolesScreen extends StatefulWidget {
+class AdminRolesScreen extends ConsumerStatefulWidget {
   final int initialTab;
   const AdminRolesScreen({super.key, this.initialTab = 0});
 
   @override
-  State<AdminRolesScreen> createState() => _AdminRolesScreenState();
+  ConsumerState<AdminRolesScreen> createState() => _AdminRolesScreenState();
 }
 
-class _AdminRolesScreenState extends State<AdminRolesScreen> {
+class _AdminRolesScreenState extends ConsumerState<AdminRolesScreen> {
   bool get _isDark => Theme.of(context).brightness == Brightness.dark;
   Color get _scaffoldBg => _isDark ? const Color(0xFF070913) : const Color(0xFFF8FAFC);
   Color get _cardBg => _isDark ? const Color(0xFF0E1326) : Colors.white;
@@ -38,14 +42,18 @@ class _AdminRolesScreenState extends State<AdminRolesScreen> {
   List<dynamic> _hierarchyTree = [];
   Map<String, dynamic>? _selectedRole;
 
-  // Active Tab: "Roles", "Role Hierarchy", "Assign Permissions", "Drafted Permissions"
+  // Active Tab: "Roles", "Role Hierarchy", "Assign Permissions", "Drafted Permissions", "User Overrides"
   static const List<String> _tabNames = [
     "Roles",
     "Role Hierarchy",
     "Assign Permissions",
     "Drafted Permissions",
+    "User Overrides",
   ];
   late String _activeTab;
+
+  List<Map<String, dynamic>> _schools = [];
+  String _selectedSchoolFilter = 'all';
 
   void _switchTab(int index) {
     if (index >= 0 && index < _tabNames.length) {
@@ -59,19 +67,14 @@ class _AdminRolesScreenState extends State<AdminRolesScreen> {
   void _syncTabUrl(int index) {
     if (kIsWeb) {
       Future.microtask(() {
-        try {
-          html.window.history.replaceState(null, '', '/admin/roles?tab=$index');
-          html.window.dispatchEvent(html.CustomEvent('tab_changed'));
-        } catch (_) {}
+        syncAdminTabUrl('/admin/roles', index);
       });
     }
   }
 
   // Modules data
   List<dynamic> _modules = [];
-  bool _isLoadingModules = true;
   Map<String, dynamic>? _selectedModule;
-  String _moduleSearchQuery = "";
 
   // Search & Filter state for Roles tab
   String _searchQuery = "";
@@ -90,30 +93,31 @@ class _AdminRolesScreenState extends State<AdminRolesScreen> {
   // Tree interactive state
   final Set<String> _collapsedNodeIds = {};
 
-  // In-memory permissions map for selected role in Assign Permissions tab
-  // Key: "module_id:action" -> Value: "allow" / "deny" / "not_set"
+  // In-memory legacy map retained for quick sidebar count compatibility
   final Map<String, String> _rolePermissionsMap = {};
-
-  // Standard CRUD & System actions for each module
-  final List<Map<String, String>> _permissionActions = [
-    {'action': 'create', 'label': 'Create', 'desc': 'Add new items or records'},
-    {'action': 'read', 'label': 'Read', 'desc': 'View list and details records'},
-    {'action': 'update', 'label': 'Update', 'desc': 'Modify existing records'},
-    {'action': 'delete', 'label': 'Delete', 'desc': 'Permanently delete records'},
-    {'action': 'export', 'label': 'Export', 'desc': 'Export module data to CSV/Excel'},
-    {'action': 'import', 'label': 'Import', 'desc': 'Import records from files'},
-    {'action': 'approve', 'label': 'Approve', 'desc': 'Approve or verify transactions'},
-    {'action': 'activate_deactivate', 'label': 'Activate / Deactivate', 'desc': 'Activate or deactivate records'},
-    {'action': 'view_audit', 'label': 'View Audit Logs', 'desc': 'View activity log for this module'},
-  ];
 
   @override
   void initState() {
     super.initState();
     final idx = widget.initialTab.clamp(0, _tabNames.length - 1);
     _activeTab = _tabNames[idx];
+    _fetchSchools();
     _fetchRoles();
     _fetchModules();
+  }
+
+  Future<void> _fetchSchools() async {
+    try {
+      final res = await ApiService().get('/admin/schools', useCache: false);
+      if (res['success'] == true && res['data'] is Map) {
+        final raw = res['data']['schools'] as List<dynamic>? ?? [];
+        if (mounted) {
+          setState(() {
+            _schools = raw.map((e) => Map<String, dynamic>.from(e as Map)).toList();
+          });
+        }
+      }
+    } catch (_) {}
   }
 
   @override
@@ -148,10 +152,11 @@ class _AdminRolesScreenState extends State<AdminRolesScreen> {
       _isLoading = true;
     });
     try {
-      final res = await ApiService().get('/admin/schools/roles', useCache: false);
+      final sidQuery = _selectedSchoolFilter != 'all' ? '?school_id=$_selectedSchoolFilter' : '';
+      final res = await ApiService().get('/admin/schools/roles$sidQuery', useCache: false);
       if (res['success'] == true) {
         final rolesData = res['data'] as List<dynamic>? ?? [];
-        final hierarchyRes = await ApiService().get('/admin/schools/roles/hierarchy', useCache: false);
+        final hierarchyRes = await ApiService().get('/admin/schools/roles/hierarchy$sidQuery', useCache: false);
         final treeData = hierarchyRes['success'] == true
             ? ((hierarchyRes['data'] ?? hierarchyRes['tree']) as List<dynamic>? ?? [])
             : [];
@@ -191,9 +196,6 @@ class _AdminRolesScreenState extends State<AdminRolesScreen> {
   }
 
   Future<void> _fetchModules() async {
-    setState(() {
-      _isLoadingModules = true;
-    });
     try {
       final res = await ApiService().get('/admin/schools/modules/all', useCache: false);
       if (res['success'] == true) {
@@ -206,12 +208,6 @@ class _AdminRolesScreenState extends State<AdminRolesScreen> {
       }
     } catch (_) {
       // Ignored
-    } finally {
-      if (mounted) {
-        setState(() {
-          _isLoadingModules = false;
-        });
-      }
     }
   }
 
@@ -233,22 +229,6 @@ class _AdminRolesScreenState extends State<AdminRolesScreen> {
         }
       }
     }
-  }
-
-  List<String> _buildPermissionsList() {
-    final List<String> list = [];
-    _rolePermissionsMap.forEach((key, effect) {
-      if (effect == 'allow' || effect == 'deny') {
-        if (key.contains(':')) {
-          list.add('$key:$effect');
-        } else {
-          if (effect == 'allow') {
-            list.add(key);
-          }
-        }
-      }
-    });
-    return list;
   }
 
   void _showErrorSnackBar(String message) {
@@ -289,68 +269,6 @@ class _AdminRolesScreenState extends State<AdminRolesScreen> {
     return role['has_pending_publish'] ?? false;
   }
 
-  bool _hasModuleDraftChanges(String modId) {
-    if (_selectedRole == null) return false;
-    final List<dynamic> activePerms = _selectedRole!['permissions'] ?? [];
-    final List<dynamic> draftPerms = _selectedRole!['draft_permissions'] ?? [];
-
-    for (final actionMap in _permissionActions) {
-      final action = actionMap['action']!;
-      final activeEffect = _getPermissionEffect(activePerms, modId, action);
-      final draftEffect = _getPermissionEffect(draftPerms, modId, action);
-      if (activeEffect != draftEffect) return true;
-    }
-    return false;
-  }
-
-  String _getPermissionEffect(List<dynamic> perms, String modId, String action) {
-    final prefix = '$modId:$action:';
-    for (final p in perms) {
-      final str = p.toString();
-      if (str.startsWith(prefix)) {
-        return str.substring(prefix.length);
-      }
-    }
-    return 'not_set';
-  }
-
-  Widget _buildEffectBadge(String effect, {bool isDraft = false}) {
-    Color bg;
-    Color fg;
-    String label;
-
-    switch (effect) {
-      case 'allow':
-        bg = const Color(0xFF10B981).withValues(alpha: 0.15);
-        fg = const Color(0xFF10B981);
-        label = 'ALLOW';
-        break;
-      case 'deny':
-        bg = const Color(0xFFEF4444).withValues(alpha: 0.15);
-        fg = const Color(0xFFEF4444);
-        label = 'DENY';
-        break;
-      default:
-        bg = isDraft ? const Color(0xFFF59E0B).withValues(alpha: 0.1) : Colors.white.withValues(alpha: 0.05);
-        fg = isDraft ? const Color(0xFFF59E0B) : _textMuted;
-        label = 'NOT SET';
-        break;
-    }
-
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-      decoration: BoxDecoration(
-        color: bg,
-        borderRadius: BorderRadius.circular(4),
-        border: Border.all(color: fg.withValues(alpha: 0.3), width: 0.5),
-      ),
-      child: Text(
-        label,
-        style: TextStyle(color: fg, fontSize: 10, fontWeight: FontWeight.bold, letterSpacing: 0.5),
-      ),
-    );
-  }
-
   @override
   Widget build(BuildContext context) {
     final screenWidth = MediaQuery.of(context).size.width;
@@ -360,7 +278,7 @@ class _AdminRolesScreenState extends State<AdminRolesScreen> {
       backgroundColor: _scaffoldBg,
       body: SafeArea(
         child: _isLoading
-            ? const Center(child: CircularProgressIndicator(color: Color(0xFF6366F1)))
+            ? Center(child: CircularProgressIndicator(color: Theme.of(context).colorScheme.primary))
             : Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
@@ -412,9 +330,9 @@ class _AdminRolesScreenState extends State<AdminRolesScreen> {
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
               decoration: BoxDecoration(
-                color: const Color(0xFF6366F1).withValues(alpha: 0.15),
+                color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.15),
                 borderRadius: BorderRadius.circular(12),
-                border: Border.all(color: const Color(0xFF6366F1).withValues(alpha: 0.3)),
+                border: Border.all(color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.3)),
               ),
               child: Text(
                 '${_roles.length} ROLES',
@@ -439,38 +357,38 @@ class _AdminRolesScreenState extends State<AdminRolesScreen> {
       ],
     );
 
+    final perm = ref.watch(permissionProvider);
+    final pendingDraftCount = _roles.where((r) => _hasPendingPublish(r)).length;
+    final schoolItems = ['all', ..._schools.map((s) => s['id'].toString())];
+    final schoolById = {for (final s in _schools) s['id'].toString(): (s['name'] ?? s['school_name'] ?? 'Institution').toString()};
+
     final actionsRow = Wrap(
       crossAxisAlignment: WrapCrossAlignment.center,
       spacing: 10,
       runSpacing: 8,
       children: [
-        // Institution Picker Dropdown
-        Container(
-          height: 36,
-          padding: const EdgeInsets.symmetric(horizontal: 10),
-          decoration: BoxDecoration(
-            color: _cardBg,
-            borderRadius: BorderRadius.circular(8),
-            border: Border.all(color: _borderColor),
+        // Real Institution Picker Dropdown
+        if (perm.hasCrossInstitutionAccess)
+          SizedBox(
+            width: isMobile ? 160 : 210,
+            height: 36,
+            child: AppSearchableDropdown<String>(
+              value: schoolItems.contains(_selectedSchoolFilter) ? _selectedSchoolFilter : 'all',
+              items: schoolItems,
+              itemLabel: (id) => id == 'all' ? 'All Institutions' : (schoolById[id] ?? id),
+              icon: Icons.apartment_rounded,
+              compact: true,
+              onChanged: (val) {
+                if (val != null && val != _selectedSchoolFilter) {
+                  setState(() {
+                    _selectedSchoolFilter = val;
+                    _currentPage = 1;
+                  });
+                  _fetchRoles();
+                }
+              },
+            ),
           ),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Icon(Icons.apartment_rounded, size: 14, color: _textSecondary),
-              const SizedBox(width: 6),
-              Text(
-                'All Institutions',
-                style: TextStyle(
-                  color: _textPrimary,
-                  fontSize: 11.5,
-                  fontWeight: FontWeight.w500,
-                ),
-              ),
-              const SizedBox(width: 4),
-              Icon(Icons.keyboard_arrow_down, size: 14, color: _textSecondary),
-            ],
-          ),
-        ),
 
         // Global Search bar
         SizedBox(
@@ -502,42 +420,70 @@ class _AdminRolesScreenState extends State<AdminRolesScreen> {
               ),
               focusedBorder: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(8),
-                borderSide: const BorderSide(color: Color(0xFF6366F1), width: 1.5),
+                borderSide: BorderSide(color: Theme.of(context).colorScheme.primary, width: 1.5),
               ),
               contentPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
             ),
           ),
         ),
 
-        // Notifications Bell
-        Stack(
-          clipBehavior: Clip.none,
-          children: [
-            Container(
-              padding: const EdgeInsets.all(8),
-              decoration: BoxDecoration(
-                color: _cardBg,
-                borderRadius: BorderRadius.circular(8),
-                border: Border.all(color: _borderColor),
-              ),
-              child: Icon(Icons.notifications_none_rounded, size: 16, color: _textSecondary),
+        // Live Pending Drafts Bell
+        Tooltip(
+          message: pendingDraftCount > 0
+              ? '$pendingDraftCount role(s) have unpublished draft changes — click to review'
+              : 'All roles are synced live',
+          child: InkWell(
+            onTap: () {
+              final pendingRole = _roles.firstWhere(
+                (r) => _hasPendingPublish(r),
+                orElse: () => null,
+              );
+              if (pendingRole != null) {
+                setState(() {
+                  _selectedRole = pendingRole;
+                });
+                _switchTab(3);
+              } else {
+                _showSuccessSnackBar('All roles are published live — no pending drafts.');
+              }
+            },
+            borderRadius: BorderRadius.circular(8),
+            child: Stack(
+              clipBehavior: Clip.none,
+              children: [
+                Container(
+                  padding: const EdgeInsets.all(8),
+                  decoration: BoxDecoration(
+                    color: _cardBg,
+                    borderRadius: BorderRadius.circular(8),
+                    border: Border.all(color: _borderColor),
+                  ),
+                  child: Icon(Icons.notifications_none_rounded, size: 16, color: _textSecondary),
+                ),
+                if (pendingDraftCount > 0)
+                  Positioned(
+                    top: -2,
+                    right: -2,
+                    child: Container(
+                      padding: const EdgeInsets.all(3),
+                      decoration: BoxDecoration(color: Color(0xFFF59E0B), shape: BoxShape.circle),
+                      child: Text(
+                        '$pendingDraftCount',
+                        style: const TextStyle(color: Colors.white, fontSize: 7, fontWeight: FontWeight.bold),
+                      ),
+                    ),
+                  ),
+              ],
             ),
-            Positioned(
-              top: -2,
-              right: -2,
-              child: Container(
-                padding: const EdgeInsets.all(3),
-                decoration: const BoxDecoration(color: Color(0xFFEF4444), shape: BoxShape.circle),
-                child: const Text('12', style: TextStyle(color: Colors.white, fontSize: 7, fontWeight: FontWeight.bold)),
-              ),
-            ),
-          ],
+          ),
         ),
 
         // Create New Role Button (Purple Glow CTA)
-        ElevatedButton.icon(
-          onPressed: () => _openRoleFormModal(),
-          icon: const Icon(Icons.add_rounded, size: 16),
+        PermissionGate(
+          anyOf: const ['roles_permissions.screen.main.create', 'roles_permissions.feature.create_role'],
+          child: ElevatedButton.icon(
+            onPressed: () => _openRoleFormModal(),
+            icon: const Icon(Icons.add_rounded, size: 16),
           label: const Text(
             'Create New Role',
             style: TextStyle(
@@ -547,11 +493,12 @@ class _AdminRolesScreenState extends State<AdminRolesScreen> {
             ),
           ),
           style: ElevatedButton.styleFrom(
-            backgroundColor: const Color(0xFF6366F1),
+            backgroundColor: Theme.of(context).colorScheme.primary,
             foregroundColor: Colors.white,
             elevation: 0,
             padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
             shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+          ),
           ),
         ),
       ],
@@ -715,6 +662,7 @@ class _AdminRolesScreenState extends State<AdminRolesScreen> {
                     _buildTabItem("Role Hierarchy", Icons.account_tree_outlined, 1),
                     _buildTabItem("Assign Permissions", Icons.security_outlined, 2),
                     _buildTabItem("Drafted Permissions", Icons.rule_folder_outlined, 3),
+                    _buildTabItem("User Overrides", Icons.person_add_alt_1_outlined, 4),
                   ],
                 ),
               ),
@@ -757,10 +705,10 @@ class _AdminRolesScreenState extends State<AdminRolesScreen> {
         duration: const Duration(milliseconds: 150),
         padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
         decoration: BoxDecoration(
-          color: isActive ? const Color(0xFF4F46E5).withValues(alpha: _isDark ? 0.15 : 0.08) : Colors.transparent,
+          color: isActive ? Theme.of(context).colorScheme.primary.withValues(alpha: _isDark ? 0.15 : 0.08) : Colors.transparent,
           border: Border(
             bottom: BorderSide(
-              color: isActive ? const Color(0xFF4F46E5) : Colors.transparent,
+              color: isActive ? Theme.of(context).colorScheme.primary : Colors.transparent,
               width: 2.5,
             ),
           ),
@@ -771,13 +719,13 @@ class _AdminRolesScreenState extends State<AdminRolesScreen> {
             Icon(
               icon,
               size: 16,
-              color: isActive ? const Color(0xFF4F46E5) : _textSecondary,
+              color: isActive ? Theme.of(context).colorScheme.primary : _textSecondary,
             ),
             const SizedBox(width: 8),
             Text(
               tabName,
               style: GoogleFonts.inter(
-                color: isActive ? (_isDark ? Colors.white : const Color(0xFF4F46E5)) : _textSecondary,
+                color: isActive ? (_isDark ? Colors.white : Theme.of(context).colorScheme.primary) : _textSecondary,
                 fontSize: 13,
                 fontWeight: isActive ? FontWeight.w600 : FontWeight.w500,
               ),
@@ -798,9 +746,45 @@ class _AdminRolesScreenState extends State<AdminRolesScreen> {
       case "Role Hierarchy":
         return _buildHierarchyTabContent(isMobile);
       case "Assign Permissions":
-        return _buildAssignPermissionsView();
+        if (_selectedRole == null) {
+          return Center(child: Text("Please select a role first", style: TextStyle(color: _textSecondary)));
+        }
+        return RbacMatrixEditor(
+          role: _selectedRole!,
+          selectedSchoolId: _selectedSchoolFilter,
+          onSavedOrPublished: _fetchRoles,
+          onBack: () => _switchTab(0),
+          onCloneRequested: () => showCloneRoleDialog(
+            context: context,
+            sourceRole: _selectedRole!,
+            selectedSchoolId: _selectedSchoolFilter,
+            onCloned: _fetchRoles,
+          ),
+          onSimulateRequested: () => showSimulateRoleDialog(
+            context: context,
+            role: _selectedRole!,
+            schoolId: _selectedSchoolFilter,
+          ),
+          onVersionsRequested: () => showRoleVersionsDialog(
+            context: context,
+            role: _selectedRole!,
+            onRolledBack: _fetchRoles,
+          ),
+        );
       case "Drafted Permissions":
-        return _buildDraftedPermissionsView();
+        if (_selectedRole == null) {
+          return Center(child: Text("Please select a role first", style: TextStyle(color: _textSecondary)));
+        }
+        return RbacDraftComparisonView(
+          role: _selectedRole!,
+          onSavedOrPublished: _fetchRoles,
+          onEditMatrix: () => _switchTab(2),
+          onBack: () => _switchTab(0),
+        );
+      case "User Overrides":
+        return RbacUserOverridesTab(
+          selectedSchoolId: _selectedSchoolFilter == 'all' ? null : _selectedSchoolFilter,
+        );
       default:
         return _buildHierarchyTabContent(isMobile);
     }
@@ -910,7 +894,7 @@ class _AdminRolesScreenState extends State<AdminRolesScreen> {
                     ),
                     focusedBorder: OutlineInputBorder(
                       borderRadius: BorderRadius.circular(6),
-                      borderSide: const BorderSide(color: Color(0xFF6366F1), width: 1.5),
+                      borderSide: BorderSide(color: Theme.of(context).colorScheme.primary, width: 1.5),
                     ),
                     contentPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
                   ),
@@ -980,11 +964,11 @@ class _AdminRolesScreenState extends State<AdminRolesScreen> {
           ),
           OutlinedButton.icon(
             onPressed: _exportHierarchyPdf,
-            icon: const Icon(Icons.picture_as_pdf_rounded, size: 14, color: Color(0xFF818CF8)),
+            icon: Icon(Icons.picture_as_pdf_rounded, size: 14, color: Color(0xFF818CF8)),
             label: const Text('Export PDF', style: TextStyle(fontSize: 11)),
             style: OutlinedButton.styleFrom(
               foregroundColor: const Color(0xFF818CF8),
-              side: BorderSide(color: const Color(0xFF6366F1).withValues(alpha: 0.3)),
+              side: BorderSide(color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.3)),
               padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
               shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(6)),
             ),
@@ -1068,10 +1052,10 @@ class _AdminRolesScreenState extends State<AdminRolesScreen> {
                       child: Container(
                         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
                         decoration: BoxDecoration(
-                          color: isSelected ? const Color(0xFF6366F1).withValues(alpha: 0.08) : null,
+                          color: isSelected ? Theme.of(context).colorScheme.primary.withValues(alpha: 0.08) : null,
                           border: Border(
                             left: BorderSide(
-                              color: isSelected ? const Color(0xFF6366F1) : Colors.transparent,
+                              color: isSelected ? Theme.of(context).colorScheme.primary : Colors.transparent,
                               width: 3,
                             ),
                             bottom: BorderSide(color: _borderColor.withValues(alpha: 0.5)),
@@ -1231,6 +1215,36 @@ class _AdminRolesScreenState extends State<AdminRolesScreen> {
                                         ),
                                       ),
                                       const PopupMenuItem(
+                                        value: 'clone_role',
+                                        child: Row(
+                                          children: [
+                                            Icon(Icons.copy_all_rounded, size: 14),
+                                            SizedBox(width: 8),
+                                            Text('Clone Role', style: TextStyle(fontSize: 11.5)),
+                                          ],
+                                        ),
+                                      ),
+                                      const PopupMenuItem(
+                                        value: 'simulate',
+                                        child: Row(
+                                          children: [
+                                            Icon(Icons.visibility_outlined, size: 14),
+                                            SizedBox(width: 8),
+                                            Text('Simulate Access', style: TextStyle(fontSize: 11.5)),
+                                          ],
+                                        ),
+                                      ),
+                                      const PopupMenuItem(
+                                        value: 'versions',
+                                        child: Row(
+                                          children: [
+                                            Icon(Icons.restore_rounded, size: 14),
+                                            SizedBox(width: 8),
+                                            Text('Versions & Rollback', style: TextStyle(fontSize: 11.5)),
+                                          ],
+                                        ),
+                                      ),
+                                      const PopupMenuItem(
                                         value: 'add_child',
                                         child: Row(
                                           children: [
@@ -1356,7 +1370,7 @@ class _AdminRolesScreenState extends State<AdminRolesScreen> {
                       padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
                       decoration: BoxDecoration(
                         color: isCurrent
-                            ? const Color(0xFF6366F1)
+                            ? Theme.of(context).colorScheme.primary
                             : _borderColor.withValues(alpha: 0.25),
                         borderRadius: BorderRadius.circular(6),
                       ),
@@ -1473,10 +1487,10 @@ class _AdminRolesScreenState extends State<AdminRolesScreen> {
               Container(
                 padding: const EdgeInsets.all(8),
                 decoration: BoxDecoration(
-                  color: const Color(0xFF6366F1).withValues(alpha: 0.1),
+                  color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.1),
                   borderRadius: BorderRadius.circular(8),
                 ),
-                child: const Icon(Icons.shield_outlined, color: Color(0xFF818CF8), size: 18),
+                child: Icon(Icons.shield_outlined, color: Color(0xFF818CF8), size: 18),
               ),
               const SizedBox(width: 10),
               Expanded(
@@ -1556,7 +1570,7 @@ class _AdminRolesScreenState extends State<AdminRolesScreen> {
                   icon: const Icon(Icons.people_outline_rounded, size: 14),
                   label: Text('View Users ($userCount)', style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.bold)),
                   style: ElevatedButton.styleFrom(
-                    backgroundColor: const Color(0xFF6366F1),
+                    backgroundColor: Theme.of(context).colorScheme.primary,
                     foregroundColor: Colors.white,
                     padding: const EdgeInsets.symmetric(vertical: 10),
                     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
@@ -1569,11 +1583,7 @@ class _AdminRolesScreenState extends State<AdminRolesScreen> {
           SizedBox(
             width: double.infinity,
             child: OutlinedButton.icon(
-              onPressed: () {
-                setState(() {
-                  _activeTab = "Assign Permissions";
-                });
-              },
+              onPressed: () => _switchTab(2),
               icon: const Icon(Icons.settings_outlined, size: 14),
               label: const Text('Manage Permissions', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.bold)),
               style: OutlinedButton.styleFrom(
@@ -1583,6 +1593,55 @@ class _AdminRolesScreenState extends State<AdminRolesScreen> {
                 shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
               ),
             ),
+          ),
+          const SizedBox(height: 8),
+          Row(
+            children: [
+              Expanded(
+                child: OutlinedButton.icon(
+                  onPressed: () => showCloneRoleDialog(
+                    context: context,
+                    sourceRole: role,
+                    selectedSchoolId: _selectedSchoolFilter,
+                    onCloned: _fetchRoles,
+                  ),
+                  icon: const Icon(Icons.copy_all_rounded, size: 13),
+                  label: const Text('Clone', style: TextStyle(fontSize: 11)),
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: _textPrimary,
+                    side: BorderSide(color: _borderColor),
+                    padding: const EdgeInsets.symmetric(vertical: 8),
+                  ),
+                ),
+              ),
+              const SizedBox(width: 6),
+              Expanded(
+                child: OutlinedButton.icon(
+                  onPressed: () => showSimulateRoleDialog(
+                    context: context,
+                    role: role,
+                    schoolId: _selectedSchoolFilter,
+                  ),
+                  icon: const Icon(Icons.visibility_outlined, size: 13),
+                  label: const Text('Simulate', style: TextStyle(fontSize: 11)),
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: _textPrimary,
+                    side: BorderSide(color: _borderColor),
+                    padding: const EdgeInsets.symmetric(vertical: 8),
+                  ),
+                ),
+              ),
+              const SizedBox(width: 6),
+              IconButton(
+                tooltip: 'Version History & Rollback',
+                onPressed: () => showRoleVersionsDialog(
+                  context: context,
+                  role: role,
+                  onRolledBack: _fetchRoles,
+                ),
+                icon: Icon(Icons.history_rounded, size: 17, color: _textSecondary),
+              ),
+            ],
           ),
         ],
       ),
@@ -1711,7 +1770,7 @@ class _AdminRolesScreenState extends State<AdminRolesScreen> {
                           }
                         });
                       },
-                      icon: const Icon(Icons.unfold_less_rounded, size: 13),
+                      icon: Icon(Icons.unfold_less_rounded, size: 13),
                       label: const Text('Collapse All', style: TextStyle(fontSize: 11)),
                       style: OutlinedButton.styleFrom(
                         foregroundColor: _textSecondary,
@@ -1727,7 +1786,7 @@ class _AdminRolesScreenState extends State<AdminRolesScreen> {
                       tooltip: 'Download Role Hierarchy (PDF)',
                       icon: const Icon(Icons.picture_as_pdf_rounded, size: 16, color: Color(0xFF818CF8)),
                       style: IconButton.styleFrom(
-                        side: BorderSide(color: const Color(0xFF6366F1).withValues(alpha: 0.3)),
+                        side: BorderSide(color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.3)),
                         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(6)),
                         padding: const EdgeInsets.all(6),
                       ),
@@ -1963,7 +2022,7 @@ class _AdminRolesScreenState extends State<AdminRolesScreen> {
     } else if (level == 3) {
       // Level 3: Teacher, Accountant, Librarian, Student, Front Office (Navy/Slate)
       cardBgColor = const Color(0xFF0F1E36);
-      borderColor = const Color(0xFF2563EB).withValues(alpha: 0.6);
+      borderColor = Theme.of(context).colorScheme.primary.withValues(alpha: 0.6);
       leadingIcon = const Icon(Icons.person, size: 12, color: Color(0xFF60A5FA));
       badgeBg = isCustom ? const Color(0xFF0369A1).withValues(alpha: 0.7) : const Color(0xFF1E3A8A).withValues(alpha: 0.7);
       badgeFg = isCustom ? const Color(0xFF7DD3FC) : const Color(0xFF93C5FD);
@@ -2007,14 +2066,14 @@ class _AdminRolesScreenState extends State<AdminRolesScreen> {
           borderRadius: BorderRadius.circular(10),
           border: Border.all(
             color: isSelected
-                ? const Color(0xFF6366F1)
+                ? Theme.of(context).colorScheme.primary
                 : (isHighlighted ? const Color(0xFFF59E0B) : borderColor),
             width: isSelected ? 2.0 : (isHighlighted ? 2.0 : 1.2),
           ),
           boxShadow: [
             BoxShadow(
               color: isSelected
-                  ? const Color(0xFF6366F1).withValues(alpha: 0.45)
+                  ? Theme.of(context).colorScheme.primary.withValues(alpha: 0.45)
                   : Colors.black.withValues(alpha: 0.25),
               blurRadius: isSelected ? 12 : 6,
               spreadRadius: isSelected ? 2 : 0,
@@ -2182,7 +2241,7 @@ class _AdminRolesScreenState extends State<AdminRolesScreen> {
                       ),
                       focusedBorder: OutlineInputBorder(
                         borderRadius: BorderRadius.circular(6),
-                        borderSide: const BorderSide(color: Color(0xFF6366F1), width: 1.5),
+                        borderSide: BorderSide(color: Theme.of(context).colorScheme.primary, width: 1.5),
                       ),
                       contentPadding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
                     ),
@@ -2267,10 +2326,10 @@ class _AdminRolesScreenState extends State<AdminRolesScreen> {
                             child: Container(
                               padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
                               decoration: BoxDecoration(
-                                color: isSelected ? const Color(0xFF6366F1).withValues(alpha: 0.08) : null,
+                                color: isSelected ? Theme.of(context).colorScheme.primary.withValues(alpha: 0.08) : null,
                                 border: Border(
                                   left: BorderSide(
-                                    color: isSelected ? const Color(0xFF6366F1) : Colors.transparent,
+                                    color: isSelected ? Theme.of(context).colorScheme.primary : Colors.transparent,
                                     width: 3,
                                   ),
                                   bottom: BorderSide(color: _borderColor.withValues(alpha: 0.5)),
@@ -2529,10 +2588,10 @@ class _AdminRolesScreenState extends State<AdminRolesScreen> {
                   Container(
                     padding: const EdgeInsets.all(8),
                     decoration: BoxDecoration(
-                      color: const Color(0xFF6366F1).withValues(alpha: 0.1),
+                      color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.1),
                       borderRadius: BorderRadius.circular(8),
                     ),
-                    child: const Icon(Icons.shield_outlined, color: Color(0xFF818CF8), size: 18),
+                    child: Icon(Icons.shield_outlined, color: Color(0xFF818CF8), size: 18),
                   ),
                   const SizedBox(width: 10),
                   Expanded(
@@ -2589,7 +2648,7 @@ class _AdminRolesScreenState extends State<AdminRolesScreen> {
                       icon: const Icon(Icons.people_outline_rounded, size: 14),
                       label: Text('View Users ($userCount)', style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.bold)),
                       style: ElevatedButton.styleFrom(
-                        backgroundColor: const Color(0xFF6366F1),
+                        backgroundColor: Theme.of(context).colorScheme.primary,
                         foregroundColor: Colors.white,
                         padding: const EdgeInsets.symmetric(vertical: 10),
                         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
@@ -2803,560 +2862,7 @@ class _AdminRolesScreenState extends State<AdminRolesScreen> {
   // =========================================================================
   // TAB 3: ASSIGN PERMISSIONS VIEW
   // =========================================================================
-  Widget _buildAssignPermissionsView() {
-    if (_selectedRole == null) {
-      return Center(child: Text("Please select a role first", style: TextStyle(color: _textSecondary)));
-    }
-
-    final isMobile = Responsive.isMobile(context);
-    final roleName = (_selectedRole!['display_name'] ?? _selectedRole!['name']).toString();
-    final roleCode = (_selectedRole!['code'] ?? '').toString();
-
-    final filteredModules = _modules.where((m) {
-      final name = (m['name'] ?? '').toString().toLowerCase();
-      final desc = (m['description'] ?? '').toString().toLowerCase();
-      return name.contains(_moduleSearchQuery.toLowerCase()) || desc.contains(_moduleSearchQuery.toLowerCase());
-    }).toList();
-
-    final totalSystemPerms = _modules.length * 9;
-    final totalAllowed = _rolePermissionsMap.entries.where((e) => e.key.contains(':') && e.value == 'allow').length;
-
-    return Container(
-      decoration: BoxDecoration(
-        color: _cardBg,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: _borderColor),
-      ),
-      child: Column(
-        children: [
-          // Banner
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-            decoration: BoxDecoration(
-              color: const Color(0xFF6366F1).withValues(alpha: 0.08),
-              border: Border(bottom: BorderSide(color: _borderColor)),
-            ),
-            child: Row(
-              children: [
-                const Icon(Icons.vpn_key_outlined, size: 16, color: Color(0xFF818CF8)),
-                const SizedBox(width: 8),
-                Text('Configuring Permissions for: ', style: TextStyle(color: _textSecondary, fontSize: 12)),
-                Text(roleName, style: TextStyle(color: _textPrimary, fontSize: 13, fontWeight: FontWeight.bold, fontFamily: 'Outfit')),
-                Text(' ($roleCode)', style: TextStyle(color: _textMuted, fontSize: 11)),
-                const Spacer(),
-                Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                  decoration: BoxDecoration(
-                    color: const Color(0xFF6366F1).withValues(alpha: 0.15),
-                    borderRadius: BorderRadius.circular(6),
-                    border: Border.all(color: const Color(0xFF6366F1).withValues(alpha: 0.3), width: 0.5),
-                  ),
-                  child: Text(
-                    '$totalAllowed / $totalSystemPerms Configured',
-                    style: const TextStyle(color: Color(0xFF818CF8), fontSize: 10, fontWeight: FontWeight.bold),
-                  ),
-                ),
-                const SizedBox(width: 12),
-                OutlinedButton.icon(
-                  onPressed: () {
-                    setState(() {
-                      _activeTab = "Roles";
-                    });
-                  },
-                  icon: const Icon(Icons.arrow_back, size: 13),
-                  label: const Text('Back', style: TextStyle(fontSize: 11)),
-                ),
-              ],
-            ),
-          ),
-
-          // Modules Tree & Actions Matrix
-          Expanded(
-            child: Row(
-              children: [
-                // Modules list sidebar
-                Container(
-                  width: isMobile ? 180 : 250,
-                  decoration: BoxDecoration(border: Border(right: BorderSide(color: _borderColor))),
-                  child: Column(
-                    children: [
-                      Padding(
-                        padding: const EdgeInsets.all(12.0),
-                        child: SizedBox(
-                          height: 32,
-                          child: TextField(
-                            textAlignVertical: TextAlignVertical.center,
-                            style: TextStyle(color: _textPrimary, fontSize: 12),
-                            onChanged: (val) {
-                              setState(() {
-                                _moduleSearchQuery = val;
-                              });
-                            },
-                            decoration: InputDecoration(
-                              hintText: 'Search modules...',
-                              hintStyle: TextStyle(color: _textSecondary, fontSize: 11),
-                              prefixIcon: Icon(Icons.search_rounded, size: 14, color: _textSecondary),
-                              filled: true,
-                              fillColor: _scaffoldBg,
-                              isDense: true,
-                              border: OutlineInputBorder(
-                                borderRadius: BorderRadius.circular(6),
-                                borderSide: BorderSide(color: _borderColor),
-                              ),
-                              enabledBorder: OutlineInputBorder(
-                                borderRadius: BorderRadius.circular(6),
-                                borderSide: BorderSide(color: _borderColor),
-                              ),
-                              focusedBorder: OutlineInputBorder(
-                                borderRadius: BorderRadius.circular(6),
-                                borderSide: const BorderSide(color: Color(0xFF6366F1), width: 1.5),
-                              ),
-                              contentPadding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
-                            ),
-                          ),
-                        ),
-                      ),
-                      Divider(height: 1, color: _borderColor),
-                      Expanded(
-                        child: _isLoadingModules
-                            ? const Center(child: CircularProgressIndicator(color: Color(0xFF6366F1)))
-                            : ListView.builder(
-                                itemCount: filteredModules.length,
-                                itemBuilder: (context, idx) {
-                                  final m = filteredModules[idx];
-                                  final isSel = _selectedModule != null && _selectedModule!['id'] == m['id'];
-                                  final modId = m['id'].toString();
-                                  final allowedCount = _permissionActions.where((act) => _rolePermissionsMap['$modId:${act['action']}'] == 'allow').length;
-
-                                  return ListTile(
-                                    dense: true,
-                                    selected: isSel,
-                                    selectedTileColor: const Color(0xFF6366F1).withValues(alpha: 0.1),
-                                    title: Text(m['name'] ?? '', style: TextStyle(color: isSel ? const Color(0xFF818CF8) : _textPrimary, fontSize: 12, fontWeight: isSel ? FontWeight.bold : FontWeight.normal)),
-                                    trailing: allowedCount > 0
-                                        ? Container(
-                                            padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1.5),
-                                            decoration: BoxDecoration(
-                                              color: const Color(0xFF6366F1).withValues(alpha: 0.15),
-                                              borderRadius: BorderRadius.circular(4),
-                                            ),
-                                            child: Text('$allowedCount', style: const TextStyle(color: Color(0xFF818CF8), fontSize: 8.5, fontWeight: FontWeight.bold)),
-                                          )
-                                        : null,
-                                    onTap: () {
-                                      setState(() {
-                                        _selectedModule = m;
-                                      });
-                                    },
-                                  );
-                                },
-                              ),
-                      ),
-                    ],
-                  ),
-                ),
-
-                // Permissions Action Table
-                Expanded(
-                  child: _selectedModule == null
-                      ? Center(child: Text('Select a module', style: TextStyle(color: _textSecondary)))
-                      : Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Container(
-                              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-                              decoration: BoxDecoration(
-                                color: _scaffoldBg.withValues(alpha: 0.3),
-                                border: Border(bottom: BorderSide(color: _borderColor)),
-                              ),
-                              child: Row(
-                                children: [
-                                  Expanded(flex: 3, child: Text('Permission', style: TextStyle(color: _textMuted, fontSize: 11, fontWeight: FontWeight.bold))),
-                                  Expanded(flex: 5, child: Text('Description', style: TextStyle(color: _textMuted, fontSize: 11, fontWeight: FontWeight.bold))),
-                                  Expanded(flex: 2, child: Text('Allow', textAlign: TextAlign.center, style: TextStyle(color: _textMuted, fontSize: 11, fontWeight: FontWeight.bold))),
-                                  Expanded(flex: 2, child: Text('Deny', textAlign: TextAlign.center, style: TextStyle(color: _textMuted, fontSize: 11, fontWeight: FontWeight.bold))),
-                                  Expanded(flex: 2, child: Text('Not Set', textAlign: TextAlign.center, style: TextStyle(color: _textMuted, fontSize: 11, fontWeight: FontWeight.bold))),
-                                ],
-                              ),
-                            ),
-                            Expanded(
-                              child: ListView.builder(
-                                itemCount: _permissionActions.length,
-                                itemBuilder: (context, idx) {
-                                  final act = _permissionActions[idx];
-                                  final actionKey = act['action']!;
-                                  final modId = _selectedModule!['id'].toString();
-                                  final currVal = _rolePermissionsMap['$modId:$actionKey'] ?? 'not_set';
-
-                                  return Container(
-                                    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-                                    decoration: BoxDecoration(border: Border(bottom: BorderSide(color: _borderColor))),
-                                    child: Row(
-                                      children: [
-                                        Expanded(
-                                          flex: 3,
-                                          child: Text(act['label']!, style: TextStyle(color: _textPrimary, fontSize: 12, fontWeight: FontWeight.bold)),
-                                        ),
-                                        Expanded(
-                                          flex: 5,
-                                          child: Text(act['desc']!, style: TextStyle(color: _textSecondary, fontSize: 11)),
-                                        ),
-                                        Expanded(
-                                          flex: 2,
-                                          child: Center(
-                                            child: GestureDetector(
-                                              onTap: () {
-                                                setState(() {
-                                                  _rolePermissionsMap['$modId:$actionKey'] = 'allow';
-                                                });
-                                              },
-                                              child: CircleAvatar(
-                                                radius: 7,
-                                                backgroundColor: currVal == 'allow' ? const Color(0xFF10B981) : Colors.transparent,
-                                                child: Container(
-                                                  decoration: BoxDecoration(
-                                                    shape: BoxShape.circle,
-                                                    border: Border.all(color: currVal == 'allow' ? const Color(0xFF10B981) : _textMuted, width: 1.5),
-                                                  ),
-                                                ),
-                                              ),
-                                            ),
-                                          ),
-                                        ),
-                                        Expanded(
-                                          flex: 2,
-                                          child: Center(
-                                            child: GestureDetector(
-                                              onTap: () {
-                                                setState(() {
-                                                  _rolePermissionsMap['$modId:$actionKey'] = 'deny';
-                                                });
-                                              },
-                                              child: CircleAvatar(
-                                                radius: 7,
-                                                backgroundColor: currVal == 'deny' ? const Color(0xFFEF4444) : Colors.transparent,
-                                                child: Container(
-                                                  decoration: BoxDecoration(
-                                                    shape: BoxShape.circle,
-                                                    border: Border.all(color: currVal == 'deny' ? const Color(0xFFEF4444) : _textMuted, width: 1.5),
-                                                  ),
-                                                ),
-                                              ),
-                                            ),
-                                          ),
-                                        ),
-                                        Expanded(
-                                          flex: 2,
-                                          child: Center(
-                                            child: GestureDetector(
-                                              onTap: () {
-                                                setState(() {
-                                                  _rolePermissionsMap.remove('$modId:$actionKey');
-                                                });
-                                              },
-                                              child: CircleAvatar(
-                                                radius: 7,
-                                                backgroundColor: currVal == 'not_set' ? const Color(0xFFF59E0B) : Colors.transparent,
-                                                child: Container(
-                                                  decoration: BoxDecoration(
-                                                    shape: BoxShape.circle,
-                                                    border: Border.all(color: currVal == 'not_set' ? const Color(0xFFF59E0B) : _textMuted, width: 1.5),
-                                                  ),
-                                                ),
-                                              ),
-                                            ),
-                                          ),
-                                        ),
-                                      ],
-                                    ),
-                                  );
-                                },
-                              ),
-                            ),
-                          ],
-                        ),
-                ),
-              ],
-            ),
-          ),
-
-          // Footer
-          Container(
-            padding: const EdgeInsets.all(16),
-            decoration: BoxDecoration(border: Border(top: BorderSide(color: _borderColor))),
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.end,
-              children: [
-                OutlinedButton(
-                  onPressed: () => _savePermissions(publish: false),
-                  child: const Text('Save as Draft', style: TextStyle(fontSize: 12)),
-                ),
-                const SizedBox(width: 10),
-                ElevatedButton(
-                  onPressed: () => _savePermissions(publish: true),
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: const Color(0xFF6366F1),
-                    foregroundColor: Colors.white,
-                  ),
-                  child: const Text('Review & Publish', style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold)),
-                ),
-              ],
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  // =========================================================================
-  // TAB 4: DRAFTED PERMISSIONS COMPARISON VIEW
-  // =========================================================================
-  Widget _buildDraftedPermissionsView() {
-    if (_selectedRole == null) {
-      return Center(child: Text("Please select a role first", style: TextStyle(color: _textSecondary)));
-    }
-
-    final isMobile = Responsive.isMobile(context);
-    final roleName = (_selectedRole!['display_name'] ?? _selectedRole!['name']).toString();
-    final code = (_selectedRole!['code'] ?? '').toString();
-
-    final filteredModules = _modules.where((m) {
-      final name = (m['name'] ?? '').toString().toLowerCase();
-      final desc = (m['description'] ?? '').toString().toLowerCase();
-      return name.contains(_moduleSearchQuery.toLowerCase()) || desc.contains(_moduleSearchQuery.toLowerCase());
-    }).toList();
-
-    return Container(
-      decoration: BoxDecoration(
-        color: _cardBg,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: _borderColor),
-      ),
-      child: Column(
-        children: [
-          // Banner
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-            decoration: BoxDecoration(
-              color: const Color(0xFFF59E0B).withValues(alpha: 0.08),
-              border: Border(bottom: BorderSide(color: _borderColor)),
-            ),
-            child: Row(
-              children: [
-                const Icon(Icons.rate_review_outlined, color: Color(0xFFF59E0B), size: 16),
-                const SizedBox(width: 8),
-                Text('Drafted Permissions Comparison: ', style: TextStyle(color: _textSecondary, fontSize: 12)),
-                Text(roleName, style: TextStyle(color: _textPrimary, fontSize: 13, fontWeight: FontWeight.bold, fontFamily: 'Outfit')),
-                Text(' ($code)', style: TextStyle(color: _textMuted, fontSize: 11)),
-                const Spacer(),
-                OutlinedButton.icon(
-                  onPressed: () {
-                    setState(() {
-                      _activeTab = "Role Hierarchy";
-                    });
-                  },
-                  icon: const Icon(Icons.arrow_back, size: 13),
-                  label: const Text('Back', style: TextStyle(fontSize: 11)),
-                ),
-              ],
-            ),
-          ),
-
-          // Comparison Table
-          Expanded(
-            child: Row(
-              children: [
-                // Modules sidebar
-                Container(
-                  width: isMobile ? 180 : 240,
-                  decoration: BoxDecoration(border: Border(right: BorderSide(color: _borderColor))),
-                  child: ListView.builder(
-                    itemCount: filteredModules.length,
-                    itemBuilder: (context, idx) {
-                      final m = filteredModules[idx];
-                      final isSel = _selectedModule != null && _selectedModule!['id'] == m['id'];
-                      final hasDraftChange = _hasModuleDraftChanges(m['id'].toString());
-
-                      return ListTile(
-                        dense: true,
-                        selected: isSel,
-                        selectedTileColor: const Color(0xFFF59E0B).withValues(alpha: 0.1),
-                        title: Text(m['name'] ?? '', style: TextStyle(color: isSel ? const Color(0xFFF59E0B) : _textPrimary, fontSize: 12, fontWeight: isSel ? FontWeight.bold : FontWeight.normal)),
-                        trailing: hasDraftChange
-                            ? Container(
-                                padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1.5),
-                                decoration: BoxDecoration(
-                                  color: const Color(0xFFF59E0B).withValues(alpha: 0.15),
-                                  borderRadius: BorderRadius.circular(4),
-                                ),
-                                child: const Text('PENDING', style: TextStyle(color: Color(0xFFF59E0B), fontSize: 8, fontWeight: FontWeight.bold)),
-                              )
-                            : null,
-                        onTap: () {
-                          setState(() {
-                            _selectedModule = m;
-                          });
-                        },
-                      );
-                    },
-                  ),
-                ),
-
-                // Table
-                Expanded(
-                  child: _selectedModule == null
-                      ? Center(child: Text('Select a module to view differences', style: TextStyle(color: _textSecondary)))
-                      : Column(
-                          children: [
-                            Container(
-                              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-                              decoration: BoxDecoration(
-                                color: _scaffoldBg.withValues(alpha: 0.3),
-                                border: Border(bottom: BorderSide(color: _borderColor)),
-                              ),
-                              child: Row(
-                                children: [
-                                  Expanded(flex: 3, child: Text('Permission', style: TextStyle(color: _textMuted, fontSize: 11, fontWeight: FontWeight.bold))),
-                                  Expanded(flex: 3, child: Text('Active (Published)', textAlign: TextAlign.center, style: TextStyle(color: _textMuted, fontSize: 11, fontWeight: FontWeight.bold))),
-                                  Expanded(flex: 3, child: Text('Draft (Unpublished)', textAlign: TextAlign.center, style: TextStyle(color: _textMuted, fontSize: 11, fontWeight: FontWeight.bold))),
-                                  Expanded(flex: 2, child: Text('Status', textAlign: TextAlign.center, style: TextStyle(color: _textMuted, fontSize: 11, fontWeight: FontWeight.bold))),
-                                ],
-                              ),
-                            ),
-                            Expanded(
-                              child: ListView.builder(
-                                itemCount: _permissionActions.length,
-                                itemBuilder: (context, idx) {
-                                  final act = _permissionActions[idx];
-                                  final action = act['action']!;
-                                  final modId = _selectedModule!['id'].toString();
-
-                                  final activeEffect = _getPermissionEffect(_selectedRole!['permissions'] ?? [], modId, action);
-                                  final draftEffect = _getPermissionEffect(_selectedRole!['draft_permissions'] ?? [], modId, action);
-                                  final isDifferent = activeEffect != draftEffect;
-
-                                  return Container(
-                                    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-                                    decoration: BoxDecoration(border: Border(bottom: BorderSide(color: _borderColor))),
-                                    child: Row(
-                                      children: [
-                                        Expanded(flex: 3, child: Text(act['label']!, style: TextStyle(color: _textPrimary, fontSize: 12, fontWeight: FontWeight.bold))),
-                                        Expanded(flex: 3, child: Center(child: _buildEffectBadge(activeEffect))),
-                                        Expanded(flex: 3, child: Center(child: _buildEffectBadge(draftEffect, isDraft: true))),
-                                        Expanded(
-                                          flex: 2,
-                                          child: Center(
-                                            child: Container(
-                                              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                                              decoration: BoxDecoration(
-                                                color: isDifferent ? const Color(0xFFF59E0B).withValues(alpha: 0.12) : Colors.transparent,
-                                                borderRadius: BorderRadius.circular(4),
-                                              ),
-                                              child: Text(
-                                                isDifferent ? 'CHANGED' : 'SAME',
-                                                style: TextStyle(
-                                                  color: isDifferent ? const Color(0xFFF59E0B) : _textMuted,
-                                                  fontSize: 9,
-                                                  fontWeight: FontWeight.bold,
-                                                ),
-                                              ),
-                                            ),
-                                          ),
-                                        ),
-                                      ],
-                                    ),
-                                  );
-                                },
-                              ),
-                            ),
-                          ],
-                        ),
-                ),
-              ],
-            ),
-          ),
-
-          // Footer
-          Container(
-            padding: const EdgeInsets.all(16),
-            decoration: BoxDecoration(border: Border(top: BorderSide(color: _borderColor))),
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.end,
-              children: [
-                OutlinedButton(
-                  onPressed: () async {
-                    try {
-                      final res = await ApiService().put('/admin/schools/roles/${_selectedRole!['id']}', {
-                        'draft_permissions': _selectedRole!['permissions'] ?? [],
-                      });
-                      if (res['success'] == true) {
-                        _showSuccessSnackBar('Draft permissions discarded.');
-                        _fetchRoles();
-                      } else {
-                        _showErrorSnackBar(res['message'] ?? 'Failed to discard draft');
-                      }
-                    } catch (e) {
-                      _showErrorSnackBar('Network error: $e');
-                    }
-                  },
-                  child: const Text('Discard Draft', style: TextStyle(fontSize: 12, color: Color(0xFFEF4444))),
-                ),
-                const SizedBox(width: 10),
-                ElevatedButton(
-                  onPressed: () async {
-                    try {
-                      final res = await ApiService().post('/admin/schools/roles/${_selectedRole!['id']}/publish', {});
-                      if (res['success'] == true) {
-                        _showSuccessSnackBar('Permissions published successfully!');
-                        _fetchRoles();
-                        setState(() {
-                          _activeTab = "Roles";
-                        });
-                      } else {
-                        _showErrorSnackBar(res['message'] ?? 'Failed to publish permissions');
-                      }
-                    } catch (e) {
-                      _showErrorSnackBar('Network error: $e');
-                    }
-                  },
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: const Color(0xFF10B981),
-                    foregroundColor: Colors.white,
-                  ),
-                  child: const Text('Publish Draft Changes', style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold)),
-                ),
-              ],
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Future<void> _savePermissions({required bool publish}) async {
-    if (_selectedRole == null) return;
-    final permsList = _buildPermissionsList();
-    try {
-      final body = {
-        'draft_permissions': permsList,
-        if (publish) 'permissions': permsList,
-      };
-      final res = await ApiService().put('/admin/schools/roles/${_selectedRole!['id']}', body);
-      if (res['success'] == true) {
-        _showSuccessSnackBar(publish ? 'Permissions published successfully!' : 'Draft permissions saved.');
-        _fetchRoles();
-        if (publish) {
-          setState(() {
-            _activeTab = "Roles";
-          });
-        }
-      } else {
-        _showErrorSnackBar(res['message'] ?? 'Failed to save permissions');
-      }
-    } catch (e) {
-      _showErrorSnackBar('Network error: $e');
-    }
-  }
+  // Legacy assign/draft view methods moved cleanly to RbacMatrixEditor & RbacDraftComparisonView.
 
   // =========================================================================
   // CREATE / EDIT ROLE MODAL
@@ -3368,6 +2874,8 @@ class _AdminRolesScreenState extends State<AdminRolesScreen> {
     final descController = TextEditingController(text: role?['description'] ?? '');
     String status = role?['status'] ?? 'Active';
     String roleType = role?['role_type'] ?? 'CUSTOM';
+    String portalAccess = (role?['portal_access'] ?? 'ADMIN').toString();
+    String defaultScope = (role?['default_scope'] ?? 'INSTITUTE').toString();
     bool inheritPermissions = role?['inherit_permissions'] ?? true;
     String? selectedParentId = role?['parent_role_id']?.toString() ?? parentRole?['id']?.toString();
 
@@ -3411,12 +2919,12 @@ class _AdminRolesScreenState extends State<AdminRolesScreen> {
                         Container(
                           padding: const EdgeInsets.all(8),
                           decoration: BoxDecoration(
-                            color: const Color(0xFF6366F1).withValues(alpha: 0.1),
+                            color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.1),
                             borderRadius: BorderRadius.circular(8),
                           ),
                           child: Icon(
                             isEdit ? Icons.edit_rounded : Icons.add_moderator_rounded,
-                            color: const Color(0xFF6366F1),
+                            color: Theme.of(context).colorScheme.primary,
                             size: 20,
                           ),
                         ),
@@ -3522,7 +3030,7 @@ class _AdminRolesScreenState extends State<AdminRolesScreen> {
                                     Container(
                                       padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                                       decoration: BoxDecoration(
-                                        color: const Color(0xFF6366F1).withValues(alpha: 0.15),
+                                        color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.15),
                                         borderRadius: BorderRadius.circular(4),
                                       ),
                                       child: Text(
@@ -3656,12 +3164,89 @@ class _AdminRolesScreenState extends State<AdminRolesScreen> {
                             ),
                             const SizedBox(height: 14),
 
+                            // Portal Access & Default Scope Row
+                            Row(
+                              children: [
+                                Expanded(
+                                  child: Column(
+                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                    children: [
+                                      Text('Portal Access', style: TextStyle(color: _textSecondary, fontSize: 11.5, fontWeight: FontWeight.bold)),
+                                      const SizedBox(height: 6),
+                                      Container(
+                                        padding: const EdgeInsets.symmetric(horizontal: 12),
+                                        decoration: BoxDecoration(
+                                          color: _scaffoldBg,
+                                          borderRadius: BorderRadius.circular(8),
+                                          border: Border.all(color: _borderColor),
+                                        ),
+                                        child: DropdownButtonHideUnderline(
+                                          child: AppSearchableDropdown<String>.fromMenuItems(
+                                            value: ['ADMIN', 'ACADEMIC', 'DRIVER', 'ALL'].contains(portalAccess) ? portalAccess : 'ADMIN',
+                                            isExpanded: true,
+                                            dropdownColor: _dialogBg,
+                                            style: TextStyle(color: _textPrimary, fontSize: 12),
+                                            items: const [
+                                              DropdownMenuItem(value: 'ADMIN', child: Text('Admin Suite')),
+                                              DropdownMenuItem(value: 'ACADEMIC', child: Text('Academic Portal')),
+                                              DropdownMenuItem(value: 'DRIVER', child: Text('Driver Portal')),
+                                              DropdownMenuItem(value: 'ALL', child: Text('All Portals')),
+                                            ],
+                                            onChanged: (val) {
+                                              if (val != null) setModalState(() => portalAccess = val);
+                                            },
+                                          ),
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                                const SizedBox(width: 14),
+                                Expanded(
+                                  child: Column(
+                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                    children: [
+                                      Text('Default Data Scope', style: TextStyle(color: _textSecondary, fontSize: 11.5, fontWeight: FontWeight.bold)),
+                                      const SizedBox(height: 6),
+                                      Container(
+                                        padding: const EdgeInsets.symmetric(horizontal: 12),
+                                        decoration: BoxDecoration(
+                                          color: _scaffoldBg,
+                                          borderRadius: BorderRadius.circular(8),
+                                          border: Border.all(color: _borderColor),
+                                        ),
+                                        child: DropdownButtonHideUnderline(
+                                          child: AppSearchableDropdown<String>.fromMenuItems(
+                                            value: ['ALL_INSTITUTES', 'INSTITUTE', 'DEPARTMENT', 'ASSIGNED', 'SELF'].contains(defaultScope) ? defaultScope : 'INSTITUTE',
+                                            isExpanded: true,
+                                            dropdownColor: _dialogBg,
+                                            style: TextStyle(color: _textPrimary, fontSize: 12),
+                                            items: const [
+                                              DropdownMenuItem(value: 'INSTITUTE', child: Text('Institute Wide')),
+                                              DropdownMenuItem(value: 'DEPARTMENT', child: Text('Department Only')),
+                                              DropdownMenuItem(value: 'ASSIGNED', child: Text('Assigned Classes/Depts')),
+                                              DropdownMenuItem(value: 'SELF', child: Text('Self Records Only')),
+                                              DropdownMenuItem(value: 'ALL_INSTITUTES', child: Text('All Institutions')),
+                                            ],
+                                            onChanged: (val) {
+                                              if (val != null) setModalState(() => defaultScope = val);
+                                            },
+                                          ),
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              ],
+                            ),
+                            const SizedBox(height: 14),
+
                             // Inherit Permissions Toggle
                             SwitchListTile(
                               value: inheritPermissions,
                               title: Text('Inherit Parent Permissions', style: TextStyle(color: _textPrimary, fontSize: 12, fontWeight: FontWeight.bold)),
                               subtitle: Text('Child role automatically gains all permissions granted to parent role', style: TextStyle(color: _textSecondary, fontSize: 10.5)),
-                              activeTrackColor: const Color(0xFF6366F1),
+                              activeTrackColor: Theme.of(context).colorScheme.primary,
                               activeThumbColor: Colors.white,
                               contentPadding: EdgeInsets.zero,
                               onChanged: (val) {
@@ -3726,6 +3311,10 @@ class _AdminRolesScreenState extends State<AdminRolesScreen> {
                               'parent_role_id': selectedParentId,
                               'level': calculatedLevel,
                               'inherit_permissions': inheritPermissions,
+                              'portal_access': portalAccess,
+                              'default_scope': defaultScope,
+                              if (!isEdit && _selectedSchoolFilter != 'all')
+                                'school_id': _selectedSchoolFilter,
                             };
 
                             Navigator.of(context).pop();
@@ -3749,7 +3338,7 @@ class _AdminRolesScreenState extends State<AdminRolesScreen> {
                             }
                           },
                           style: ElevatedButton.styleFrom(
-                            backgroundColor: const Color(0xFF6366F1),
+                            backgroundColor: Theme.of(context).colorScheme.primary,
                             foregroundColor: Colors.white,
                             padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
                             shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
@@ -3798,10 +3387,10 @@ class _AdminRolesScreenState extends State<AdminRolesScreen> {
                         Container(
                           padding: const EdgeInsets.all(8),
                           decoration: BoxDecoration(
-                            color: const Color(0xFF6366F1).withValues(alpha: 0.1),
+                            color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.1),
                             borderRadius: BorderRadius.circular(8),
                           ),
-                          child: const Icon(Icons.people_alt_rounded, color: Color(0xFF6366F1), size: 20),
+                          child: Icon(Icons.people_alt_rounded, color: Theme.of(context).colorScheme.primary, size: 20),
                         ),
                         const SizedBox(width: 12),
                         Expanded(
@@ -3853,7 +3442,7 @@ class _AdminRolesScreenState extends State<AdminRolesScreen> {
                           ),
                           focusedBorder: OutlineInputBorder(
                             borderRadius: BorderRadius.circular(8),
-                            borderSide: const BorderSide(color: Color(0xFF6366F1), width: 1.5),
+                            borderSide: BorderSide(color: Theme.of(context).colorScheme.primary, width: 1.5),
                           ),
                           contentPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
                         ),
@@ -3870,7 +3459,7 @@ class _AdminRolesScreenState extends State<AdminRolesScreen> {
                         ),
                         builder: (context, snapshot) {
                           if (snapshot.connectionState == ConnectionState.waiting) {
-                            return const Center(child: CircularProgressIndicator(color: Color(0xFF6366F1)));
+                            return Center(child: CircularProgressIndicator(color: Theme.of(context).colorScheme.primary));
                           }
                           if (snapshot.hasError || snapshot.data?['success'] != true) {
                             return Center(child: Text('Failed to load users: ${snapshot.error ?? snapshot.data?['message']}', style: TextStyle(color: _textSecondary)));
@@ -3912,7 +3501,7 @@ class _AdminRolesScreenState extends State<AdminRolesScreen> {
                                   children: [
                                     CircleAvatar(
                                       radius: 16,
-                                      backgroundColor: const Color(0xFF6366F1).withValues(alpha: 0.2),
+                                      backgroundColor: Theme.of(context).colorScheme.primary.withValues(alpha: 0.2),
                                       child: Text(
                                         uName.isNotEmpty ? uName[0].toUpperCase() : 'U',
                                         style: const TextStyle(color: Color(0xFF818CF8), fontSize: 12, fontWeight: FontWeight.bold),
@@ -3994,10 +3583,10 @@ class _AdminRolesScreenState extends State<AdminRolesScreen> {
                     Container(
                       padding: const EdgeInsets.all(8),
                       decoration: BoxDecoration(
-                        color: const Color(0xFF6366F1).withValues(alpha: 0.1),
+                        color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.1),
                         borderRadius: BorderRadius.circular(8),
                       ),
-                      child: const Icon(Icons.history_rounded, color: Color(0xFF6366F1), size: 20),
+                      child: Icon(Icons.history_rounded, color: Theme.of(context).colorScheme.primary, size: 20),
                     ),
                     const SizedBox(width: 12),
                     Expanded(
@@ -4022,7 +3611,7 @@ class _AdminRolesScreenState extends State<AdminRolesScreen> {
                     future: ApiService().get('/admin/schools/roles/$roleId/audit-logs', useCache: false),
                     builder: (context, snapshot) {
                       if (snapshot.connectionState == ConnectionState.waiting) {
-                        return const Center(child: CircularProgressIndicator(color: Color(0xFF6366F1)));
+                        return Center(child: CircularProgressIndicator(color: Theme.of(context).colorScheme.primary));
                       }
                       if (snapshot.hasError || snapshot.data?['success'] != true) {
                         return Center(child: Text('Failed to load audit logs: ${snapshot.error ?? snapshot.data?['message']}', style: TextStyle(color: _textSecondary)));
@@ -4066,7 +3655,7 @@ class _AdminRolesScreenState extends State<AdminRolesScreen> {
                                 Container(
                                   padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                                   decoration: BoxDecoration(
-                                    color: const Color(0xFF6366F1).withValues(alpha: 0.15),
+                                    color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.15),
                                     borderRadius: BorderRadius.circular(4),
                                   ),
                                   child: Text(action, style: const TextStyle(color: Color(0xFF818CF8), fontSize: 9.5, fontWeight: FontWeight.bold)),
@@ -4121,10 +3710,10 @@ class _AdminRolesScreenState extends State<AdminRolesScreen> {
                     Container(
                       padding: const EdgeInsets.all(8),
                       decoration: BoxDecoration(
-                        color: const Color(0xFF6366F1).withValues(alpha: 0.1),
+                        color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.1),
                         borderRadius: BorderRadius.circular(8),
                       ),
-                      child: const Icon(Icons.help_outline_rounded, color: Color(0xFF6366F1), size: 20),
+                      child: Icon(Icons.help_outline_rounded, color: Theme.of(context).colorScheme.primary, size: 20),
                     ),
                     const SizedBox(width: 12),
                     Expanded(
@@ -4167,7 +3756,7 @@ class _AdminRolesScreenState extends State<AdminRolesScreen> {
                   child: ElevatedButton(
                     onPressed: () => Navigator.of(context).pop(),
                     style: ElevatedButton.styleFrom(
-                      backgroundColor: const Color(0xFF6366F1),
+                      backgroundColor: Theme.of(context).colorScheme.primary,
                       foregroundColor: Colors.white,
                       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
                     ),
@@ -4207,8 +3796,27 @@ class _AdminRolesScreenState extends State<AdminRolesScreen> {
       setState(() {
         _selectedRole = role;
         _loadRolePermissions();
-        _activeTab = "Assign Permissions";
       });
+      _switchTab(2);
+    } else if (action == 'clone_role') {
+      showCloneRoleDialog(
+        context: context,
+        sourceRole: role,
+        selectedSchoolId: _selectedSchoolFilter,
+        onCloned: _fetchRoles,
+      );
+    } else if (action == 'simulate') {
+      showSimulateRoleDialog(
+        context: context,
+        role: role,
+        schoolId: _selectedSchoolFilter,
+      );
+    } else if (action == 'versions') {
+      showRoleVersionsDialog(
+        context: context,
+        role: role,
+        onRolledBack: _fetchRoles,
+      );
     } else if (action == 'add_child') {
       _openRoleFormModal(parentRole: role);
     } else if (action == 'audit_logs') {
@@ -4292,17 +3900,8 @@ class _AdminRolesScreenState extends State<AdminRolesScreen> {
       );
 
       if (res.statusCode == 200 && res.bodyBytes.isNotEmpty) {
-        final blob = html.Blob([res.bodyBytes], 'application/pdf');
-        final url = html.Url.createObjectUrlFromBlob(blob);
         final fileName = 'EduSHAMIIT_Role_Hierarchy_${DateFormat('yyyyMMdd_HHmmss').format(DateTime.now())}.pdf';
-        final anchor = html.document.createElement('a') as html.AnchorElement
-          ..href = url
-          ..style.display = 'none'
-          ..download = fileName;
-        html.document.body!.children.add(anchor);
-        anchor.click();
-        html.document.body!.children.remove(anchor);
-        html.Url.revokeObjectUrl(url);
+        downloadBytes(res.bodyBytes, fileName, mimeType: 'application/pdf');
 
         _showSuccessSnackBar('Downloaded "$fileName" successfully!');
       } else {

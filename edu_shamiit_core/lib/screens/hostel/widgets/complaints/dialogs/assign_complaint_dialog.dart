@@ -196,7 +196,7 @@ class _AssignComplaintDialogState extends ConsumerState<AssignComplaintDialog> {
                       color: const Color(0xFFEFF6FF),
                       borderRadius: BorderRadius.circular(8),
                     ),
-                    child: const Icon(Icons.person_add_alt_1_rounded, color: Color(0xFF2563EB), size: 20),
+                    child: Icon(Icons.person_add_alt_1_rounded, color: Theme.of(context).colorScheme.primary, size: 20),
                   ),
                   const SizedBox(width: 12),
                   Expanded(
@@ -303,7 +303,7 @@ class _AssignComplaintDialogState extends ConsumerState<AssignComplaintDialog> {
                             RadioListTile<String>(
                               value: 'PRIMARY',
                               groupValue: _selectedRole,
-                              activeColor: const Color(0xFF2563EB),
+                              activeColor: Theme.of(context).colorScheme.primary,
                               title: Text('Primary Assignee', style: TextStyle(fontSize: 12.5, color: textPrimary)),
                               dense: true,
                               contentPadding: EdgeInsets.zero,
@@ -312,7 +312,7 @@ class _AssignComplaintDialogState extends ConsumerState<AssignComplaintDialog> {
                             RadioListTile<String>(
                               value: 'SUPPORT',
                               groupValue: _selectedRole,
-                              activeColor: const Color(0xFF2563EB),
+                              activeColor: Theme.of(context).colorScheme.primary,
                               title: Text('Supporting Staff', style: TextStyle(fontSize: 12.5, color: textPrimary)),
                               dense: true,
                               contentPadding: EdgeInsets.zero,
@@ -327,7 +327,7 @@ class _AssignComplaintDialogState extends ConsumerState<AssignComplaintDialog> {
                               child: RadioListTile<String>(
                                 value: 'PRIMARY',
                                 groupValue: _selectedRole,
-                                activeColor: const Color(0xFF2563EB),
+                                activeColor: Theme.of(context).colorScheme.primary,
                                 title: Text('Primary Assignee', style: TextStyle(fontSize: 12.5, color: textPrimary)),
                                 dense: true,
                                 contentPadding: EdgeInsets.zero,
@@ -338,7 +338,7 @@ class _AssignComplaintDialogState extends ConsumerState<AssignComplaintDialog> {
                               child: RadioListTile<String>(
                                 value: 'SUPPORT',
                                 groupValue: _selectedRole,
-                                activeColor: const Color(0xFF2563EB),
+                                activeColor: Theme.of(context).colorScheme.primary,
                                 title: Text('Supporting Staff', style: TextStyle(fontSize: 12.5, color: textPrimary)),
                                 dense: true,
                                 contentPadding: EdgeInsets.zero,
@@ -402,7 +402,7 @@ class _AssignComplaintDialogState extends ConsumerState<AssignComplaintDialog> {
                       style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: Colors.white),
                     ),
                     style: ElevatedButton.styleFrom(
-                      backgroundColor: const Color(0xFF2563EB),
+                      backgroundColor: Theme.of(context).colorScheme.primary,
                       padding: EdgeInsets.symmetric(horizontal: isMobile ? 14 : 18, vertical: 10),
                       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
                       elevation: 0,

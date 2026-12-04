@@ -341,7 +341,7 @@ class _HostelStaffFilterBarState extends ConsumerState<HostelStaffFilterBar> {
           borderRadius: BorderRadius.circular(8),
           border: Border.all(
             color: hasDate
-                ? const Color(0xFF2563EB)
+                ? Theme.of(context).colorScheme.primary
                 : (isDark ? const Color(0xFF334155) : const Color(0xFFCBD5E1)),
           ),
         ),
@@ -351,7 +351,7 @@ class _HostelStaffFilterBarState extends ConsumerState<HostelStaffFilterBar> {
             Icon(
               Icons.calendar_today_outlined,
               size: 15,
-              color: hasDate ? const Color(0xFF2563EB) : (isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B)),
+              color: hasDate ? Theme.of(context).colorScheme.primary : (isDark ? Color(0xFF94A3B8) : Color(0xFF64748B)),
             ),
             const SizedBox(width: 6),
             Text(
@@ -360,7 +360,7 @@ class _HostelStaffFilterBarState extends ConsumerState<HostelStaffFilterBar> {
                 fontSize: 12.5,
                 fontWeight: FontWeight.w500,
                 color: hasDate
-                    ? const Color(0xFF2563EB)
+                    ? Theme.of(context).colorScheme.primary
                     : (isDark ? Colors.white : const Color(0xFF334155)),
               ),
             ),
@@ -368,7 +368,7 @@ class _HostelStaffFilterBarState extends ConsumerState<HostelStaffFilterBar> {
             if (hasDate)
               InkWell(
                 onTap: () => notifier.setStaffJoinedDateFilter(null),
-                child: const Icon(Icons.close, size: 14, color: Color(0xFF2563EB)),
+                child: Icon(Icons.close, size: 14, color: Theme.of(context).colorScheme.primary),
               )
             else
               Icon(
@@ -427,9 +427,9 @@ class _HostelStaffFilterBarState extends ConsumerState<HostelStaffFilterBar> {
         return StatefulBuilder(
           builder: (context, setModalState) {
             return AlertDialog(
-              title: const Row(
+              title: Row(
                 children: [
-                  Icon(Icons.tune_rounded, color: Color(0xFF2563EB), size: 20),
+                  Icon(Icons.tune_rounded, color: Theme.of(context).colorScheme.primary, size: 20),
                   SizedBox(width: 8),
                   Text('More Staff Filters', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
                 ],
@@ -471,7 +471,7 @@ class _HostelStaffFilterBarState extends ConsumerState<HostelStaffFilterBar> {
                         return ChoiceChip(
                           label: Text(r, style: TextStyle(fontSize: 12, color: isSelected ? Colors.white : null)),
                           selected: isSelected,
-                          selectedColor: const Color(0xFF2563EB),
+                          selectedColor: Theme.of(context).colorScheme.primary,
                           onSelected: (selected) {
                             notifier.setStaffRoleFilter(selected ? r : 'All Roles');
                             Navigator.of(ctx).pop();
@@ -496,7 +496,7 @@ class _HostelStaffFilterBarState extends ConsumerState<HostelStaffFilterBar> {
                   child: const Text('Reset All'),
                 ),
                 ElevatedButton(
-                  style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF2563EB)),
+                  style: ElevatedButton.styleFrom(backgroundColor: Theme.of(context).colorScheme.primary),
                   onPressed: () {
                     if (shift != 'All Shifts') {
                       notifier.setStaffSearch(shift);
@@ -531,7 +531,7 @@ class _HostelStaffFilterBarState extends ConsumerState<HostelStaffFilterBar> {
         ),
       ),
       style: ElevatedButton.styleFrom(
-        backgroundColor: const Color(0xFF2563EB),
+        backgroundColor: Theme.of(context).colorScheme.primary,
         foregroundColor: Colors.white,
         elevation: 0,
         minimumSize: const Size(0, 38),
@@ -611,11 +611,11 @@ class _HostelStaffFilterBarState extends ConsumerState<HostelStaffFilterBar> {
         }
       },
       itemBuilder: (context) => [
-        const PopupMenuItem(
+        PopupMenuItem(
           value: 'refresh',
           child: Row(
             children: [
-              Icon(Icons.refresh, size: 16, color: Color(0xFF2563EB)),
+              Icon(Icons.refresh, size: 16, color: Theme.of(context).colorScheme.primary),
               SizedBox(width: 8),
               Text('Refresh Staff Data', style: TextStyle(fontSize: 13)),
             ],

@@ -77,7 +77,7 @@ class _LookupManagementScreenState extends ConsumerState<LookupManagementScreen>
                 // Keys List
                 Expanded(
                   child: state.isKeysLoading
-                      ? const Center(child: CircularProgressIndicator(color: Color(0xFF4F46E5)))
+                      ? Center(child: CircularProgressIndicator(color: Theme.of(context).colorScheme.primary))
                       : state.keys.isEmpty
                           ? _buildEmptyKeysState(context, isDark)
                           : ListView.builder(
@@ -191,7 +191,7 @@ class _LookupManagementScreenState extends ConsumerState<LookupManagementScreen>
           child: state.selectedKey == null
               ? _buildNoSelectionPlaceholder(context, isDark)
               : state.isDetailLoading
-                  ? const Center(child: CircularProgressIndicator(color: Color(0xFF4F46E5)))
+                  ? Center(child: CircularProgressIndicator(color: Theme.of(context).colorScheme.primary))
                   : LookupDetailView(lookupKey: state.selectedKey!),
         ),
       ],
@@ -242,7 +242,7 @@ class _LookupManagementScreenState extends ConsumerState<LookupManagementScreen>
         const Divider(height: 1),
         Expanded(
           child: state.isKeysLoading
-              ? const Center(child: CircularProgressIndicator(color: Color(0xFF4F46E5)))
+              ? Center(child: CircularProgressIndicator(color: Theme.of(context).colorScheme.primary))
               : state.keys.isEmpty
                   ? _buildEmptyKeysState(context, isDark)
                   : ListView.builder(
@@ -305,7 +305,7 @@ class _LookupManagementScreenState extends ConsumerState<LookupManagementScreen>
               icon: const Icon(Icons.add_rounded, size: 16),
               label: const Text('Create Lookup Key'),
               style: ElevatedButton.styleFrom(
-                backgroundColor: const Color(0xFF4F46E5),
+                backgroundColor: Theme.of(context).colorScheme.primary,
                 foregroundColor: Colors.white,
               ),
             ),
@@ -326,10 +326,10 @@ class _LookupManagementScreenState extends ConsumerState<LookupManagementScreen>
               width: 64,
               height: 64,
               decoration: BoxDecoration(
-                color: const Color(0xFF4F46E5).withValues(alpha: 0.1),
+                color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.1),
                 shape: BoxShape.circle,
               ),
-              child: const Icon(Icons.touch_app_rounded, size: 32, color: Color(0xFF4F46E5)),
+              child: Icon(Icons.touch_app_rounded, size: 32, color: Theme.of(context).colorScheme.primary),
             ),
             const SizedBox(height: 16),
             Text(

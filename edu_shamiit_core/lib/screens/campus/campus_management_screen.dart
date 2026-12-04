@@ -154,7 +154,7 @@ class _CampusManagementScreenState extends ConsumerState<CampusManagementScreen>
           TextButton(onPressed: () => Navigator.of(ctx).pop(false), child: const Text('Cancel')),
           ElevatedButton(
             onPressed: () => Navigator.of(ctx).pop(true),
-            style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF2563EB), foregroundColor: Colors.white),
+            style: ElevatedButton.styleFrom(backgroundColor: Theme.of(context).colorScheme.primary, foregroundColor: Colors.white),
             child: const Text('Archive Building'),
           ),
         ],
@@ -380,7 +380,7 @@ class _CampusManagementScreenState extends ConsumerState<CampusManagementScreen>
         title: 'Campus Management — Bulk Upload & Export',
         subtitle: 'Import or export Buildings, Floors, Rooms, and Facilities tagged to your institute.',
         icon: Icons.domain_rounded,
-        accentColor: const Color(0xFF2563EB),
+        accentColor: Theme.of(context).colorScheme.primary,
         initialEntityKey: activeTab == 1 ? 'facilities' : 'rooms',
         entities: const [
           BulkTransferEntityConfig(
@@ -1159,7 +1159,7 @@ class _CampusManagementScreenState extends ConsumerState<CampusManagementScreen>
                                   ),
                                   child: Row(
                                     children: [
-                                      const Icon(Icons.apartment_rounded, color: Color(0xFF2563EB), size: 20),
+                                      Icon(Icons.apartment_rounded, color: Theme.of(context).colorScheme.primary, size: 20),
                                       const SizedBox(width: 10),
                                       Expanded(
                                         child: DropdownButtonHideUnderline(
@@ -1190,7 +1190,7 @@ class _CampusManagementScreenState extends ConsumerState<CampusManagementScreen>
                                       const SizedBox(width: 8),
                                       IconButton(
                                         onPressed: _openAddBuildingDialog,
-                                        icon: const Icon(Icons.add_circle, color: Color(0xFF2563EB)),
+                                        icon: Icon(Icons.add_circle, color: Theme.of(context).colorScheme.primary),
                                         tooltip: 'Add Building',
                                         padding: EdgeInsets.zero,
                                         constraints: const BoxConstraints(),

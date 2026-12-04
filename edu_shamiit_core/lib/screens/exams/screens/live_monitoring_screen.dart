@@ -86,7 +86,7 @@ class _MonitorPalette {
         purpleText: Color(0xFFC084FC),
       );
     }
-    return const _MonitorPalette(
+    return _MonitorPalette(
       isDark: false,
       scaffoldBg: Color(0xFFF4F7FB),
       cardBg: Colors.white,
@@ -94,7 +94,7 @@ class _MonitorPalette {
       borderColor: Color(0xFFE2E8F0),
       primaryText: Color(0xFF0F172A),
       secondaryText: Color(0xFF64748B),
-      accentBlue: Color(0xFF2563EB),
+      accentBlue: Theme.of(context).colorScheme.primary,
       greenBg: Color(0xFFECFDF5),
       greenText: Color(0xFF16A34A),
       amberBg: Color(0xFFFFFBEB),
@@ -1171,7 +1171,7 @@ class _LiveMonitoringScreenState extends ConsumerState<LiveMonitoringScreen> {
                     reason: r);
               },
               style: ElevatedButton.styleFrom(
-                  backgroundColor: const Color(0xFF2563EB),
+                  backgroundColor: Theme.of(context).colorScheme.primary,
                   foregroundColor: Colors.white),
               child: Text('Grant +$mins Mins'),
             ),
@@ -1859,7 +1859,7 @@ class _LiveMonitoringScreenState extends ConsumerState<LiveMonitoringScreen> {
         value: '$online',
         icon: Icons.desktop_windows_rounded,
         bg: const Color(0xFFDBEAFE),
-        fg: const Color(0xFF2563EB),
+        fg: Theme.of(context).colorScheme.primary,
         filterKey: 'active'
       ),
       (
@@ -2509,6 +2509,13 @@ class _LiveMonitoringScreenState extends ConsumerState<LiveMonitoringScreen> {
                               const PopupMenuItem(
                                   value: 'approve_reentry',
                                   child: Text('Allow Rejoin')),
+                              PopupMenuItem(
+                                  value: cand['has_start_grant'] == true
+                                      ? 'revoke_start_grant'
+                                      : 'grant_start',
+                                  child: Text(cand['has_start_grant'] == true
+                                      ? 'Revoke Exam Start Grant'
+                                      : 'Grant Exam Start Access')),
                               const PopupMenuItem(
                                   value: 'stop',
                                   child: Text('Stop / Terminate Exam')),
@@ -2891,8 +2898,26 @@ class _LiveMonitoringScreenState extends ConsumerState<LiveMonitoringScreen> {
                             candidateIds: ids,
                             reason: 'Turned on camera via bulk control');
                       }
+                      if (act == 'grant_start') {
+                        _executeAction(
+                            actionType: 'grant_start',
+                            candidateIds: ids,
+                            reason: 'Special exam start access granted by invigilator');
+                      }
+                      if (act == 'revoke_start_grant') {
+                        _executeAction(
+                            actionType: 'revoke_start_grant',
+                            candidateIds: ids,
+                            reason: 'Special exam start access revoked by invigilator');
+                      }
                     },
                     itemBuilder: (_) => const [
+                      PopupMenuItem(
+                          value: 'grant_start',
+                          child: Text('Grant Start Access Selected')),
+                      PopupMenuItem(
+                          value: 'revoke_start_grant',
+                          child: Text('Revoke Start Access Selected')),
                       PopupMenuItem(
                           value: 'warn', child: Text('Warn Selected')),
                       PopupMenuItem(
@@ -3205,6 +3230,13 @@ class _LiveMonitoringScreenState extends ConsumerState<LiveMonitoringScreen> {
                                   const PopupMenuItem(
                                       value: 'approve_reentry',
                                       child: Text('Allow Rejoin')),
+                                  PopupMenuItem(
+                                      value: cand['has_start_grant'] == true
+                                          ? 'revoke_start_grant'
+                                          : 'grant_start',
+                                      child: Text(cand['has_start_grant'] == true
+                                          ? 'Revoke Exam Start Grant'
+                                          : 'Grant Exam Start Access')),
                                   const PopupMenuItem(
                                       value: 'stop', child: Text('Stop Exam')),
                                 ];
@@ -3253,6 +3285,16 @@ class _LiveMonitoringScreenState extends ConsumerState<LiveMonitoringScreen> {
           actionType: 'approve_reentry',
           candidateIds: [cid],
           reason: 'Re-entry approved by invigilator');
+    } else if (act == 'grant_start') {
+      _executeAction(
+          actionType: 'grant_start',
+          candidateIds: [cid],
+          reason: 'Special exam start access granted by invigilator');
+    } else if (act == 'revoke_start_grant') {
+      _executeAction(
+          actionType: 'revoke_start_grant',
+          candidateIds: [cid],
+          reason: 'Special exam start access revoked by invigilator');
     } else if (act == 'turn_off_cam') {
       _executeAction(
           actionType: 'force_disable_cam',
@@ -3812,6 +3854,39 @@ class _LiveMonitoringScreenState extends ConsumerState<LiveMonitoringScreen> {
               spacing: 8,
               runSpacing: 8,
               children: [
+                OutlinedButton.icon(
+                  onPressed: () {
+                    final hasGrant = cand['has_start_grant'] == true;
+                    _executeAction(
+                      actionType: hasGrant ? 'revoke_start_grant' : 'grant_start',
+                      candidateIds: [cid],
+                      reason: hasGrant
+                          ? 'Special exam start access revoked by invigilator'
+                          : 'Special exam start access granted by invigilator',
+                    );
+                  },
+                  icon: Icon(
+                    cand['has_start_grant'] == true
+                        ? Icons.lock_reset_rounded
+                        : Icons.key_rounded,
+                    size: 15,
+                    color: cand['has_start_grant'] == true
+                        ? palette.amberText
+                        : palette.greenText,
+                  ),
+                  label: Text(
+                    cand['has_start_grant'] == true
+                        ? 'Revoke Start Grant'
+                        : 'Grant Exam Start',
+                    style: TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w700,
+                      color: cand['has_start_grant'] == true
+                          ? palette.amberText
+                          : palette.greenText,
+                    ),
+                  ),
+                ),
                 OutlinedButton.icon(
                   onPressed: () => _openExtraTimeDialog([cid], name),
                   icon: const Icon(Icons.more_time_rounded, size: 15),

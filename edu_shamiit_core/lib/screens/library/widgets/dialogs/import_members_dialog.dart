@@ -135,10 +135,10 @@ neha.gupta@example.com,+91 98765 43213,EMP-1002,Staff,3,14''';
                   Container(
                     padding: const EdgeInsets.all(8),
                     decoration: BoxDecoration(
-                      color: const Color(0xFF6366F1).withValues(alpha: 0.12),
+                      color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.12),
                       borderRadius: BorderRadius.circular(8),
                     ),
-                    child: const Icon(Icons.file_upload_outlined, color: Color(0xFF6366F1), size: 20),
+                    child: Icon(Icons.file_upload_outlined, color: Theme.of(context).colorScheme.primary, size: 20),
                   ),
                   const SizedBox(width: 12),
                   const Expanded(
@@ -194,7 +194,7 @@ neha.gupta@example.com,+91 98765 43213,EMP-1002,Staff,3,14''';
                           ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
                           : const Icon(Icons.check_circle_outline_rounded, size: 17),
                       label: const Text('Validate & Preview', style: TextStyle(fontWeight: FontWeight.w700)),
-                      style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF6366F1), foregroundColor: Colors.white),
+                      style: ElevatedButton.styleFrom(backgroundColor: Theme.of(context).colorScheme.primary, foregroundColor: Colors.white),
                       onPressed: _isValidating ? null : _validateData,
                     )
                   else if (_currentStep == 1)
@@ -314,7 +314,7 @@ neha.gupta@example.com,+91 98765 43213,EMP-1002,Staff,3,14''';
                       ),
                       Text(
                         'Type: ${r['membership_type']} • Limit: ${r['borrowing_limit']}',
-                        style: const TextStyle(fontSize: 11.5, color: Color(0xFF6366F1)),
+                        style: TextStyle(fontSize: 11.5, color: Theme.of(context).colorScheme.primary),
                       ),
                     ],
                   ),

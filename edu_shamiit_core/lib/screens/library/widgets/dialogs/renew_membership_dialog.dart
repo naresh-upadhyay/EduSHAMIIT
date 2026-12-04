@@ -207,7 +207,7 @@ class _RenewMembershipDialogState extends ConsumerState<RenewMembershipDialog> {
                         decoration: BoxDecoration(
                           color: isDark ? const Color(0xFF1E293B) : const Color(0xFFF8FAFC),
                           borderRadius: BorderRadius.circular(8),
-                          border: Border.all(color: const Color(0xFF6366F1)),
+                          border: Border.all(color: Theme.of(context).colorScheme.primary),
                         ),
                         child: Row(
                           mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -216,7 +216,7 @@ class _RenewMembershipDialogState extends ConsumerState<RenewMembershipDialog> {
                               'Custom Expiry Date: ${dateFormat.format(_newExpiryDate)}',
                               style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
                             ),
-                            const Icon(Icons.calendar_month_rounded, size: 18, color: Color(0xFF6366F1)),
+                            Icon(Icons.calendar_month_rounded, size: 18, color: Theme.of(context).colorScheme.primary),
                           ],
                         ),
                       ),

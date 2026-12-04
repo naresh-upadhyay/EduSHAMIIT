@@ -5,8 +5,11 @@ import 'package:http/http.dart' as http;
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:edu_shamiit_core/config/app_config.dart';
 import 'role_provider.dart';
+import 'permission_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:edu_shamiit_core/services/api_service.dart';
+import 'package:edu_shamiit_core/services/cache_service.dart';
+import 'package:edu_shamiit_core/screens/lms/widgets/lms_palette.dart';
 
 /// Auth provider state — no longer holds a Supabase User object,
 /// just the fields we get back from the FastAPI /api/auth/login response.
@@ -103,6 +106,10 @@ class AuthNotifier extends StateNotifier<AuthState> {
           userData: userData,
         );
         ref.read(roleProvider.notifier).setRole(role);
+        // Hydrate dynamic RBAC permissions (instant cache first, then background refresh)
+        final permNotifier = ref.read(permissionProvider.notifier);
+        await permNotifier.loadFromCache(userId: userData?['id']?.toString());
+        permNotifier.fetchPermissions(silent: true);
         // Initialize CallService for incoming call listener via callback
         final userId = userData?['id'] as String? ?? '';
         if (userId.isNotEmpty) {
@@ -181,6 +188,7 @@ class AuthNotifier extends StateNotifier<AuthState> {
 
         // Sync role provider using the provider's own Ref (never disposed)
         ref.read(roleProvider.notifier).setRole(role);
+        await ref.read(permissionProvider.notifier).fetchPermissions();
 
         state = AuthState(
           isLoading: false,
@@ -247,6 +255,7 @@ class AuthNotifier extends StateNotifier<AuthState> {
         );
 
         ref.read(roleProvider.notifier).setRole(role);
+        await ref.read(permissionProvider.notifier).fetchPermissions();
 
         state = AuthState(
           isLoading: false,
@@ -290,8 +299,11 @@ class AuthNotifier extends StateNotifier<AuthState> {
 
   /// Sign out — clears local session.
   Future<void> signOut() async {
-    // Clear API cache
+    // Clear API & local caches
     ApiService().clearCache();
+    await CacheService().clear();
+    LmsPalette.cachedAuthToken = null;
+    LmsPalette.cachedSchoolId = null;
     // Dispose CallService incoming listener via callback
     onLogout?.call();
     // Sign out of Supabase client to clean up realtime subscriptions
@@ -299,6 +311,7 @@ class AuthNotifier extends StateNotifier<AuthState> {
       await Supabase.instance.client.auth.signOut();
     } catch (_) {}
     await _clearSession();
+    ref.read(permissionProvider.notifier).clear();
     ref.read(roleProvider.notifier).reset();
     state = AuthState();
   }
@@ -315,6 +328,16 @@ class AuthNotifier extends StateNotifier<AuthState> {
     await prefs.setString('user_role', role.value);
     await prefs.setString('user_data', jsonEncode(userData));
     await prefs.setString('user_name', userData['full_name'] as String? ?? '');
+    final schoolId = (userData['school_id'] ?? userData['effective_school_id'] ?? '').toString();
+    if (schoolId.isNotEmpty) {
+      await prefs.setString('school_id', schoolId);
+      await prefs.setString('current_school_id', schoolId);
+    } else {
+      await prefs.remove('school_id');
+      await prefs.remove('current_school_id');
+    }
+    LmsPalette.cachedAuthToken = token;
+    LmsPalette.cachedSchoolId = schoolId.isNotEmpty ? schoolId : null;
     if (supabaseAccessToken != null) {
       await prefs.setString('supabase_access_token', supabaseAccessToken);
     }
@@ -328,6 +351,10 @@ class AuthNotifier extends StateNotifier<AuthState> {
     await prefs.remove('auth_token');
     await prefs.remove('user_role');
     await prefs.remove('user_data');
+    await prefs.remove('user_name');
+    await prefs.remove('school_id');
+    await prefs.remove('selected_school_id');
+    await prefs.remove('current_school_id');
     await prefs.remove('supabase_access_token');
     await prefs.remove('supabase_refresh_token');
   }

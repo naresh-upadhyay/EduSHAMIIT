@@ -673,7 +673,7 @@ class _StageProgressionDialogState extends State<StageProgressionDialog> {
                     width: 36,
                     height: 36,
                     decoration: BoxDecoration(
-                      color: const Color(0xFF4F46E5),
+                      color: Theme.of(context).colorScheme.primary,
                       borderRadius: BorderRadius.circular(10),
                     ),
                     child: const Icon(Icons.account_tree_rounded, size: 20, color: Colors.white),
@@ -731,7 +731,7 @@ class _StageProgressionDialogState extends State<StageProgressionDialog> {
                               const SizedBox(height: 6),
                               Row(
                                 children: [
-                                  Icon(currentInfo?.icon ?? Icons.circle, size: 16, color: currentInfo?.color ?? const Color(0xFF6366F1)),
+                                  Icon(currentInfo?.icon ?? Icons.circle, size: 16, color: currentInfo?.color ?? Theme.of(context).colorScheme.primary),
                                   const SizedBox(width: 8),
                                   Expanded(
                                     child: Text(
@@ -743,12 +743,12 @@ class _StageProgressionDialogState extends State<StageProgressionDialog> {
                                   Container(
                                     padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                                     decoration: BoxDecoration(
-                                      color: (currentInfo?.color ?? const Color(0xFF6366F1)).withValues(alpha: 0.12),
+                                      color: (currentInfo?.color ?? Theme.of(context).colorScheme.primary).withValues(alpha: 0.12),
                                       borderRadius: BorderRadius.circular(6),
                                     ),
                                     child: Text(
                                       'Step ${currentInfo?.step ?? 0}/8',
-                                      style: TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: currentInfo?.color ?? const Color(0xFF6366F1)),
+                                      style: TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: currentInfo?.color ?? Theme.of(context).colorScheme.primary),
                                     ),
                                   ),
                                 ],
@@ -784,7 +784,7 @@ class _StageProgressionDialogState extends State<StageProgressionDialog> {
                               const SizedBox(height: 6),
                               Row(
                                 children: [
-                                  Icon(selectedInfo?.icon ?? Icons.circle, size: 16, color: selectedInfo?.color ?? const Color(0xFF6366F1)),
+                                  Icon(selectedInfo?.icon ?? Icons.circle, size: 16, color: selectedInfo?.color ?? Theme.of(context).colorScheme.primary),
                                   const SizedBox(width: 8),
                                   Expanded(
                                     child: Text(
@@ -796,12 +796,12 @@ class _StageProgressionDialogState extends State<StageProgressionDialog> {
                                   Container(
                                     padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                                     decoration: BoxDecoration(
-                                      color: (selectedInfo?.color ?? const Color(0xFF6366F1)).withValues(alpha: 0.12),
+                                      color: (selectedInfo?.color ?? Theme.of(context).colorScheme.primary).withValues(alpha: 0.12),
                                       borderRadius: BorderRadius.circular(6),
                                     ),
                                     child: Text(
                                       'Step ${selectedInfo?.step ?? 0}/8',
-                                      style: TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: selectedInfo?.color ?? const Color(0xFF6366F1)),
+                                      style: TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: selectedInfo?.color ?? Theme.of(context).colorScheme.primary),
                                     ),
                                   ),
                                 ],
@@ -934,7 +934,7 @@ class _StageProgressionDialogState extends State<StageProgressionDialog> {
                                     height: 18,
                                     decoration: BoxDecoration(
                                       shape: BoxShape.circle,
-                                      color: isCur ? const Color(0xFF4F46E5) : (isPsd ? const Color(0xFF10B981) : const Color(0xFFE2E8F0)),
+                                      color: isCur ? Theme.of(context).colorScheme.primary : (isPsd ? Color(0xFF10B981) : Color(0xFFE2E8F0)),
                                     ),
                                     child: Center(
                                       child: isPsd
@@ -954,7 +954,7 @@ class _StageProgressionDialogState extends State<StageProgressionDialog> {
                                     Container(
                                       padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1),
                                       decoration: BoxDecoration(
-                                        color: const Color(0xFF4F46E5),
+                                        color: Theme.of(context).colorScheme.primary,
                                         borderRadius: BorderRadius.circular(4),
                                       ),
                                       child: const Text('CURRENT', style: TextStyle(fontSize: 8, fontWeight: FontWeight.bold, color: Colors.white)),
@@ -1052,7 +1052,7 @@ class _StageProgressionDialogState extends State<StageProgressionDialog> {
                       style: const TextStyle(fontWeight: FontWeight.bold),
                     ),
                     style: ElevatedButton.styleFrom(
-                      backgroundColor: isRollback ? const Color(0xFFF59E0B) : const Color(0xFF4F46E5),
+                      backgroundColor: isRollback ? Color(0xFFF59E0B) : Theme.of(context).colorScheme.primary,
                       foregroundColor: Colors.white,
                       padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
                       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),

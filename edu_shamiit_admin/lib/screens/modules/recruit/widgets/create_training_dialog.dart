@@ -250,10 +250,10 @@ class _CreateTrainingDialogState extends State<CreateTrainingDialog> {
                         Container(
                           padding: const EdgeInsets.all(10),
                           decoration: BoxDecoration(
-                            color: const Color(0xFF4F46E5).withValues(alpha: 0.1),
+                            color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.1),
                             borderRadius: BorderRadius.circular(10),
                           ),
-                          child: const Icon(Icons.school_outlined, color: Color(0xFF4F46E5), size: 24),
+                          child: Icon(Icons.school_outlined, color: Theme.of(context).colorScheme.primary, size: 24),
                         ),
                         const SizedBox(width: 14),
                         Expanded(
@@ -387,7 +387,7 @@ class _CreateTrainingDialogState extends State<CreateTrainingDialog> {
                                   ),
                                   Switch(
                                     value: _isMandatory,
-                                    activeThumbColor: const Color(0xFF4F46E5),
+                                    activeThumbColor: Theme.of(context).colorScheme.primary,
                                     onChanged: (v) => setState(() => _isMandatory = v),
                                   ),
                                 ],
@@ -661,7 +661,7 @@ class _CreateTrainingDialogState extends State<CreateTrainingDialog> {
                         : const Icon(Icons.check_circle_outline, size: 16, color: Colors.white),
                     label: const Text('Create & Publish', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
                     style: ElevatedButton.styleFrom(
-                      backgroundColor: const Color(0xFF4F46E5),
+                      backgroundColor: Theme.of(context).colorScheme.primary,
                       padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
                     ),
                   ),

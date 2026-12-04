@@ -112,7 +112,7 @@ class NoticeAnalyticsSidebar extends ConsumerWidget {
             icon: const Icon(Icons.add_rounded, size: 16),
             label: const Text('Create Notice / Circular', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 12)),
             style: ElevatedButton.styleFrom(
-              backgroundColor: const Color(0xFF4F46E5),
+              backgroundColor: Theme.of(context).colorScheme.primary,
               foregroundColor: Colors.white,
               minimumSize: const Size(double.infinity, 38),
               shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
@@ -215,7 +215,7 @@ class NoticeAnalyticsSidebar extends ConsumerWidget {
             crossAxisSpacing: 8,
             childAspectRatio: 2.1,
             children: [
-              _buildMetricTile('Total Notices', '${summary.totalNotices}', const Color(0xFF4F46E5), isDark),
+              _buildMetricTile('Total Notices', '${summary.totalNotices}', Theme.of(context).colorScheme.primary, isDark),
               _buildMetricTile('Published', '${summary.published}', const Color(0xFF10B981), isDark),
               _buildMetricTile('Scheduled', '${summary.scheduled}', const Color(0xFF0EA5E9), isDark),
               _buildMetricTile('Drafts', '${summary.drafts}', const Color(0xFFF59E0B), isDark),
@@ -479,7 +479,7 @@ class NoticeAnalyticsSidebar extends ConsumerWidget {
                 icon: const Icon(Icons.category_outlined, size: 14),
                 label: const Text('Manage Categories', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600)),
                 style: TextButton.styleFrom(
-                  foregroundColor: const Color(0xFF4F46E5),
+                  foregroundColor: Theme.of(context).colorScheme.primary,
                 ),
               ),
             ),

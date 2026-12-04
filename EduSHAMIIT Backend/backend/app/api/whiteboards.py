@@ -1207,11 +1207,13 @@ async def get_asset_content(
     whiteboard_id: str,
     asset_id: str,
     request: Request,
+    user=Depends(get_current_user),
+    school_id=Depends(require_school_id),
 ):
     # Support canvas rendering, Web img tags, and direct cross-origin fetches
     rows = await exec_sql(
-        "SELECT storage_key, mime_type, file_name FROM public.whiteboard_assets WHERE id = %s::UUID AND whiteboard_id = %s::UUID AND deleted_at IS NULL LIMIT 1;",
-        (asset_id, whiteboard_id),
+        "SELECT storage_key, mime_type, file_name FROM public.whiteboard_assets WHERE id = %s::UUID AND whiteboard_id = %s::UUID AND school_id = %s::UUID AND deleted_at IS NULL LIMIT 1;",
+        (asset_id, whiteboard_id, school_id),
     )
     if not rows:
         raise HTTPException(status_code=404, detail="Asset not found")

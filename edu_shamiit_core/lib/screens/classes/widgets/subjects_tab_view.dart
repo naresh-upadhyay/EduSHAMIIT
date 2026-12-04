@@ -216,7 +216,7 @@ class _SubjectsTabViewState extends ConsumerState<SubjectsTabView> {
         value: '$totalCount',
         subtitle: 'All subjects in school',
         icon: Icons.menu_book_rounded,
-        color: const Color(0xFF4F46E5),
+        color: Theme.of(context).colorScheme.primary,
         isDark: isDark,
       ),
       _buildKpiCard(
@@ -614,7 +614,7 @@ class _SubjectsTabViewState extends ConsumerState<SubjectsTabView> {
                 icon: const Icon(Icons.filter_alt_rounded, size: 16),
                 label: const Text('Apply Filters'),
                 style: ElevatedButton.styleFrom(
-                  backgroundColor: const Color(0xFF4F46E5),
+                  backgroundColor: Theme.of(context).colorScheme.primary,
                   foregroundColor: Colors.white,
                   padding:
                       const EdgeInsets.symmetric(horizontal: 18, vertical: 10),
@@ -729,7 +729,7 @@ class _SubjectsTabViewState extends ConsumerState<SubjectsTabView> {
                     icon: const Icon(Icons.add_rounded, size: 16),
                     label: const Text('Add Subject'),
                     style: ElevatedButton.styleFrom(
-                      backgroundColor: const Color(0xFF4F46E5),
+                      backgroundColor: Theme.of(context).colorScheme.primary,
                       foregroundColor: Colors.white,
                       padding: const EdgeInsets.symmetric(
                           horizontal: 14, vertical: 8),
@@ -839,7 +839,7 @@ class _SubjectsTabViewState extends ConsumerState<SubjectsTabView> {
                           onSelectChanged: (_) => notifier.selectSubject(sub),
                           color: WidgetStateProperty.resolveWith((states) {
                             if (isSelected) {
-                              return const Color(0xFF4F46E5)
+                              return Theme.of(context).colorScheme.primary
                                   .withValues(alpha: 0.08);
                             }
                             return null;
@@ -1109,23 +1109,23 @@ class _SubjectsTabViewState extends ConsumerState<SubjectsTabView> {
                                             Text('Edit Subject')
                                           ]),
                                         ),
-                                        const PopupMenuItem(
+                                        PopupMenuItem(
                                           value: 'assign_section',
                                           child: Row(children: [
                                             Icon(Icons.add_task_rounded,
                                                 size: 16,
-                                                color: Color(0xFF4F46E5)),
+                                                color: Theme.of(context).colorScheme.primary),
                                             SizedBox(width: 8),
                                             Text('Assign to Class/Section')
                                           ]),
                                         ),
-                                        const PopupMenuItem(
+                                        PopupMenuItem(
                                           value: 'assign_teacher',
                                           child: Row(children: [
                                             Icon(
                                                 Icons.person_add_alt_1_outlined,
                                                 size: 16,
-                                                color: Color(0xFF4F46E5)),
+                                                color: Theme.of(context).colorScheme.primary),
                                             SizedBox(width: 8),
                                             Text('Assign Faculty')
                                           ]),
@@ -1283,7 +1283,7 @@ class _SubjectsTabViewState extends ConsumerState<SubjectsTabView> {
                         icon: const Icon(Icons.add_task_rounded, size: 15),
                         label: const Text('Assign to Section'),
                         style: ElevatedButton.styleFrom(
-                          backgroundColor: const Color(0xFF4F46E5),
+                          backgroundColor: Theme.of(context).colorScheme.primary,
                           foregroundColor: Colors.white,
                           padding: const EdgeInsets.symmetric(
                               horizontal: 14, vertical: 8),
@@ -1374,11 +1374,11 @@ class _SubjectsTabViewState extends ConsumerState<SubjectsTabView> {
                     Container(
                       padding: const EdgeInsets.all(12),
                       decoration: BoxDecoration(
-                        color: const Color(0xFF4F46E5).withValues(alpha: 0.1),
+                        color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.1),
                         shape: BoxShape.circle,
                       ),
-                      child: const Icon(Icons.assignment_add,
-                          size: 32, color: Color(0xFF4F46E5)),
+                      child: Icon(Icons.assignment_add,
+                          size: 32, color: Theme.of(context).colorScheme.primary),
                     ),
                     const SizedBox(height: 12),
                     Text(
@@ -1407,7 +1407,7 @@ class _SubjectsTabViewState extends ConsumerState<SubjectsTabView> {
                         label: Text(
                             'Assign ${selectedSub.name} to Class / Section'),
                         style: ElevatedButton.styleFrom(
-                          backgroundColor: const Color(0xFF4F46E5),
+                          backgroundColor: Theme.of(context).colorScheme.primary,
                           foregroundColor: Colors.white,
                           padding: const EdgeInsets.symmetric(
                               horizontal: 18, vertical: 10),
@@ -1493,16 +1493,16 @@ class _SubjectsTabViewState extends ConsumerState<SubjectsTabView> {
                                 padding: const EdgeInsets.symmetric(
                                     horizontal: 8, vertical: 3),
                                 decoration: BoxDecoration(
-                                  color: const Color(0xFF4F46E5)
+                                  color: Theme.of(context).colorScheme.primary
                                       .withValues(alpha: 0.08),
                                   borderRadius: BorderRadius.circular(6),
                                 ),
                                 child: Text(
                                   m.sectionName,
-                                  style: const TextStyle(
+                                  style: TextStyle(
                                     fontSize: 12,
                                     fontWeight: FontWeight.w700,
-                                    color: Color(0xFF4F46E5),
+                                    color: Theme.of(context).colorScheme.primary,
                                   ),
                                 ),
                               ),
@@ -1632,7 +1632,7 @@ class _SubjectsTabViewState extends ConsumerState<SubjectsTabView> {
                                             CircleAvatar(
                                               radius: 14,
                                               backgroundColor:
-                                                  const Color(0xFF4F46E5)
+                                                  Theme.of(context).colorScheme.primary
                                                       .withValues(alpha: 0.15),
                                               backgroundImage:
                                                   teacher.avatarUrl != null
@@ -1713,10 +1713,10 @@ class _SubjectsTabViewState extends ConsumerState<SubjectsTabView> {
                                         padding: const EdgeInsets.symmetric(
                                             horizontal: 10, vertical: 5),
                                         minimumSize: Size.zero,
-                                        side: const BorderSide(
-                                            color: Color(0xFF4F46E5)),
+                                        side: BorderSide(
+                                            color: Theme.of(context).colorScheme.primary),
                                         foregroundColor:
-                                            const Color(0xFF4F46E5),
+                                            Theme.of(context).colorScheme.primary,
                                       ),
                                     ),
                             ),
@@ -1937,7 +1937,7 @@ class _SubjectsTabViewState extends ConsumerState<SubjectsTabView> {
                     slices: [
                       _ChartSlice(
                           value: core.toDouble(),
-                          color: const Color(0xFF4F46E5)),
+                          color: Theme.of(context).colorScheme.primary),
                       _ChartSlice(
                           value: elective.toDouble(),
                           color: const Color(0xFF10B981)),
@@ -1983,7 +1983,7 @@ class _SubjectsTabViewState extends ConsumerState<SubjectsTabView> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     _buildLegendRow('Core', '$core ($corePct%)',
-                        const Color(0xFF4F46E5), isDark),
+                        Theme.of(context).colorScheme.primary, isDark),
                     const SizedBox(height: 6),
                     _buildLegendRow('Elective', '$elective ($electivePct%)',
                         const Color(0xFF10B981), isDark),
@@ -2157,7 +2157,7 @@ class _SubjectsTabViewState extends ConsumerState<SubjectsTabView> {
           width: 18,
           height: (75 * heightRatio).clamp(4.0, 75.0),
           decoration: BoxDecoration(
-            color: const Color(0xFF4F46E5),
+            color: Theme.of(context).colorScheme.primary,
             borderRadius: BorderRadius.circular(4),
           ),
         ),
@@ -2182,15 +2182,15 @@ class _SubjectsTabViewState extends ConsumerState<SubjectsTabView> {
             : const Color(0xFFEEF2FF).withValues(alpha: 0.6),
         borderRadius: BorderRadius.circular(12),
         border:
-            Border.all(color: const Color(0xFF4F46E5).withValues(alpha: 0.2)),
+            Border.all(color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.2)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
             children: [
-              const Icon(Icons.info_rounded,
-                  color: Color(0xFF4F46E5), size: 18),
+              Icon(Icons.info_rounded,
+                  color: Theme.of(context).colorScheme.primary, size: 18),
               const SizedBox(width: 8),
               Expanded(
                 child: Text(
@@ -2221,12 +2221,12 @@ class _SubjectsTabViewState extends ConsumerState<SubjectsTabView> {
           const SizedBox(height: 10),
           InkWell(
             onTap: () {},
-            child: const Text(
+            child: Text(
               'View Help',
               style: TextStyle(
                 fontSize: 12,
                 fontWeight: FontWeight.w700,
-                color: Color(0xFF4F46E5),
+                color: Theme.of(context).colorScheme.primary,
                 decoration: TextDecoration.underline,
               ),
             ),
@@ -2242,7 +2242,7 @@ class _SubjectsTabViewState extends ConsumerState<SubjectsTabView> {
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Icon(Icons.check_rounded, color: Color(0xFF4F46E5), size: 14),
+          Icon(Icons.check_rounded, color: Theme.of(context).colorScheme.primary, size: 14),
           const SizedBox(width: 6),
           Expanded(
             child: Text(

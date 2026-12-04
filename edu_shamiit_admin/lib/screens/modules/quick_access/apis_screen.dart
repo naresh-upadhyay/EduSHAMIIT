@@ -2,6 +2,7 @@ import 'dart:math';
 import 'package:flutter/material.dart';
 import 'package:edu_shamiit_core/edu_shamiit_core.dart';
 import 'package:fl_chart/fl_chart.dart';
+import 'package:go_router/go_router.dart';
 
 class ApisScreen extends StatefulWidget {
   const ApisScreen({super.key});
@@ -128,8 +129,8 @@ class _ApisScreenState extends State<ApisScreen> {
       ),
       focusedBorder: OutlineInputBorder(
         borderRadius: BorderRadius.circular(12),
-        borderSide: const BorderSide(
-          color: Color(0xFF4F46E5),
+        borderSide: BorderSide(
+          color: Theme.of(context).colorScheme.primary,
           width: 1.5,
         ),
       ),
@@ -156,7 +157,7 @@ class _ApisScreenState extends State<ApisScreen> {
           backgroundColor: Colors.transparent,
           elevation: 0,
         ),
-        body: const Center(child: CircularProgressIndicator(color: Color(0xFF4F46E5))),
+        body: Center(child: CircularProgressIndicator(color: Theme.of(context).colorScheme.primary)),
       );
     }
 
@@ -210,7 +211,7 @@ class _ApisScreenState extends State<ApisScreen> {
               final isMobileAppBar = MediaQuery.of(context).size.width < 600;
               return isMobileAppBar
                   ? IconButton(
-                      icon: const Icon(Icons.add, color: Color(0xFF4F46E5)),
+                      icon: Icon(Icons.add, color: Theme.of(context).colorScheme.primary),
                       onPressed: () => _showCreateApiDialog(),
                       tooltip: 'Create New API',
                     )
@@ -219,7 +220,7 @@ class _ApisScreenState extends State<ApisScreen> {
                       icon: const Icon(Icons.add, color: Colors.white, size: 16),
                       label: const Text('Create New API', style: TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.bold)),
                       style: ElevatedButton.styleFrom(
-                        backgroundColor: const Color(0xFF4F46E5),
+                        backgroundColor: Theme.of(context).colorScheme.primary,
                         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
                         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
                       ),
@@ -723,7 +724,7 @@ class _ApisScreenState extends State<ApisScreen> {
           Center(
             child: TextButton(
               onPressed: () {},
-              child: const Text('View full analytics →', style: TextStyle(color: Color(0xFF4F46E5), fontSize: 11)),
+              child: Text('View full analytics →', style: TextStyle(color: Theme.of(context).colorScheme.primary, fontSize: 11)),
             ),
           )
         ],
@@ -799,7 +800,7 @@ class _ApisScreenState extends State<ApisScreen> {
                   ),
                   focusedBorder: OutlineInputBorder(
                     borderRadius: BorderRadius.circular(8),
-                    borderSide: const BorderSide(color: Color(0xFF4F46E5)),
+                    borderSide: BorderSide(color: Theme.of(context).colorScheme.primary),
                   ),
                 ),
               );
@@ -1010,7 +1011,7 @@ class _ApisScreenState extends State<ApisScreen> {
                           margin: const EdgeInsets.symmetric(horizontal: 2),
                           padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 4),
                           decoration: BoxDecoration(
-                            color: isCurrent ? const Color(0xFF4F46E5) : Colors.transparent,
+                            color: isCurrent ? Theme.of(context).colorScheme.primary : Colors.transparent,
                             borderRadius: BorderRadius.circular(4),
                           ),
                           child: Text(
@@ -1039,7 +1040,7 @@ class _ApisScreenState extends State<ApisScreen> {
                           margin: const EdgeInsets.symmetric(horizontal: 2),
                           padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 4),
                           decoration: BoxDecoration(
-                            color: _currentPage == totalPages - 1 ? const Color(0xFF4F46E5) : Colors.transparent,
+                            color: _currentPage == totalPages - 1 ? Theme.of(context).colorScheme.primary : Colors.transparent,
                             borderRadius: BorderRadius.circular(4),
                           ),
                           child: Text(
@@ -1331,7 +1332,7 @@ class _ApisScreenState extends State<ApisScreen> {
           SizedBox(
             width: double.infinity,
             child: OutlinedButton(
-              onPressed: () {},
+              onPressed: () => context.go('/admin/infra'),
               style: OutlinedButton.styleFrom(
                 side: BorderSide(color: isDark ? Colors.white24 : const Color(0xFFCBD5E1)),
                 shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
@@ -1398,11 +1399,7 @@ class _ApisScreenState extends State<ApisScreen> {
           ),
           const SizedBox(height: 12),
           _buildQuickActionItem('Create New API', Icons.add_link, () => _showCreateApiDialog(), isDark),
-          _buildQuickActionItem('Generate API Key', Icons.vpn_key_outlined, () {
-            ScaffoldMessenger.of(context).showSnackBar(
-              const SnackBar(content: Text('Mock Action: API Key "gateway-client-sdk" generated successfully!')),
-            );
-          }, isDark),
+          _buildQuickActionItem('Generate API Key', Icons.vpn_key_outlined, () => _showCreateApiDialog(), isDark),
           _buildQuickActionItem('Simulate Traffic / Test', Icons.speed_outlined, () => _showSimulateTrafficDialog(), isDark),
           _buildQuickActionItem('View API Documentation', Icons.description_outlined, () {
             ScaffoldMessenger.of(context).showSnackBar(
@@ -1470,7 +1467,7 @@ class _ApisScreenState extends State<ApisScreen> {
               TextButton(
                 onPressed: () {},
                 style: TextButton.styleFrom(padding: EdgeInsets.zero, minimumSize: Size.zero),
-                child: const Text('View All', style: TextStyle(color: Color(0xFF4F46E5), fontSize: 10)),
+                child: Text('View All', style: TextStyle(color: Theme.of(context).colorScheme.primary, fontSize: 10)),
               )
             ],
           ),
@@ -1485,7 +1482,7 @@ class _ApisScreenState extends State<ApisScreen> {
                     width: 6,
                     height: 6,
                     margin: const EdgeInsets.only(top: 4),
-                    decoration: const BoxDecoration(color: Color(0xFF4F46E5), shape: BoxShape.circle),
+                    decoration: BoxDecoration(color: Theme.of(context).colorScheme.primary, shape: BoxShape.circle),
                   ),
                   const SizedBox(width: 8),
                   Expanded(
@@ -1547,10 +1544,10 @@ class _ApisScreenState extends State<ApisScreen> {
                       Container(
                         padding: const EdgeInsets.all(8),
                         decoration: BoxDecoration(
-                          color: const Color(0xFF4F46E5).withValues(alpha: 0.1),
+                          color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.1),
                           borderRadius: BorderRadius.circular(8),
                         ),
-                        child: const Icon(Icons.info_outline, color: Color(0xFF4F46E5), size: 20),
+                        child: Icon(Icons.info_outline, color: Theme.of(context).colorScheme.primary, size: 20),
                       ),
                       const SizedBox(width: 12),
                       Expanded(
@@ -1597,7 +1594,7 @@ class _ApisScreenState extends State<ApisScreen> {
                       ElevatedButton(
                         onPressed: () => Navigator.pop(context),
                         style: ElevatedButton.styleFrom(
-                          backgroundColor: const Color(0xFF4F46E5),
+                          backgroundColor: Theme.of(context).colorScheme.primary,
                           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
                           padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
                         ),
@@ -1668,10 +1665,10 @@ class _ApisScreenState extends State<ApisScreen> {
                           Container(
                             padding: const EdgeInsets.all(8),
                             decoration: BoxDecoration(
-                              color: const Color(0xFF4F46E5).withValues(alpha: 0.1),
+                              color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.1),
                               borderRadius: BorderRadius.circular(8),
                             ),
-                            child: const Icon(Icons.add_link, color: Color(0xFF4F46E5), size: 20),
+                            child: Icon(Icons.add_link, color: Theme.of(context).colorScheme.primary, size: 20),
                           ),
                           const SizedBox(width: 12),
                           Expanded(
@@ -1828,7 +1825,7 @@ class _ApisScreenState extends State<ApisScreen> {
                               }
                             },
                             style: ElevatedButton.styleFrom(
-                              backgroundColor: const Color(0xFF4F46E5),
+                              backgroundColor: Theme.of(context).colorScheme.primary,
                               shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
                               padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
                             ),
@@ -1880,10 +1877,10 @@ class _ApisScreenState extends State<ApisScreen> {
                           Container(
                             padding: const EdgeInsets.all(8),
                             decoration: BoxDecoration(
-                              color: const Color(0xFF4F46E5).withValues(alpha: 0.1),
+                              color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.1),
                               borderRadius: BorderRadius.circular(8),
                             ),
-                            child: const Icon(Icons.edit, color: Color(0xFF4F46E5), size: 20),
+                            child: Icon(Icons.edit, color: Theme.of(context).colorScheme.primary, size: 20),
                           ),
                           const SizedBox(width: 12),
                           Expanded(
@@ -2057,7 +2054,7 @@ class _ApisScreenState extends State<ApisScreen> {
                               }
                             },
                             style: ElevatedButton.styleFrom(
-                              backgroundColor: const Color(0xFF4F46E5),
+                              backgroundColor: Theme.of(context).colorScheme.primary,
                               shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
                               padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
                             ),
@@ -2109,10 +2106,10 @@ class _ApisScreenState extends State<ApisScreen> {
                           Container(
                             padding: const EdgeInsets.all(8),
                             decoration: BoxDecoration(
-                              color: const Color(0xFF4F46E5).withValues(alpha: 0.1),
+                              color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.1),
                               borderRadius: BorderRadius.circular(8),
                             ),
-                            child: const Icon(Icons.speed, color: Color(0xFF4F46E5), size: 20),
+                            child: Icon(Icons.speed, color: Theme.of(context).colorScheme.primary, size: 20),
                           ),
                           const SizedBox(width: 12),
                           Expanded(
@@ -2275,7 +2272,7 @@ class _ApisScreenState extends State<ApisScreen> {
                               }
                             },
                             style: ElevatedButton.styleFrom(
-                              backgroundColor: const Color(0xFF4F46E5),
+                              backgroundColor: Theme.of(context).colorScheme.primary,
                               shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
                               padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
                             ),

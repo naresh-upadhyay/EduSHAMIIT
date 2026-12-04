@@ -5249,7 +5249,7 @@ Generated on: ${DateFormat('yyyy-MM-dd HH:mm:ss').format(DateTime.now())}
                     if (formKey.currentState!.validate()) {
                       final data = {
                         "school_id": widget.schoolId ??
-                            '11111111-1111-1111-1111-111111111111',
+                            '',
                         "driver_id": selectedDriverId,
                         "training_program": programController.text,
                         "training_type": type,
@@ -6485,7 +6485,7 @@ Generated on: ${DateFormat('yyyy-MM-dd HH:mm:ss').format(DateTime.now())}
 
                       final data = {
                         "school_id": widget.schoolId ??
-                            '11111111-1111-1111-1111-111111111111',
+                            '',
                         "driver_id": selectedDriverId,
                         "vehicle_id": selectedVehicleId,
                         "violation_type": type,
@@ -7168,7 +7168,7 @@ Generated on: ${DateFormat('yyyy-MM-dd HH:mm:ss').format(DateTime.now())}
                     if (formKey.currentState!.validate()) {
                       final data = {
                         "school_id": widget.schoolId ??
-                            '11111111-1111-1111-1111-111111111111',
+                            '',
                         "driver_id": selectedDriverId,
                         "document_type": docType,
                         "document_no": docNoController.text,
@@ -7476,7 +7476,7 @@ Generated on: ${DateFormat('yyyy-MM-dd HH:mm:ss').format(DateTime.now())}
                     if (formKey.currentState!.validate()) {
                       final data = {
                         "school_id": widget.schoolId ??
-                            '11111111-1111-1111-1111-111111111111',
+                            '',
                         "driver_id": selectedDriverId,
                         "vehicle_id": selectedVehicleId,
                         "attendance_score":
@@ -7983,7 +7983,7 @@ Generated on: ${DateFormat('yyyy-MM-dd HH:mm:ss').format(DateTime.now())}
                     if (formKey.currentState!.validate()) {
                       final data = {
                         "school_id": widget.schoolId ??
-                            '11111111-1111-1111-1111-111111111111',
+                            '',
                         "driver_code": codeController.text,
                         "name": nameController.text,
                         "phone": phoneController.text,

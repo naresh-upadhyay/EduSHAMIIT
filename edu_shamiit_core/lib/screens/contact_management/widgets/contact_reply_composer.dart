@@ -326,11 +326,11 @@ class _ContactReplyComposerState extends State<ContactReplyComposer> {
               padding: const EdgeInsets.fromLTRB(10, 0, 10, 8),
               child: Row(
                 children: [
-                  const Icon(Icons.schedule, size: 15, color: Color(0xFF6366F1)),
+                  Icon(Icons.schedule, size: 15, color: Theme.of(context).colorScheme.primary),
                   const SizedBox(width: 6),
                   Text(
                     _scheduledAt == null ? 'Not selected (tap Pick Time)' : 'Scheduled: ${_scheduledAt!.toLocal().toString().substring(0, 16)}',
-                    style: const TextStyle(fontSize: 11.5, color: Color(0xFF6366F1), fontWeight: FontWeight.w600),
+                    style: TextStyle(fontSize: 11.5, color: Theme.of(context).colorScheme.primary, fontWeight: FontWeight.w600),
                   ),
                   TextButton(
                     onPressed: () async {
@@ -371,12 +371,12 @@ class _ContactReplyComposerState extends State<ContactReplyComposer> {
                     ),
                     IconButton(
                       tooltip: 'Toggle Forward',
-                      icon: Icon(Icons.forward_to_inbox, size: 18, color: _isForward ? const Color(0xFF6366F1) : null),
+                      icon: Icon(Icons.forward_to_inbox, size: 18, color: _isForward ? Theme.of(context).colorScheme.primary : null),
                       onPressed: () => setState(() => _isForward = !_isForward),
                     ),
                     IconButton(
                       tooltip: 'Schedule Reply',
-                      icon: Icon(Icons.schedule_send_outlined, size: 18, color: _isScheduled ? const Color(0xFF6366F1) : null),
+                      icon: Icon(Icons.schedule_send_outlined, size: 18, color: _isScheduled ? Theme.of(context).colorScheme.primary : null),
                       onPressed: () => setState(() => _isScheduled = !_isScheduled),
                     ),
                   ],
@@ -394,7 +394,7 @@ class _ContactReplyComposerState extends State<ContactReplyComposer> {
                       onPressed: _isSending ? null : () => _send(entryType: _isForward ? 'FORWARD' : 'REPLY'),
                       icon: _isSending ? const SizedBox(width: 13, height: 13, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white)) : const Icon(Icons.send, size: 14),
                       label: Text(_isForward ? 'Forward' : (_isScheduled ? 'Schedule' : 'Send Reply'), style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold)),
-                      style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF6366F1), foregroundColor: Colors.white),
+                      style: ElevatedButton.styleFrom(backgroundColor: Theme.of(context).colorScheme.primary, foregroundColor: Colors.white),
                     ),
                   ],
                 ),

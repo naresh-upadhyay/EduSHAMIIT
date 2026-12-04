@@ -221,10 +221,10 @@ class _OnboardingDocumentsDialogState extends State<OnboardingDocumentsDialog> {
                       Container(
                         padding: const EdgeInsets.all(10),
                         decoration: BoxDecoration(
-                          color: const Color(0xFF4F46E5).withValues(alpha: 0.1),
+                          color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.1),
                           borderRadius: BorderRadius.circular(10),
                         ),
-                        child: const Icon(Icons.file_copy_outlined, color: Color(0xFF4F46E5), size: 24),
+                        child: Icon(Icons.file_copy_outlined, color: Theme.of(context).colorScheme.primary, size: 24),
                       ),
                       const SizedBox(width: 14),
                       Expanded(
@@ -246,12 +246,12 @@ class _OnboardingDocumentsDialogState extends State<OnboardingDocumentsDialog> {
                                 Container(
                                   padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                                   decoration: BoxDecoration(
-                                    color: const Color(0xFF4F46E5).withValues(alpha: 0.12),
+                                    color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.12),
                                     borderRadius: BorderRadius.circular(20),
                                   ),
                                   child: Text(
                                     '$totalRecords Documents',
-                                    style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: Color(0xFF4F46E5)),
+                                    style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: Theme.of(context).colorScheme.primary),
                                   ),
                                 ),
                               ],
@@ -371,7 +371,7 @@ class _OnboardingDocumentsDialogState extends State<OnboardingDocumentsDialog> {
                                   icon: const Icon(Icons.refresh_rounded, size: 16),
                                   label: const Text('Retry'),
                                   style: ElevatedButton.styleFrom(
-                                    backgroundColor: const Color(0xFF4F46E5),
+                                    backgroundColor: Theme.of(context).colorScheme.primary,
                                     foregroundColor: Colors.white,
                                     padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
                                   ),
@@ -436,16 +436,16 @@ class _OnboardingDocumentsDialogState extends State<OnboardingDocumentsDialog> {
                                               Icon(
                                                 d['file_url'] != null ? Icons.description_rounded : Icons.insert_drive_file_outlined,
                                                 size: 16,
-                                                color: const Color(0xFF4F46E5),
+                                                color: Theme.of(context).colorScheme.primary,
                                               ),
                                               const SizedBox(width: 8),
                                               Flexible(
                                                 child: Text(
                                                   d['document_name'] ?? 'Document',
-                                                  style: const TextStyle(
+                                                  style: TextStyle(
                                                     fontWeight: FontWeight.w600,
                                                     fontSize: 13,
-                                                    color: Color(0xFF4F46E5),
+                                                    color: Theme.of(context).colorScheme.primary,
                                                     decoration: TextDecoration.underline,
                                                     decorationColor: Color(0xFF818CF8),
                                                   ),
@@ -496,7 +496,7 @@ class _OnboardingDocumentsDialogState extends State<OnboardingDocumentsDialog> {
                                         mainAxisSize: MainAxisSize.min,
                                         children: [
                                           IconButton(
-                                            icon: const Icon(Icons.visibility_outlined, size: 18, color: Color(0xFF4F46E5)),
+                                            icon: Icon(Icons.visibility_outlined, size: 18, color: Theme.of(context).colorScheme.primary),
                                             tooltip: 'View & Preview Document',
                                             onPressed: () => _openViewer(d),
                                           ),
@@ -546,7 +546,7 @@ class _OnboardingDocumentsDialogState extends State<OnboardingDocumentsDialog> {
                     ),
                     Text(
                       '$currentPage of $totalPages',
-                      style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: Color(0xFF4F46E5)),
+                      style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: Theme.of(context).colorScheme.primary),
                     ),
                     IconButton(
                       icon: const Icon(Icons.chevron_right_rounded),

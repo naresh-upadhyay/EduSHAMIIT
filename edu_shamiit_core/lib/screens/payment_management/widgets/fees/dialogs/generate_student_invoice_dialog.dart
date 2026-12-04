@@ -114,10 +114,10 @@ class _GenerateStudentInvoiceDialogState extends ConsumerState<GenerateStudentIn
                           Container(
                             padding: const EdgeInsets.all(8),
                             decoration: BoxDecoration(
-                              color: const Color(0xFF2563EB).withValues(alpha: 0.12),
+                              color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.12),
                               borderRadius: BorderRadius.circular(8),
                             ),
-                            child: const Icon(Icons.receipt_long_rounded, color: Color(0xFF2563EB), size: 20),
+                            child: Icon(Icons.receipt_long_rounded, color: Theme.of(context).colorScheme.primary, size: 20),
                           ),
                           const SizedBox(width: 10),
                           Text(
@@ -237,11 +237,11 @@ class _GenerateStudentInvoiceDialogState extends ConsumerState<GenerateStudentIn
                           Row(
                             mainAxisAlignment: MainAxisAlignment.spaceBetween,
                             children: [
-                              const Row(
+                              Row(
                                 children: [
-                                  Icon(Icons.auto_awesome_rounded, size: 14, color: Color(0xFF2563EB)),
+                                  Icon(Icons.auto_awesome_rounded, size: 14, color: Theme.of(context).colorScheme.primary),
                                   SizedBox(width: 6),
-                                  Text('APPLICABLE CLASS FEE HEADS', style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w700, letterSpacing: 0.5, color: Color(0xFF2563EB))),
+                                  Text('APPLICABLE CLASS FEE HEADS', style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w700, letterSpacing: 0.5, color: Theme.of(context).colorScheme.primary)),
                                 ],
                               ),
                               if (_studentFeeStructureDetail != null && _studentFeeStructureDetail!['totals'] is Map)
@@ -283,11 +283,11 @@ class _GenerateStudentInvoiceDialogState extends ConsumerState<GenerateStudentIn
                                   padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
                                   decoration: BoxDecoration(
                                     color: isSel
-                                        ? const Color(0xFF2563EB)
+                                        ? Theme.of(context).colorScheme.primary
                                         : (isDark ? const Color(0xFF1E293B) : Colors.white),
                                     borderRadius: BorderRadius.circular(6),
                                     border: Border.all(
-                                      color: isSel ? const Color(0xFF2563EB) : (isDark ? const Color(0xFF475569) : const Color(0xFFCBD5E1)),
+                                      color: isSel ? Theme.of(context).colorScheme.primary : (isDark ? Color(0xFF475569) : Color(0xFFCBD5E1)),
                                     ),
                                   ),
                                   child: Text(
@@ -529,7 +529,7 @@ class _GenerateStudentInvoiceDialogState extends ConsumerState<GenerateStudentIn
                       const SizedBox(width: 12),
                       ElevatedButton(
                         style: ElevatedButton.styleFrom(
-                          backgroundColor: const Color(0xFF2563EB),
+                          backgroundColor: Theme.of(context).colorScheme.primary,
                           foregroundColor: Colors.white,
                           padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
                           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),

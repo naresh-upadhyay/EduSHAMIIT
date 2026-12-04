@@ -541,7 +541,7 @@ class _HostelComplaintsTableState extends ConsumerState<HostelComplaintsTable> {
         break;
       case 'IN_PROGRESS':
         bg = const Color(0xFFDBEAFE);
-        fg = const Color(0xFF2563EB);
+        fg = Theme.of(context).colorScheme.primary;
         label = 'In Progress';
         break;
       case 'ON_HOLD':
@@ -615,7 +615,7 @@ class _HostelComplaintsTableState extends ConsumerState<HostelComplaintsTable> {
                 width: 28,
                 height: 28,
                 decoration: BoxDecoration(
-                  color: isCurrent ? const Color(0xFF2563EB) : Colors.transparent,
+                  color: isCurrent ? Theme.of(context).colorScheme.primary : Colors.transparent,
                   borderRadius: BorderRadius.circular(6),
                 ),
                 child: Center(

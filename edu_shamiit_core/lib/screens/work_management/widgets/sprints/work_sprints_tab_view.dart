@@ -167,7 +167,7 @@ class WorkSprintsTabViewState extends ConsumerState<WorkSprintsTabView> {
                 decoration: BoxDecoration(
                   border: Border(
                     bottom: BorderSide(
-                      color: isActive ? const Color(0xFF2563EB) : Colors.transparent,
+                      color: isActive ? Theme.of(context).colorScheme.primary : Colors.transparent,
                       width: 2.5,
                     ),
                   ),
@@ -177,7 +177,7 @@ class WorkSprintsTabViewState extends ConsumerState<WorkSprintsTabView> {
                   style: TextStyle(
                     fontSize: 12.5,
                     fontWeight: isActive ? FontWeight.w700 : FontWeight.w500,
-                    color: isActive ? const Color(0xFF2563EB) : (isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B)),
+                    color: isActive ? Theme.of(context).colorScheme.primary : (isDark ? Color(0xFF94A3B8) : Color(0xFF64748B)),
                   ),
                 ),
               ),

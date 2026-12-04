@@ -108,7 +108,7 @@ class _DeviceManagementTabViewState extends ConsumerState<DeviceManagementTabVie
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text('Reboot command dispatched to ${device.deviceName} via MQTT!'),
-          backgroundColor: const Color(0xFF2563EB),
+          backgroundColor: Theme.of(context).colorScheme.primary,
         ),
       );
     }
@@ -353,7 +353,7 @@ class _DeviceManagementTabViewState extends ConsumerState<DeviceManagementTabVie
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
                   const Text('Level:', style: TextStyle(fontWeight: FontWeight.w600)),
-                  Text('${level.toInt()}%', style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 16, color: Color(0xFF2563EB))),
+                  Text('${level.toInt()}%', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 16, color: Theme.of(context).colorScheme.primary)),
                 ],
               ),
               Slider(
@@ -370,7 +370,7 @@ class _DeviceManagementTabViewState extends ConsumerState<DeviceManagementTabVie
                 children: [25, 50, 75, 100].map((v) {
                   return ActionChip(
                     label: Text('$v%'),
-                    backgroundColor: level.toInt() == v ? const Color(0xFF2563EB) : null,
+                    backgroundColor: level.toInt() == v ? Theme.of(context).colorScheme.primary : null,
                     labelStyle: TextStyle(
                       color: level.toInt() == v ? Colors.white : null,
                       fontWeight: FontWeight.w600,
@@ -397,7 +397,7 @@ class _DeviceManagementTabViewState extends ConsumerState<DeviceManagementTabVie
                   SnackBar(content: Text('Level set to ${level.toInt()}% via MQTT')),
                 );
               },
-              style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF2563EB), foregroundColor: Colors.white),
+              style: ElevatedButton.styleFrom(backgroundColor: Theme.of(context).colorScheme.primary, foregroundColor: Colors.white),
               child: const Text('Apply Level'),
             ),
           ],
@@ -1246,7 +1246,7 @@ class _DeviceManagementTabViewState extends ConsumerState<DeviceManagementTabVie
             icon: const Icon(Icons.add, color: Colors.white, size: 18),
             label: const Text('Add New Device', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
             style: ElevatedButton.styleFrom(
-              backgroundColor: const Color(0xFF2563EB),
+              backgroundColor: Theme.of(context).colorScheme.primary,
               padding: const EdgeInsets.symmetric(vertical: 12),
             ),
           ),

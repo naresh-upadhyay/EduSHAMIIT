@@ -123,11 +123,11 @@ class _RaiseBookIssueRequestDialogState
                     Container(
                       padding: const EdgeInsets.all(8),
                       decoration: BoxDecoration(
-                        color: const Color(0xFF6366F1).withValues(alpha: 0.12),
+                        color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.12),
                         shape: BoxShape.circle,
                       ),
-                      child: const Icon(Icons.bookmark_add_rounded,
-                          size: 22, color: Color(0xFF6366F1)),
+                      child: Icon(Icons.bookmark_add_rounded,
+                          size: 22, color: Theme.of(context).colorScheme.primary),
                     ),
                     const SizedBox(width: 14),
                     Expanded(
@@ -195,7 +195,7 @@ class _RaiseBookIssueRequestDialogState
                               width: 52,
                               height: 72,
                               decoration: BoxDecoration(
-                                color: const Color(0xFF6366F1)
+                                color: Theme.of(context).colorScheme.primary
                                     .withValues(alpha: 0.15),
                                 borderRadius: BorderRadius.circular(8),
                                 border: Border.all(
@@ -210,14 +210,14 @@ class _RaiseBookIssueRequestDialogState
                                       AppConfig.resolveUrl(book.coverUrl!),
                                       fit: BoxFit.cover,
                                       errorBuilder: (_, __, ___) =>
-                                          const Center(
+                                          Center(
                                         child: Icon(Icons.menu_book_rounded,
-                                            size: 26, color: Color(0xFF6366F1)),
+                                            size: 26, color: Theme.of(context).colorScheme.primary),
                                       ),
                                     )
-                                  : const Center(
+                                  : Center(
                                       child: Icon(Icons.menu_book_rounded,
-                                          size: 26, color: Color(0xFF6366F1)),
+                                          size: 26, color: Theme.of(context).colorScheme.primary),
                                     ),
                             ),
                             const SizedBox(width: 14),
@@ -368,10 +368,10 @@ class _RaiseBookIssueRequestDialogState
                                     ),
                                     child: Row(
                                       children: [
-                                        const Icon(
+                                        Icon(
                                             Icons.calendar_today_outlined,
                                             size: 16,
-                                            color: Color(0xFF6366F1)),
+                                            color: Theme.of(context).colorScheme.primary),
                                         const SizedBox(width: 8),
                                         Text(
                                           _requiredByDate != null
@@ -453,16 +453,16 @@ class _RaiseBookIssueRequestDialogState
                         padding: const EdgeInsets.all(12),
                         decoration: BoxDecoration(
                           color:
-                              const Color(0xFF6366F1).withValues(alpha: 0.08),
+                              Theme.of(context).colorScheme.primary.withValues(alpha: 0.08),
                           borderRadius: BorderRadius.circular(8),
                           border: Border.all(
-                              color: const Color(0xFF6366F1)
+                              color: Theme.of(context).colorScheme.primary
                                   .withValues(alpha: 0.25)),
                         ),
                         child: Row(
                           children: [
-                            const Icon(Icons.info_outline_rounded,
-                                size: 18, color: Color(0xFF6366F1)),
+                            Icon(Icons.info_outline_rounded,
+                                size: 18, color: Theme.of(context).colorScheme.primary),
                             const SizedBox(width: 10),
                             Expanded(
                               child: Text(
@@ -511,7 +511,7 @@ class _RaiseBookIssueRequestDialogState
                     const SizedBox(width: 12),
                     ElevatedButton.icon(
                       style: ElevatedButton.styleFrom(
-                        backgroundColor: const Color(0xFF6366F1),
+                        backgroundColor: Theme.of(context).colorScheme.primary,
                         foregroundColor: Colors.white,
                         padding: const EdgeInsets.symmetric(
                             horizontal: 20, vertical: 12),

@@ -89,7 +89,7 @@ class _NoticeCategoriesDialogState
               padding: const EdgeInsets.all(20),
               child: Row(
                 children: [
-                  const Icon(Icons.category_rounded, color: Color(0xFF4F46E5)),
+                  Icon(Icons.category_rounded, color: Theme.of(context).colorScheme.primary),
                   const SizedBox(width: 10),
                   Text(
                     'Manage Notice Categories',
@@ -206,7 +206,7 @@ class _NoticeCategoriesDialogState
                             style: TextStyle(
                                 fontSize: 11, fontWeight: FontWeight.w700)),
                         style: ElevatedButton.styleFrom(
-                            backgroundColor: const Color(0xFF4F46E5),
+                            backgroundColor: Theme.of(context).colorScheme.primary,
                             foregroundColor: Colors.white),
                       ),
                     ],

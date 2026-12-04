@@ -97,6 +97,7 @@ class _RouteManagementScreenState extends ConsumerState<RouteManagementScreen> w
   final ScrollController _routeTableScrollController = ScrollController();
   final ScrollController _stopsTableScrollController = ScrollController();
   final ScrollController _overviewTableScrollController = ScrollController();
+  int _pendingChangeRequestsCount = 0;
 
   // --- PASSENGER ASSIGNMENT TAB STATE VARIABLES ---
   Map<String, dynamic>? _saSelectedRoute;
@@ -367,6 +368,7 @@ class _RouteManagementScreenState extends ConsumerState<RouteManagementScreen> w
           break;
       }
       _loadedTabs.add(tabIndex);
+      _refreshPendingChangeRequestsCount();
     } catch (e) {
       debugPrint('Error loading tab $tabIndex: $e');
     } finally {
@@ -374,6 +376,208 @@ class _RouteManagementScreenState extends ConsumerState<RouteManagementScreen> w
         setState(() => _isLoading = false);
       }
     }
+  }
+
+  Future<void> _refreshPendingChangeRequestsCount() async {
+    try {
+      final res = await ApiService().get('/transport/change-requests', query: {'status': 'submitted'}, useCache: false);
+      if (res['success'] == true && res['data'] is List && mounted) {
+        setState(() => _pendingChangeRequestsCount = (res['data'] as List).length);
+      }
+    } catch (_) {}
+  }
+
+  Future<void> _openChangeRequestsDialog() async {
+    List<Map<String, dynamic>> requests = [];
+    bool loading = true;
+    String? error;
+
+    await showDialog(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setDialogState) {
+          if (loading && requests.isEmpty && error == null) {
+            ApiService().get('/transport/change-requests', useCache: false).then((res) {
+              if (res['success'] == true && res['data'] is List) {
+                setDialogState(() {
+                  requests = (res['data'] as List).whereType<Map<String, dynamic>>().toList();
+                  loading = false;
+                });
+              } else {
+                setDialogState(() {
+                  loading = false;
+                  error = 'Unable to load change requests.';
+                });
+              }
+            }).catchError((e) {
+              setDialogState(() {
+                loading = false;
+                error = e.toString();
+              });
+            });
+          }
+
+          Future<void> reviewReq(String reqId, String newStatus) async {
+            final remarksCtrl = TextEditingController();
+            final ok = await showDialog<bool>(
+              context: ctx,
+              builder: (rCtx) => AlertDialog(
+                title: Text('Mark Request as ${newStatus.replaceAll('_', ' ').toUpperCase()}'),
+                content: TextField(
+                  controller: remarksCtrl,
+                  decoration: const InputDecoration(
+                    labelText: 'Remarks (optional)',
+                    border: OutlineInputBorder(),
+                  ),
+                ),
+                actions: [
+                  TextButton(onPressed: () => Navigator.pop(rCtx, false), child: const Text('Cancel')),
+                  ElevatedButton(
+                    onPressed: () => Navigator.pop(rCtx, true),
+                    child: const Text('Confirm'),
+                  ),
+                ],
+              ),
+            );
+            if (ok != true) {
+              remarksCtrl.dispose();
+              return;
+            }
+            try {
+              await ApiService().post('/transport/change-requests/$reqId/review', {
+                'status': newStatus,
+                if (remarksCtrl.text.trim().isNotEmpty) 'remarks': remarksCtrl.text.trim(),
+              });
+              remarksCtrl.dispose();
+              setDialogState(() {
+                loading = true;
+                requests = [];
+              });
+              _refreshPendingChangeRequestsCount();
+              _loadTabIfNeeded(_tabController.index, forceReload: true);
+            } catch (e) {
+              remarksCtrl.dispose();
+              if (mounted) {
+                ScaffoldMessenger.of(context).showSnackBar(
+                  SnackBar(content: Text('Review failed: $e'), backgroundColor: _red),
+                );
+              }
+            }
+          }
+
+          return AlertDialog(
+            title: Row(
+              children: [
+                const Icon(Icons.swap_horiz_rounded, color: _accent),
+                const SizedBox(width: 8),
+                Text(
+                  'Route Change Requests',
+                  style: GoogleFonts.inter(fontSize: 16, fontWeight: FontWeight.w700),
+                ),
+              ],
+            ),
+            content: SizedBox(
+              width: 560,
+              height: 420,
+              child: loading
+                  ? const Center(child: CircularProgressIndicator(color: _accent))
+                  : error != null
+                      ? Center(child: Text(error!))
+                      : requests.isEmpty
+                          ? const Center(child: Text('No student route change requests yet.'))
+                          : ListView.separated(
+                              itemCount: requests.length,
+                              separatorBuilder: (_, __) => const SizedBox(height: 10),
+                              itemBuilder: (_, i) {
+                                final r = requests[i];
+                                final reqId = (r['id'] ?? '').toString();
+                                final status = (r['status'] ?? 'submitted').toString();
+                                final isDone = status == 'approved' || status == 'rejected' || status == 'completed';
+                                Color stColor = _blue;
+                                if (status == 'approved' || status == 'completed') stColor = _green;
+                                if (status == 'rejected') stColor = _red;
+                                if (status == 'under_review') stColor = _orange;
+
+                                return Container(
+                                  padding: const EdgeInsets.all(12),
+                                  decoration: BoxDecoration(
+                                    color: _bg,
+                                    borderRadius: BorderRadius.circular(10),
+                                    border: Border.all(color: _border),
+                                  ),
+                                  child: Column(
+                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                    children: [
+                                      Row(
+                                        children: [
+                                          Expanded(
+                                            child: Text(
+                                              '${r['student_name'] ?? 'Student'} (${r['class_name'] ?? ''})',
+                                              style: GoogleFonts.inter(fontWeight: FontWeight.w700, fontSize: 13),
+                                            ),
+                                          ),
+                                          Container(
+                                            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                                            decoration: BoxDecoration(
+                                              color: stColor.withValues(alpha: 0.14),
+                                              borderRadius: BorderRadius.circular(12),
+                                            ),
+                                            child: Text(
+                                              status.toUpperCase(),
+                                              style: GoogleFonts.inter(fontSize: 10, fontWeight: FontWeight.w700, color: stColor),
+                                            ),
+                                          ),
+                                        ],
+                                      ),
+                                      const SizedBox(height: 6),
+                                      Text(
+                                        'From: ${r['current_route_name'] ?? '--'} (${r['current_stop_name'] ?? '--'})',
+                                        style: GoogleFonts.inter(fontSize: 11.5, color: _textSecondary),
+                                      ),
+                                      Text(
+                                        'Requested: ${r['requested_route_name'] ?? '--'} (${r['requested_stop_name'] ?? '--'}) • Effective: ${r['effective_from'] ?? ''}',
+                                        style: GoogleFonts.inter(fontSize: 11.5, fontWeight: FontWeight.w600, color: _textPrimary),
+                                      ),
+                                      if ((r['reason'] ?? '').toString().isNotEmpty)
+                                        Padding(
+                                          padding: const EdgeInsets.only(top: 4),
+                                          child: Text('Reason: ${r['reason']}', style: GoogleFonts.inter(fontSize: 11, color: _textSecondary)),
+                                        ),
+                                      if (!isDone) ...[
+                                        const SizedBox(height: 8),
+                                        Wrap(
+                                          spacing: 8,
+                                          children: [
+                                            OutlinedButton(
+                                              onPressed: () => reviewReq(reqId, 'under_review'),
+                                              child: const Text('Under Review', style: TextStyle(fontSize: 11)),
+                                            ),
+                                            ElevatedButton(
+                                              style: ElevatedButton.styleFrom(backgroundColor: _green, foregroundColor: Colors.white),
+                                              onPressed: () => reviewReq(reqId, 'approved'),
+                                              child: const Text('Approve', style: TextStyle(fontSize: 11)),
+                                            ),
+                                            OutlinedButton(
+                                              style: OutlinedButton.styleFrom(foregroundColor: _red),
+                                              onPressed: () => reviewReq(reqId, 'rejected'),
+                                              child: const Text('Reject', style: TextStyle(fontSize: 11)),
+                                            ),
+                                          ],
+                                        ),
+                                      ],
+                                    ],
+                                  ),
+                                );
+                              },
+                            ),
+            ),
+            actions: [
+              TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Close')),
+            ],
+          );
+        },
+      ),
+    );
   }
 
   Future<void> _loadStudentAssignmentTab() async {
@@ -1803,9 +2007,9 @@ class _RouteManagementScreenState extends ConsumerState<RouteManagementScreen> w
           isScrollable: true,
           tabAlignment: TabAlignment.start,
           padding: EdgeInsets.zero,
-          labelColor: const Color(0xFF4F46E5),
+          labelColor: Theme.of(context).colorScheme.primary,
           unselectedLabelColor: _textSecondary,
-          indicatorColor: const Color(0xFF4F46E5),
+          indicatorColor: Theme.of(context).colorScheme.primary,
           indicatorWeight: 2.5,
           indicatorSize: TabBarIndicatorSize.tab,
           labelStyle: GoogleFonts.inter(fontSize: 13, fontWeight: FontWeight.w600),
@@ -1995,6 +2199,24 @@ class _RouteManagementScreenState extends ConsumerState<RouteManagementScreen> w
           ),
           const SizedBox(width: 10),
         ],
+        OutlinedButton.icon(
+          onPressed: _openChangeRequestsDialog,
+          icon: Badge(
+            isLabelVisible: _pendingChangeRequestsCount > 0,
+            label: Text('$_pendingChangeRequestsCount'),
+            child: const Icon(Icons.swap_horiz_rounded, size: 15, color: _accent),
+          ),
+          label: Text(
+            'Change Requests',
+            style: GoogleFonts.inter(fontSize: 12, fontWeight: FontWeight.w600, color: _accent),
+          ),
+          style: OutlinedButton.styleFrom(
+            side: const BorderSide(color: _accent),
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+          ),
+        ),
+        const SizedBox(width: 10),
         Container(
           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
           decoration: BoxDecoration(
@@ -2121,7 +2343,7 @@ class _RouteManagementScreenState extends ConsumerState<RouteManagementScreen> w
       builder: (context, constraints) {
         final double width = constraints.maxWidth;
         final cards = [
-          _buildKPICard('Total Routes', '$totalRoutes', 'All Routes', Icons.directions_bus_rounded, const Color(0xFF4F46E5)),
+          _buildKPICard('Total Routes', '$totalRoutes', 'All Routes', Icons.directions_bus_rounded, Theme.of(context).colorScheme.primary),
           _buildKPICard('Active Routes', '$activeRoutes', '${totalRoutes > 0 ? (activeRoutes / totalRoutes * 100).toStringAsFixed(1) : 0}%', Icons.check_circle_rounded, const Color(0xFF10B981)),
           _buildKPICard('Total Distance', '${totalDistance.toStringAsFixed(1)} km', 'All Routes', Icons.straighten_rounded, const Color(0xFFF59E0B)),
           _buildKPICard('Total Stops', '$totalStops', 'All Routes', Icons.location_on_rounded, const Color(0xFF8B5CF6)),
@@ -2309,7 +2531,7 @@ class _RouteManagementScreenState extends ConsumerState<RouteManagementScreen> w
               label: const Text('Reset'),
               style: ElevatedButton.styleFrom(
                 backgroundColor: _isDark ? const Color(0xFF312E81) : const Color(0xFFEEF2FF),
-                foregroundColor: _isDark ? const Color(0xFF818CF8) : const Color(0xFF4F46E5),
+                foregroundColor: _isDark ? Color(0xFF818CF8) : Theme.of(context).colorScheme.primary,
                 elevation: 0,
                 shadowColor: Colors.transparent,
                 shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
@@ -2639,7 +2861,7 @@ class _RouteManagementScreenState extends ConsumerState<RouteManagementScreen> w
                                   child: Container(
                                     height: 8,
                                     decoration: BoxDecoration(
-                                      color: const Color(0xFF4F46E5),
+                                      color: Theme.of(context).colorScheme.primary,
                                       borderRadius: BorderRadius.circular(4),
                                     ),
                                   ),
@@ -2987,7 +3209,7 @@ class _RouteManagementScreenState extends ConsumerState<RouteManagementScreen> w
               builder: (context, constraints) {
                 final double width = constraints.maxWidth;
                 final cards = [
-                  _buildKPICard('Total Routes', '$totalRoutes', 'All Routes', Icons.directions_bus_rounded, const Color(0xFF4F46E5)),
+                  _buildKPICard('Total Routes', '$totalRoutes', 'All Routes', Icons.directions_bus_rounded, Theme.of(context).colorScheme.primary),
                   _buildKPICard('Active Routes', '$activeRoutes', '${totalRoutes > 0 ? (activeRoutes / totalRoutes * 100).toStringAsFixed(1) : 0}%', Icons.check_circle_rounded, const Color(0xFF10B981)),
                   _buildKPICard('Inactive Routes', '$inactiveRoutes', '${totalRoutes > 0 ? (inactiveRoutes / totalRoutes * 100).toStringAsFixed(1) : 0}%', Icons.pause_circle_rounded, const Color(0xFFF59E0B)),
                   _buildKPICard('Draft Routes', '$draftRoutes', '${totalRoutes > 0 ? (draftRoutes / totalRoutes * 100).toStringAsFixed(1) : 0}%', Icons.edit_note_rounded, const Color(0xFF3B82F6)),
@@ -3064,7 +3286,7 @@ class _RouteManagementScreenState extends ConsumerState<RouteManagementScreen> w
                         ),
                         focusedBorder: OutlineInputBorder(
                           borderRadius: BorderRadius.circular(8),
-                          borderSide: const BorderSide(color: Color(0xFF4F46E5), width: 1.5),
+                          borderSide: BorderSide(color: Theme.of(context).colorScheme.primary, width: 1.5),
                         ),
                         contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
                       ),
@@ -3139,7 +3361,7 @@ class _RouteManagementScreenState extends ConsumerState<RouteManagementScreen> w
                       label: const Text('Reset'),
                       style: ElevatedButton.styleFrom(
                         backgroundColor: _isDark ? const Color(0xFF312E81) : const Color(0xFFEEF2FF),
-                        foregroundColor: _isDark ? const Color(0xFF818CF8) : const Color(0xFF4F46E5),
+                        foregroundColor: _isDark ? Color(0xFF818CF8) : Theme.of(context).colorScheme.primary,
                         elevation: 0,
                         shadowColor: Colors.transparent,
                         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
@@ -3160,7 +3382,7 @@ class _RouteManagementScreenState extends ConsumerState<RouteManagementScreen> w
                     child: ElevatedButton.icon(
                       onPressed: () => _showRouteFormDialog(null),
                       style: ElevatedButton.styleFrom(
-                        backgroundColor: const Color(0xFF4F46E5),
+                        backgroundColor: Theme.of(context).colorScheme.primary,
                         foregroundColor: Colors.white,
                         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
                         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
@@ -4461,11 +4683,11 @@ class _RouteManagementScreenState extends ConsumerState<RouteManagementScreen> w
               child: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  const Icon(Icons.drag_indicator_rounded, size: 14, color: Color(0xFF2563EB)),
+                  Icon(Icons.drag_indicator_rounded, size: 14, color: Theme.of(context).colorScheme.primary),
                   const SizedBox(width: 4),
                   Text(
                     'Drag handles to set order',
-                    style: GoogleFonts.inter(fontSize: 11, color: const Color(0xFF2563EB), fontWeight: FontWeight.w600),
+                    style: GoogleFonts.inter(fontSize: 11, color: Theme.of(context).colorScheme.primary, fontWeight: FontWeight.w600),
                   ),
                 ],
               ),
@@ -5345,7 +5567,7 @@ class _RouteManagementScreenState extends ConsumerState<RouteManagementScreen> w
                                             ScaffoldMessenger.of(context).showSnackBar(
                                               SnackBar(
                                                 content: Text(cleaned.isEmpty ? 'Driver phone number not available' : 'Driver Phone: $phone'),
-                                                backgroundColor: const Color(0xFF4F46E5),
+                                                backgroundColor: Theme.of(context).colorScheme.primary,
                                                 duration: const Duration(seconds: 3),
                                               ),
                                             );
@@ -5929,7 +6151,7 @@ class _RouteManagementScreenState extends ConsumerState<RouteManagementScreen> w
             height: 38,
             child: ElevatedButton.icon(
               style: ElevatedButton.styleFrom(
-                backgroundColor: const Color(0xFF4F46E5),
+                backgroundColor: Theme.of(context).colorScheme.primary,
                 foregroundColor: Colors.white,
                 padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
                 shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
@@ -5996,7 +6218,7 @@ class _RouteManagementScreenState extends ConsumerState<RouteManagementScreen> w
             _reportsSummary['total_routes']?.toString() ?? '0',
             'All Routes',
             Icons.directions_bus_rounded,
-            const Color(0xFF4F46E5),
+            Theme.of(context).colorScheme.primary,
           ),
           _buildReportsKpiCard(
             'Total Trips',
@@ -6982,7 +7204,7 @@ class _RouteManagementScreenState extends ConsumerState<RouteManagementScreen> w
               builder: (context, constraints) {
                 final double width = constraints.maxWidth;
                 final cards = [
-                  _buildKPICard('Total Stops', '$totalStops', 'All Routes', Icons.location_on_rounded, const Color(0xFF4F46E5)),
+                  _buildKPICard('Total Stops', '$totalStops', 'All Routes', Icons.location_on_rounded, Theme.of(context).colorScheme.primary),
                   _buildKPICard('Active Stops', '$activeStops', '${totalStops > 0 ? (activeStops / totalStops * 100).toStringAsFixed(1) : 0}%', Icons.check_circle_rounded, const Color(0xFF10B981)),
                   _buildKPICard('Inactive Stops', '$inactiveStops', '${totalStops > 0 ? (inactiveStops / totalStops * 100).toStringAsFixed(1) : 0}%', Icons.pause_circle_rounded, const Color(0xFFF59E0B)),
                   _buildKPICard('Deleted Stops', '$deletedStops', '${totalStops > 0 ? (deletedStops / totalStops * 100).toStringAsFixed(1) : 0}%', Icons.delete_rounded, const Color(0xFF3B82F6)),
@@ -7056,7 +7278,7 @@ class _RouteManagementScreenState extends ConsumerState<RouteManagementScreen> w
                         ),
                         focusedBorder: OutlineInputBorder(
                           borderRadius: BorderRadius.circular(8),
-                          borderSide: const BorderSide(color: Color(0xFF4F46E5), width: 1.5),
+                          borderSide: BorderSide(color: Theme.of(context).colorScheme.primary, width: 1.5),
                         ),
                         contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
                       ),
@@ -7135,7 +7357,7 @@ class _RouteManagementScreenState extends ConsumerState<RouteManagementScreen> w
                       label: const Text('Reset'),
                       style: ElevatedButton.styleFrom(
                         backgroundColor: _isDark ? const Color(0xFF312E81) : const Color(0xFFEEF2FF),
-                        foregroundColor: _isDark ? const Color(0xFF818CF8) : const Color(0xFF4F46E5),
+                        foregroundColor: _isDark ? Color(0xFF818CF8) : Theme.of(context).colorScheme.primary,
                         elevation: 0,
                         shadowColor: Colors.transparent,
                         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
@@ -7156,7 +7378,7 @@ class _RouteManagementScreenState extends ConsumerState<RouteManagementScreen> w
                     child: ElevatedButton.icon(
                       onPressed: () => _showStopFormDialog(null),
                       style: ElevatedButton.styleFrom(
-                        backgroundColor: const Color(0xFF4F46E5),
+                        backgroundColor: Theme.of(context).colorScheme.primary,
                         foregroundColor: Colors.white,
                         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
                         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
@@ -7836,10 +8058,10 @@ class _RouteManagementScreenState extends ConsumerState<RouteManagementScreen> w
                   child: Container(
                     padding: const EdgeInsets.all(12),
                     decoration: BoxDecoration(
-                      color: isSelected ? (_isDark ? const Color(0xFF4F46E5).withValues(alpha: 0.25) : const Color(0xFFEEF2FF)) : (_isDark ? const Color(0xFF0F172A) : const Color(0xFFF8FAFC)),
+                      color: isSelected ? (_isDark ? Theme.of(context).colorScheme.primary.withValues(alpha: 0.25) : Color(0xFFEEF2FF)) : (_isDark ? Color(0xFF0F172A) : Color(0xFFF8FAFC)),
                       borderRadius: BorderRadius.circular(10),
                       border: Border.all(
-                        color: isSelected ? const Color(0xFF4F46E5) : const Color(0xFFE2E8F0),
+                        color: isSelected ? Theme.of(context).colorScheme.primary : Color(0xFFE2E8F0),
                         width: isSelected ? 1.5 : 1.0,
                       ),
                     ),
@@ -7849,7 +8071,7 @@ class _RouteManagementScreenState extends ConsumerState<RouteManagementScreen> w
                           width: 28,
                           height: 28,
                           decoration: BoxDecoration(
-                            color: isSelected ? const Color(0xFF4F46E5) : const Color(0xFFE2E8F0),
+                            color: isSelected ? Theme.of(context).colorScheme.primary : Color(0xFFE2E8F0),
                             shape: BoxShape.circle,
                           ),
                           child: Center(
@@ -7873,7 +8095,7 @@ class _RouteManagementScreenState extends ConsumerState<RouteManagementScreen> w
                                 style: GoogleFonts.inter(
                                   fontSize: 12,
                                   fontWeight: isSelected ? FontWeight.bold : FontWeight.w600,
-                                  color: isSelected ? const Color(0xFF4F46E5) : _textPrimary,
+                                  color: isSelected ? Theme.of(context).colorScheme.primary : _textPrimary,
                                 ),
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
@@ -7896,7 +8118,7 @@ class _RouteManagementScreenState extends ConsumerState<RouteManagementScreen> w
                             style: GoogleFonts.inter(
                               fontSize: 10,
                               fontWeight: FontWeight.bold,
-                              color: isSelected ? const Color(0xFF4F46E5) : _textSecondary,
+                              color: isSelected ? Theme.of(context).colorScheme.primary : _textSecondary,
                             ),
                           ),
                         ),
@@ -8003,7 +8225,7 @@ class _RouteManagementScreenState extends ConsumerState<RouteManagementScreen> w
                           color: _isDark ? const Color(0xFF312E81) : const Color(0xFFEEF2FF),
                           borderRadius: BorderRadius.circular(6),
                         ),
-                        child: Text(stopCode, style: GoogleFonts.inter(fontSize: 11, fontWeight: FontWeight.bold, color: const Color(0xFF4F46E5))),
+                        child: Text(stopCode, style: GoogleFonts.inter(fontSize: 11, fontWeight: FontWeight.bold, color: Theme.of(context).colorScheme.primary)),
                       ),
                       const SizedBox(width: 8),
                       Text(stopName, style: GoogleFonts.inter(fontSize: 15, fontWeight: FontWeight.w700, color: _textPrimary)),
@@ -8066,7 +8288,7 @@ class _RouteManagementScreenState extends ConsumerState<RouteManagementScreen> w
                             point: stopPos,
                             width: 44,
                             height: 44,
-                            child: const Icon(Icons.location_on, size: 40, color: Color(0xFF4F46E5)),
+                            child: Icon(Icons.location_on, size: 40, color: Theme.of(context).colorScheme.primary),
                           ),
                         ],
                       ),
@@ -8363,7 +8585,7 @@ class _RouteManagementScreenState extends ConsumerState<RouteManagementScreen> w
                           onPressed: () => setState(() {
                             _saSelectedStudentIds.addAll(filteredPassengers.map((s) => s['id'].toString()));
                           }),
-                          child: Text('Select All (${filteredPassengers.length})', style: GoogleFonts.inter(fontSize: 11, color: const Color(0xFF4F46E5), fontWeight: FontWeight.w600)),
+                          child: Text('Select All (${filteredPassengers.length})', style: GoogleFonts.inter(fontSize: 11, color: Theme.of(context).colorScheme.primary, fontWeight: FontWeight.w600)),
                         ),
                       ],
                     ],
@@ -8373,7 +8595,7 @@ class _RouteManagementScreenState extends ConsumerState<RouteManagementScreen> w
                     icon: _saIsSaving ? const SizedBox(width: 14, height: 14, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white)) : const Icon(Icons.check_rounded, size: 16),
                     label: Text('Assign ${_saSelectedStudentIds.length} Passengers', style: GoogleFonts.inter(fontSize: 12, fontWeight: FontWeight.bold)),
                     style: ElevatedButton.styleFrom(
-                      backgroundColor: const Color(0xFF4F46E5),
+                      backgroundColor: Theme.of(context).colorScheme.primary,
                       foregroundColor: Colors.white,
                       padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
                       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
@@ -8565,7 +8787,7 @@ class _RouteManagementScreenState extends ConsumerState<RouteManagementScreen> w
                             backgroundImage: hasAvatar ? NetworkImage(rawAvatar) : null,
                             backgroundColor: const Color(0xFFEEF2FF),
                             child: !hasAvatar
-                                ? Text(name.isNotEmpty ? name[0].toUpperCase() : 'U', style: GoogleFonts.inter(fontSize: 11, fontWeight: FontWeight.bold, color: const Color(0xFF4F46E5)))
+                                ? Text(name.isNotEmpty ? name[0].toUpperCase() : 'U', style: GoogleFonts.inter(fontSize: 11, fontWeight: FontWeight.bold, color: Theme.of(context).colorScheme.primary))
                                 : null,
                           ),
                           const SizedBox(width: 10),
@@ -8583,7 +8805,7 @@ class _RouteManagementScreenState extends ConsumerState<RouteManagementScreen> w
                                         color: const Color(0xFFEEF2FF),
                                         borderRadius: BorderRadius.circular(4),
                                       ),
-                                      child: Text(role, style: GoogleFonts.inter(fontSize: 9, fontWeight: FontWeight.bold, color: const Color(0xFF4F46E5))),
+                                      child: Text(role, style: GoogleFonts.inter(fontSize: 9, fontWeight: FontWeight.bold, color: Theme.of(context).colorScheme.primary)),
                                     ),
                                   ],
                                 ),
@@ -8621,7 +8843,7 @@ class _RouteManagementScreenState extends ConsumerState<RouteManagementScreen> w
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
                   Text('Recent Assignments', style: GoogleFonts.inter(fontSize: 13, fontWeight: FontWeight.bold, color: _textPrimary)),
-                  Text('View All', style: GoogleFonts.inter(fontSize: 11, fontWeight: FontWeight.bold, color: const Color(0xFF4F46E5))),
+                  Text('View All', style: GoogleFonts.inter(fontSize: 11, fontWeight: FontWeight.bold, color: Theme.of(context).colorScheme.primary)),
                 ],
               ),
               const SizedBox(height: 12),
@@ -8636,7 +8858,7 @@ class _RouteManagementScreenState extends ConsumerState<RouteManagementScreen> w
                           color: Color(0xFFEEF2FF),
                           shape: BoxShape.circle,
                         ),
-                        child: const Icon(Icons.assignment_ind_outlined, size: 14, color: Color(0xFF4F46E5)),
+                        child: Icon(Icons.assignment_ind_outlined, size: 14, color: Theme.of(context).colorScheme.primary),
                       ),
                       const SizedBox(width: 10),
                       Expanded(
@@ -8799,7 +9021,7 @@ class _RouteManagementScreenState extends ConsumerState<RouteManagementScreen> w
                 color: const Color(0xFFEEF2FF),
                 borderRadius: BorderRadius.circular(8),
               ),
-              child: const Icon(Icons.place_rounded, color: Color(0xFF4F46E5), size: 20),
+              child: Icon(Icons.place_rounded, color: Theme.of(context).colorScheme.primary, size: 20),
             ),
             const SizedBox(width: 12),
             Expanded(

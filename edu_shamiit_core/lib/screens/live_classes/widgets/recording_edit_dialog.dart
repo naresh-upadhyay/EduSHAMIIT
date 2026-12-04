@@ -192,7 +192,7 @@ class _RecordingEditDialogState extends ConsumerState<RecordingEditDialog> {
                     Container(
                       padding: const EdgeInsets.all(8),
                       decoration: BoxDecoration(
-                        color: const Color(0xFF2563EB).withValues(alpha: 0.14),
+                        color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.14),
                         borderRadius: BorderRadius.circular(8),
                       ),
                       child: const Icon(Icons.edit_note_rounded, color: Color(0xFF3B82F6), size: 20),
@@ -387,7 +387,7 @@ class _RecordingEditDialogState extends ConsumerState<RecordingEditDialog> {
                           : const Icon(Icons.save_rounded, size: 16),
                       label: Text(_isSaving ? 'Saving...' : 'Save Changes'),
                       style: ElevatedButton.styleFrom(
-                        backgroundColor: const Color(0xFF2563EB),
+                        backgroundColor: Theme.of(context).colorScheme.primary,
                         foregroundColor: Colors.white,
                         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
                       ),
@@ -411,7 +411,7 @@ class _RecordingEditDialogState extends ConsumerState<RecordingEditDialog> {
         child: Container(
           padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
           decoration: BoxDecoration(
-            color: selected ? const Color(0xFF2563EB).withValues(alpha: 0.16) : Colors.transparent,
+            color: selected ? Theme.of(context).colorScheme.primary.withValues(alpha: 0.16) : Colors.transparent,
             borderRadius: BorderRadius.circular(8),
             border: Border.all(
               color: selected ? const Color(0xFF3B82F6) : const Color(0xFF475569).withValues(alpha: 0.4),

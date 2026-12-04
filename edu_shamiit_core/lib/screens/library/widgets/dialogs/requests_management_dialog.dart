@@ -78,9 +78,9 @@ class _RequestsManagementDialogState extends ConsumerState<RequestsManagementDia
             const SizedBox(height: 18),
 
             if (_isLoading)
-              const Padding(
+              Padding(
                 padding: EdgeInsets.symmetric(vertical: 40),
-                child: Center(child: CircularProgressIndicator(color: Color(0xFF6366F1))),
+                child: Center(child: CircularProgressIndicator(color: Theme.of(context).colorScheme.primary)),
               )
             else if (requests.isEmpty)
               Padding(
@@ -189,7 +189,7 @@ class _RequestsManagementDialogState extends ConsumerState<RequestsManagementDia
                     icon: const Icon(Icons.check_rounded, size: 15),
                     label: const Text('Approve & Issue', style: TextStyle(fontSize: 12)),
                     style: ElevatedButton.styleFrom(
-                      backgroundColor: const Color(0xFF6366F1),
+                      backgroundColor: Theme.of(context).colorScheme.primary,
                       foregroundColor: Colors.white,
                       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
                     ),

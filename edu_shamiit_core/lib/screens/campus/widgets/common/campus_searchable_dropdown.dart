@@ -233,10 +233,10 @@ class _SearchDialogState<T> extends State<_SearchDialog<T>> {
                   Container(
                     padding: const EdgeInsets.all(6),
                     decoration: BoxDecoration(
-                      color: const Color(0xFF2563EB).withValues(alpha: 0.15),
+                      color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.15),
                       borderRadius: BorderRadius.circular(6),
                     ),
-                    child: const Icon(Icons.filter_list_rounded, size: 16, color: Color(0xFF2563EB)),
+                    child: Icon(Icons.filter_list_rounded, size: 16, color: Theme.of(context).colorScheme.primary),
                   ),
                   const SizedBox(width: 8),
                   Expanded(
@@ -293,7 +293,7 @@ class _SearchDialogState<T> extends State<_SearchDialog<T>> {
                   contentPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
                   border: OutlineInputBorder(borderRadius: BorderRadius.circular(8), borderSide: BorderSide(color: borderColor)),
                   enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(8), borderSide: BorderSide(color: borderColor)),
-                  focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(8), borderSide: const BorderSide(color: Color(0xFF2563EB), width: 1.5)),
+                  focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(8), borderSide: BorderSide(color: Theme.of(context).colorScheme.primary, width: 1.5)),
                 ),
                 onChanged: (val) => setState(() => _query = val),
               ),
@@ -345,7 +345,7 @@ class _SearchDialogState<T> extends State<_SearchDialog<T>> {
                                     item.icon,
                                     size: 16,
                                     color: isSelected
-                                        ? const Color(0xFF2563EB)
+                                        ? Theme.of(context).colorScheme.primary
                                         : (item.iconColor ?? (widget.isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B))),
                                   ),
                                   const SizedBox(width: 10),
@@ -360,7 +360,7 @@ class _SearchDialogState<T> extends State<_SearchDialog<T>> {
                                         style: TextStyle(
                                           fontSize: 12.5,
                                           fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
-                                          color: isSelected ? const Color(0xFF2563EB) : textPrimary,
+                                          color: isSelected ? Theme.of(context).colorScheme.primary : textPrimary,
                                         ),
                                       ),
                                       if (item.subtitle != null && item.subtitle!.isNotEmpty) ...[
@@ -382,7 +382,7 @@ class _SearchDialogState<T> extends State<_SearchDialog<T>> {
                                 ],
                                 if (isSelected) ...[
                                   const SizedBox(width: 8),
-                                  const Icon(Icons.check_circle_rounded, size: 16, color: Color(0xFF2563EB)),
+                                  Icon(Icons.check_circle_rounded, size: 16, color: Theme.of(context).colorScheme.primary),
                                 ],
                               ],
                             ),

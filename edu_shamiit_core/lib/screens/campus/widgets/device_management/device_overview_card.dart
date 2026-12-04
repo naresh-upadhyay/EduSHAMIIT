@@ -35,7 +35,7 @@ class DeviceOverviewCard extends StatelessWidget {
                 padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
                 child: Row(
                   children: [
-                    const Icon(Icons.apartment_rounded, color: Color(0xFF2563EB), size: 22),
+                    Icon(Icons.apartment_rounded, color: Theme.of(context).colorScheme.primary, size: 22),
                     const SizedBox(width: 10),
                     Expanded(
                       child: Text(
@@ -111,7 +111,7 @@ class DeviceOverviewCard extends StatelessWidget {
                       icon: const Icon(Icons.refresh_rounded, size: 16),
                       label: const Text('Reset to Entire Campus'),
                       style: ElevatedButton.styleFrom(
-                        backgroundColor: const Color(0xFF2563EB),
+                        backgroundColor: Theme.of(context).colorScheme.primary,
                         foregroundColor: Colors.white,
                       ),
                     ),
@@ -204,7 +204,7 @@ class DeviceOverviewCard extends StatelessWidget {
               scrollDirection: Axis.horizontal,
               child: Row(
                 children: [
-                  const Icon(Icons.apartment_rounded, color: Color(0xFF2563EB), size: 18),
+                  Icon(Icons.apartment_rounded, color: Theme.of(context).colorScheme.primary, size: 18),
                   const SizedBox(width: 8),
                   Text(
                     'Campus Device Overview (Live)',
@@ -252,7 +252,7 @@ class DeviceOverviewCard extends StatelessWidget {
                   Container(
                     padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
                     decoration: BoxDecoration(
-                      color: const Color(0xFF2563EB),
+                      color: Theme.of(context).colorScheme.primary,
                       borderRadius: BorderRadius.circular(6),
                     ),
                     child: Row(

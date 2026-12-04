@@ -388,7 +388,7 @@ class _TemplateEditorDialogState extends State<TemplateEditorDialog> with Single
     final t = type.toLowerCase();
     if (t.contains('warn')) return const Color(0xFFEF4444);
     if (t.contains('offer')) return const Color(0xFF3B82F6);
-    if (t.contains('appoint')) return const Color(0xFF6366F1);
+    if (t.contains('appoint')) return Theme.of(context).colorScheme.primary;
     if (t.contains('exp') || t.contains('cert')) return const Color(0xFF10B981);
     if (t.contains('reliev')) return const Color(0xFFF59E0B);
     if (t.contains('nda') || t.contains('confid')) return const Color(0xFF8B5CF6);
@@ -443,8 +443,8 @@ class _TemplateEditorDialogState extends State<TemplateEditorDialog> with Single
                         Container(
                           padding: const EdgeInsets.all(10),
                           decoration: BoxDecoration(
-                            gradient: const LinearGradient(
-                              colors: [Color(0xFF4F46E5), Color(0xFF7C3AED)],
+                            gradient: LinearGradient(
+                              colors: [Theme.of(context).colorScheme.primary, Color(0xFF7C3AED)],
                               begin: Alignment.topLeft,
                               end: Alignment.bottomRight,
                             ),
@@ -487,7 +487,7 @@ class _TemplateEditorDialogState extends State<TemplateEditorDialog> with Single
                         icon: const Icon(Icons.add_rounded, size: 16, color: Colors.white),
                         label: const Text('Create New Template', style: TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.bold)),
                         style: ElevatedButton.styleFrom(
-                          backgroundColor: const Color(0xFF4F46E5),
+                          backgroundColor: Theme.of(context).colorScheme.primary,
                           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
                           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
                         ),
@@ -543,7 +543,7 @@ class _TemplateEditorDialogState extends State<TemplateEditorDialog> with Single
                             Text('TEMPLATES (${filteredTemplates.length})', style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Color(0xFF64748B))),
                             InkWell(
                               onTap: () => _createNewTemplate(),
-                              child: const Text('+ New', style: TextStyle(fontSize: 11, color: Color(0xFF4F46E5), fontWeight: FontWeight.bold)),
+                              child: Text('+ New', style: TextStyle(fontSize: 11, color: Theme.of(context).colorScheme.primary, fontWeight: FontWeight.bold)),
                             ),
                           ],
                         ),
@@ -588,7 +588,7 @@ class _TemplateEditorDialogState extends State<TemplateEditorDialog> with Single
                                                   : (isDark ? const Color(0xFF1E293B) : Colors.white),
                                               borderRadius: BorderRadius.circular(10),
                                               border: Border.all(
-                                                color: isSelected ? const Color(0xFF4F46E5) : (isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0)),
+                                                color: isSelected ? Theme.of(context).colorScheme.primary : (isDark ? Color(0xFF334155) : Color(0xFFE2E8F0)),
                                                 width: isSelected ? 1.6 : 1.0,
                                               ),
                                             ),
@@ -614,7 +614,7 @@ class _TemplateEditorDialogState extends State<TemplateEditorDialog> with Single
                                                         style: TextStyle(
                                                           fontSize: 12,
                                                           fontWeight: isSelected ? FontWeight.bold : FontWeight.w600,
-                                                          color: isSelected ? const Color(0xFF4F46E5) : (isDark ? Colors.white : const Color(0xFF0F172A)),
+                                                          color: isSelected ? Theme.of(context).colorScheme.primary : (isDark ? Colors.white : Color(0xFF0F172A)),
                                                         ),
                                                       ),
                                                     ),
@@ -762,11 +762,11 @@ class _TemplateEditorDialogState extends State<TemplateEditorDialog> with Single
                                   // Preset quick-loader button
                                   OutlinedButton.icon(
                                     onPressed: _loadPresetForCurrentType,
-                                    icon: const Icon(Icons.auto_awesome, size: 14, color: Color(0xFF4F46E5)),
-                                    label: Text('Load Standard $_templateType Preset', style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Color(0xFF4F46E5))),
+                                    icon: Icon(Icons.auto_awesome, size: 14, color: Theme.of(context).colorScheme.primary),
+                                    label: Text('Load Standard $_templateType Preset', style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Theme.of(context).colorScheme.primary)),
                                     style: OutlinedButton.styleFrom(
                                       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-                                      side: const BorderSide(color: Color(0xFF4F46E5)),
+                                      side: BorderSide(color: Theme.of(context).colorScheme.primary),
                                       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(6)),
                                     ),
                                   ),
@@ -838,7 +838,7 @@ class _TemplateEditorDialogState extends State<TemplateEditorDialog> with Single
                                       style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
                                     ),
                                     style: ElevatedButton.styleFrom(
-                                      backgroundColor: const Color(0xFF4F46E5),
+                                      backgroundColor: Theme.of(context).colorScheme.primary,
                                       padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
                                       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
                                     ),
@@ -868,7 +868,7 @@ class _TemplateEditorDialogState extends State<TemplateEditorDialog> with Single
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
         decoration: BoxDecoration(
-          color: isSelected ? const Color(0xFF4F46E5) : Colors.transparent,
+          color: isSelected ? Theme.of(context).colorScheme.primary : Colors.transparent,
           borderRadius: BorderRadius.circular(6),
         ),
         child: Row(
@@ -930,7 +930,7 @@ class _TemplateEditorDialogState extends State<TemplateEditorDialog> with Single
                                 child: Container(
                                   padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
                                   decoration: BoxDecoration(
-                                    color: isSel ? const Color(0xFF4F46E5) : Colors.transparent,
+                                    color: isSel ? Theme.of(context).colorScheme.primary : Colors.transparent,
                                     borderRadius: BorderRadius.circular(4),
                                   ),
                                   child: Text(
@@ -959,9 +959,9 @@ class _TemplateEditorDialogState extends State<TemplateEditorDialog> with Single
                       runSpacing: 6,
                       children: filteredVars.map((v) {
                         return ActionChip(
-                          label: Text('{{${v.tag}}}', style: const TextStyle(fontSize: 11, color: Color(0xFF4F46E5), fontWeight: FontWeight.w600)),
-                          avatar: const Icon(Icons.add_circle_outline, size: 14, color: Color(0xFF4F46E5)),
-                          backgroundColor: const Color(0xFF4F46E5).withValues(alpha: 0.08),
+                          label: Text('{{${v.tag}}}', style: TextStyle(fontSize: 11, color: Theme.of(context).colorScheme.primary, fontWeight: FontWeight.w600)),
+                          avatar: Icon(Icons.add_circle_outline, size: 14, color: Theme.of(context).colorScheme.primary),
+                          backgroundColor: Theme.of(context).colorScheme.primary.withValues(alpha: 0.08),
                           tooltip: '${v.label} (e.g. ${v.sampleValue})',
                           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(6)),
                           onPressed: () => _insertVariable(v.tag),
@@ -1059,15 +1059,15 @@ class _TemplateEditorDialogState extends State<TemplateEditorDialog> with Single
                   Container(
                     padding: const EdgeInsets.all(8),
                     decoration: BoxDecoration(
-                      color: const Color(0xFF4F46E5).withValues(alpha: 0.1),
+                      color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.1),
                       borderRadius: BorderRadius.circular(8),
                     ),
-                    child: const Icon(Icons.school_rounded, color: Color(0xFF4F46E5), size: 28),
+                    child: Icon(Icons.school_rounded, color: Theme.of(context).colorScheme.primary, size: 28),
                   ),
                 ],
               ),
               const SizedBox(height: 12),
-              Divider(color: const Color(0xFF4F46E5).withValues(alpha: 0.4), thickness: 1.5),
+              Divider(color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.4), thickness: 1.5),
               const SizedBox(height: 14),
 
               // Ref & Date

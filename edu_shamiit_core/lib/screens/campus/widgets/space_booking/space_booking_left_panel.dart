@@ -47,7 +47,7 @@ class SpaceBookingLeftPanel extends ConsumerWidget {
             child: ElevatedButton.icon(
               onPressed: onOpenBookModal,
               style: ElevatedButton.styleFrom(
-                backgroundColor: const Color(0xFF2563EB),
+                backgroundColor: Theme.of(context).colorScheme.primary,
                 foregroundColor: Colors.white,
                 elevation: 0,
                 shape: RoundedRectangleBorder(

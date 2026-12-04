@@ -897,7 +897,7 @@ def create_document_file(doc_type: str, filename: str, content: str, school_id: 
                     sb = get_supabase()
                     invoices_res = sb.table("student_fee_invoices").select(
                         "id, invoice_number, title, fee_type, fee_plan, total_billed, paid_amount, balance_amount, status, due_date, student_id, profiles:student_id(full_name, class, roll_number, admission_number, phone)"
-                    ).in_("status", ["Pending", "Partial", "Overdue"]).order("balance_amount", ascending=False).limit(100).execute()
+                    ).eq("school_id", school_id).in_("status", ["Pending", "Partial", "Overdue"]).order("balance_amount", ascending=False).limit(100).execute()
                     
                     raw_invs = invoices_res.data or []
                     if raw_invs:

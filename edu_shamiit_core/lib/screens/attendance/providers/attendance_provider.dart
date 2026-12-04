@@ -158,6 +158,27 @@ class AttendanceState {
     this.leaveToDate,
     this.leavePage = 1,
     this.leavePageSize = 10,
+    StudentLeaveDashboardModel? studentLeaveDashboard,
+    this.studentLeaveRequests = const [],
+    this.studentLeaveBalances = const [],
+    this.studentPickerList = const [],
+    this.studentLeaveSubTab = 'REQUESTS',
+    this.studentLeaveClassFilter = 'ALL',
+    this.studentLeaveSectionFilter = 'ALL',
+    this.studentLeaveStatusFilter = 'ALL',
+    this.studentLeaveTypeFilter = 'ALL',
+    this.studentLeaveSearchQuery = '',
+    this.studentLeaveFromDate,
+    this.studentLeaveToDate,
+    this.studentLeavePage = 1,
+    this.studentLeavePageSize = 10,
+    this.studentBalancesPage = 1,
+    this.studentBalancesPageSize = 10,
+    this.studentBalancesTotalCount = 0,
+    this.studentBalancesTotalPages = 1,
+    this.isStudentLeaveLoading = false,
+    this.isStudentBalancesLoading = false,
+    this.isStudentBalancesLoaded = false,
     this.insights,
     this.insightsStartDate,
     this.insightsEndDate,
@@ -188,7 +209,30 @@ class AttendanceState {
   })  : selectedDate = selectedDate ?? DateTime.now(),
         stats = stats ?? AttendanceStatsModel(),
         settings = settings ?? AttendanceSettingsModel(),
-        leaveDashboard = leaveDashboard ?? LeaveDashboardModel(kpi: LeaveDashboardKpiModel());
+        leaveDashboard = leaveDashboard ?? LeaveDashboardModel(kpi: LeaveDashboardKpiModel()),
+        studentLeaveDashboard = studentLeaveDashboard ?? StudentLeaveDashboardModel(kpi: StudentLeaveKpiModel());
+
+  final StudentLeaveDashboardModel studentLeaveDashboard;
+  final List<StudentLeaveRequestModel> studentLeaveRequests;
+  final List<StudentLeaveBalanceModel> studentLeaveBalances;
+  final List<StudentPickerItem> studentPickerList;
+  final String studentLeaveSubTab;
+  final String studentLeaveClassFilter;
+  final String studentLeaveSectionFilter;
+  final String studentLeaveStatusFilter;
+  final String studentLeaveTypeFilter;
+  final String studentLeaveSearchQuery;
+  final DateTime? studentLeaveFromDate;
+  final DateTime? studentLeaveToDate;
+  final int studentLeavePage;
+  final int studentLeavePageSize;
+  final int studentBalancesPage;
+  final int studentBalancesPageSize;
+  final int studentBalancesTotalCount;
+  final int studentBalancesTotalPages;
+  final bool isStudentLeaveLoading;
+  final bool isStudentBalancesLoading;
+  final bool isStudentBalancesLoaded;
 
   final LeaveDashboardModel leaveDashboard;
   final List<HolidayItemModel> publicHolidays;
@@ -293,6 +337,28 @@ class AttendanceState {
     bool clearLeaveDates = false,
     int? leavePage,
     int? leavePageSize,
+    StudentLeaveDashboardModel? studentLeaveDashboard,
+    List<StudentLeaveRequestModel>? studentLeaveRequests,
+    List<StudentLeaveBalanceModel>? studentLeaveBalances,
+    List<StudentPickerItem>? studentPickerList,
+    String? studentLeaveSubTab,
+    String? studentLeaveClassFilter,
+    String? studentLeaveSectionFilter,
+    String? studentLeaveStatusFilter,
+    String? studentLeaveTypeFilter,
+    String? studentLeaveSearchQuery,
+    DateTime? studentLeaveFromDate,
+    DateTime? studentLeaveToDate,
+    bool clearStudentLeaveDates = false,
+    int? studentLeavePage,
+    int? studentLeavePageSize,
+    int? studentBalancesPage,
+    int? studentBalancesPageSize,
+    int? studentBalancesTotalCount,
+    int? studentBalancesTotalPages,
+    bool? isStudentLeaveLoading,
+    bool? isStudentBalancesLoading,
+    bool? isStudentBalancesLoaded,
     AttendanceInsightsModel? insights,
     DateTime? insightsStartDate,
     DateTime? insightsEndDate,
@@ -397,6 +463,27 @@ class AttendanceState {
       leaveToDate: clearLeaveDates ? null : (leaveToDate ?? this.leaveToDate),
       leavePage: leavePage ?? this.leavePage,
       leavePageSize: leavePageSize ?? this.leavePageSize,
+      studentLeaveDashboard: studentLeaveDashboard ?? this.studentLeaveDashboard,
+      studentLeaveRequests: studentLeaveRequests ?? this.studentLeaveRequests,
+      studentLeaveBalances: studentLeaveBalances ?? this.studentLeaveBalances,
+      studentPickerList: studentPickerList ?? this.studentPickerList,
+      studentLeaveSubTab: studentLeaveSubTab ?? this.studentLeaveSubTab,
+      studentLeaveClassFilter: studentLeaveClassFilter ?? this.studentLeaveClassFilter,
+      studentLeaveSectionFilter: studentLeaveSectionFilter ?? this.studentLeaveSectionFilter,
+      studentLeaveStatusFilter: studentLeaveStatusFilter ?? this.studentLeaveStatusFilter,
+      studentLeaveTypeFilter: studentLeaveTypeFilter ?? this.studentLeaveTypeFilter,
+      studentLeaveSearchQuery: studentLeaveSearchQuery ?? this.studentLeaveSearchQuery,
+      studentLeaveFromDate: clearStudentLeaveDates ? null : (studentLeaveFromDate ?? this.studentLeaveFromDate),
+      studentLeaveToDate: clearStudentLeaveDates ? null : (studentLeaveToDate ?? this.studentLeaveToDate),
+      studentLeavePage: studentLeavePage ?? this.studentLeavePage,
+      studentLeavePageSize: studentLeavePageSize ?? this.studentLeavePageSize,
+      studentBalancesPage: studentBalancesPage ?? this.studentBalancesPage,
+      studentBalancesPageSize: studentBalancesPageSize ?? this.studentBalancesPageSize,
+      studentBalancesTotalCount: studentBalancesTotalCount ?? this.studentBalancesTotalCount,
+      studentBalancesTotalPages: studentBalancesTotalPages ?? this.studentBalancesTotalPages,
+      isStudentLeaveLoading: isStudentLeaveLoading ?? this.isStudentLeaveLoading,
+      isStudentBalancesLoading: isStudentBalancesLoading ?? this.isStudentBalancesLoading,
+      isStudentBalancesLoaded: isStudentBalancesLoaded ?? this.isStudentBalancesLoaded,
       insights: insights ?? this.insights,
       insightsStartDate: clearInsightsDates ? null : (insightsStartDate ?? this.insightsStartDate),
       insightsEndDate: clearInsightsDates ? null : (insightsEndDate ?? this.insightsEndDate),
@@ -548,6 +635,20 @@ class AttendanceNotifier extends StateNotifier<AttendanceState> {
       await fetchInsights();
     } else if (state.activeTab == 5) {
       await fetchSettings();
+    } else if (state.activeTab == 6) {
+      if (state.studentLeaveSubTab == 'BALANCES') {
+        await Future.wait([
+          fetchStudentLeaveDashboard(),
+          fetchStudentLeaveBalances(force: true),
+          fetchLeaveHolidays(force: true),
+        ]);
+      } else {
+        await Future.wait([
+          fetchStudentLeaveDashboard(),
+          fetchLeaveTypes(),
+          fetchLeaveHolidays(force: true),
+        ]);
+      }
     }
   }
 
@@ -1886,6 +1987,209 @@ class AttendanceNotifier extends StateNotifier<AttendanceState> {
     fetchLeaveBalances(force: true);
   }
 
+  // ==========================================================================
+  // STUDENT LEAVE MANAGEMENT OPERATIONS (ADMIN TAB 6)
+  // ==========================================================================
+
+  Future<void> fetchStudentLeaveDashboard() async {
+    state = state.copyWith(isStudentLeaveLoading: true);
+    try {
+      final fromStr = state.studentLeaveFromDate != null
+          ? DateFormat('yyyy-MM-dd').format(state.studentLeaveFromDate!)
+          : null;
+      final toStr = state.studentLeaveToDate != null
+          ? DateFormat('yyyy-MM-dd').format(state.studentLeaveToDate!)
+          : null;
+
+      final dash = await _api.getStudentLeaveDashboard(
+        classFilter: state.studentLeaveClassFilter,
+        sectionFilter: state.studentLeaveSectionFilter,
+        status: state.studentLeaveStatusFilter,
+        leaveType: state.studentLeaveTypeFilter,
+        search: state.studentLeaveSearchQuery,
+        fromDate: fromStr,
+        toDate: toStr,
+        page: state.studentLeavePage,
+        pageSize: state.studentLeavePageSize,
+      );
+
+      state = state.copyWith(
+        studentLeaveDashboard: dash,
+        studentLeaveRequests: dash.requests,
+        isStudentLeaveLoading: false,
+      );
+    } catch (e) {
+      state = state.copyWith(
+        isStudentLeaveLoading: false,
+        errorMessage: 'Failed to load student leave dashboard: $e',
+      );
+    }
+  }
+
+  Future<void> fetchStudentLeaveBalances({bool force = false, bool background = false}) async {
+    if (state.isStudentBalancesLoaded && !force && state.studentLeaveBalances.isNotEmpty) {
+      return;
+    }
+    if (!background || state.studentLeaveBalances.isEmpty) {
+      state = state.copyWith(isStudentBalancesLoading: true);
+    }
+    try {
+      final res = await _api.getStudentLeaveBalances(
+        classFilter: state.studentLeaveClassFilter,
+        sectionFilter: state.studentLeaveSectionFilter,
+        search: state.studentLeaveSearchQuery,
+        page: state.studentBalancesPage,
+        pageSize: state.studentBalancesPageSize,
+      );
+      final students = res['students'] as List<StudentLeaveBalanceModel>? ?? [];
+      state = state.copyWith(
+        studentLeaveBalances: students,
+        studentBalancesPage: res['page'] as int? ?? state.studentBalancesPage,
+        studentBalancesPageSize: res['pageSize'] as int? ?? state.studentBalancesPageSize,
+        studentBalancesTotalCount: res['totalCount'] as int? ?? students.length,
+        studentBalancesTotalPages: res['totalPages'] as int? ?? 1,
+        isStudentBalancesLoading: false,
+        isStudentBalancesLoaded: true,
+      );
+    } catch (_) {
+      state = state.copyWith(isStudentBalancesLoading: false);
+    }
+  }
+
+  Future<void> fetchStudentsForLeavePicker({String search = '', bool force = false}) async {
+    if (state.studentPickerList.isNotEmpty && !force && search.isEmpty) return;
+    try {
+      final list = await _api.getStudentsForLeavePicker(search: search);
+      state = state.copyWith(studentPickerList: list);
+    } catch (_) {}
+  }
+
+  void setStudentLeaveSubTab(String subTab) {
+    state = state.copyWith(studentLeaveSubTab: subTab);
+    if (subTab == 'REQUESTS' && state.studentLeaveRequests.isEmpty) {
+      fetchStudentLeaveDashboard();
+    } else if (subTab == 'BALANCES' && !state.isStudentBalancesLoaded) {
+      fetchStudentLeaveBalances();
+    } else if (subTab == 'POLICIES' && !state.isLeaveTypesLoaded) {
+      fetchLeaveTypes();
+    }
+  }
+
+  void setStudentLeaveFilters({
+    String? classFilter,
+    String? sectionFilter,
+    String? status,
+    String? leaveType,
+    String? search,
+    DateTime? fromDate,
+    DateTime? toDate,
+    bool clearDates = false,
+  }) {
+    state = state.copyWith(
+      studentLeaveClassFilter: classFilter,
+      studentLeaveSectionFilter: sectionFilter,
+      studentLeaveStatusFilter: status,
+      studentLeaveTypeFilter: leaveType,
+      studentLeaveSearchQuery: search,
+      studentLeaveFromDate: fromDate,
+      studentLeaveToDate: toDate,
+      clearStudentLeaveDates: clearDates,
+      studentLeavePage: 1,
+      studentBalancesPage: 1,
+      isStudentBalancesLoaded: false,
+    );
+    if (state.studentLeaveSubTab == 'BALANCES') {
+      fetchStudentLeaveBalances(force: true);
+    } else {
+      fetchStudentLeaveDashboard();
+    }
+  }
+
+  void resetStudentLeaveFilters() {
+    state = state.copyWith(
+      studentLeaveClassFilter: 'ALL',
+      studentLeaveSectionFilter: 'ALL',
+      studentLeaveStatusFilter: 'ALL',
+      studentLeaveTypeFilter: 'ALL',
+      studentLeaveSearchQuery: '',
+      clearStudentLeaveDates: true,
+      studentLeavePage: 1,
+      studentBalancesPage: 1,
+      isStudentBalancesLoaded: false,
+    );
+    if (state.studentLeaveSubTab == 'BALANCES') {
+      fetchStudentLeaveBalances(force: true);
+    } else {
+      fetchStudentLeaveDashboard();
+    }
+  }
+
+  void setStudentLeavePage(int page) {
+    if (page < 1) return;
+    state = state.copyWith(studentLeavePage: page);
+    fetchStudentLeaveDashboard();
+  }
+
+  void setStudentLeavePageSize(int pageSize) {
+    state = state.copyWith(studentLeavePageSize: pageSize, studentLeavePage: 1);
+    fetchStudentLeaveDashboard();
+  }
+
+  void setStudentBalancesPage(int page) {
+    if (page < 1) return;
+    state = state.copyWith(studentBalancesPage: page);
+    fetchStudentLeaveBalances(force: true);
+  }
+
+  void setStudentBalancesPageSize(int pageSize) {
+    state = state.copyWith(studentBalancesPageSize: pageSize, studentBalancesPage: 1);
+    fetchStudentLeaveBalances(force: true);
+  }
+
+  Future<void> exportStudentLeaveRequestsCsv() async {
+    final requests = state.studentLeaveRequests;
+    if (requests.isEmpty) {
+      state = state.copyWith(errorMessage: 'No student leave requests to export');
+      return;
+    }
+
+    final buffer = StringBuffer();
+    buffer.write('\uFEFF');
+    buffer.writeln('Request ID,Student Name,Roll No,Admission No,Class,Section,Leave Type,From Date,To Date,Billable Days,Half Day,Status,Reason,Guardian Contact,Applied On,Reviewed By,Remarks');
+
+    for (final req in requests) {
+      final code = req.requestCode.isNotEmpty ? req.requestCode : 'LV-${req.id.length >= 4 ? req.id.substring(0, 4).toUpperCase() : req.id}';
+      final name = '"${req.studentName.replaceAll('"', '""')}"';
+      final roll = '"${req.rollNumber.replaceAll('"', '""')}"';
+      final adm = '"${req.admissionNumber.replaceAll('"', '""')}"';
+      final cls = '"${req.className.replaceAll('"', '""')}"';
+      final sec = '"${req.sectionName.replaceAll('"', '""')}"';
+      final type = '"${req.leaveType.replaceAll('"', '""')}"';
+      final from = DateFormat('yyyy-MM-dd').format(req.startDate);
+      final to = DateFormat('yyyy-MM-dd').format(req.endDate);
+      final days = req.billableDays.toStringAsFixed(1);
+      final half = req.halfDayType.replaceAll('_', ' ');
+      final status = req.status.toUpperCase();
+      final reason = '"${req.reason.replaceAll('"', '""')}"';
+      final contact = '"${(req.contactNumber ?? req.guardianPhone).replaceAll('"', '""')}"';
+      final applied = DateFormat('yyyy-MM-dd HH:mm').format(req.appliedAt);
+      final approver = '"${(req.approvedByName ?? '').replaceAll('"', '""')}"';
+      final remarks = '"${(req.remarks ?? req.rejectionReason ?? '').replaceAll('"', '""')}"';
+
+      buffer.writeln('$code,$name,$roll,$adm,$cls,$sec,$type,$from,$to,$days,$half,$status,$reason,$contact,$applied,$approver,$remarks');
+    }
+
+    try {
+      final bytes = utf8.encode(buffer.toString());
+      final filename = 'student_leave_requests_${DateFormat('yyyyMMdd_HHmmss').format(DateTime.now())}.csv';
+      final downloadHelper = getDownloadHelper();
+      await downloadHelper.downloadBytes(bytes, filename);
+      state = state.copyWith(successMessage: 'Exported ${requests.length} student leave records to $filename');
+    } catch (e) {
+      state = state.copyWith(errorMessage: 'Failed to export CSV: $e');
+    }
+  }
+
   /// Upload real leave supporting file (Medical cert, proof document)
   Future<Map<String, dynamic>> uploadLeaveDocument(List<int> bytes, String filename) async {
     try {
@@ -1978,6 +2282,12 @@ class AttendanceNotifier extends StateNotifier<AttendanceState> {
       if (res['success'] == true) {
         state = state.copyWith(successMessage: 'Leave application submitted successfully');
         await fetchLeaveDashboard();
+        if (state.activeTab == 6 || state.studentLeaveRequests.isNotEmpty) {
+          await fetchStudentLeaveDashboard();
+          if (state.studentLeaveSubTab == 'BALANCES') {
+            await fetchStudentLeaveBalances(force: true);
+          }
+        }
         return true;
       } else {
         state = state.copyWith(errorMessage: res['detail'] ?? res['error'] ?? 'Failed to apply leave');
@@ -1998,6 +2308,12 @@ class AttendanceNotifier extends StateNotifier<AttendanceState> {
       if (res['success'] == true) {
         state = state.copyWith(successMessage: 'Leave request updated successfully');
         await fetchLeaveDashboard();
+        if (state.activeTab == 6 || state.studentLeaveRequests.isNotEmpty) {
+          await fetchStudentLeaveDashboard();
+          if (state.studentLeaveSubTab == 'BALANCES') {
+            await fetchStudentLeaveBalances(force: true);
+          }
+        }
         await fetchDailyRoster();
         await fetchStaffRoster();
         return true;
@@ -2018,6 +2334,8 @@ class AttendanceNotifier extends StateNotifier<AttendanceState> {
     required String action,
     String? remarks,
     bool selectAll = false,
+    String? userTypeOverride,
+    String? statusOverride,
   }) async {
     if (requestIds.isEmpty && !selectAll) return true;
     state = state.copyWith(isLoading: true, clearErrors: true);
@@ -2027,12 +2345,18 @@ class AttendanceNotifier extends StateNotifier<AttendanceState> {
         action: action,
         remarks: remarks,
         selectAll: selectAll,
-        status: state.leaveStatusFilter,
-        userType: state.leaveRoleFilter,
+        status: statusOverride ?? (state.activeTab == 6 ? state.studentLeaveStatusFilter : state.leaveStatusFilter),
+        userType: userTypeOverride ?? (state.activeTab == 6 ? 'STUDENT' : state.leaveRoleFilter),
       );
       if (res['success'] == true) {
         state = state.copyWith(successMessage: res['message'] ?? 'Batch leave action completed');
         await fetchLeaveDashboard();
+        if (state.activeTab == 6 || state.studentLeaveRequests.isNotEmpty) {
+          await fetchStudentLeaveDashboard();
+          if (state.studentLeaveSubTab == 'BALANCES') {
+            await fetchStudentLeaveBalances(force: true);
+          }
+        }
         await fetchDailyRoster();
         await fetchStaffRoster();
         return true;
@@ -2120,6 +2444,10 @@ class AttendanceNotifier extends StateNotifier<AttendanceState> {
         state = state.copyWith(successMessage: 'Leave balance adjusted successfully');
         await fetchLeaveBalances(force: true);
         await fetchLeaveDashboard();
+        if (state.activeTab == 6 || state.studentLeaveBalances.isNotEmpty) {
+          await fetchStudentLeaveBalances(force: true);
+          await fetchStudentLeaveDashboard();
+        }
         return true;
       } else {
         state = state.copyWith(errorMessage: res['detail'] ?? res['error'] ?? 'Failed to adjust balance');

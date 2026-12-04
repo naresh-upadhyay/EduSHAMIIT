@@ -142,7 +142,7 @@ class _UtilitiesServicesTabViewState extends ConsumerState<UtilitiesServicesTabV
                       const SizedBox(height: 10),
                       Row(
                         children: [
-                          Expanded(child: _buildKpiCard('Generator Fuel', genVal, genSub, Icons.ev_station_rounded, const Color(0xFF6366F1), isDark)),
+                          Expanded(child: _buildKpiCard('Generator Fuel', genVal, genSub, Icons.ev_station_rounded, Theme.of(context).colorScheme.primary, isDark)),
                           const SizedBox(width: 10),
                           Expanded(child: _buildKpiCard('Water Storage', waterVal, waterSub, Icons.water_drop_rounded, const Color(0xFF0284C7), isDark)),
                         ],
@@ -157,7 +157,7 @@ class _UtilitiesServicesTabViewState extends ConsumerState<UtilitiesServicesTabV
                     const SizedBox(width: 12),
                     Expanded(child: _buildKpiCard('Solar Generation', solarVal, solarSub, Icons.solar_power_rounded, const Color(0xFF10B981), isDark)),
                     const SizedBox(width: 12),
-                    Expanded(child: _buildKpiCard('Generator Fuel', genVal, genSub, Icons.ev_station_rounded, const Color(0xFF6366F1), isDark)),
+                    Expanded(child: _buildKpiCard('Generator Fuel', genVal, genSub, Icons.ev_station_rounded, Theme.of(context).colorScheme.primary, isDark)),
                     const SizedBox(width: 12),
                     Expanded(child: _buildKpiCard('Water Storage', waterVal, waterSub, Icons.water_drop_rounded, const Color(0xFF0284C7), isDark)),
                     const SizedBox(width: 12),

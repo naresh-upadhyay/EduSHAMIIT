@@ -14,14 +14,18 @@ class StudentApiService {
 
   final http.Client _client = InterceptorClient();
 
-  /// Get headers with authorization
+  /// Get headers with authorization and tenant context
   Future<Map<String, String>> get _headers async {
     final prefs = await SharedPreferences.getInstance();
     final token = prefs.getString('auth_token');
+    final schoolId = prefs.getString('selected_school_id') ??
+        prefs.getString('school_id') ??
+        prefs.getString('current_school_id');
     return {
       'Content-Type': 'application/json',
       'Accept': 'application/json',
       if (token != null) 'Authorization': 'Bearer $token',
+      if (schoolId != null && schoolId.isNotEmpty) 'X-School-Id': schoolId,
     };
   }
 
@@ -1551,6 +1555,304 @@ class StudentApiService {
     if (response.statusCode >= 400) {
       throw Exception('Failed to submit transport issue (${response.statusCode})');
     }
+  }
+
+  /// Build authenticated WebSocket URI for live route tracking & alerts
+  Future<Uri?> buildTransportWebSocketUri(String routeId) async {
+    if (routeId.isEmpty) return null;
+    final prefs = await SharedPreferences.getInstance();
+    final token = prefs.getString('auth_token') ?? '';
+    final schoolId = prefs.getString('selected_school_id') ??
+        prefs.getString('school_id') ??
+        prefs.getString('current_school_id') ??
+        '';
+    final baseUri = Uri.parse(AppConfig.apiBaseUrl);
+    final wsScheme = baseUri.scheme == 'https' ? 'wss' : 'ws';
+    final params = <String, String>{
+      if (token.isNotEmpty) 'token': token,
+      if (schoolId.isNotEmpty) 'school_id': schoolId,
+    };
+    return Uri(
+      scheme: wsScheme,
+      host: baseUri.host,
+      port: baseUri.hasPort ? baseUri.port : null,
+      path: '${baseUri.path}/ws/transport/$routeId',
+      queryParameters: params.isEmpty ? null : params,
+    );
+  }
+
+  Future<StudentTransportOverview> getTransportOverview({
+    String? tripType,
+    String? studentId,
+  }) async {
+    final uri = Uri.parse('${AppConfig.apiBaseUrl}/student/transport/overview')
+        .replace(queryParameters: {
+      if (tripType != null && tripType.isNotEmpty) 'trip_type': tripType,
+      if (studentId != null && studentId.isNotEmpty) 'student_id': studentId,
+    });
+    final response = await _client
+        .get(uri, headers: await _headers)
+        .timeout(AppConfig.apiTimeout);
+    if (response.statusCode == 200) {
+      final decoded = jsonDecode(response.body) as Map<String, dynamic>;
+      final data = (decoded['data'] ?? decoded) as Map<String, dynamic>;
+      return StudentTransportOverview.fromJson(data);
+    }
+    throw ApiException('Failed to load transport overview (${response.statusCode})');
+  }
+
+  Future<StudentTransportRoutesData> getTransportRoutes({
+    String? studentId,
+  }) async {
+    final uri = Uri.parse('${AppConfig.apiBaseUrl}/student/transport/routes')
+        .replace(queryParameters: {
+      if (studentId != null && studentId.isNotEmpty) 'student_id': studentId,
+    });
+    final response = await _client
+        .get(uri, headers: await _headers)
+        .timeout(AppConfig.apiTimeout);
+    if (response.statusCode == 200) {
+      final decoded = jsonDecode(response.body) as Map<String, dynamic>;
+      final data = (decoded['data'] ?? decoded) as Map<String, dynamic>;
+      return StudentTransportRoutesData.fromJson(data);
+    }
+    throw ApiException('Failed to load transport routes (${response.statusCode})');
+  }
+
+  Future<RouteChangeRequestItem?> submitTransportChangeRequest({
+    required String requestedRouteId,
+    required String requestedStopId,
+    String? requestedDropStopId,
+    required String effectiveFrom,
+    required String reason,
+    String? notes,
+    String? studentId,
+  }) async {
+    final response = await _client
+        .post(
+          Uri.parse('${AppConfig.apiBaseUrl}/student/transport/change-requests'),
+          headers: await _headers,
+          body: jsonEncode({
+            'requested_route_id': requestedRouteId,
+            'requested_stop_id': requestedStopId,
+            if (requestedDropStopId != null && requestedDropStopId.isNotEmpty)
+              'requested_drop_stop_id': requestedDropStopId,
+            'effective_from': effectiveFrom,
+            'reason': reason,
+            if (notes != null && notes.isNotEmpty) 'notes': notes,
+            if (studentId != null && studentId.isNotEmpty) 'student_id': studentId,
+          }),
+        )
+        .timeout(AppConfig.apiTimeout);
+    if (response.statusCode == 200 || response.statusCode == 201) {
+      final decoded = jsonDecode(response.body) as Map<String, dynamic>;
+      final data = decoded['data'];
+      if (data is Map<String, dynamic>) {
+        return RouteChangeRequestItem.fromJson(data);
+      }
+      return null;
+    }
+    String detail = 'Failed to submit route change request (${response.statusCode})';
+    try {
+      final err = jsonDecode(response.body);
+      if (err is Map && err['detail'] != null) detail = err['detail'].toString();
+    } catch (_) {}
+    throw ApiException(detail);
+  }
+
+  Future<StudentTransportScheduleData> getTransportSchedule({
+    String? startDate,
+    String? endDate,
+    String? studentId,
+  }) async {
+    final uri = Uri.parse('${AppConfig.apiBaseUrl}/student/transport/schedule')
+        .replace(queryParameters: {
+      if (startDate != null && startDate.isNotEmpty) 'start_date': startDate,
+      if (endDate != null && endDate.isNotEmpty) 'end_date': endDate,
+      if (studentId != null && studentId.isNotEmpty) 'student_id': studentId,
+    });
+    final response = await _client
+        .get(uri, headers: await _headers)
+        .timeout(AppConfig.apiTimeout);
+    if (response.statusCode == 200) {
+      final decoded = jsonDecode(response.body) as Map<String, dynamic>;
+      final data = (decoded['data'] ?? decoded) as Map<String, dynamic>;
+      return StudentTransportScheduleData.fromJson(data);
+    }
+    throw ApiException('Failed to load transport schedule (${response.statusCode})');
+  }
+
+  Future<StudentMyBusData> getTransportMyBus({
+    String? studentId,
+  }) async {
+    final uri = Uri.parse('${AppConfig.apiBaseUrl}/student/transport/my-bus')
+        .replace(queryParameters: {
+      if (studentId != null && studentId.isNotEmpty) 'student_id': studentId,
+    });
+    final response = await _client
+        .get(uri, headers: await _headers)
+        .timeout(AppConfig.apiTimeout);
+    if (response.statusCode == 200) {
+      final decoded = jsonDecode(response.body) as Map<String, dynamic>;
+      final data = (decoded['data'] ?? decoded) as Map<String, dynamic>;
+      return StudentMyBusData.fromJson(data);
+    }
+    throw ApiException('Failed to load bus details (${response.statusCode})');
+  }
+
+  Future<BusPassData> getTransportBusPass({
+    String? studentId,
+  }) async {
+    final uri = Uri.parse('${AppConfig.apiBaseUrl}/student/transport/bus-pass')
+        .replace(queryParameters: {
+      if (studentId != null && studentId.isNotEmpty) 'student_id': studentId,
+    });
+    final response = await _client
+        .get(uri, headers: await _headers)
+        .timeout(AppConfig.apiTimeout);
+    if (response.statusCode == 200) {
+      final decoded = jsonDecode(response.body) as Map<String, dynamic>;
+      final data = (decoded['data'] ?? decoded) as Map<String, dynamic>;
+      return BusPassData.fromJson(data);
+    }
+    throw ApiException('Failed to load bus pass (${response.statusCode})');
+  }
+
+  Future<StudentAvailabilityState> setStudentTransportAvailability({
+    required String status,
+    String? tripType,
+    String? serviceDate,
+    String? note,
+    bool shareLocation = false,
+    double? latitude,
+    double? longitude,
+    double? accuracyM,
+    String? studentId,
+  }) async {
+    final response = await _client
+        .post(
+          Uri.parse('${AppConfig.apiBaseUrl}/student/transport/availability'),
+          headers: await _headers,
+          body: jsonEncode({
+            'status': status,
+            'trip_type': tripType ?? 'pickup',
+            if (serviceDate != null && serviceDate.isNotEmpty)
+              'service_date': serviceDate,
+            if (note != null) 'note': note,
+            'share_location': shareLocation,
+            if (latitude != null) 'latitude': latitude,
+            if (longitude != null) 'longitude': longitude,
+            if (accuracyM != null) 'accuracy_m': accuracyM,
+            if (studentId != null && studentId.isNotEmpty) 'student_id': studentId,
+          }),
+        )
+        .timeout(AppConfig.apiTimeout);
+    if (response.statusCode == 200) {
+      final decoded = jsonDecode(response.body) as Map<String, dynamic>;
+      final data = (decoded['data'] ?? decoded) as Map<String, dynamic>;
+      return StudentAvailabilityState.fromJson(data);
+    }
+    String detail = 'Failed to update availability (${response.statusCode})';
+    try {
+      final err = jsonDecode(response.body);
+      if (err is Map && err['detail'] != null) detail = err['detail'].toString();
+    } catch (_) {}
+    throw ApiException(detail);
+  }
+
+  Future<StudentTransportAlertsData> getTransportAlerts({
+    String category = 'all',
+    int limit = 50,
+    String? studentId,
+  }) async {
+    final uri = Uri.parse('${AppConfig.apiBaseUrl}/student/transport/alerts')
+        .replace(queryParameters: {
+      'category': category,
+      'limit': '$limit',
+      if (studentId != null && studentId.isNotEmpty) 'student_id': studentId,
+    });
+    final response = await _client
+        .get(uri, headers: await _headers)
+        .timeout(AppConfig.apiTimeout);
+    if (response.statusCode == 200) {
+      final decoded = jsonDecode(response.body) as Map<String, dynamic>;
+      final data = (decoded['data'] ?? decoded) as Map<String, dynamic>;
+      return StudentTransportAlertsData.fromJson(data);
+    }
+    throw ApiException('Failed to load transport alerts (${response.statusCode})');
+  }
+
+  Future<void> markTransportAlertsRead({
+    List<String>? alertIds,
+    String? studentId,
+  }) async {
+    final response = await _client
+        .post(
+          Uri.parse('${AppConfig.apiBaseUrl}/student/transport/alerts/read'),
+          headers: await _headers,
+          body: jsonEncode({
+            if (alertIds != null) 'alert_ids': alertIds,
+            if (studentId != null && studentId.isNotEmpty) 'student_id': studentId,
+          }),
+        )
+        .timeout(AppConfig.apiTimeout);
+    if (response.statusCode >= 400) {
+      throw ApiException('Failed to mark alerts read (${response.statusCode})');
+    }
+  }
+
+  Future<TransportAlertPreferences> getTransportAlertPreferences() async {
+    final response = await _client
+        .get(
+          Uri.parse('${AppConfig.apiBaseUrl}/student/transport/alert-preferences'),
+          headers: await _headers,
+        )
+        .timeout(AppConfig.apiTimeout);
+    if (response.statusCode == 200) {
+      final decoded = jsonDecode(response.body) as Map<String, dynamic>;
+      final data = (decoded['data'] ?? decoded) as Map<String, dynamic>;
+      return TransportAlertPreferences.fromJson(data);
+    }
+    return TransportAlertPreferences();
+  }
+
+  Future<TransportAlertPreferences> updateTransportAlertPreferences(
+    TransportAlertPreferences prefs,
+  ) async {
+    final response = await _client
+        .put(
+          Uri.parse('${AppConfig.apiBaseUrl}/student/transport/alert-preferences'),
+          headers: await _headers,
+          body: jsonEncode(prefs.toJson()),
+        )
+        .timeout(AppConfig.apiTimeout);
+    if (response.statusCode == 200) {
+      final decoded = jsonDecode(response.body) as Map<String, dynamic>;
+      final data = (decoded['data'] ?? decoded) as Map<String, dynamic>;
+      return TransportAlertPreferences.fromJson(data);
+    }
+    throw ApiException('Failed to update alert preferences (${response.statusCode})');
+  }
+
+  Future<List<List<double>>> getRouteGeometry(String waypoints) async {
+    if (waypoints.isEmpty) return [];
+    try {
+      final uri = Uri.parse('${AppConfig.apiBaseUrl}/gis/route-geometry')
+          .replace(queryParameters: {'waypoints': waypoints});
+      final response = await _client
+          .get(uri, headers: await _headers)
+          .timeout(const Duration(seconds: 8));
+      if (response.statusCode == 200) {
+        final decoded = jsonDecode(response.body) as Map<String, dynamic>;
+        final coords = decoded['coordinates'] as List? ?? [];
+        return coords
+            .whereType<List>()
+            .where((c) => c.length >= 2)
+            .map((c) => [(c[1] as num).toDouble(), (c[0] as num).toDouble()])
+            .toList();
+      }
+    } catch (_) {}
+    return [];
   }
 
   // ============================================

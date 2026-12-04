@@ -14,6 +14,7 @@ import 'package:url_launcher/url_launcher_string.dart';
 
 import '../../services/api_service.dart';
 import '../../providers/auth_provider.dart';
+import '../../providers/user_appearance_provider.dart';
 import '../../utils/nav_helper.dart';
 import '../../utils/download_helper.dart';
 
@@ -57,7 +58,8 @@ class _MyProfileScreenState extends ConsumerState<MyProfileScreen>
   String _selectedBloodGroup = 'O+';
   String _selectedLanguage = 'English (US)';
   String _selectedTimezone = '(GMT +05:30) Asia/Kolkata';
-  String _selectedTheme = 'dark';
+  String _selectedTheme = 'Dark';
+  String _selectedPrimaryColor = '#3F51B5';
 
   // Academic / Professional Info
   final _classNameController = TextEditingController();
@@ -233,7 +235,10 @@ class _MyProfileScreenState extends ConsumerState<MyProfileScreen>
           final tz = profileData['timezone'] ?? '(GMT +05:30) Asia/Kolkata';
           _selectedTimezone = _validTimezones.contains(tz) ? tz : '(GMT +05:30) Asia/Kolkata';
 
-          _selectedTheme = profileData['preferred_theme'] ?? 'dark';
+          _selectedTheme = normalizeVisualMode(profileData['preferred_theme']?.toString());
+          final rawColor = profileData['preferred_primary_color']?.toString();
+          _selectedPrimaryColor = (rawColor != null && rawColor.trim().isNotEmpty) ? rawColor : '#3F51B5';
+          ref.read(userAppearanceProvider.notifier).syncFromProfile(profileData);
 
           // Academic / Professional
           _classNameController.text = profileData['class'] ?? '';
@@ -414,6 +419,7 @@ class _MyProfileScreenState extends ConsumerState<MyProfileScreen>
     String? language,
     String? timezone,
     String? theme,
+    String? primaryColor,
   }) async {
     final payload = {
       if (email != null) 'emailNotifications': email,
@@ -423,6 +429,7 @@ class _MyProfileScreenState extends ConsumerState<MyProfileScreen>
       if (language != null) 'preferredLanguage': language,
       if (timezone != null) 'timezone': timezone,
       if (theme != null) 'preferredTheme': theme,
+      if (primaryColor != null) 'preferredPrimaryColor': primaryColor,
     };
 
     try {
@@ -622,11 +629,11 @@ class _MyProfileScreenState extends ConsumerState<MyProfileScreen>
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(context),
-              child: const Text('Cancel'),
+              child: Text('Cancel'),
             ),
             ElevatedButton(
               style: ElevatedButton.styleFrom(
-                backgroundColor: const Color(0xFF4F46E5),
+                backgroundColor: Theme.of(context).colorScheme.primary,
                 shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
               ),
               onPressed: () {
@@ -742,7 +749,7 @@ class _MyProfileScreenState extends ConsumerState<MyProfileScreen>
                           ),
                           IconButton(
                             tooltip: 'Close',
-                            icon: const Icon(Icons.close_rounded, color: Colors.white70),
+                            icon: Icon(Icons.close_rounded, color: Colors.white70),
                             onPressed: () => Navigator.pop(context),
                           ),
                         ],
@@ -757,8 +764,8 @@ class _MyProfileScreenState extends ConsumerState<MyProfileScreen>
                         child: CachedNetworkImage(
                           imageUrl: url,
                           fit: BoxFit.contain,
-                          placeholder: (_, __) => const Center(
-                            child: CircularProgressIndicator(color: Color(0xFF4F46E5)),
+                          placeholder: (_, __) => Center(
+                            child: CircularProgressIndicator(color: Theme.of(context).colorScheme.primary),
                           ),
                           errorWidget: (_, __, ___) => const Center(
                             child: Icon(Icons.broken_image_rounded, size: 48, color: Colors.grey),
@@ -832,7 +839,7 @@ class _MyProfileScreenState extends ConsumerState<MyProfileScreen>
               shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
               title: Row(
                 children: [
-                  const Icon(Icons.security_rounded, color: Color(0xFF4F46E5)),
+                  Icon(Icons.security_rounded, color: Theme.of(context).colorScheme.primary),
                   const SizedBox(width: 10),
                   Text(
                     'Setup Two-Factor Authentication',
@@ -856,7 +863,7 @@ class _MyProfileScreenState extends ConsumerState<MyProfileScreen>
                       decoration: BoxDecoration(
                         color: const Color(0xFF0F172A),
                         borderRadius: BorderRadius.circular(8),
-                        border: Border.all(color: const Color(0xFF4F46E5).withValues(alpha: 0.3)),
+                        border: Border.all(color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.3)),
                       ),
                       child: Row(
                         children: [
@@ -866,7 +873,7 @@ class _MyProfileScreenState extends ConsumerState<MyProfileScreen>
                               style: GoogleFonts.firaCode(
                                 fontSize: 15,
                                 fontWeight: FontWeight.bold,
-                                color: const Color(0xFF818CF8),
+                                color: Theme.of(context).colorScheme.primary,
                                 letterSpacing: 1.2,
                               ),
                             ),
@@ -1030,7 +1037,7 @@ class _MyProfileScreenState extends ConsumerState<MyProfileScreen>
           ),
           actions: [
             ElevatedButton.icon(
-              style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF4F46E5)),
+              style: ElevatedButton.styleFrom(backgroundColor: Theme.of(context).colorScheme.primary),
               icon: const Icon(Icons.copy_rounded, size: 14, color: Colors.white),
               label: const Text('Copy All Codes', style: TextStyle(color: Colors.white)),
               onPressed: () {
@@ -1227,11 +1234,11 @@ class _MyProfileScreenState extends ConsumerState<MyProfileScreen>
               actions: [
                 TextButton(
                   onPressed: isSaving ? null : () => Navigator.pop(context),
-                  child: const Text('Cancel'),
+                  child: Text('Cancel'),
                 ),
                 ElevatedButton(
                   style: ElevatedButton.styleFrom(
-                    backgroundColor: const Color(0xFF4F46E5),
+                    backgroundColor: Theme.of(context).colorScheme.primary,
                     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
                   ),
                   onPressed: isSaving
@@ -1332,7 +1339,7 @@ class _MyProfileScreenState extends ConsumerState<MyProfileScreen>
                     itemBuilder: (context, idx) {
                       final s = _sessions[idx];
                       return ListTile(
-                        leading: const Icon(Icons.devices_rounded, color: Color(0xFF4F46E5)),
+                        leading: Icon(Icons.devices_rounded, color: Theme.of(context).colorScheme.primary),
                         title: Text('${s['device_name'] ?? 'Device'} (${s['browser_name'] ?? 'Browser'})'),
                         subtitle: Text('IP: ${s['ip_address'] ?? '127.0.0.1'} • ${s['location'] ?? 'Unknown'}'),
                         trailing: IconButton(
@@ -1477,9 +1484,9 @@ class _MyProfileScreenState extends ConsumerState<MyProfileScreen>
     final isDark = theme.brightness == Brightness.dark;
 
     if (_isLoading && _profile.isEmpty) {
-      return const Scaffold(
+      return Scaffold(
         body: Center(
-          child: CircularProgressIndicator(color: Color(0xFF4F46E5)),
+          child: CircularProgressIndicator(color: Theme.of(context).colorScheme.primary),
         ),
       );
     }
@@ -1491,12 +1498,12 @@ class _MyProfileScreenState extends ConsumerState<MyProfileScreen>
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              const Icon(Icons.error_outline, size: 56, color: Color(0xFFEF4444)),
+              Icon(Icons.error_outline, size: 56, color: Color(0xFFEF4444)),
               const SizedBox(height: 12),
               Text('Error: $_errorMessage', style: const TextStyle(color: Color(0xFFEF4444))),
               const SizedBox(height: 16),
               ElevatedButton.icon(
-                style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF4F46E5)),
+                style: ElevatedButton.styleFrom(backgroundColor: Theme.of(context).colorScheme.primary),
                 onPressed: _fetchProfileData,
                 icon: const Icon(Icons.refresh, color: Colors.white),
                 label: const Text('Retry', style: TextStyle(color: Colors.white)),
@@ -1518,43 +1525,45 @@ class _MyProfileScreenState extends ConsumerState<MyProfileScreen>
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            // Top Navigation & Breadcrumbs Row
-            Row(
-              children: [
-                IconButton(
-                  tooltip: 'Go Back',
-                  padding: EdgeInsets.zero,
-                  constraints: const BoxConstraints(),
-                  icon: Icon(
-                    Icons.arrow_back_ios_new_rounded,
-                    size: 16,
-                    color: isDark ? Colors.white70 : const Color(0xFF64748B),
+            // Top Navigation & Breadcrumbs Row (only when nested or outside shell drawer)
+            if (shouldShowScreenBackButton(context)) ...[
+              Row(
+                children: [
+                  IconButton(
+                    tooltip: 'Go Back',
+                    padding: EdgeInsets.zero,
+                    constraints: const BoxConstraints(),
+                    icon: Icon(
+                      Icons.arrow_back_ios_new_rounded,
+                      size: 16,
+                      color: isDark ? Colors.white70 : const Color(0xFF64748B),
+                    ),
+                    onPressed: () => safeGoBack(context, fallbackRoute),
                   ),
-                  onPressed: () => safeGoBack(context, fallbackRoute),
-                ),
-                const SizedBox(width: 8),
-                InkWell(
-                  onTap: () => safeGoBack(context, fallbackRoute),
-                  child: Text(
-                    'Dashboard',
-                    style: GoogleFonts.inter(
-                      fontSize: 12,
-                      color: isDark ? Colors.white60 : const Color(0xFF64748B),
+                  const SizedBox(width: 8),
+                  InkWell(
+                    onTap: () => safeGoBack(context, fallbackRoute),
+                    child: Text(
+                      'Dashboard',
+                      style: GoogleFonts.inter(
+                        fontSize: 12,
+                        color: isDark ? Colors.white60 : const Color(0xFF64748B),
+                      ),
                     ),
                   ),
-                ),
-                const Icon(Icons.chevron_right_rounded, size: 14, color: Colors.grey),
-                Text(
-                  'My Profile',
-                  style: GoogleFonts.inter(
-                    fontSize: 12,
-                    color: isDark ? Colors.white : const Color(0xFF0F172A),
-                    fontWeight: FontWeight.bold,
+                  const Icon(Icons.chevron_right_rounded, size: 14, color: Colors.grey),
+                  Text(
+                    'My Profile',
+                    style: GoogleFonts.inter(
+                      fontSize: 12,
+                      color: isDark ? Colors.white : const Color(0xFF0F172A),
+                      fontWeight: FontWeight.bold,
+                    ),
                   ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 14),
+                ],
+              ),
+              const SizedBox(height: 14),
+            ],
 
             // Header Title & Action Buttons
             LayoutBuilder(
@@ -1593,14 +1602,14 @@ class _MyProfileScreenState extends ConsumerState<MyProfileScreen>
                             padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
                             shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
                           ),
-                          icon: const Icon(Icons.check_rounded, color: Colors.white, size: 16),
+                          icon: Icon(Icons.check_rounded, color: Colors.white, size: 16),
                           label: const Text('Save Changes', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
                           onPressed: _updateProfile,
                         ),
                       ),
                     ElevatedButton.icon(
                       style: ElevatedButton.styleFrom(
-                        backgroundColor: _isEditing ? const Color(0xFFEF4444) : const Color(0xFF4F46E5),
+                        backgroundColor: _isEditing ? const Color(0xFFEF4444) : Theme.of(context).colorScheme.primary,
                         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
                         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
                       ),
@@ -1702,11 +1711,11 @@ class _MyProfileScreenState extends ConsumerState<MyProfileScreen>
   Widget _buildProfileSummaryCard(bool isDark) {
     final rawRole = _profile['role']?.toString().toLowerCase() ?? 'user';
     String displayRole = 'User';
-    Color roleBadgeColor = const Color(0xFF4F46E5);
+    Color roleBadgeColor = Theme.of(context).colorScheme.primary;
 
     if (rawRole == 'super_admin') {
       displayRole = 'Super Administrator';
-      roleBadgeColor = const Color(0xFF6366F1);
+      roleBadgeColor = Theme.of(context).colorScheme.primary;
     } else if (rawRole == 'director' || rawRole == 'admin' || rawRole == 'school_admin') {
       displayRole = rawRole == 'director' ? 'Director' : 'School Administrator';
       roleBadgeColor = const Color(0xFF8B5CF6);
@@ -1972,7 +1981,7 @@ class _MyProfileScreenState extends ConsumerState<MyProfileScreen>
                 mainAxisAlignment: MainAxisAlignment.spaceAround,
                 children: rawRole == 'student'
                     ? [
-                        _buildStatItem('Avg Score', '${_profile['avg_score'] ?? '0'}%', const Color(0xFF4F46E5)),
+                        _buildStatItem('Avg Score', '${_profile['avg_score'] ?? '0'}%', Theme.of(context).colorScheme.primary),
                         _buildStatItem('Attendance', '${_profile['attendance_pct'] ?? '0'}%', const Color(0xFF10B981)),
                         _buildStatItem('Class Rank', _profile['rank'] ?? '-', const Color(0xFFF59E0B)),
                         _buildStatItem('House', _profile['house'] != null && _profile['house'].toString().isNotEmpty ? _profile['house'] : 'Alpha', const Color(0xFFEC4899)),
@@ -2102,7 +2111,7 @@ class _MyProfileScreenState extends ConsumerState<MyProfileScreen>
                 style: GoogleFonts.outfit(
                   fontSize: 14,
                   fontWeight: FontWeight.bold,
-                  color: pct == 100 ? const Color(0xFF10B981) : const Color(0xFF4F46E5),
+                  color: pct == 100 ? const Color(0xFF10B981) : Theme.of(context).colorScheme.primary,
                 ),
               ),
             ],
@@ -2115,7 +2124,7 @@ class _MyProfileScreenState extends ConsumerState<MyProfileScreen>
               minHeight: 8,
               backgroundColor: isDark ? Colors.white10 : const Color(0xFFE2E8F0),
               valueColor: AlwaysStoppedAnimation<Color>(
-                pct == 100 ? const Color(0xFF10B981) : const Color(0xFF4F46E5),
+                pct == 100 ? const Color(0xFF10B981) : Theme.of(context).colorScheme.primary,
               ),
             ),
           ),
@@ -2159,9 +2168,9 @@ class _MyProfileScreenState extends ConsumerState<MyProfileScreen>
             controller: _tabController,
             isScrollable: true,
             tabAlignment: TabAlignment.start,
-            labelColor: const Color(0xFF4F46E5),
+            labelColor: Theme.of(context).colorScheme.primary,
             unselectedLabelColor: isDark ? Colors.white60 : const Color(0xFF64748B),
-            indicatorColor: const Color(0xFF4F46E5),
+            indicatorColor: Theme.of(context).colorScheme.primary,
             indicatorWeight: 3,
             labelStyle: GoogleFonts.inter(fontWeight: FontWeight.bold, fontSize: 13),
             unselectedLabelStyle: GoogleFonts.inter(fontWeight: FontWeight.normal, fontSize: 13),
@@ -2288,7 +2297,7 @@ class _MyProfileScreenState extends ConsumerState<MyProfileScreen>
               if (_isEditing)
                 ElevatedButton(
                   style: ElevatedButton.styleFrom(
-                    backgroundColor: const Color(0xFF4F46E5),
+                    backgroundColor: Theme.of(context).colorScheme.primary,
                     padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 14),
                     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
                   ),
@@ -2340,7 +2349,7 @@ class _MyProfileScreenState extends ConsumerState<MyProfileScreen>
         children: [
           Row(
             children: [
-              const Icon(Icons.family_restroom_rounded, color: Color(0xFF4F46E5), size: 20),
+              Icon(Icons.family_restroom_rounded, color: Theme.of(context).colorScheme.primary, size: 20),
               const SizedBox(width: 8),
               Text(
                 'Parent & Guardian Details',
@@ -2441,7 +2450,7 @@ class _MyProfileScreenState extends ConsumerState<MyProfileScreen>
           if (_isEditing)
             ElevatedButton(
               style: ElevatedButton.styleFrom(
-                backgroundColor: const Color(0xFF4F46E5),
+                backgroundColor: Theme.of(context).colorScheme.primary,
                 padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 14),
                 shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
               ),
@@ -2515,7 +2524,7 @@ class _MyProfileScreenState extends ConsumerState<MyProfileScreen>
           if (_isEditing)
             ElevatedButton(
               style: ElevatedButton.styleFrom(
-                backgroundColor: const Color(0xFF4F46E5),
+                backgroundColor: Theme.of(context).colorScheme.primary,
                 padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 14),
                 shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
               ),
@@ -2581,17 +2590,17 @@ class _MyProfileScreenState extends ConsumerState<MyProfileScreen>
               Row(
                 children: [
                   if (_isUploadingDocument)
-                    const Padding(
-                      padding: EdgeInsets.only(right: 12.0),
+                    Padding(
+                      padding: const EdgeInsets.only(right: 12.0),
                       child: SizedBox(
                         width: 18,
                         height: 18,
-                        child: CircularProgressIndicator(strokeWidth: 2, color: Color(0xFF4F46E5)),
+                        child: CircularProgressIndicator(strokeWidth: 2, color: Theme.of(context).colorScheme.primary),
                       ),
                     ),
                   ElevatedButton.icon(
                     style: ElevatedButton.styleFrom(
-                      backgroundColor: const Color(0xFF4F46E5),
+                      backgroundColor: Theme.of(context).colorScheme.primary,
                       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
                       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
                     ),
@@ -2658,7 +2667,7 @@ class _MyProfileScreenState extends ConsumerState<MyProfileScreen>
             children: [
               Icon(
                 hasDoc ? Icons.description_rounded : Icons.file_upload_outlined,
-                color: hasDoc ? const Color(0xFF4F46E5) : Colors.grey,
+                color: hasDoc ? Theme.of(context).colorScheme.primary : Colors.grey,
                 size: 20,
               ),
               const SizedBox(width: 14),
@@ -2684,18 +2693,18 @@ class _MyProfileScreenState extends ConsumerState<MyProfileScreen>
               if (hasDoc) ...[
                 IconButton(
                   tooltip: 'Preview / Download',
-                  icon: const Icon(Icons.remove_red_eye_outlined, size: 18, color: Color(0xFF4F46E5)),
+                  icon: Icon(Icons.remove_red_eye_outlined, size: 18, color: Theme.of(context).colorScheme.primary),
                   onPressed: () => _previewDocument(doc),
                 ),
                 IconButton(
                   tooltip: 'Remove',
-                  icon: const Icon(Icons.delete_outline_rounded, size: 18, color: Color(0xFFEF4444)),
+                  icon: Icon(Icons.delete_outline_rounded, size: 18, color: Color(0xFFEF4444)),
                   onPressed: () => _deleteDocument(doc['id'], docType),
                 ),
               ] else ...[
                 ElevatedButton.icon(
                   style: ElevatedButton.styleFrom(
-                    backgroundColor: const Color(0xFF4F46E5),
+                    backgroundColor: Theme.of(context).colorScheme.primary,
                     padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
                     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(6)),
                   ),
@@ -2775,6 +2784,99 @@ class _MyProfileScreenState extends ConsumerState<MyProfileScreen>
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
+            'Appearance Settings',
+            style: GoogleFonts.outfit(
+              fontSize: 15,
+              fontWeight: FontWeight.bold,
+              color: isDark ? Colors.white : const Color(0xFF0F172A),
+            ),
+          ),
+          const SizedBox(height: 6),
+          Text(
+            'Customize your personal visual mode and primary accent color.',
+            style: GoogleFonts.inter(fontSize: 12, color: Colors.grey),
+          ),
+          const SizedBox(height: 16),
+
+          _buildDropdownField(
+            isDark,
+            'Visual Mode',
+            _selectedTheme,
+            ['Light', 'Dark', 'System Mode'],
+            (val) {
+              if (val != null) {
+                setState(() => _selectedTheme = val);
+                ref.read(userAppearanceProvider.notifier).setThemeMode(val);
+                _updateQuickPreferences(theme: val);
+              }
+            },
+            alwaysEnabled: true,
+          ),
+          const SizedBox(height: 14),
+          Text(
+            'Primary Color Theme',
+            style: GoogleFonts.inter(
+              fontSize: 12,
+              fontWeight: FontWeight.w600,
+              color: isDark ? const Color(0xFFCBD5E1) : const Color(0xFF475569),
+            ),
+          ),
+          const SizedBox(height: 10),
+          Wrap(
+            spacing: 12,
+            runSpacing: 12,
+            children: [
+              Colors.indigo,
+              Colors.blue,
+              Colors.green,
+              Colors.teal,
+              Colors.orange,
+              Colors.purple,
+            ].map((c) {
+              final hex =
+                  '#${c.toARGB32().toRadixString(16).substring(2).toUpperCase()}';
+              final isSel = _selectedPrimaryColor.toUpperCase() == hex;
+              return GestureDetector(
+                onTap: () {
+                  setState(() => _selectedPrimaryColor = hex);
+                  ref.read(userAppearanceProvider.notifier).setPrimaryColor(hex);
+                  _updateQuickPreferences(primaryColor: hex);
+                },
+                child: AnimatedContainer(
+                  duration: const Duration(milliseconds: 150),
+                  width: 34,
+                  height: 34,
+                  decoration: BoxDecoration(
+                    color: c,
+                    shape: BoxShape.circle,
+                    border: isSel
+                        ? Border.all(
+                            color: isDark ? Colors.white : const Color(0xFF0F172A),
+                            width: 2.5,
+                          )
+                        : null,
+                    boxShadow: isSel
+                        ? [
+                            BoxShadow(
+                              color: c.withValues(alpha: 0.45),
+                              blurRadius: 8,
+                              spreadRadius: 1,
+                            ),
+                          ]
+                        : null,
+                  ),
+                  child: isSel
+                      ? const Icon(Icons.check_rounded, size: 16, color: Colors.white)
+                      : null,
+                ),
+              );
+            }).toList(),
+          ),
+          const SizedBox(height: 24),
+          Divider(color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0)),
+          const SizedBox(height: 20),
+
+          Text(
             'System Notification & Interface Preferences',
             style: GoogleFonts.outfit(
               fontSize: 15,
@@ -2793,11 +2895,11 @@ class _MyProfileScreenState extends ConsumerState<MyProfileScreen>
             _buildDropdownField(isDark, 'Interface Language', _selectedLanguage, _validLanguages, (val) {
               setState(() => _selectedLanguage = val!);
               _updateQuickPreferences(language: val);
-            }),
+            }, alwaysEnabled: true),
             _buildDropdownField(isDark, 'System Timezone', _selectedTimezone, _validTimezones, (val) {
               setState(() => _selectedTimezone = val!);
               _updateQuickPreferences(timezone: val);
-            }),
+            }, alwaysEnabled: true),
           ]),
           const SizedBox(height: 16),
 
@@ -2906,10 +3008,10 @@ class _MyProfileScreenState extends ConsumerState<MyProfileScreen>
                         Container(
                           padding: const EdgeInsets.all(8),
                           decoration: BoxDecoration(
-                            color: const Color(0xFF4F46E5).withValues(alpha: 0.1),
+                            color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.1),
                             shape: BoxShape.circle,
                           ),
-                          child: const Icon(Icons.history_toggle_off_rounded, size: 16, color: Color(0xFF4F46E5)),
+                          child: Icon(Icons.history_toggle_off_rounded, size: 16, color: Theme.of(context).colorScheme.primary),
                         ),
                         const SizedBox(width: 16),
                         Expanded(
@@ -3028,7 +3130,7 @@ class _MyProfileScreenState extends ConsumerState<MyProfileScreen>
           Switch(
             value: val,
             onChanged: onChange,
-            activeThumbColor: const Color(0xFF4F46E5),
+            activeThumbColor: Theme.of(context).colorScheme.primary,
           ),
         ],
       ),
@@ -3105,8 +3207,11 @@ class _MyProfileScreenState extends ConsumerState<MyProfileScreen>
     String label,
     String value,
     List<String> items,
-    ValueChanged<String?> onChange,
-  ) {
+    ValueChanged<String?> onChange, {
+    bool alwaysEnabled = false,
+    IconData? icon,
+  }) {
+    final canEdit = alwaysEnabled || _isEditing;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -3119,27 +3224,25 @@ class _MyProfileScreenState extends ConsumerState<MyProfileScreen>
           ),
         ),
         const SizedBox(height: 6),
-        Container(
-          padding: const EdgeInsets.symmetric(horizontal: 12),
-          decoration: BoxDecoration(
-            color: isDark ? const Color(0xFF0F172A) : const Color(0xFFF8FAFC),
-            borderRadius: BorderRadius.circular(8),
-          ),
-          child: DropdownButtonHideUnderline(
-            child: AppSearchableDropdown<String>.fromMenuItems(
-              value: items.contains(value) ? value : items.first,
-              dropdownColor: isDark ? const Color(0xFF1E293B) : Colors.white,
-              style: TextStyle(color: isDark ? Colors.white : Colors.black, fontSize: 13),
-              icon: const Icon(Icons.arrow_drop_down, color: Colors.grey),
-              isExpanded: true,
-              items: items.map((val) {
-                return DropdownMenuItem<String>(
-                  value: val,
-                  child: Text(val),
-                );
-              }).toList(),
-              onChanged: !_isEditing ? null : onChange,
+        Opacity(
+          opacity: canEdit ? 1.0 : 0.72,
+          child: AppSearchableDropdown<String>(
+            value: items.contains(value) ? value : items.first,
+            items: items,
+            itemLabel: (val) => val,
+            compact: false,
+            isExpanded: true,
+            pinAllOption: false,
+            itemHeight: 42,
+            borderRadius: BorderRadius.circular(10),
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+            icon: icon,
+            style: GoogleFonts.inter(
+              fontSize: 13.5,
+              fontWeight: FontWeight.w500,
+              color: isDark ? Colors.white : const Color(0xFF0F172A),
             ),
+            onChanged: canEdit ? onChange : null,
           ),
         ),
       ],
@@ -3255,12 +3358,12 @@ class _MyProfileScreenState extends ConsumerState<MyProfileScreen>
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                 decoration: BoxDecoration(
-                  color: const Color(0xFF4F46E5).withValues(alpha: 0.1),
+                  color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.1),
                   borderRadius: BorderRadius.circular(4),
                 ),
                 child: Text(
                   (_profile['role'] ?? 'user').toString().toUpperCase(),
-                  style: const TextStyle(color: Color(0xFF4F46E5), fontSize: 9, fontWeight: FontWeight.bold),
+                  style: TextStyle(color: Theme.of(context).colorScheme.primary, fontSize: 9, fontWeight: FontWeight.bold),
                 ),
               ),
             ],
@@ -3359,12 +3462,12 @@ class _MyProfileScreenState extends ConsumerState<MyProfileScreen>
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text('Password', style: GoogleFonts.inter(fontSize: 12, fontWeight: FontWeight.bold)),
-                  const Text('••••••••', style: TextStyle(color: Colors.grey)),
+                  Text('••••••••', style: TextStyle(color: Colors.grey)),
                 ],
               ),
               TextButton(
                 onPressed: _showChangePasswordDialog,
-                child: const Text('Change', style: TextStyle(color: Color(0xFF4F46E5))),
+                child: Text('Change', style: TextStyle(color: Theme.of(context).colorScheme.primary)),
               ),
             ],
           ),
@@ -3406,10 +3509,10 @@ class _MyProfileScreenState extends ConsumerState<MyProfileScreen>
               children: [
                 Text(
                   'Manage Security',
-                  style: GoogleFonts.inter(fontSize: 12, color: const Color(0xFF4F46E5), fontWeight: FontWeight.bold),
+                  style: GoogleFonts.inter(fontSize: 12, color: Theme.of(context).colorScheme.primary, fontWeight: FontWeight.bold),
                 ),
                 const SizedBox(width: 4),
-                const Icon(Icons.arrow_forward_rounded, size: 14, color: Color(0xFF4F46E5)),
+                Icon(Icons.arrow_forward_rounded, size: 14, color: Theme.of(context).colorScheme.primary),
               ],
             ),
           ),
@@ -3427,7 +3530,7 @@ class _MyProfileScreenState extends ConsumerState<MyProfileScreen>
           Text(label, style: GoogleFonts.inter(fontSize: 12, color: Colors.grey)),
           Text(
             value,
-            style: GoogleFonts.inter(fontSize: 12, fontWeight: FontWeight.bold, color: const Color(0xFF4F46E5)),
+            style: GoogleFonts.inter(fontSize: 12, fontWeight: FontWeight.bold, color: Theme.of(context).colorScheme.primary),
           ),
         ],
       ),
@@ -3460,7 +3563,7 @@ class _MyProfileScreenState extends ConsumerState<MyProfileScreen>
                 onTap: _showManageSessionsDialog,
                 child: Text(
                   'View All',
-                  style: GoogleFonts.inter(fontSize: 11, color: const Color(0xFF4F46E5), fontWeight: FontWeight.bold),
+                  style: GoogleFonts.inter(fontSize: 11, color: Theme.of(context).colorScheme.primary, fontWeight: FontWeight.bold),
                 ),
               ),
             ],
@@ -3589,7 +3692,7 @@ class _MyProfileScreenState extends ConsumerState<MyProfileScreen>
       child: ListTile(
         contentPadding: EdgeInsets.zero,
         dense: true,
-        leading: Icon(icon, size: 18, color: const Color(0xFF4F46E5)),
+        leading: Icon(icon, size: 18, color: Theme.of(context).colorScheme.primary),
         title: Text(title, style: GoogleFonts.inter(fontSize: 12)),
         trailing: const Icon(Icons.chevron_right_rounded, size: 16),
         onTap: onTap,
@@ -3632,7 +3735,7 @@ class _MyProfileScreenState extends ConsumerState<MyProfileScreen>
                   'View All Activity',
                   style: GoogleFonts.inter(
                     fontSize: 12,
-                    color: const Color(0xFF4F46E5),
+                    color: Theme.of(context).colorScheme.primary,
                     fontWeight: FontWeight.bold,
                   ),
                 ),

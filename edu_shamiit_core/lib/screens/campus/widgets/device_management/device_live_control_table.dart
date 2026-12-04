@@ -590,7 +590,7 @@ class DeviceLiveControlTable extends StatelessWidget {
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
               decoration: BoxDecoration(
-                color: const Color(0xFF2563EB),
+                color: Theme.of(context).colorScheme.primary,
                 borderRadius: BorderRadius.circular(6),
               ),
               child: Text(
@@ -635,8 +635,8 @@ class DeviceLiveControlTable extends StatelessWidget {
             // Bulk Reboot
             OutlinedButton.icon(
               onPressed: onBulkReboot,
-              icon: const Icon(Icons.restart_alt_rounded, size: 14, color: Color(0xFF2563EB)),
-              label: const Text('Reboot Selected', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600, color: Color(0xFF2563EB))),
+              icon: Icon(Icons.restart_alt_rounded, size: 14, color: Theme.of(context).colorScheme.primary),
+              label: Text('Reboot Selected', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600, color: Theme.of(context).colorScheme.primary)),
               style: OutlinedButton.styleFrom(
                 padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
                 minimumSize: Size.zero,
@@ -1195,7 +1195,7 @@ class DeviceLiveControlTable extends StatelessWidget {
             max: 100,
             width: 80,
             height: 16,
-            activeColor: const Color(0xFF2563EB),
+            activeColor: Theme.of(context).colorScheme.primary,
             inactiveColor: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0),
             onChanged: (v) => onSetBrightness(d, v),
           ),
@@ -1223,7 +1223,7 @@ class DeviceLiveControlTable extends StatelessWidget {
                 child: Container(
                   padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
                   decoration: BoxDecoration(
-                    color: isCur ? const Color(0xFF2563EB) : (isDark ? const Color(0xFF334155) : const Color(0xFFF1F5F9)),
+                    color: isCur ? Theme.of(context).colorScheme.primary : (isDark ? Color(0xFF334155) : Color(0xFFF1F5F9)),
                     borderRadius: BorderRadius.circular(4),
                   ),
                   child: Text(
@@ -1302,7 +1302,7 @@ class DeviceLiveControlTable extends StatelessWidget {
             max: 100,
             width: 65,
             height: 16,
-            activeColor: const Color(0xFF2563EB),
+            activeColor: Theme.of(context).colorScheme.primary,
             inactiveColor: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0),
             onChanged: (v) => onSetProjectorVolume(d, v),
           ),

@@ -135,10 +135,10 @@ class _RecruitmentAnalyticsReportDialogState extends State<RecruitmentAnalyticsR
                       Container(
                         padding: const EdgeInsets.all(10),
                         decoration: BoxDecoration(
-                          color: const Color(0xFF4F46E5).withValues(alpha: 0.1),
+                          color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.1),
                           borderRadius: BorderRadius.circular(10),
                         ),
-                        child: const Icon(Icons.analytics_rounded, color: Color(0xFF4F46E5), size: 24),
+                        child: Icon(Icons.analytics_rounded, color: Theme.of(context).colorScheme.primary, size: 24),
                       ),
                       const SizedBox(width: 14),
                       Expanded(
@@ -174,7 +174,7 @@ class _RecruitmentAnalyticsReportDialogState extends State<RecruitmentAnalyticsR
                       icon: const Icon(Icons.download_rounded, size: 16),
                       label: const Text('Export CSV'),
                       style: OutlinedButton.styleFrom(
-                        foregroundColor: const Color(0xFF4F46E5),
+                        foregroundColor: Theme.of(context).colorScheme.primary,
                         side: const BorderSide(color: Color(0xFFCBD5E1)),
                         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
                         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
@@ -202,7 +202,7 @@ class _RecruitmentAnalyticsReportDialogState extends State<RecruitmentAnalyticsR
                     value: '${widget.applications.length}',
                     subtext: '${widget.jobs.length} open positions',
                     icon: Icons.contact_page_outlined,
-                    color: const Color(0xFF4F46E5),
+                    color: Theme.of(context).colorScheme.primary,
                     isDark: isDark,
                   ),
                 ),
@@ -304,7 +304,7 @@ class _RecruitmentAnalyticsReportDialogState extends State<RecruitmentAnalyticsR
               Icon(
                 icon,
                 size: 16,
-                color: isSelected ? const Color(0xFF4F46E5) : (isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B)),
+                color: isSelected ? Theme.of(context).colorScheme.primary : (isDark ? Color(0xFF94A3B8) : Color(0xFF64748B)),
               ),
               const SizedBox(width: 8),
               Text(
@@ -499,7 +499,7 @@ class _RecruitmentAnalyticsReportDialogState extends State<RecruitmentAnalyticsR
                             }
                           },
                           style: TextButton.styleFrom(
-                            foregroundColor: const Color(0xFF4F46E5),
+                            foregroundColor: Theme.of(context).colorScheme.primary,
                             padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
                             minimumSize: const Size(0, 28),
                           ),
@@ -611,7 +611,7 @@ class _RecruitmentAnalyticsReportDialogState extends State<RecruitmentAnalyticsR
                       child: Text(
                         '$hires',
                         textAlign: TextAlign.center,
-                        style: const TextStyle(fontSize: 13, fontWeight: FontWeight.bold, color: Color(0xFF4F46E5)),
+                        style: TextStyle(fontSize: 13, fontWeight: FontWeight.bold, color: Theme.of(context).colorScheme.primary),
                       ),
                     ),
                     Expanded(
@@ -633,7 +633,7 @@ class _RecruitmentAnalyticsReportDialogState extends State<RecruitmentAnalyticsR
                             intensityRatio > 0.7
                                 ? const Color(0xFF10B981)
                                 : intensityRatio > 0.4
-                                    ? const Color(0xFF4F46E5)
+                                    ? Theme.of(context).colorScheme.primary
                                     : const Color(0xFF0284C7),
                           ),
                           minHeight: 8,
@@ -677,7 +677,7 @@ class _RecruitmentAnalyticsReportDialogState extends State<RecruitmentAnalyticsR
             ),
             Text(
               'Total Sourced: $totalApplicants',
-              style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: Color(0xFF4F46E5)),
+              style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: Theme.of(context).colorScheme.primary),
             ),
           ],
         ),
@@ -711,9 +711,9 @@ class _RecruitmentAnalyticsReportDialogState extends State<RecruitmentAnalyticsR
               final count = (src['count'] as num?)?.toInt() ?? 0;
               final pct = (src['percentage'] as num?)?.toDouble() ?? (totalApplicants > 0 ? (count / totalApplicants) * 100.0 : 0.0);
 
-              const colors = [
+              final colors = [
                 Color(0xFF0A66C2), // LinkedIn blue
-                Color(0xFF4F46E5), // Indigo
+                Theme.of(context).colorScheme.primary, // Indigo
                 Color(0xFF10B981), // Green
                 Color(0xFFF59E0B), // Amber
                 Color(0xFF8B5CF6), // Purple
@@ -875,7 +875,7 @@ class _RecruitmentAnalyticsReportDialogState extends State<RecruitmentAnalyticsR
   Color _getStageColor(String stage) {
     switch (stage.toLowerCase()) {
       case 'job openings':
-        return const Color(0xFF6366F1);
+        return Theme.of(context).colorScheme.primary;
       case 'applied':
       case 'applications':
         return const Color(0xFF3B82F6);

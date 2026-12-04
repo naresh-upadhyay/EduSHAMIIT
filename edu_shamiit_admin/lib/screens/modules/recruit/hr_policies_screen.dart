@@ -630,7 +630,7 @@ class _HRPoliciesScreenState extends State<HRPoliciesScreen> {
             actions: [
               TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
               ElevatedButton(
-                style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF4F46E5)),
+                style: ElevatedButton.styleFrom(backgroundColor: Theme.of(context).colorScheme.primary),
                 onPressed: () => Navigator.pop(ctx, true),
                 child: const Text('Apply Category', style: TextStyle(color: Colors.white)),
               ),
@@ -729,12 +729,12 @@ class _HRPoliciesScreenState extends State<HRPoliciesScreen> {
   }
 
   Color _parseColor(String? hex) {
-    if (hex == null || hex.isEmpty) return const Color(0xFF4F46E5);
+    if (hex == null || hex.isEmpty) return Theme.of(context).colorScheme.primary;
     try {
       final clean = hex.replaceAll('#', '');
       return Color(int.parse('FF$clean', radix: 16));
     } catch (_) {
-      return const Color(0xFF4F46E5);
+      return Theme.of(context).colorScheme.primary;
     }
   }
 
@@ -816,7 +816,7 @@ class _HRPoliciesScreenState extends State<HRPoliciesScreen> {
                     ),
                   );
                 },
-                icon: Icon(Icons.grid_view_rounded, size: 16, color: isDark ? const Color(0xFF818CF8) : const Color(0xFF4F46E5)),
+                icon: Icon(Icons.grid_view_rounded, size: 16, color: isDark ? Color(0xFF818CF8) : Theme.of(context).colorScheme.primary),
                 label: Text(
                   'Manage Categories',
                   style: TextStyle(
@@ -851,7 +851,7 @@ class _HRPoliciesScreenState extends State<HRPoliciesScreen> {
                   style: TextStyle(color: Colors.white, fontWeight: FontWeight.w600, fontFamily: 'Inter', fontSize: 13),
                 ),
                 style: ElevatedButton.styleFrom(
-                  backgroundColor: const Color(0xFF4F46E5),
+                  backgroundColor: Theme.of(context).colorScheme.primary,
                   foregroundColor: Colors.white,
                   elevation: 0,
                   padding: const EdgeInsets.symmetric(horizontal: 16),
@@ -905,11 +905,11 @@ class _HRPoliciesScreenState extends State<HRPoliciesScreen> {
                   }
                 },
                 itemBuilder: (ctx) => [
-                  const PopupMenuItem(
+                  PopupMenuItem(
                     value: 'create_policy',
                     child: Row(
                       children: [
-                        Icon(Icons.add_circle_outline, size: 18, color: Color(0xFF4F46E5)),
+                        Icon(Icons.add_circle_outline, size: 18, color: Theme.of(context).colorScheme.primary),
                         SizedBox(width: 10),
                         Text('Create Policy'),
                       ],
@@ -1001,7 +1001,7 @@ class _HRPoliciesScreenState extends State<HRPoliciesScreen> {
               value: '${_metrics['total_policies'] ?? 0}',
               trend: _metrics['policies_trend']?.toString() ?? '0% vs last month',
               icon: Icons.shield_outlined,
-              iconColor: const Color(0xFF4F46E5),
+              iconColor: Theme.of(context).colorScheme.primary,
               width: cardWidth,
               isDark: isDark,
               onTap: () => _switchWorkspaceTab(0),
@@ -1184,12 +1184,12 @@ class _HRPoliciesScreenState extends State<HRPoliciesScreen> {
                   duration: const Duration(milliseconds: 150),
                   padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
                   decoration: BoxDecoration(
-                    color: isSelected ? const Color(0xFF4F46E5) : Colors.transparent,
+                    color: isSelected ? Theme.of(context).colorScheme.primary : Colors.transparent,
                     borderRadius: BorderRadius.circular(8),
                     boxShadow: isSelected
                         ? [
                             BoxShadow(
-                              color: const Color(0xFF4F46E5).withValues(alpha: 0.3),
+                              color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.3),
                               blurRadius: 6,
                               offset: const Offset(0, 2),
                             ),
@@ -1327,9 +1327,9 @@ class _HRPoliciesScreenState extends State<HRPoliciesScreen> {
       border = const Color(0xFFF59E0B).withValues(alpha: 0.3);
       icon = Icons.schedule_rounded;
     } else if (upper == 'UNDER REVIEW' || upper == 'UNDER_REVIEW' || upper == 'SUBMITTED') {
-      fg = isDark ? const Color(0xFFA5B4FC) : const Color(0xFF4F46E5);
-      bg = const Color(0xFF6366F1).withValues(alpha: isDark ? 0.18 : 0.1);
-      border = const Color(0xFF6366F1).withValues(alpha: 0.3);
+      fg = isDark ? Color(0xFFA5B4FC) : Theme.of(context).colorScheme.primary;
+      bg = Theme.of(context).colorScheme.primary.withValues(alpha: isDark ? 0.18 : 0.1);
+      border = Theme.of(context).colorScheme.primary.withValues(alpha: 0.3);
       icon = Icons.rate_review_rounded;
     } else if (upper == 'DRAFT') {
       fg = isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B);
@@ -1382,8 +1382,8 @@ class _HRPoliciesScreenState extends State<HRPoliciesScreen> {
 
     if (upper.contains('POLICY')) {
       fg = isDark ? const Color(0xFFA5B4FC) : const Color(0xFF4338CA);
-      bg = const Color(0xFF6366F1).withValues(alpha: isDark ? 0.18 : 0.1);
-      border = const Color(0xFF6366F1).withValues(alpha: 0.25);
+      bg = Theme.of(context).colorScheme.primary.withValues(alpha: isDark ? 0.18 : 0.1);
+      border = Theme.of(context).colorScheme.primary.withValues(alpha: 0.25);
       icon = Icons.shield_outlined;
     } else if (upper.contains('SIGN-OFF') || upper.contains('SIGNOFF') || upper.contains('ACK')) {
       fg = isDark ? const Color(0xFF2DD4BF) : const Color(0xFF0D9488);
@@ -1515,15 +1515,15 @@ class _HRPoliciesScreenState extends State<HRPoliciesScreen> {
                     Container(
                       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
                       decoration: BoxDecoration(
-                        color: const Color(0xFF4F46E5).withValues(alpha: 0.1),
+                        color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.1),
                         borderRadius: BorderRadius.circular(12),
                       ),
                       child: Text(
                         '$_totalRecords records',
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontSize: 11.5,
                           fontWeight: FontWeight.w600,
-                          color: Color(0xFF4F46E5),
+                          color: Theme.of(context).colorScheme.primary,
                         ),
                       ),
                     ),
@@ -1586,7 +1586,7 @@ class _HRPoliciesScreenState extends State<HRPoliciesScreen> {
                 decoration: InputDecoration(
                   hintText: 'Search documents by name, category, or keywords...',
                   hintStyle: TextStyle(fontSize: 13, color: isDark ? const Color(0xFF64748B) : const Color(0xFF94A3B8)),
-                  prefixIcon: Icon(Icons.search_rounded, size: 20, color: isDark ? const Color(0xFF818CF8) : const Color(0xFF4F46E5)),
+                  prefixIcon: Icon(Icons.search_rounded, size: 20, color: isDark ? Color(0xFF818CF8) : Theme.of(context).colorScheme.primary),
                   suffixIcon: _searchController.text.isNotEmpty
                       ? IconButton(
                           icon: const Icon(Icons.clear_rounded, size: 16),
@@ -1610,7 +1610,7 @@ class _HRPoliciesScreenState extends State<HRPoliciesScreen> {
                   ),
                   focusedBorder: OutlineInputBorder(
                     borderRadius: BorderRadius.circular(8),
-                    borderSide: const BorderSide(color: Color(0xFF4F46E5), width: 1.5),
+                    borderSide: BorderSide(color: Theme.of(context).colorScheme.primary, width: 1.5),
                   ),
                 ),
               );
@@ -1752,10 +1752,10 @@ class _HRPoliciesScreenState extends State<HRPoliciesScreen> {
             Container(
               padding: const EdgeInsets.all(16),
               decoration: BoxDecoration(
-                color: const Color(0xFF4F46E5).withValues(alpha: 0.1),
+                color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.1),
                 shape: BoxShape.circle,
               ),
-              child: const Icon(Icons.folder_open_rounded, size: 40, color: Color(0xFF4F46E5)),
+              child: Icon(Icons.folder_open_rounded, size: 40, color: Theme.of(context).colorScheme.primary),
             ),
             const SizedBox(height: 16),
             Text(
@@ -1786,7 +1786,7 @@ class _HRPoliciesScreenState extends State<HRPoliciesScreen> {
                 },
                 icon: const Icon(Icons.add, size: 16, color: Colors.white),
                 label: const Text('Create Policy', style: TextStyle(color: Colors.white)),
-                style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF4F46E5)),
+                style: ElevatedButton.styleFrom(backgroundColor: Theme.of(context).colorScheme.primary),
               )
             else if (_activeWorkspaceTab != 4)
               ElevatedButton.icon(
@@ -1798,7 +1798,7 @@ class _HRPoliciesScreenState extends State<HRPoliciesScreen> {
                 },
                 icon: const Icon(Icons.upload, size: 16, color: Colors.white),
                 label: const Text('Upload Document', style: TextStyle(color: Colors.white)),
-                style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF4F46E5)),
+                style: ElevatedButton.styleFrom(backgroundColor: Theme.of(context).colorScheme.primary),
               ),
           ],
         ),
@@ -1816,17 +1816,17 @@ class _HRPoliciesScreenState extends State<HRPoliciesScreen> {
         final badge = Container(
           padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
           decoration: BoxDecoration(
-            color: const Color(0xFF4F46E5).withValues(alpha: 0.12),
+            color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.12),
             borderRadius: BorderRadius.circular(16),
           ),
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              const Icon(Icons.check_circle_rounded, size: 14, color: Color(0xFF4F46E5)),
+              Icon(Icons.check_circle_rounded, size: 14, color: Theme.of(context).colorScheme.primary),
               const SizedBox(width: 6),
               Text(
                 '${_selectedItemIds.length} items selected',
-                style: const TextStyle(fontWeight: FontWeight.bold, color: Color(0xFF4F46E5), fontSize: 12.5),
+                style: TextStyle(fontWeight: FontWeight.bold, color: Theme.of(context).colorScheme.primary, fontSize: 12.5),
               ),
             ],
           ),
@@ -1855,7 +1855,7 @@ class _HRPoliciesScreenState extends State<HRPoliciesScreen> {
               icon: const Icon(Icons.download_rounded, size: 15, color: Colors.white),
               label: const Text('Download All', style: TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.w600)),
               style: ElevatedButton.styleFrom(
-                backgroundColor: const Color(0xFF4F46E5),
+                backgroundColor: Theme.of(context).colorScheme.primary,
                 padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 0),
                 visualDensity: VisualDensity.compact,
                 shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(6)),
@@ -1902,7 +1902,7 @@ class _HRPoliciesScreenState extends State<HRPoliciesScreen> {
             color: isDark ? const Color(0xFF1E1B4B).withValues(alpha: 0.35) : const Color(0xFFEEF2FF),
             borderRadius: BorderRadius.circular(8),
             border: Border.all(
-              color: const Color(0xFF6366F1).withValues(alpha: 0.3),
+              color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.3),
               width: 1.2,
             ),
           ),
@@ -1988,7 +1988,7 @@ class _HRPoliciesScreenState extends State<HRPoliciesScreen> {
                   return isDark ? const Color(0xFF1E293B).withValues(alpha: 0.6) : const Color(0xFFF1F5F9).withValues(alpha: 0.8);
                 }
                 if (states.contains(WidgetState.selected)) {
-                  return const Color(0xFF4F46E5).withValues(alpha: 0.08);
+                  return Theme.of(context).colorScheme.primary.withValues(alpha: 0.08);
                 }
                 return null;
               }),
@@ -2151,10 +2151,10 @@ class _HRPoliciesScreenState extends State<HRPoliciesScreen> {
                                   ? Container(
                                       padding: const EdgeInsets.all(6),
                                       decoration: BoxDecoration(
-                                        color: const Color(0xFF4F46E5).withValues(alpha: 0.1),
+                                        color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.1),
                                         borderRadius: BorderRadius.circular(4),
                                       ),
-                                      child: const Icon(Icons.description_outlined, size: 18, color: Color(0xFF4F46E5)),
+                                      child: Icon(Icons.description_outlined, size: 18, color: Theme.of(context).colorScheme.primary),
                                     )
                                   : isAck
                                       ? Container(
@@ -2228,14 +2228,14 @@ class _HRPoliciesScreenState extends State<HRPoliciesScreen> {
                           child: Container(
                             padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                             decoration: BoxDecoration(
-                              color: const Color(0xFF4F46E5).withValues(alpha: 0.08),
+                              color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.08),
                               borderRadius: BorderRadius.circular(4),
                             ),
                             child: Text(
                               version.toString().startsWith('v') || isTemplate ? version.toString() : 'v$version',
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(color: Color(0xFF4F46E5), fontWeight: FontWeight.bold, fontSize: 11),
+                              style: TextStyle(color: Theme.of(context).colorScheme.primary, fontWeight: FontWeight.bold, fontSize: 11),
                             ),
                           ),
                         ),
@@ -2411,11 +2411,11 @@ class _HRPoliciesScreenState extends State<HRPoliciesScreen> {
                               itemBuilder: (ctx) {
                                 if (isTemplate) {
                                   return [
-                                    const PopupMenuItem(
+                                    PopupMenuItem(
                                       value: 'view_template',
                                       child: Row(
                                         children: [
-                                          Icon(Icons.remove_red_eye_outlined, size: 16, color: Color(0xFF4F46E5)),
+                                          Icon(Icons.remove_red_eye_outlined, size: 16, color: Theme.of(context).colorScheme.primary),
                                           SizedBox(width: 8),
                                           Text('View Details'),
                                         ],
@@ -2462,7 +2462,7 @@ class _HRPoliciesScreenState extends State<HRPoliciesScreen> {
                                           Icon(
                                             isAcknowledged ? Icons.verified_rounded : Icons.edit_document,
                                             size: 16,
-                                            color: isAcknowledged ? const Color(0xFF10B981) : const Color(0xFF4F46E5),
+                                            color: isAcknowledged ? Color(0xFF10B981) : Theme.of(context).colorScheme.primary,
                                           ),
                                           const SizedBox(width: 8),
                                           Text(isAcknowledged ? 'View Signed Details' : 'Sign & Acknowledge'),
@@ -2482,11 +2482,11 @@ class _HRPoliciesScreenState extends State<HRPoliciesScreen> {
                                   ];
                                 } else if (isPolicy) {
                                   return [
-                                    const PopupMenuItem(
+                                    PopupMenuItem(
                                       value: 'view',
                                       child: Row(
                                         children: [
-                                          Icon(Icons.remove_red_eye_outlined, size: 16, color: Color(0xFF4F46E5)),
+                                          Icon(Icons.remove_red_eye_outlined, size: 16, color: Theme.of(context).colorScheme.primary),
                                           SizedBox(width: 8),
                                           Text('View Details'),
                                         ],
@@ -2505,11 +2505,11 @@ class _HRPoliciesScreenState extends State<HRPoliciesScreen> {
                                   ];
                                 } else {
                                   return [
-                                    const PopupMenuItem(
+                                    PopupMenuItem(
                                       value: 'view',
                                       child: Row(
                                         children: [
-                                          Icon(Icons.remove_red_eye_outlined, size: 16, color: Color(0xFF4F46E5)),
+                                          Icon(Icons.remove_red_eye_outlined, size: 16, color: Theme.of(context).colorScheme.primary),
                                           SizedBox(width: 8),
                                           Text('View Details'),
                                         ],
@@ -2621,7 +2621,7 @@ class _HRPoliciesScreenState extends State<HRPoliciesScreen> {
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
               decoration: BoxDecoration(
-                color: const Color(0xFF4F46E5),
+                color: Theme.of(context).colorScheme.primary,
                 borderRadius: BorderRadius.circular(4),
               ),
               child: Text(

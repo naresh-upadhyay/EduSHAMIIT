@@ -146,7 +146,7 @@ class RequestSidePanels extends ConsumerWidget {
                           fontWeight: FontWeight.w600,
                           color: isDark
                               ? const Color(0xFF60A5FA)
-                              : const Color(0xFF2563EB)),
+                              : Theme.of(context).colorScheme.primary),
                     ),
                   ),
               ],
@@ -451,12 +451,12 @@ class RequestSidePanels extends ConsumerWidget {
                         height: 38,
                         decoration: BoxDecoration(
                           color: isDark
-                              ? const Color(0xFF2563EB).withValues(alpha: 0.15)
+                              ? Theme.of(context).colorScheme.primary.withValues(alpha: 0.15)
                               : const Color(0xFFEFF6FF),
                           borderRadius: BorderRadius.circular(6),
                         ),
-                        child: const Icon(Icons.menu_book_rounded,
-                            size: 16, color: Color(0xFF2563EB)),
+                        child: Icon(Icons.menu_book_rounded,
+                            size: 16, color: Theme.of(context).colorScheme.primary),
                       ),
                       const SizedBox(width: 10),
                       Expanded(

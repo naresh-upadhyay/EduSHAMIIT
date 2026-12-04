@@ -332,10 +332,10 @@ class _ScheduleInterviewDialogState extends State<ScheduleInterviewDialog> {
                     Container(
                       padding: const EdgeInsets.all(10),
                       decoration: BoxDecoration(
-                        color: const Color(0xFF4F46E5).withValues(alpha: 0.1),
+                        color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.1),
                         borderRadius: BorderRadius.circular(10),
                       ),
-                      child: const Icon(Icons.calendar_today_rounded, color: Color(0xFF4F46E5), size: 22),
+                      child: Icon(Icons.calendar_today_rounded, color: Theme.of(context).colorScheme.primary, size: 22),
                     ),
                     const SizedBox(width: 14),
                     Expanded(
@@ -462,9 +462,9 @@ class _ScheduleInterviewDialogState extends State<ScheduleInterviewDialog> {
                 Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
-                    const Row(
+                    Row(
                       children: [
-                        Icon(Icons.people_alt_outlined, size: 18, color: Color(0xFF4F46E5)),
+                        Icon(Icons.people_alt_outlined, size: 18, color: Theme.of(context).colorScheme.primary),
                         SizedBox(width: 6),
                         Text(
                           'Assign Interviewer(s) / Panel',
@@ -482,7 +482,7 @@ class _ScheduleInterviewDialogState extends State<ScheduleInterviewDialog> {
                         ),
                         child: Text(
                           '${_selectedInterviewers.length} selected',
-                          style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Color(0xFF4F46E5)),
+                          style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Theme.of(context).colorScheme.primary),
                         ),
                       ),
                   ],
@@ -681,7 +681,7 @@ class _ScheduleInterviewDialogState extends State<ScheduleInterviewDialog> {
                                             ),
                                           )
                                         : IconButton(
-                                            icon: const Icon(Icons.add_circle_outline, color: Color(0xFF4F46E5), size: 20),
+                                            icon: Icon(Icons.add_circle_outline, color: Theme.of(context).colorScheme.primary, size: 20),
                                             tooltip: 'Add to panel',
                                             onPressed: () => _toggleInterviewer(item),
                                           ),
@@ -824,7 +824,7 @@ class _ScheduleInterviewDialogState extends State<ScheduleInterviewDialog> {
                     ElevatedButton.icon(
                       onPressed: _isSubmitting ? null : _submit,
                       style: ElevatedButton.styleFrom(
-                        backgroundColor: const Color(0xFF4F46E5),
+                        backgroundColor: Theme.of(context).colorScheme.primary,
                         padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
                         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
                       ),

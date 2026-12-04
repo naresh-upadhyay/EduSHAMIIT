@@ -149,7 +149,7 @@ class _RecordingPlayerWidgetState extends State<RecordingPlayerWidget> {
                         Container(
                           padding: const EdgeInsets.all(12),
                           decoration: BoxDecoration(
-                            color: const Color(0xFF2563EB).withValues(alpha: 0.2),
+                            color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.2),
                             shape: BoxShape.circle,
                           ),
                           child: const Icon(
@@ -175,7 +175,7 @@ class _RecordingPlayerWidgetState extends State<RecordingPlayerWidget> {
                           icon: const Icon(Icons.open_in_new_rounded, size: 14),
                           label: const Text('Play Video', style: TextStyle(fontSize: 12)),
                           style: ElevatedButton.styleFrom(
-                            backgroundColor: const Color(0xFF2563EB),
+                            backgroundColor: Theme.of(context).colorScheme.primary,
                             foregroundColor: Colors.white,
                           ),
                         ),

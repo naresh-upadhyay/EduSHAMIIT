@@ -165,7 +165,7 @@ class _MaintenanceSubtabViewState extends State<MaintenanceSubtabView> {
           ),
           child: Row(
             children: [
-              Expanded(child: _buildMetricTile('Total Tickets', '${widget.maintenanceList.length}', Icons.confirmation_number_outlined, const Color(0xFF2563EB), isDark)),
+              Expanded(child: _buildMetricTile('Total Tickets', '${widget.maintenanceList.length}', Icons.confirmation_number_outlined, Theme.of(context).colorScheme.primary, isDark)),
               Container(width: 1, height: 24, color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0)),
               Expanded(child: _buildMetricTile('Pending', '$pendingCount', Icons.pending_actions_outlined, const Color(0xFFDC2626), isDark)),
               Container(width: 1, height: 24, color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0)),
@@ -344,7 +344,7 @@ class _MaintenanceSubtabViewState extends State<MaintenanceSubtabView> {
                                 DataCell(
                                   Text(
                                     item.requestCode,
-                                    style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 11.5, color: Color(0xFF2563EB)),
+                                    style: TextStyle(fontWeight: FontWeight.w600, fontSize: 11.5, color: Theme.of(context).colorScheme.primary),
                                   ),
                                 ),
                                 DataCell(
@@ -503,7 +503,7 @@ class _MaintenanceSubtabViewState extends State<MaintenanceSubtabView> {
         color = const Color(0xFF10B981);
         break;
       case 'in progress':
-        color = const Color(0xFF2563EB);
+        color = Theme.of(context).colorScheme.primary;
         break;
       case 'cancelled':
         color = const Color(0xFF64748B);

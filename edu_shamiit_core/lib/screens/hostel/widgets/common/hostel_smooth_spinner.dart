@@ -58,7 +58,7 @@ class _HostelSmoothSpinnerState extends State<HostelSmoothSpinner>
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final effectiveColor = widget.color ??
-        (isDark ? const Color(0xFF60A5FA) : const Color(0xFF2563EB));
+        (isDark ? Color(0xFF60A5FA) : Theme.of(context).colorScheme.primary);
     final effectiveTrackColor = widget.trackColor ??
         (widget.color != null
             ? widget.color!.withValues(alpha: 0.2)

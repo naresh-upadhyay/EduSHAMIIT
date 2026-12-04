@@ -93,7 +93,7 @@ class _SprintTaskBoardViewState extends ConsumerState<SprintTaskBoardView> {
 
   final Map<String, Color> _statusColors = {
     'NEW': const Color(0xFF64748B),
-    'ACTIVE': const Color(0xFF2563EB),
+    'ACTIVE': const Color(0xFF4F46E5),
     'IN PROGRESS': const Color(0xFF3B82F6),
     'RESOLVED': const Color(0xFF10B981),
     'COMPLETED': const Color(0xFF8B5CF6),
@@ -145,7 +145,7 @@ class _SprintTaskBoardViewState extends ConsumerState<SprintTaskBoardView> {
               ],
             ),
             duration: const Duration(seconds: 2),
-            backgroundColor: const Color(0xFF2563EB),
+            backgroundColor: Theme.of(context).colorScheme.primary,
             behavior: SnackBarBehavior.floating,
           ),
         );
@@ -193,7 +193,7 @@ class _SprintTaskBoardViewState extends ConsumerState<SprintTaskBoardView> {
             children: [
               Row(
                 children: [
-                  const Icon(Icons.dashboard_customize_outlined, size: 18, color: Color(0xFF2563EB)),
+                  Icon(Icons.dashboard_customize_outlined, size: 18, color: Theme.of(context).colorScheme.primary),
                   const SizedBox(width: 8),
                   Text(
                     'Sprint Task Board',
@@ -207,12 +207,12 @@ class _SprintTaskBoardViewState extends ConsumerState<SprintTaskBoardView> {
                   Container(
                     padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
                     decoration: BoxDecoration(
-                      color: const Color(0xFF2563EB).withValues(alpha: 0.1),
+                      color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.1),
                       borderRadius: BorderRadius.circular(10),
                     ),
                     child: Text(
                       '${allSprintItems.length} items',
-                      style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: Color(0xFF2563EB)),
+                      style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: Theme.of(context).colorScheme.primary),
                     ),
                   ),
                 ],
@@ -241,14 +241,14 @@ class _SprintTaskBoardViewState extends ConsumerState<SprintTaskBoardView> {
                               ? Icons.unfold_less_rounded
                               : Icons.unfold_more_rounded,
                           size: 14,
-                          color: const Color(0xFF2563EB),
+                          color: Theme.of(context).colorScheme.primary,
                         ),
                         label: Text(
                           _columnDisplayLimits.values.any((lim) => lim > 10) ? 'Collapse (10)' : 'Expand All',
-                          style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600, color: Color(0xFF2563EB)),
+                          style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600, color: Theme.of(context).colorScheme.primary),
                         ),
                         style: TextButton.styleFrom(
-                          backgroundColor: const Color(0xFF2563EB).withValues(alpha: 0.08),
+                          backgroundColor: Theme.of(context).colorScheme.primary.withValues(alpha: 0.08),
                           padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
                           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
                         ),
@@ -259,7 +259,7 @@ class _SprintTaskBoardViewState extends ConsumerState<SprintTaskBoardView> {
                     icon: const Icon(Icons.add, size: 14, color: Colors.white),
                     label: const Text('Add Task', style: TextStyle(fontSize: 11.5, color: Colors.white)),
                     style: ElevatedButton.styleFrom(
-                      backgroundColor: const Color(0xFF2563EB),
+                      backgroundColor: Theme.of(context).colorScheme.primary,
                       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
                       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
                     ),
@@ -500,18 +500,18 @@ class _SprintTaskBoardViewState extends ConsumerState<SprintTaskBoardView> {
                                     _columnDisplayLimits[status] = limit + 10;
                                   });
                                 },
-                                icon: const Icon(Icons.arrow_downward_rounded, size: 14, color: Color(0xFF2563EB)),
+                                icon: Icon(Icons.arrow_downward_rounded, size: 14, color: Theme.of(context).colorScheme.primary),
                                 label: Text(
                                   'Load 10 More ($remainingCount left)',
-                                  style: const TextStyle(
+                                  style: TextStyle(
                                     fontSize: 11,
                                     fontWeight: FontWeight.w700,
-                                    color: Color(0xFF2563EB),
+                                    color: Theme.of(context).colorScheme.primary,
                                   ),
                                 ),
                                 style: OutlinedButton.styleFrom(
-                                  side: BorderSide(color: const Color(0xFF2563EB).withValues(alpha: 0.35)),
-                                  backgroundColor: const Color(0xFF2563EB).withValues(alpha: 0.08),
+                                  side: BorderSide(color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.35)),
+                                  backgroundColor: Theme.of(context).colorScheme.primary.withValues(alpha: 0.08),
                                   padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
                                   shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
                                 ),
@@ -660,7 +660,7 @@ class _SprintTaskBoardViewState extends ConsumerState<SprintTaskBoardView> {
                 if (item.assignees.isNotEmpty)
                   CircleAvatar(
                     radius: 9,
-                    backgroundColor: const Color(0xFF2563EB),
+                    backgroundColor: Theme.of(context).colorScheme.primary,
                     child: Text(
                       item.assignees.first.fullName.isNotEmpty
                           ? item.assignees.first.fullName[0].toUpperCase()

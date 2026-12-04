@@ -59,7 +59,7 @@ class _TransferHostelStaffDialogState extends ConsumerState<TransferHostelStaffD
                         color: const Color(0xFFEFF6FF),
                         borderRadius: BorderRadius.circular(8),
                       ),
-                      child: const Icon(Icons.swap_horiz, color: Color(0xFF2563EB), size: 20),
+                      child: Icon(Icons.swap_horiz, color: Theme.of(context).colorScheme.primary, size: 20),
                     ),
                     const SizedBox(width: 12),
                     Expanded(
@@ -150,7 +150,7 @@ class _TransferHostelStaffDialogState extends ConsumerState<TransferHostelStaffD
                     ElevatedButton(
                       onPressed: _isSubmitting ? null : _submitTransfer,
                       style: ElevatedButton.styleFrom(
-                        backgroundColor: const Color(0xFF2563EB),
+                        backgroundColor: Theme.of(context).colorScheme.primary,
                         foregroundColor: Colors.white,
                         elevation: 0,
                       ),

@@ -141,9 +141,9 @@ class _VisitorsDataTableState extends ConsumerState<VisitorsDataTable> {
                     Container(
                       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                       decoration: BoxDecoration(
-                        color: const Color(0xFF2563EB).withValues(alpha: 0.15),
+                        color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.15),
                         borderRadius: BorderRadius.circular(20),
-                        border: Border.all(color: const Color(0xFF2563EB).withValues(alpha: 0.4)),
+                        border: Border.all(color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.4)),
                       ),
                       child: Row(
                         mainAxisSize: MainAxisSize.min,
@@ -688,9 +688,9 @@ class _VisitorsDataTableState extends ConsumerState<VisitorsDataTable> {
                                       InkWell(
                                         onTap: () => widget.onEditVisitor?.call(item),
                                         borderRadius: BorderRadius.circular(4),
-                                        child: const Padding(
+                                        child: Padding(
                                           padding: EdgeInsets.all(4.0),
-                                          child: Icon(Icons.edit_outlined, size: 16, color: Color(0xFF2563EB)),
+                                          child: Icon(Icons.edit_outlined, size: 16, color: Theme.of(context).colorScheme.primary),
                                         ),
                                       ),
                                       const SizedBox(width: 4),
@@ -766,11 +766,11 @@ class _VisitorsDataTableState extends ConsumerState<VisitorsDataTable> {
                                                       ],
                                                     ),
                                                   ),
-                                                  const PopupMenuItem(
+                                                  PopupMenuItem(
                                                     value: 'view_details',
                                                     child: Row(
                                                       children: [
-                                                        Icon(Icons.visibility_outlined, size: 16, color: Color(0xFF2563EB)),
+                                                        Icon(Icons.visibility_outlined, size: 16, color: Theme.of(context).colorScheme.primary),
                                                         SizedBox(width: 8),
                                                         Text('View Details'),
                                                       ],
@@ -800,11 +800,11 @@ class _VisitorsDataTableState extends ConsumerState<VisitorsDataTable> {
                                                   ),
                                                 ),
                                                 if (item.status.toLowerCase() == 'inside' || item.status.toLowerCase() == 'overstay') ...[
-                                                  const PopupMenuItem(
+                                                  PopupMenuItem(
                                                     value: 'extend',
                                                     child: Row(
                                                       children: [
-                                                        Icon(Icons.more_time_rounded, size: 16, color: Color(0xFF2563EB)),
+                                                        Icon(Icons.more_time_rounded, size: 16, color: Theme.of(context).colorScheme.primary),
                                                         SizedBox(width: 8),
                                                         Text('Extend Visit'),
                                                       ],
@@ -880,7 +880,7 @@ class _VisitorsDataTableState extends ConsumerState<VisitorsDataTable> {
                   Container(
                     padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                     decoration: BoxDecoration(
-                      color: const Color(0xFF2563EB),
+                      color: Theme.of(context).colorScheme.primary,
                       borderRadius: BorderRadius.circular(6),
                     ),
                     child: Text(
@@ -1068,7 +1068,7 @@ class _VisitorsDataTableState extends ConsumerState<VisitorsDataTable> {
               child: Text(
                 title,
                 style: baseStyle.copyWith(
-                  color: isSorted ? const Color(0xFF2563EB) : null,
+                  color: isSorted ? Theme.of(context).colorScheme.primary : null,
                   fontWeight: isSorted ? FontWeight.w800 : null,
                 ),
                 overflow: TextOverflow.ellipsis,
@@ -1080,7 +1080,7 @@ class _VisitorsDataTableState extends ConsumerState<VisitorsDataTable> {
                   ? (isAsc ? Icons.arrow_upward_rounded : Icons.arrow_downward_rounded)
                   : Icons.unfold_more_rounded,
               size: 13,
-              color: isSorted ? const Color(0xFF2563EB) : const Color(0xFF94A3B8).withValues(alpha: 0.6),
+              color: isSorted ? Theme.of(context).colorScheme.primary : Color(0xFF94A3B8).withValues(alpha: 0.6),
             ),
           ],
         ),

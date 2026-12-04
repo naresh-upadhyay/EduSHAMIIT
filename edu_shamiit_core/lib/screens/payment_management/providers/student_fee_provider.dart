@@ -36,6 +36,7 @@ class StudentFeeState {
   final bool loadingRules;
   final bool loadingRuns;
   final Map<String, List<String>> classesWithSections;
+  final int pendingVerificationCount;
 
   const StudentFeeState({
     this.selectedAcademicYear = '2026 - 2027',
@@ -69,6 +70,7 @@ class StudentFeeState {
     this.loadingRules = false,
     this.loadingRuns = false,
     this.classesWithSections = const {},
+    this.pendingVerificationCount = 0,
   });
 
   StudentFeeState copyWith({
@@ -104,6 +106,7 @@ class StudentFeeState {
     bool? loadingRules,
     bool? loadingRuns,
     Map<String, List<String>>? classesWithSections,
+    int? pendingVerificationCount,
   }) {
     return StudentFeeState(
       selectedAcademicYear: selectedAcademicYear ?? this.selectedAcademicYear,
@@ -137,6 +140,7 @@ class StudentFeeState {
       loadingRules: loadingRules ?? this.loadingRules,
       loadingRuns: loadingRuns ?? this.loadingRuns,
       classesWithSections: classesWithSections ?? this.classesWithSections,
+      pendingVerificationCount: pendingVerificationCount ?? this.pendingVerificationCount,
     );
   }
 }
@@ -302,9 +306,10 @@ class StudentFeeNotifier extends StateNotifier<StudentFeeState> {
   }
 
   Future<void> loadPayments() async {
-    final res = await _service.getAllStudentPayments(search: state.searchQuery);
+    final res = await _service.getAllStudentPayments(search: state.searchQuery, pageSize: 100);
     final pays = res['payments'] as List<StudentFeePaymentItem>? ?? [];
-    state = state.copyWith(paymentsList: pays);
+    final pendingVerif = (res['pendingVerificationCount'] as num?)?.toInt() ?? 0;
+    state = state.copyWith(paymentsList: pays, pendingVerificationCount: pendingVerif);
   }
 
   void setAcademicYear(String year) {

@@ -451,7 +451,7 @@ class _RoomsSubtabViewState extends State<RoomsSubtabView> {
                   DataCell(
                     Text(
                       room.roomNumber,
-                      style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 12, color: Color(0xFF2563EB)),
+                      style: TextStyle(fontWeight: FontWeight.w700, fontSize: 12, color: Theme.of(context).colorScheme.primary),
                     ),
                     onTap: () => widget.onInspectRoom(room),
                   ),
@@ -524,7 +524,7 @@ class _RoomsSubtabViewState extends State<RoomsSubtabView> {
                       children: [
                         IconButton(
                           icon: const Icon(Icons.visibility_outlined, size: 15),
-                          color: const Color(0xFF2563EB),
+                          color: Theme.of(context).colorScheme.primary,
                           tooltip: 'Inspect Room',
                           padding: EdgeInsets.zero,
                           constraints: const BoxConstraints(minWidth: 24, minHeight: 24),
@@ -599,7 +599,7 @@ class _RoomsSubtabViewState extends State<RoomsSubtabView> {
                 children: [
                   Text(
                     room.roomNumber,
-                    style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: Color(0xFF2563EB)),
+                    style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: Theme.of(context).colorScheme.primary),
                   ),
                   Container(
                     padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1.5),
@@ -651,7 +651,7 @@ class _RoomsSubtabViewState extends State<RoomsSubtabView> {
                 children: [
                   InkWell(
                     onTap: () => widget.onInspectRoom(room),
-                    child: const Text('View', style: TextStyle(fontSize: 11, color: Color(0xFF2563EB), fontWeight: FontWeight.w600)),
+                    child: Text('View', style: TextStyle(fontSize: 11, color: Theme.of(context).colorScheme.primary, fontWeight: FontWeight.w600)),
                   ),
                   const SizedBox(width: 10),
                   InkWell(
@@ -701,7 +701,7 @@ class _RoomsSubtabViewState extends State<RoomsSubtabView> {
                 children: [
                   _buildLegendItem('Available', const Color(0xFF059669)),
                   const SizedBox(width: 8),
-                  _buildLegendItem('Occupied', const Color(0xFF2563EB)),
+                  _buildLegendItem('Occupied', Theme.of(context).colorScheme.primary),
                   const SizedBox(width: 8),
                   _buildLegendItem('Maintenance', const Color(0xFFDC2626)),
                   const SizedBox(width: 8),
@@ -845,7 +845,7 @@ class _RoomsSubtabViewState extends State<RoomsSubtabView> {
   Color _getRoomTypeColor(String type) {
     switch (type.toLowerCase()) {
       case 'classroom':
-        return const Color(0xFF2563EB);
+        return Theme.of(context).colorScheme.primary;
       case 'laboratory':
         return const Color(0xFF7C3AED);
       case 'faculty office':
@@ -865,7 +865,7 @@ class _RoomsSubtabViewState extends State<RoomsSubtabView> {
       case 'available':
         return const Color(0xFF059669);
       case 'occupied':
-        return const Color(0xFF2563EB);
+        return Theme.of(context).colorScheme.primary;
       case 'under maintenance':
         return const Color(0xFFDC2626);
       case 'reserved':

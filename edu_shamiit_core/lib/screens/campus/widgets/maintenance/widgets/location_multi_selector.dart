@@ -196,11 +196,11 @@ class _LocationMultiSelectorState extends ConsumerState<LocationMultiSelector> {
                   padding: const EdgeInsets.symmetric(vertical: 8),
                   decoration: BoxDecoration(
                     color: _sourceTab == 0
-                        ? const Color(0xFF2563EB).withValues(alpha: 0.15)
+                        ? Theme.of(context).colorScheme.primary.withValues(alpha: 0.15)
                         : Colors.transparent,
                     borderRadius: BorderRadius.circular(6),
                     border: Border.all(
-                      color: _sourceTab == 0 ? const Color(0xFF2563EB) : borderColor,
+                      color: _sourceTab == 0 ? Theme.of(context).colorScheme.primary : borderColor,
                     ),
                   ),
                   child: Row(
@@ -209,7 +209,7 @@ class _LocationMultiSelectorState extends ConsumerState<LocationMultiSelector> {
                       Icon(
                         Icons.meeting_room_outlined,
                         size: 16,
-                        color: _sourceTab == 0 ? const Color(0xFF2563EB) : textMuted,
+                        color: _sourceTab == 0 ? Theme.of(context).colorScheme.primary : textMuted,
                       ),
                       const SizedBox(width: 6),
                       Text(
@@ -217,7 +217,7 @@ class _LocationMultiSelectorState extends ConsumerState<LocationMultiSelector> {
                         style: TextStyle(
                           fontSize: 12,
                           fontWeight: _sourceTab == 0 ? FontWeight.w700 : FontWeight.w500,
-                          color: _sourceTab == 0 ? const Color(0xFF2563EB) : textMuted,
+                          color: _sourceTab == 0 ? Theme.of(context).colorScheme.primary : textMuted,
                         ),
                       ),
                     ],
@@ -556,7 +556,7 @@ class _LocationMultiSelectorState extends ConsumerState<LocationMultiSelector> {
                       style: TextStyle(
                         fontSize: 11,
                         fontWeight: FontWeight.w700,
-                        color: isDark ? const Color(0xFF60A5FA) : const Color(0xFF2563EB),
+                        color: isDark ? Color(0xFF60A5FA) : Theme.of(context).colorScheme.primary,
                       ),
                     ),
                     if (widget.allowMultiple && _selectedItems.length > 1)
@@ -584,7 +584,7 @@ class _LocationMultiSelectorState extends ConsumerState<LocationMultiSelector> {
                       avatar: Icon(
                         isFacility ? Icons.park_outlined : Icons.meeting_room_outlined,
                         size: 13,
-                        color: isFacility ? const Color(0xFF8B5CF6) : const Color(0xFF2563EB),
+                        color: isFacility ? Color(0xFF8B5CF6) : Theme.of(context).colorScheme.primary,
                       ),
                       deleteIcon: const Icon(Icons.close, size: 12),
                       onDeleted: () => _removeItem(it),

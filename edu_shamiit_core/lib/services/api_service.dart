@@ -16,14 +16,16 @@ class ApiService {
   /// Global callback for 401 Unauthorized responses
   void Function()? onUnauthorized;
 
-  /// Get headers with authorization
+  /// Get headers with authorization and tenant context
   Future<Map<String, String>> get _headers async {
     final prefs = await SharedPreferences.getInstance();
     final token = prefs.getString('auth_token');
+    final schoolId = prefs.getString('selected_school_id') ?? prefs.getString('school_id');
     return {
       'Content-Type': 'application/json',
       'Accept': 'application/json',
       if (token != null) 'Authorization': 'Bearer $token',
+      if (schoolId != null && schoolId.isNotEmpty) 'X-School-Id': schoolId,
     };
   }
 
@@ -38,7 +40,9 @@ class ApiService {
   /// GET request
   Future<Map<String, dynamic>> get(String endpoint,
       {Map<String, dynamic>? query, bool useCache = true}) async {
-    final cacheKey = '$endpoint${query?.toString() ?? ''}';
+    final prefs = await SharedPreferences.getInstance();
+    final scope = '${prefs.getString('selected_school_id') ?? prefs.getString('school_id') ?? ''}:${prefs.getString('auth_token') ?? ''}';
+    final cacheKey = '$scope|$endpoint${query?.toString() ?? ''}';
     
     // Return cached data immediately if available
     if (useCache && _cache.containsKey(cacheKey)) {

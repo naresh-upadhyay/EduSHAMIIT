@@ -121,11 +121,11 @@ $guestLink
                         const SizedBox(height: 3),
                         Text(
                           roomCode,
-                          style: const TextStyle(
+                          style: TextStyle(
                             fontSize: 20,
                             fontWeight: FontWeight.w900,
                             letterSpacing: 1.2,
-                            color: Color(0xFF2563EB),
+                            color: Theme.of(context).colorScheme.primary,
                           ),
                         ),
                       ],
@@ -141,7 +141,7 @@ $guestLink
                       icon: const Icon(Icons.copy_rounded, size: 14),
                       label: const Text('Copy Code', style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold)),
                       style: ElevatedButton.styleFrom(
-                        backgroundColor: const Color(0xFF2563EB),
+                        backgroundColor: Theme.of(context).colorScheme.primary,
                         foregroundColor: Colors.white,
                         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
                         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),

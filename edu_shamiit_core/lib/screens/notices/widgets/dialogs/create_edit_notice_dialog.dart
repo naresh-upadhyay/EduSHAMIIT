@@ -221,11 +221,11 @@ class _CreateEditNoticeDialogState
                     width: 36,
                     height: 36,
                     decoration: BoxDecoration(
-                      color: const Color(0xFF4F46E5).withValues(alpha: 0.12),
+                      color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.12),
                       borderRadius: BorderRadius.circular(8),
                     ),
-                    child: const Icon(Icons.edit_note_rounded,
-                        size: 20, color: Color(0xFF4F46E5)),
+                    child: Icon(Icons.edit_note_rounded,
+                        size: 20, color: Theme.of(context).colorScheme.primary),
                   ),
                   const SizedBox(width: 12),
                   Column(
@@ -440,8 +440,8 @@ class _CreateEditNoticeDialogState
                               });
                             },
                             selectedColor:
-                                const Color(0xFF4F46E5).withValues(alpha: 0.2),
-                            checkmarkColor: const Color(0xFF4F46E5),
+                                Theme.of(context).colorScheme.primary.withValues(alpha: 0.2),
+                            checkmarkColor: Theme.of(context).colorScheme.primary,
                           );
                         }).toList(),
                       ),
@@ -642,7 +642,7 @@ class _CreateEditNoticeDialogState
                                 ? 'scheduled'
                                 : 'published'),
                     style: ElevatedButton.styleFrom(
-                      backgroundColor: const Color(0xFF4F46E5),
+                      backgroundColor: Theme.of(context).colorScheme.primary,
                       foregroundColor: Colors.white,
                       padding: const EdgeInsets.symmetric(
                           horizontal: 18, vertical: 12),

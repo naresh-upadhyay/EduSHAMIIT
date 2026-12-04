@@ -345,10 +345,10 @@ async def create_or_update_category(
     user=Depends(get_current_user),
     school_id=Depends(require_school_id),
 ):
-    """Create or update a notice category (Admin & Principal)."""
-    user_role = (user.get("role") or "").lower()
-    if user_role not in ("super_admin", "admin", "principal", "director"):
-        raise HTTPException(status_code=403, detail="Only administrators can manage notice categories")
+    """Create or update a notice category."""
+    from app.services.rbac_service import has_permission
+    if not (user.get("is_system_root") or has_permission(user, "notices.feature.manage_categories", "notices.screen.main.update")):
+        raise HTTPException(status_code=403, detail="Missing permission to manage notice categories")
 
     try:
         sql = """
@@ -701,10 +701,10 @@ async def approve_notice(
     school_id=Depends(require_school_id),
 ):
     """Approve a notice submitted for approval."""
+    from app.services.rbac_service import has_permission
     user_id = user.get("id")
-    user_role = (user.get("role") or "").lower()
-    if user_role not in ("super_admin", "admin", "principal", "vice_principal", "director"):
-        raise HTTPException(status_code=403, detail="Only administrators or principals can approve notices")
+    if not (user.get("is_system_root") or has_permission(user, "notices.feature.publish_approve")):
+        raise HTTPException(status_code=403, detail="Missing permission to approve notices")
 
     try:
         sql = "SELECT public.fn_approve_reject_notice(%s::UUID, %s::UUID, %s::UUID, 'approve', NULL) AS result;"
@@ -723,10 +723,10 @@ async def reject_notice(
     school_id=Depends(require_school_id),
 ):
     """Reject a notice with mandatory reason."""
+    from app.services.rbac_service import has_permission
     user_id = user.get("id")
-    user_role = (user.get("role") or "").lower()
-    if user_role not in ("super_admin", "admin", "principal", "vice_principal", "director"):
-        raise HTTPException(status_code=403, detail="Only administrators or principals can reject notices")
+    if not (user.get("is_system_root") or has_permission(user, "notices.feature.publish_approve")):
+        raise HTTPException(status_code=403, detail="Missing permission to reject notices")
 
     if not req.reason or not req.reason.strip():
         raise HTTPException(status_code=400, detail="Rejection reason is mandatory")

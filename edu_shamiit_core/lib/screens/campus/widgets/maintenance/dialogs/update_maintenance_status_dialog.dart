@@ -81,7 +81,7 @@ class _UpdateMaintenanceStatusDialogState extends ConsumerState<UpdateMaintenanc
             children: [
               Row(
                 children: [
-                  const Icon(Icons.sync_rounded, color: Color(0xFF2563EB), size: 20),
+                  Icon(Icons.sync_rounded, color: Theme.of(context).colorScheme.primary, size: 20),
                   const SizedBox(width: 8),
                   Expanded(
                     child: Text(
@@ -160,7 +160,7 @@ class _UpdateMaintenanceStatusDialogState extends ConsumerState<UpdateMaintenanc
                   ElevatedButton(
                     onPressed: _isSubmitting ? null : _submit,
                     style: ElevatedButton.styleFrom(
-                      backgroundColor: const Color(0xFF2563EB),
+                      backgroundColor: Theme.of(context).colorScheme.primary,
                       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(6)),
                     ),
                     child: _isSubmitting

@@ -324,12 +324,12 @@ class _AssignClassSectionDialogState extends State<AssignClassSectionDialog> {
                           Container(
                             padding: const EdgeInsets.all(8),
                             decoration: BoxDecoration(
-                              color: const Color(0xFF4F46E5)
+                              color: Theme.of(context).colorScheme.primary
                                   .withValues(alpha: 0.12),
                               borderRadius: BorderRadius.circular(10),
                             ),
-                            child: const Icon(Icons.school_rounded,
-                                color: Color(0xFF4F46E5), size: 22),
+                            child: Icon(Icons.school_rounded,
+                                color: Theme.of(context).colorScheme.primary, size: 22),
                           ),
                           const SizedBox(width: 12),
                           Expanded(
@@ -719,7 +719,7 @@ class _AssignClassSectionDialogState extends State<AssignClassSectionDialog> {
                                           Icon(Icons.repeat_rounded,
                                               size: 18,
                                               color: _isRecurring
-                                                  ? const Color(0xFF4F46E5)
+                                                  ? Theme.of(context).colorScheme.primary
                                                   : const Color(0xFF64748B)),
                                           const SizedBox(width: 8),
                                           const Text(
@@ -732,7 +732,7 @@ class _AssignClassSectionDialogState extends State<AssignClassSectionDialog> {
                                       Switch(
                                         value: _isRecurring,
                                         activeThumbColor:
-                                            const Color(0xFF4F46E5),
+                                            Theme.of(context).colorScheme.primary,
                                         onChanged: (val) =>
                                             setState(() => _isRecurring = val),
                                       ),
@@ -865,7 +865,7 @@ class _AssignClassSectionDialogState extends State<AssignClassSectionDialog> {
                                     fontSize: 12.5,
                                     fontWeight: FontWeight.w600)),
                             style: ElevatedButton.styleFrom(
-                              backgroundColor: const Color(0xFF4F46E5),
+                              backgroundColor: Theme.of(context).colorScheme.primary,
                               foregroundColor: Colors.white,
                               padding: const EdgeInsets.symmetric(
                                   horizontal: 20, vertical: 10),
@@ -900,12 +900,12 @@ class _AssignClassSectionDialogState extends State<AssignClassSectionDialog> {
         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
         decoration: BoxDecoration(
           color: isSelected
-              ? const Color(0xFF4F46E5)
+              ? Theme.of(context).colorScheme.primary
               : (isDark ? const Color(0xFF1E293B) : const Color(0xFFF1F5F9)),
           borderRadius: BorderRadius.circular(6),
           border: Border.all(
             color: isSelected
-                ? const Color(0xFF4F46E5)
+                ? Theme.of(context).colorScheme.primary
                 : (isDark ? const Color(0xFF334155) : const Color(0xFFCBD5E1)),
           ),
         ),
@@ -940,7 +940,7 @@ class _AssignClassSectionDialogState extends State<AssignClassSectionDialog> {
           fontSize: 12,
           color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B)),
       prefixIcon: prefixIcon != null
-          ? Icon(prefixIcon, size: 16, color: const Color(0xFF4F46E5))
+          ? Icon(prefixIcon, size: 16, color: Theme.of(context).colorScheme.primary)
           : null,
       contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
       filled: true,
@@ -957,7 +957,7 @@ class _AssignClassSectionDialogState extends State<AssignClassSectionDialog> {
                   isDark ? const Color(0xFF334155) : const Color(0xFFCBD5E1))),
       focusedBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(8),
-          borderSide: const BorderSide(color: Color(0xFF4F46E5), width: 1.5)),
+          borderSide: BorderSide(color: Theme.of(context).colorScheme.primary, width: 1.5)),
       isDense: true,
     );
   }

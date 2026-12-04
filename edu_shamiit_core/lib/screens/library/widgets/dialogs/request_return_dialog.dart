@@ -186,7 +186,7 @@ class _RequestReturnDialogState extends ConsumerState<RequestReturnDialog> {
                   Icon(
                     Icons.book_rounded,
                     size: 20,
-                    color: isDark ? const Color(0xFF818CF8) : const Color(0xFF6366F1),
+                    color: isDark ? Color(0xFF818CF8) : Theme.of(context).colorScheme.primary,
                   ),
                   const SizedBox(width: 10),
                   Expanded(

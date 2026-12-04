@@ -27,6 +27,10 @@ ADMIN_ROLES = {"super_admin", "superadmin", "admin", "school_admin", "director",
 
 
 async def _has_permission(user: dict, perm: str) -> bool:
+    from app.services.rbac_service import has_permission
+
+    if user.get("is_system_root") or has_permission(user, perm):
+        return True
     role = (user.get("role") or "").strip().lower()
     allowed = await call_proc("fn_xp_has_permission", ["%s::TEXT", "%s::TEXT"], (role, perm))
     return bool(allowed)
@@ -41,12 +45,13 @@ async def _require_permission(user: dict, perm: str):
 
 
 def _resolve_target_school(user: dict, header_school_id: str, requested_school_id: Optional[str]) -> Optional[str]:
-    role = (user.get("role") or "").strip().lower()
+    from app.services.rbac_service import has_permission
+    is_cross = bool(user.get("is_system_root")) or has_permission(user, "platform.feature.switch_institution")
     if requested_school_id and requested_school_id.lower() not in ("all", "all institutions", ""):
-        if role in ("super_admin", "superadmin", "director") or requested_school_id == header_school_id:
+        if is_cross or requested_school_id == header_school_id:
             return requested_school_id
         raise HTTPException(status_code=403, detail="Cross-institution access denied.")
-    if requested_school_id and requested_school_id.lower() in ("all", "all institutions") and role in ("super_admin", "superadmin", "director"):
+    if requested_school_id and requested_school_id.lower() in ("all", "all institutions") and is_cross:
         return None
     return header_school_id
 

@@ -1131,9 +1131,7 @@ async def get_assignable_roles(user=Depends(get_current_user)):
         return {"success": True, "data": _serialize_datetime(db_roles)}
     except Exception as e:
         logger.error(f"[Assignable Roles Error]: {e}")
-        sql = "SELECT name, code, display_name, description FROM public.app_roles WHERE UPPER(COALESCE(status, 'ACTIVE')) = 'ACTIVE';"
-        db_roles = await exec_sql(sql)
-        return {"success": True, "data": _serialize_datetime(db_roles)}
+        raise HTTPException(status_code=500, detail=f"Failed to fetch assignable roles: {str(e)}")
 
 
 @router.get("/calendar/assignable-classes")
@@ -1212,7 +1210,7 @@ async def get_assignable_classes(user=Depends(get_current_user)):
         return {"success": True, "data": _serialize_datetime(class_sections)}
     except Exception as e:
         logger.error(f"[Assignable Classes Error]: {e}")
-        return {"success": True, "data": []}
+        raise HTTPException(status_code=500, detail=f"Failed to fetch assignable classes: {str(e)}")
 
 
 @router.get("/calendar/transport-routes")
@@ -1240,7 +1238,7 @@ async def get_calendar_transport_routes(user=Depends(get_current_user)):
         return {"success": True, "count": len(rows), "data": _serialize_datetime(rows)}
     except Exception as e:
         logger.error(f"[Calendar Transport Routes Error]: {e}")
-        return {"success": True, "count": 0, "data": []}
+        raise HTTPException(status_code=500, detail=f"Failed to fetch transport routes: {str(e)}")
 
 
 # ============================================================================

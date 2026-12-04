@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:url_launcher/url_launcher.dart';
+import 'package:edu_shamiit_core/providers/permission_provider.dart';
 import '../providers/notice_provider.dart';
 import 'dialogs/bulk_upload_notice_dialog.dart';
 import 'dialogs/create_edit_notice_dialog.dart';
@@ -56,8 +57,27 @@ class NoticeHeaderBar extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final perm = ref.watch(permissionProvider);
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final isMobile = MediaQuery.of(context).size.width < 768;
+    final dynamicCanCreate = perm.isLoaded
+        ? (perm.isSystemRoot ||
+            perm.hasAnyPermission(const [
+              'notices.screen.main.create',
+              'notices.feature.publish_approve',
+            ]))
+        : canCreateNotice;
+    final dynamicCanManageCategories = perm.isLoaded
+        ? (perm.isSystemRoot ||
+            perm.hasPermission('notices.feature.manage_categories'))
+        : canManageCategories;
+    final dynamicCanBulkUpload = perm.isLoaded
+        ? (perm.isSystemRoot ||
+            perm.hasAnyPermission(const [
+              'notices.feature.bulk_upload',
+              'users.feature.bulk_import',
+            ]))
+        : canCreateNotice;
 
     return Padding(
       padding: const EdgeInsets.only(bottom: 16.0),
@@ -119,7 +139,7 @@ class NoticeHeaderBar extends ConsumerWidget {
               const SizedBox(width: 8),
 
               // Manage Categories Button (Admin/Principal)
-              if (canManageCategories) ...[
+              if (dynamicCanManageCategories) ...[
                 OutlinedButton.icon(
                   onPressed: () {
                     showDialog(
@@ -146,7 +166,7 @@ class NoticeHeaderBar extends ConsumerWidget {
               ],
 
               // + Create Notice Primary Dropdown Button
-              if (canCreateNotice)
+              if (dynamicCanCreate)
                 PopupMenuButton<String>(
                   offset: const Offset(0, 44),
                   shape: RoundedRectangleBorder(
@@ -168,12 +188,12 @@ class NoticeHeaderBar extends ConsumerWidget {
                     }
                   },
                   itemBuilder: (ctx) => [
-                    const PopupMenuItem(
+                    PopupMenuItem(
                       value: 'create',
                       child: Row(
                         children: [
                           Icon(Icons.edit_note_rounded,
-                              size: 18, color: Color(0xFF4F46E5)),
+                              size: 18, color: Theme.of(context).colorScheme.primary),
                           SizedBox(width: 10),
                           Text('Create Notice / Circular',
                               style: TextStyle(
@@ -181,20 +201,22 @@ class NoticeHeaderBar extends ConsumerWidget {
                         ],
                       ),
                     ),
-                    const PopupMenuDivider(),
-                    const PopupMenuItem(
-                      value: 'bulk',
-                      child: Row(
-                        children: [
-                          Icon(Icons.upload_file_rounded,
-                              size: 18, color: Color(0xFF10B981)),
-                          SizedBox(width: 10),
-                          Text('Upload Notice (Bulk)',
-                              style: TextStyle(
-                                  fontWeight: FontWeight.w600, fontSize: 13)),
-                        ],
+                    if (dynamicCanBulkUpload) ...[
+                      const PopupMenuDivider(),
+                      const PopupMenuItem(
+                        value: 'bulk',
+                        child: Row(
+                          children: [
+                            Icon(Icons.upload_file_rounded,
+                                size: 18, color: Color(0xFF10B981)),
+                            SizedBox(width: 10),
+                            Text('Upload Notice (Bulk)',
+                                style: TextStyle(
+                                    fontWeight: FontWeight.w600, fontSize: 13)),
+                          ],
+                        ),
                       ),
-                    ),
+                    ],
                     const PopupMenuItem(
                       value: 'export_template',
                       child: Row(
@@ -229,9 +251,9 @@ class NoticeHeaderBar extends ConsumerWidget {
                       ],
                     ),
                     style: ElevatedButton.styleFrom(
-                      backgroundColor: const Color(0xFF4F46E5),
+                      backgroundColor: Theme.of(context).colorScheme.primary,
                       foregroundColor: Colors.white,
-                      disabledBackgroundColor: const Color(0xFF4F46E5),
+                      disabledBackgroundColor: Theme.of(context).colorScheme.primary,
                       padding: const EdgeInsets.symmetric(
                           horizontal: 16, vertical: 12),
                       shape: RoundedRectangleBorder(

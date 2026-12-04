@@ -186,7 +186,7 @@ class _HostelTurnoverForecastCardState extends ConsumerState<HostelTurnoverForec
                         'Available for New Admissions',
                         '$postTurnoverVacancies Beds',
                         'Post-graduation vacancy pool',
-                        const Color(0xFF2563EB),
+                        Theme.of(context).colorScheme.primary,
                         isDark,
                       );
                       final card2 = _buildMetricCard(

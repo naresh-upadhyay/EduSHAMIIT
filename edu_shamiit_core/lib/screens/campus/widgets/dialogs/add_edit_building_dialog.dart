@@ -331,7 +331,7 @@ class _AddEditBuildingDialogState extends State<AddEditBuildingDialog> {
                 Expanded(
                   child: Row(
                     children: [
-                      Icon(isEdit ? Icons.edit_note_rounded : Icons.add_business_rounded, color: const Color(0xFF2563EB)),
+                      Icon(isEdit ? Icons.edit_note_rounded : Icons.add_business_rounded, color: Theme.of(context).colorScheme.primary),
                       const SizedBox(width: 8),
                       Expanded(
                         child: Text(
@@ -376,7 +376,7 @@ class _AddEditBuildingDialogState extends State<AddEditBuildingDialog> {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           // Basic Information
-                          const Text('Basic Information', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13, color: Color(0xFF2563EB))),
+                          Text('Basic Information', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13, color: Theme.of(context).colorScheme.primary)),
                           const SizedBox(height: 10),
 
                           if (isCompact) ...[
@@ -462,7 +462,7 @@ class _AddEditBuildingDialogState extends State<AddEditBuildingDialog> {
                           const SizedBox(height: 18),
 
                           // Physical Information
-                          const Text('Physical Specifications', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13, color: Color(0xFF2563EB))),
+                          Text('Physical Specifications', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13, color: Theme.of(context).colorScheme.primary)),
                           const SizedBox(height: 10),
 
                           if (isCompact) ...[
@@ -571,7 +571,7 @@ class _AddEditBuildingDialogState extends State<AddEditBuildingDialog> {
                           const SizedBox(height: 18),
 
                           // Management Information
-                          const Text('Management & Incharge', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13, color: Color(0xFF2563EB))),
+                          Text('Management & Incharge', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13, color: Theme.of(context).colorScheme.primary)),
                           const SizedBox(height: 10),
 
                           // Building Manager Autocomplete (from User Management)
@@ -789,7 +789,7 @@ class _AddEditBuildingDialogState extends State<AddEditBuildingDialog> {
                           const SizedBox(height: 18),
 
                           // Building Image Upload & Preview Section
-                          const Text('Building Image', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13, color: Color(0xFF2563EB))),
+                          Text('Building Image', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13, color: Theme.of(context).colorScheme.primary)),
                           const SizedBox(height: 10),
                           Container(
                             padding: const EdgeInsets.all(12),
@@ -883,10 +883,10 @@ class _AddEditBuildingDialogState extends State<AddEditBuildingDialog> {
                                       decoration: BoxDecoration(
                                         borderRadius: BorderRadius.circular(8),
                                         border: Border.all(
-                                          color: const Color(0xFF2563EB).withValues(alpha: 0.35),
+                                          color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.35),
                                           style: BorderStyle.solid,
                                         ),
-                                        color: const Color(0xFF2563EB).withValues(alpha: 0.04),
+                                        color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.04),
                                       ),
                                       child: Center(
                                         child: _isUploadingImage
@@ -898,12 +898,12 @@ class _AddEditBuildingDialogState extends State<AddEditBuildingDialog> {
                                                   Text('Uploading image...', style: TextStyle(fontSize: 12)),
                                                 ],
                                               )
-                                            : const Column(
+                                            : Column(
                                                 mainAxisSize: MainAxisSize.min,
                                                 children: [
-                                                  Icon(Icons.add_photo_alternate_outlined, size: 32, color: Color(0xFF2563EB)),
+                                                  Icon(Icons.add_photo_alternate_outlined, size: 32, color: Theme.of(context).colorScheme.primary),
                                                   SizedBox(height: 6),
-                                                  Text('Click to upload building photo', style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600, color: Color(0xFF2563EB))),
+                                                  Text('Click to upload building photo', style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600, color: Theme.of(context).colorScheme.primary)),
                                                   SizedBox(height: 2),
                                                   Text('PNG, JPG, WEBP supported', style: TextStyle(fontSize: 10.5, color: Colors.grey)),
                                                 ],
@@ -920,7 +920,7 @@ class _AddEditBuildingDialogState extends State<AddEditBuildingDialog> {
                                     style: TextButton.styleFrom(padding: EdgeInsets.zero, visualDensity: VisualDensity.compact),
                                     child: Text(
                                       _showDirectUrl ? 'Hide direct image URL' : 'Or specify direct image URL',
-                                      style: const TextStyle(fontSize: 11, color: Color(0xFF2563EB)),
+                                      style: TextStyle(fontSize: 11, color: Theme.of(context).colorScheme.primary),
                                     ),
                                   ),
                                 ),
@@ -961,7 +961,7 @@ class _AddEditBuildingDialogState extends State<AddEditBuildingDialog> {
                 ElevatedButton(
                   onPressed: _isSaving ? null : _submit,
                   style: ElevatedButton.styleFrom(
-                    backgroundColor: const Color(0xFF2563EB),
+                    backgroundColor: Theme.of(context).colorScheme.primary,
                     foregroundColor: Colors.white,
                     padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
                   ),

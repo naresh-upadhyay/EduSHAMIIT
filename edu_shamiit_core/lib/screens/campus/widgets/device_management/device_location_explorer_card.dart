@@ -63,7 +63,7 @@ class _DeviceLocationExplorerCardState extends State<DeviceLocationExplorerCard>
             padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
             child: Row(
               children: [
-                const Icon(Icons.account_tree_outlined, color: Color(0xFF2563EB), size: 18),
+                Icon(Icons.account_tree_outlined, color: Theme.of(context).colorScheme.primary, size: 18),
                 const SizedBox(width: 8),
                 Expanded(
                   child: Text(
@@ -81,14 +81,14 @@ class _DeviceLocationExplorerCardState extends State<DeviceLocationExplorerCard>
                   InkWell(
                     onTap: widget.onClearLocation,
                     borderRadius: BorderRadius.circular(4),
-                    child: const Padding(
+                    child: Padding(
                       padding: EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                       child: Text(
                         'Reset',
                         style: TextStyle(
                           fontSize: 11,
                           fontWeight: FontWeight.w600,
-                          color: Color(0xFF2563EB),
+                          color: Theme.of(context).colorScheme.primary,
                         ),
                       ),
                     ),
@@ -104,21 +104,21 @@ class _DeviceLocationExplorerCardState extends State<DeviceLocationExplorerCard>
               margin: const EdgeInsets.fromLTRB(8, 8, 8, 0),
               padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
               decoration: BoxDecoration(
-                color: const Color(0xFF2563EB).withValues(alpha: 0.1),
+                color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.1),
                 borderRadius: BorderRadius.circular(6),
-                border: Border.all(color: const Color(0xFF2563EB).withValues(alpha: 0.3)),
+                border: Border.all(color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.3)),
               ),
               child: Row(
                 children: [
-                  const Icon(Icons.location_on, size: 13, color: Color(0xFF2563EB)),
+                  Icon(Icons.location_on, size: 13, color: Theme.of(context).colorScheme.primary),
                   const SizedBox(width: 6),
                   Expanded(
                     child: Text(
                       widget.selectedBreadcrumb ?? widget.selectedNodeId ?? 'Filtered',
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 11,
                         fontWeight: FontWeight.w600,
-                        color: Color(0xFF2563EB),
+                        color: Theme.of(context).colorScheme.primary,
                       ),
                       overflow: TextOverflow.ellipsis,
                     ),
@@ -126,7 +126,7 @@ class _DeviceLocationExplorerCardState extends State<DeviceLocationExplorerCard>
                   if (widget.onClearLocation != null)
                     InkWell(
                       onTap: widget.onClearLocation,
-                      child: const Icon(Icons.close_rounded, size: 14, color: Color(0xFF2563EB)),
+                      child: Icon(Icons.close_rounded, size: 14, color: Theme.of(context).colorScheme.primary),
                     ),
                 ],
               ),
@@ -480,11 +480,11 @@ class _DeviceLocationExplorerCardState extends State<DeviceLocationExplorerCard>
         padding: EdgeInsets.only(left: 8.0 + (level * 14.0), right: 8, top: 5, bottom: 5),
         decoration: BoxDecoration(
           color: isSelected
-              ? const Color(0xFF2563EB).withValues(alpha: 0.15)
+              ? Theme.of(context).colorScheme.primary.withValues(alpha: 0.15)
               : Colors.transparent,
           borderRadius: BorderRadius.circular(6),
           border: isSelected
-              ? Border.all(color: const Color(0xFF2563EB), width: 1.2)
+              ? Border.all(color: Theme.of(context).colorScheme.primary, width: 1.2)
               : null,
         ),
         child: Row(
@@ -493,7 +493,7 @@ class _DeviceLocationExplorerCardState extends State<DeviceLocationExplorerCard>
               Icon(
                 isExpanded ? Icons.keyboard_arrow_down_rounded : Icons.keyboard_arrow_right_rounded,
                 size: 16,
-                color: isSelected ? const Color(0xFF2563EB) : (isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B)),
+                color: isSelected ? Theme.of(context).colorScheme.primary : (isDark ? Color(0xFF94A3B8) : Color(0xFF64748B)),
               )
             else
               const SizedBox(width: 16),
@@ -501,7 +501,7 @@ class _DeviceLocationExplorerCardState extends State<DeviceLocationExplorerCard>
             Icon(
               icon,
               size: 15,
-              color: isSelected ? const Color(0xFF2563EB) : (isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B)),
+              color: isSelected ? Theme.of(context).colorScheme.primary : (isDark ? Color(0xFF94A3B8) : Color(0xFF64748B)),
             ),
             const SizedBox(width: 6),
             Expanded(
@@ -511,7 +511,7 @@ class _DeviceLocationExplorerCardState extends State<DeviceLocationExplorerCard>
                   fontSize: 11.5,
                   fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
                   color: isSelected
-                      ? const Color(0xFF2563EB)
+                      ? Theme.of(context).colorScheme.primary
                       : (isDark ? Colors.white : const Color(0xFF1E293B)),
                 ),
                 maxLines: 1,

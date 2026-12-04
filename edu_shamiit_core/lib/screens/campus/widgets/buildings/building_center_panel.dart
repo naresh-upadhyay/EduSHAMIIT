@@ -194,10 +194,10 @@ class BuildingCenterPanel extends StatelessWidget {
                           Container(
                             padding: const EdgeInsets.all(6),
                             decoration: BoxDecoration(
-                              color: const Color(0xFF2563EB).withValues(alpha: 0.1),
+                              color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.1),
                               borderRadius: BorderRadius.circular(6),
                             ),
-                            child: const Icon(Icons.apartment_rounded, color: Color(0xFF2563EB), size: 18),
+                            child: Icon(Icons.apartment_rounded, color: Theme.of(context).colorScheme.primary, size: 18),
                           ),
                           const SizedBox(width: 8),
                           Expanded(
@@ -241,12 +241,12 @@ class BuildingCenterPanel extends StatelessWidget {
                           Container(
                             padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1.5),
                             decoration: BoxDecoration(
-                              color: const Color(0xFF2563EB).withValues(alpha: 0.1),
+                              color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.1),
                               borderRadius: BorderRadius.circular(4),
                             ),
                             child: Text(
                               building.buildingType,
-                              style: const TextStyle(fontSize: 10.5, fontWeight: FontWeight.w600, color: Color(0xFF2563EB)),
+                              style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w600, color: Theme.of(context).colorScheme.primary),
                             ),
                           ),
                           _buildMiniBadge(Icons.layers_rounded, const Color(0xFF8B5CF6), '$totalFloors Floors', isDark),
@@ -264,10 +264,10 @@ class BuildingCenterPanel extends StatelessWidget {
                     Container(
                       padding: const EdgeInsets.all(6),
                       decoration: BoxDecoration(
-                        color: const Color(0xFF2563EB).withValues(alpha: 0.1),
+                        color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.1),
                         borderRadius: BorderRadius.circular(6),
                       ),
-                      child: const Icon(Icons.apartment_rounded, color: Color(0xFF2563EB), size: 18),
+                      child: Icon(Icons.apartment_rounded, color: Theme.of(context).colorScheme.primary, size: 18),
                     ),
                     const SizedBox(width: 8),
                     Expanded(
@@ -287,12 +287,12 @@ class BuildingCenterPanel extends StatelessWidget {
                           Container(
                             padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1.5),
                             decoration: BoxDecoration(
-                              color: const Color(0xFF2563EB).withValues(alpha: 0.1),
+                              color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.1),
                               borderRadius: BorderRadius.circular(4),
                             ),
                             child: Text(
                               building.buildingType,
-                              style: const TextStyle(fontSize: 10.5, fontWeight: FontWeight.w600, color: Color(0xFF2563EB)),
+                              style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w600, color: Theme.of(context).colorScheme.primary),
                             ),
                           ),
                           Wrap(

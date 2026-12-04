@@ -119,12 +119,12 @@ class _LiveStreamPlayerState extends State<LiveStreamPlayer> {
                         borderRadius: BorderRadius.circular(20),
                         border: Border.all(color: Colors.white24),
                       ),
-                      child: const Row(
+                      child: Row(
                         mainAxisSize: MainAxisSize.min,
                         children: [
                           CircleAvatar(
                             radius: 10,
-                            backgroundColor: Color(0xFF2563EB),
+                            backgroundColor: Theme.of(context).colorScheme.primary,
                             child: Text(
                               'RK',
                               style: TextStyle(color: Colors.white, fontSize: 9, fontWeight: FontWeight.bold),

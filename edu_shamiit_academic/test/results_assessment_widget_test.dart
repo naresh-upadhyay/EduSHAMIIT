@@ -10,7 +10,18 @@ class _FakeRaNotifier extends ResultsAssessmentNotifier {
   }
 
   @override
-  Future<void> initialize({int initialTab = 0, int initialSettingsTab = 0}) async {
+  Future<void> initialize({
+    int initialTab = 0,
+    int initialSettingsTab = 0,
+    String? initialExamId,
+    String? initialAcademicYear,
+    String? initialTermCode,
+    String? initialClassName,
+    String? initialSectionName,
+    String? initialSubjectName,
+    String? initialAssessmentTypeCode,
+    String? initialSearchQuery,
+  }) async {
     state = state.copyWith(activeTab: initialTab, activeSettingsSubTab: initialSettingsTab);
   }
 

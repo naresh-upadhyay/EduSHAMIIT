@@ -169,10 +169,10 @@ class StudentMoveWarningDialog extends StatelessWidget {
                               const SizedBox(width: 6),
                               Text(
                                 targetLocation,
-                                style: const TextStyle(
+                                style: TextStyle(
                                   fontSize: 12,
                                   fontWeight: FontWeight.w600,
-                                  color: Color(0xFF4F46E5),
+                                  color: Theme.of(context).colorScheme.primary,
                                 ),
                               ),
                             ],

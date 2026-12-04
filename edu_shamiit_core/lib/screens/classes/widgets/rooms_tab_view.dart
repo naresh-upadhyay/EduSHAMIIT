@@ -66,7 +66,7 @@ class RoomsTabView extends ConsumerWidget {
             value: '${stats.totalRooms}',
             subtitle: '${stats.totalRoomCapacity} Total Seats',
             icon: Icons.meeting_room_rounded,
-            color: const Color(0xFF4F46E5),
+            color: Theme.of(context).colorScheme.primary,
             isDark: isDark,
             isCompact: isVerySmall,
           ),
@@ -728,7 +728,7 @@ class RoomsTabView extends ConsumerWidget {
                           onSelectChanged: (_) => notifier.selectRoom(room),
                           color: WidgetStateProperty.resolveWith((states) {
                             if (isSelected) {
-                              return const Color(0xFF4F46E5)
+                              return Theme.of(context).colorScheme.primary
                                   .withValues(alpha: 0.08);
                             }
                             return null;
@@ -974,8 +974,8 @@ class RoomsTabView extends ConsumerWidget {
                 ),
                 child: Row(
                   children: [
-                    const Icon(Icons.apartment_rounded,
-                        color: Color(0xFF4F46E5), size: 20),
+                    Icon(Icons.apartment_rounded,
+                        color: Theme.of(context).colorScheme.primary, size: 20),
                     const SizedBox(width: 10),
                     Text(
                       buildingName,
@@ -1005,8 +1005,8 @@ class RoomsTabView extends ConsumerWidget {
                               Container(
                                 width: 8,
                                 height: 8,
-                                decoration: const BoxDecoration(
-                                  color: Color(0xFF4F46E5),
+                                decoration: BoxDecoration(
+                                  color: Theme.of(context).colorScheme.primary,
                                   shape: BoxShape.circle,
                                 ),
                               ),
@@ -1049,7 +1049,7 @@ class RoomsTabView extends ConsumerWidget {
                                 padding: const EdgeInsets.all(14),
                                 decoration: BoxDecoration(
                                   color: isSelected
-                                      ? const Color(0xFF4F46E5)
+                                      ? Theme.of(context).colorScheme.primary
                                           .withValues(alpha: 0.1)
                                       : (isDark
                                           ? const Color(0xFF0F172A)
@@ -1057,7 +1057,7 @@ class RoomsTabView extends ConsumerWidget {
                                   borderRadius: BorderRadius.circular(10),
                                   border: Border.all(
                                     color: isSelected
-                                        ? const Color(0xFF4F46E5)
+                                        ? Theme.of(context).colorScheme.primary
                                         : (isDark
                                             ? const Color(0xFF334155)
                                             : const Color(0xFFCBD5E1)),
@@ -1073,10 +1073,10 @@ class RoomsTabView extends ConsumerWidget {
                                       children: [
                                         Text(
                                           room.code,
-                                          style: const TextStyle(
+                                          style: TextStyle(
                                             fontSize: 11,
                                             fontWeight: FontWeight.w700,
-                                            color: Color(0xFF4F46E5),
+                                            color: Theme.of(context).colorScheme.primary,
                                           ),
                                         ),
                                         _buildSmallStatusDot(room),
@@ -1323,7 +1323,7 @@ class RoomsTabView extends ConsumerWidget {
               icon: const Icon(Icons.edit_rounded, size: 16),
               label: const Text('Edit Room Details'),
               style: ElevatedButton.styleFrom(
-                backgroundColor: const Color(0xFF4F46E5),
+                backgroundColor: Theme.of(context).colorScheme.primary,
                 foregroundColor: Colors.white,
                 padding: const EdgeInsets.symmetric(vertical: 11),
                 shape: RoundedRectangleBorder(

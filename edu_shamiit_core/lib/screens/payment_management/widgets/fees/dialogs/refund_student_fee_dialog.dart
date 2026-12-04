@@ -212,7 +212,7 @@ class _RefundStudentFeeDialogState extends ConsumerState<RefundStudentFeeDialog>
                     color: isDark ? const Color(0xFF0F172A) : const Color(0xFFF1F5F9),
                     borderRadius: BorderRadius.circular(10),
                     border: Border.all(
-                      color: const Color(0xFF6366F1).withValues(alpha: 0.3),
+                      color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.3),
                       width: 1.2,
                     ),
                   ),
@@ -221,7 +221,7 @@ class _RefundStudentFeeDialogState extends ConsumerState<RefundStudentFeeDialog>
                     children: [
                       Row(
                         children: [
-                          const Icon(Icons.account_balance_wallet_rounded, color: Color(0xFF6366F1), size: 20),
+                          Icon(Icons.account_balance_wallet_rounded, color: Theme.of(context).colorScheme.primary, size: 20),
                           const SizedBox(width: 10),
                           Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
@@ -236,10 +236,10 @@ class _RefundStudentFeeDialogState extends ConsumerState<RefundStudentFeeDialog>
                               ),
                               Text(
                                 formatIndianCurrency(widget.availableAdvance),
-                                style: const TextStyle(
+                                style: TextStyle(
                                   fontSize: 15,
                                   fontWeight: FontWeight.w800,
-                                  color: Color(0xFF6366F1),
+                                  color: Theme.of(context).colorScheme.primary,
                                 ),
                               ),
                             ],
@@ -252,11 +252,11 @@ class _RefundStudentFeeDialogState extends ConsumerState<RefundStudentFeeDialog>
                             OutlinedButton(
                               style: OutlinedButton.styleFrom(
                                 padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-                                side: const BorderSide(color: Color(0xFF6366F1)),
+                                side: BorderSide(color: Theme.of(context).colorScheme.primary),
                                 shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(6)),
                               ),
                               onPressed: () => _setAmount(widget.availableAdvance),
-                              child: const Text('100%', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: Color(0xFF6366F1))),
+                              child: Text('100%', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: Theme.of(context).colorScheme.primary)),
                             ),
                             const SizedBox(width: 6),
                             OutlinedButton(

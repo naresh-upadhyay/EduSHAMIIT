@@ -91,7 +91,7 @@ class _RoomDetailsDrawerState extends ConsumerState<RoomDetailsDrawer> {
   Color _getTypeColor(String type) {
     switch (type.toLowerCase()) {
       case 'classroom':
-        return const Color(0xFF2563EB);
+        return Theme.of(context).colorScheme.primary;
       case 'computer lab':
       case 'laboratory':
         return const Color(0xFF8B5CF6);
@@ -103,7 +103,7 @@ class _RoomDetailsDrawerState extends ConsumerState<RoomDetailsDrawer> {
       case 'conference':
         return const Color(0xFF0284C7);
       default:
-        return const Color(0xFF6366F1);
+        return Theme.of(context).colorScheme.primary;
     }
   }
 
@@ -166,9 +166,9 @@ class _RoomDetailsDrawerState extends ConsumerState<RoomDetailsDrawer> {
                     Container(
                       padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
                       decoration: BoxDecoration(
-                        color: const Color(0xFF2563EB).withValues(alpha: isDark ? 0.2 : 0.1),
+                        color: Theme.of(context).colorScheme.primary.withValues(alpha: isDark ? 0.2 : 0.1),
                         borderRadius: BorderRadius.circular(6),
-                        border: Border.all(color: const Color(0xFF2563EB).withValues(alpha: 0.3)),
+                        border: Border.all(color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.3)),
                       ),
                       child: Text(
                         r.roomNumber,
@@ -203,7 +203,7 @@ class _RoomDetailsDrawerState extends ConsumerState<RoomDetailsDrawer> {
                 const SizedBox(height: 4),
                 Text(
                   'Campus • ${widget.building.name} • ${r.floorName ?? "Floor"} • Room ${r.roomNumber}',
-                  style: const TextStyle(fontSize: 11.5, color: Color(0xFF2563EB), fontWeight: FontWeight.w500),
+                  style: TextStyle(fontSize: 11.5, color: Theme.of(context).colorScheme.primary, fontWeight: FontWeight.w500),
                   overflow: TextOverflow.ellipsis,
                 ),
               ],
@@ -303,7 +303,7 @@ class _RoomDetailsDrawerState extends ConsumerState<RoomDetailsDrawer> {
                             children: [
                               Row(
                                 children: [
-                                  const Icon(Icons.people_alt_outlined, size: 16, color: Color(0xFF2563EB)),
+                                  Icon(Icons.people_alt_outlined, size: 16, color: Theme.of(context).colorScheme.primary),
                                   const SizedBox(width: 8),
                                   Expanded(
                                     child: Text(
@@ -598,10 +598,10 @@ class _RoomDetailsDrawerState extends ConsumerState<RoomDetailsDrawer> {
                                 alignment: Alignment.centerRight,
                                 child: TextButton.icon(
                                   onPressed: widget.onRaiseMaintenance,
-                                  icon: const Icon(Icons.add, size: 14, color: Color(0xFF2563EB)),
-                                  label: const Text(
+                                  icon: Icon(Icons.add, size: 14, color: Theme.of(context).colorScheme.primary),
+                                  label: Text(
                                     'Raise Maintenance Request',
-                                    style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: Color(0xFF2563EB)),
+                                    style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: Theme.of(context).colorScheme.primary),
                                   ),
                                 ),
                               ),
@@ -627,7 +627,7 @@ class _RoomDetailsDrawerState extends ConsumerState<RoomDetailsDrawer> {
                                   Expanded(
                                     child: Row(
                                       children: [
-                                        const Icon(Icons.inventory_2_outlined, size: 16, color: Color(0xFF2563EB)),
+                                        Icon(Icons.inventory_2_outlined, size: 16, color: Theme.of(context).colorScheme.primary),
                                         const SizedBox(width: 8),
                                         Expanded(
                                           child: Text(
@@ -726,7 +726,7 @@ class _RoomDetailsDrawerState extends ConsumerState<RoomDetailsDrawer> {
                             children: [
                               Row(
                                 children: [
-                                  const Icon(Icons.admin_panel_settings_outlined, size: 16, color: Color(0xFF2563EB)),
+                                  Icon(Icons.admin_panel_settings_outlined, size: 16, color: Theme.of(context).colorScheme.primary),
                                   const SizedBox(width: 8),
                                   Expanded(
                                     child: Text(
@@ -787,7 +787,7 @@ class _RoomDetailsDrawerState extends ConsumerState<RoomDetailsDrawer> {
                       style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600, color: Colors.white),
                     ),
                     style: ElevatedButton.styleFrom(
-                      backgroundColor: const Color(0xFF2563EB),
+                      backgroundColor: Theme.of(context).colorScheme.primary,
                       elevation: 0,
                       padding: const EdgeInsets.symmetric(vertical: 12),
                       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),

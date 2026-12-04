@@ -104,7 +104,7 @@ class StudentFeeRightSummary extends ConsumerWidget {
                 const SizedBox(height: 18),
 
                 // Metrics List
-                _buildSummaryRow('Total Billed', kpis.totalBilledFormatted, const Color(0xFF2563EB), isDark),
+                _buildSummaryRow('Total Billed', kpis.totalBilledFormatted, Theme.of(context).colorScheme.primary, isDark),
                 const Divider(height: 14),
                 _buildSummaryRow('Total Collected', kpis.totalCollectedFormatted, const Color(0xFF16A34A), isDark),
                 const Divider(height: 14),
@@ -113,7 +113,7 @@ class StudentFeeRightSummary extends ConsumerWidget {
                 _buildSummaryRow('Overdue Amount', kpis.overdueAmountFormatted, const Color(0xFFDC2626), isDark),
                 if (kpis.advanceAmount > 0) ...[
                   const Divider(height: 14),
-                  _buildSummaryRow('Advance Credits Held', kpis.advanceAmountFormatted, const Color(0xFF6366F1), isDark),
+                  _buildSummaryRow('Advance Credits Held', kpis.advanceAmountFormatted, Theme.of(context).colorScheme.primary, isDark),
                 ],
               ],
             ),
@@ -147,7 +147,7 @@ class StudentFeeRightSummary extends ConsumerWidget {
                   width: double.infinity,
                   child: ElevatedButton.icon(
                     style: ElevatedButton.styleFrom(
-                      backgroundColor: const Color(0xFF2563EB),
+                      backgroundColor: Theme.of(context).colorScheme.primary,
                       foregroundColor: Colors.white,
                       padding: const EdgeInsets.symmetric(vertical: 10),
                       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),

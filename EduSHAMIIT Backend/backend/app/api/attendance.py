@@ -23,12 +23,12 @@ from typing import Any, Dict, List, Optional
 
 import psycopg2
 from psycopg2.extras import RealDictCursor
-from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response, UploadFile, File
+from fastapi import APIRouter, Body, Depends, HTTPException, Query, Request, Response, UploadFile, File
 from fastapi.responses import PlainTextResponse
 from pydantic import BaseModel, Field
 
 from app.config import settings
-from app.middleware.auth import get_current_user, require_school_id
+from app.middleware.auth import get_current_user, require_school_id, resolve_school_id
 
 logger = logging.getLogger(__name__)
 
@@ -259,29 +259,13 @@ def _resolve_teacher_id_scope(current_user: dict, explicit_teacher_id: Optional[
 
 
 def _require_permission(current_user: dict, required_perm: str):
-    role = str(current_user.get("role", "")).lower()
-    if role in (
-        "superadmin", "super_admin", "super-admin",
-        "admin", "administrator", "director", "principal",
-        "school_admin", "school-admin", "teacher_admin", "student_admin",
-        "hr", "management"
-    ):
-        return  # Administrators and school leadership have full bypass
-    
-    # Check if user has explicit permission array
-    user_perms = current_user.get("permissions", [])
-    if isinstance(user_perms, list) and (required_perm in user_perms or "*" in user_perms):
+    from app.services.rbac_service import has_permission
+
+    if current_user.get("is_system_root") or has_permission(current_user, required_perm):
         return
-        
-    # Teacher standard permissions
-    if role in ("teacher", "faculty", "instructor") and (
-        required_perm in ("attendance.view", "attendance.take", "attendance.edit", "attendance.override_locked", "attendance.staff", "attendance.leave.view", "attendance.leave.approve", "attendance.bulk", "attendance.insights")
-    ):
-        return
-        
     raise HTTPException(
         status_code=403,
-        detail=f"Forbidden: You do not possess the required '{required_perm}' permission."
+        detail=f"Forbidden: You do not possess the required '{required_perm}' permission.",
     )
 
 
@@ -607,12 +591,13 @@ async def get_staff_attendance(
     """Retrieve staff attendance roster with department filtering and manager hierarchy."""
     _require_permission(current_user, "attendance.staff")
     
-    user_role = str(current_user.get("role", "")).lower()
+    from app.services.rbac_service import get_scope
+    staff_scope = get_scope(current_user, "attendance.screen.main.tab.staff.view")
     user_id = str(current_user.get("id"))
     
     if manager_id and str(manager_id).upper() in ("MY_REPORTS", "ME", "DIRECT_REPORTS"):
         scoped_manager = user_id
-    elif user_role in ("super_admin", "admin"):
+    elif current_user.get("is_system_root") or staff_scope in ("ALL_INSTITUTES", "INSTITUTE"):
         scoped_manager = str(manager_id) if (manager_id and str(manager_id).upper() != "ALL") else None
     else:
         scoped_manager = user_id
@@ -687,9 +672,7 @@ async def get_leave_dashboard(
     f_date = from_date if (isinstance(from_date, str) or from_date is None) else None
     t_date = to_date if (isinstance(to_date, str) or to_date is None) else None
 
-    effective_school_id = sch_id or current_user.get("school_id")
-    if not effective_school_id or str(effective_school_id).upper() == "ALL":
-        effective_school_id = current_user.get("school_id") or "11111111-1111-1111-1111-111111111111"
+    effective_school_id = resolve_school_id(current_user, explicit_school_id=None if (not sch_id or str(sch_id).upper() == "ALL") else sch_id)
 
     if mgr_id and str(mgr_id).upper() in ("MY_REPORTS", "ME", "DIRECT_REPORTS"):
         scoped_manager = user_id
@@ -704,6 +687,119 @@ async def get_leave_dashboard(
     )
     if not rows or not rows[0].get("result"):
         return {"success": True, "data": {"kpi": {}, "requests": [], "balance_summary": [], "upcoming_leaves": []}}
+    return _serialize_val(rows[0]["result"])
+
+
+@router.get("/student-leave/dashboard")
+async def get_student_leave_dashboard(
+    class_filter: str = Query("ALL"),
+    section_filter: str = Query("ALL"),
+    status: str = Query("ALL"),
+    leave_type: str = Query("ALL"),
+    search: str = Query(""),
+    from_date: Optional[str] = Query(None),
+    to_date: Optional[str] = Query(None),
+    page: int = Query(1, ge=1),
+    page_size: int = Query(10, ge=1, le=100),
+    school_id: Optional[str] = Query(None),
+    academic_year: Optional[str] = Query(None),
+    current_user: dict = Depends(get_current_user),
+):
+    """Get dedicated Student Leave Management dashboard with KPIs, class/section filters, and paginated requests via stored procedure."""
+    _require_permission(current_user, "attendance.leave.view")
+    sch_id = school_id if (isinstance(school_id, str) or school_id is None) else None
+    effective_school_id = resolve_school_id(
+        current_user,
+        explicit_school_id=None if (not sch_id or str(sch_id).upper() == "ALL") else sch_id,
+    )
+    rows = await exec_sql(
+        "SELECT public.fn_get_student_leave_dashboard(%s::UUID, %s, %s, %s, %s, %s, %s::DATE, %s::DATE, %s, %s, %s) AS result;",
+        (
+            effective_school_id,
+            class_filter or "ALL",
+            section_filter or "ALL",
+            status or "ALL",
+            leave_type or "ALL",
+            (search or "").strip(),
+            from_date or None,
+            to_date or None,
+            page,
+            page_size,
+            academic_year or None,
+        ),
+    )
+    if not rows or not rows[0].get("result"):
+        return {
+            "success": True,
+            "data": {
+                "kpi": {},
+                "requests": [],
+                "class_breakdown": [],
+                "upcoming_leaves": [],
+                "available_classes": [],
+                "available_sections": [],
+            },
+        }
+    return _serialize_val(rows[0]["result"])
+
+
+@router.get("/student-leave/balances")
+async def get_student_leave_balances(
+    academic_year: str = Query("2026-2027"),
+    class_filter: str = Query("ALL"),
+    section_filter: str = Query("ALL"),
+    search: str = Query(""),
+    school_id: Optional[str] = Query(None),
+    page: int = Query(1, ge=1),
+    page_size: int = Query(10, ge=1, le=100),
+    current_user: dict = Depends(get_current_user),
+):
+    """Retrieve paginated student leave balances via stored procedure."""
+    _require_permission(current_user, "attendance.leave.view")
+    sch_id = school_id if (isinstance(school_id, str) or school_id is None) else None
+    effective_school_id = resolve_school_id(
+        current_user,
+        explicit_school_id=None if (not sch_id or str(sch_id).upper() == "ALL") else sch_id,
+    )
+    rows = await exec_sql(
+        "SELECT public.fn_get_student_leave_balances(%s::UUID, %s, %s, %s, %s, %s, %s) AS result;",
+        (
+            effective_school_id,
+            academic_year or "2026-2027",
+            class_filter or "ALL",
+            section_filter or "ALL",
+            (search or "").strip(),
+            page,
+            page_size,
+        ),
+    )
+    if not rows or not rows[0].get("result"):
+        return {
+            "success": True,
+            "data": {"students": [], "page": page, "page_size": page_size, "total_count": 0, "total_pages": 1},
+        }
+    return _serialize_val(rows[0]["result"])
+
+
+@router.get("/student-leave/students")
+async def get_students_for_leave_picker(
+    search: str = Query(""),
+    school_id: Optional[str] = Query(None),
+    current_user: dict = Depends(get_current_user),
+):
+    """List active students for Admin Apply Student Leave picker via stored procedure."""
+    _require_permission(current_user, "attendance.leave.view")
+    sch_id = school_id if (isinstance(school_id, str) or school_id is None) else None
+    effective_school_id = resolve_school_id(
+        current_user,
+        explicit_school_id=None if (not sch_id or str(sch_id).upper() == "ALL") else sch_id,
+    )
+    rows = await exec_sql(
+        "SELECT public.fn_get_students_for_leave_picker(%s::UUID, %s) AS result;",
+        (effective_school_id, (search or "").strip()),
+    )
+    if not rows or not rows[0].get("result"):
+        return {"success": True, "data": {"students": []}}
     return _serialize_val(rows[0]["result"])
 
 
@@ -1318,9 +1414,7 @@ async def get_leave_balances(
     page_sz = page_size if isinstance(page_size, int) else 10
     sch_id = school_id if (isinstance(school_id, str) or school_id is None) else None
 
-    effective_school_id = sch_id or current_user.get("school_id")
-    if not effective_school_id or str(effective_school_id).upper() == "ALL":
-        effective_school_id = current_user.get("school_id") or "11111111-1111-1111-1111-111111111111"
+    effective_school_id = resolve_school_id(current_user, explicit_school_id=None if (not sch_id or str(sch_id).upper() == "ALL") else sch_id)
 
     rows = await exec_sql(
         "SELECT public.fn_get_leave_balances_paginated(%s::UUID, %s, %s, %s, %s, %s, %s) AS result;",
@@ -1894,3 +1988,45 @@ async def get_attendance_audit_logs(
         (school_id, limit)
     )
     return {"success": True, "data": {"audit_logs": _serialize_val(rows), "count": len(rows)}}
+
+
+@router.get("/correction-requests")
+async def list_attendance_correction_requests(
+    status: str = Query("ALL"),
+    class_id: Optional[str] = Query(None),
+    search: str = Query(""),
+    page: int = Query(1, ge=1),
+    page_size: int = Query(20, ge=5, le=100),
+    current_user: dict = Depends(get_current_user),
+    school_id: str = Depends(require_school_id),
+):
+    """Admin/Teacher view of student attendance correction/regularization requests."""
+    _require_permission(current_user, "attendance.view")
+    rows = await exec_sql(
+        "SELECT public.fn_get_attendance_correction_requests(%s::UUID, %s, %s::UUID, %s, %s::INT, %s::INT) AS result;",
+        (school_id, status, class_id or None, search or "", page, page_size),
+    )
+    res = rows[0]["result"] if rows else {"success": False, "error": "Failed to fetch correction requests"}
+    return _serialize_val(res)
+
+
+@router.post("/correction-requests/{request_id}/action")
+async def process_attendance_correction_request(
+    request_id: uuid.UUID,
+    payload: dict = Body(...),
+    current_user: dict = Depends(get_current_user),
+    school_id: str = Depends(require_school_id),
+):
+    """Approve or reject a student attendance correction request and auto-sync daily/period records."""
+    _require_permission(current_user, "attendance.edit")
+    admin_id = current_user.get("id")
+    action = str(payload.get("action") or "").strip()
+    remarks = str(payload.get("remarks") or "").strip()
+    rows = await exec_sql(
+        "SELECT public.fn_process_attendance_correction_request(%s::UUID, %s::UUID, %s::UUID, %s, %s) AS result;",
+        (school_id, admin_id, str(request_id), action, remarks),
+    )
+    res = rows[0]["result"] if rows else {"success": False, "error": "Failed to process correction request"}
+    if not res.get("success"):
+        raise HTTPException(status_code=400, detail=res.get("error", "Failed to process correction request"))
+    return _serialize_val(res)

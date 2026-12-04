@@ -372,7 +372,7 @@ class _HostelComplaintDetailDrawerState extends ConsumerState<HostelComplaintDet
                       ),
                     ),
                     style: ElevatedButton.styleFrom(
-                      backgroundColor: const Color(0xFF2563EB),
+                      backgroundColor: Theme.of(context).colorScheme.primary,
                       padding: const EdgeInsets.symmetric(vertical: 12),
                       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
                       elevation: 0,
@@ -447,7 +447,7 @@ class _HostelComplaintDetailDrawerState extends ConsumerState<HostelComplaintDet
           decoration: BoxDecoration(
             border: Border(
               bottom: BorderSide(
-                color: isSelected ? const Color(0xFF2563EB) : Colors.transparent,
+                color: isSelected ? Theme.of(context).colorScheme.primary : Colors.transparent,
                 width: 2,
               ),
             ),
@@ -461,7 +461,7 @@ class _HostelComplaintDetailDrawerState extends ConsumerState<HostelComplaintDet
                 fontSize: 12,
                 fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
                 color: isSelected
-                    ? const Color(0xFF2563EB)
+                    ? Theme.of(context).colorScheme.primary
                     : (isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B)),
               ),
             ),
@@ -652,7 +652,7 @@ class _HostelComplaintDetailDrawerState extends ConsumerState<HostelComplaintDet
                 height: 12,
                 decoration: BoxDecoration(
                   color: isCompleted
-                      ? const Color(0xFF2563EB)
+                      ? Theme.of(context).colorScheme.primary
                       : (isDark ? const Color(0xFF475569) : const Color(0xFFCBD5E1)),
                   shape: BoxShape.circle,
                 ),
@@ -1102,7 +1102,7 @@ class _HostelComplaintDetailDrawerState extends ConsumerState<HostelComplaintDet
                       }
                     },
                     style: ElevatedButton.styleFrom(
-                      backgroundColor: const Color(0xFF2563EB),
+                      backgroundColor: Theme.of(context).colorScheme.primary,
                       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
                     ),
                     child: const Text('Post', style: TextStyle(fontSize: 12, color: Colors.white)),
@@ -1223,7 +1223,7 @@ class _HostelComplaintDetailDrawerState extends ConsumerState<HostelComplaintDet
               const SizedBox(height: 8),
               Row(
                 children: [
-                  const Icon(Icons.person_pin_rounded, size: 28, color: Color(0xFF2563EB)),
+                  Icon(Icons.person_pin_rounded, size: 28, color: Theme.of(context).colorScheme.primary),
                   const SizedBox(width: 10),
                   Expanded(
                     child: Column(
@@ -1248,7 +1248,7 @@ class _HostelComplaintDetailDrawerState extends ConsumerState<HostelComplaintDet
                       );
                     },
                     style: ElevatedButton.styleFrom(
-                      backgroundColor: const Color(0xFF2563EB),
+                      backgroundColor: Theme.of(context).colorScheme.primary,
                       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
                     ),
                     child: const Text('Reassign', style: TextStyle(fontSize: 11.5, color: Colors.white)),
@@ -1347,10 +1347,10 @@ class _HostelComplaintDetailDrawerState extends ConsumerState<HostelComplaintDet
               ),
             ),
             if (_isUploadingAttachment)
-              const SizedBox(
+              SizedBox(
                 width: 16,
                 height: 16,
-                child: CircularProgressIndicator(strokeWidth: 2, color: Color(0xFF2563EB)),
+                child: CircularProgressIndicator(strokeWidth: 2, color: Theme.of(context).colorScheme.primary),
               )
             else
               ElevatedButton.icon(
@@ -1381,7 +1381,7 @@ class _HostelComplaintDetailDrawerState extends ConsumerState<HostelComplaintDet
                 label: const Text('Upload Document', style: TextStyle(fontSize: 11, color: Colors.white, fontWeight: FontWeight.w600)),
                 style: ElevatedButton.styleFrom(
                   minimumSize: const Size(0, 28),
-                  backgroundColor: const Color(0xFF2563EB),
+                  backgroundColor: Theme.of(context).colorScheme.primary,
                   padding: const EdgeInsets.symmetric(horizontal: 10),
                 ),
               ),
@@ -1448,7 +1448,7 @@ class _HostelComplaintDetailDrawerState extends ConsumerState<HostelComplaintDet
             final iconColor = isPdf
                 ? const Color(0xFFDC2626)
                 : isImage
-                    ? const Color(0xFF2563EB)
+                    ? Theme.of(context).colorScheme.primary
                     : const Color(0xFF0D9488);
 
             return Container(
@@ -1547,7 +1547,7 @@ class _HostelComplaintDetailDrawerState extends ConsumerState<HostelComplaintDet
         break;
       case 'IN_PROGRESS':
         bg = const Color(0xFFDBEAFE);
-        fg = const Color(0xFF2563EB);
+        fg = Theme.of(context).colorScheme.primary;
         label = 'In Progress';
         break;
       case 'RESOLVED':

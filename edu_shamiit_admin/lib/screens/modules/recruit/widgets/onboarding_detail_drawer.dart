@@ -356,7 +356,7 @@ class _OnboardingDetailDrawerState extends State<OnboardingDetailDrawer> with Si
             onPressed: () => Navigator.of(ctx).pop(true),
             icon: const Icon(Icons.send_rounded, size: 15, color: Colors.white),
             label: const Text('Send Reminder Email', style: TextStyle(color: Colors.white)),
-            style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF4F46E5)),
+            style: ElevatedButton.styleFrom(backgroundColor: Theme.of(context).colorScheme.primary),
           ),
         ],
       ),
@@ -486,7 +486,7 @@ class _OnboardingDetailDrawerState extends State<OnboardingDetailDrawer> with Si
           actions: [
             TextButton(onPressed: () => Navigator.of(ctx).pop(false), child: const Text('Cancel')),
             ElevatedButton(
-              style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF4F46E5)),
+              style: ElevatedButton.styleFrom(backgroundColor: Theme.of(context).colorScheme.primary),
               onPressed: () {
                 if (overrideReasonCtrl.text.trim().length < 5) {
                   ScaffoldMessenger.of(ctx).showSnackBar(
@@ -581,9 +581,9 @@ class _OnboardingDetailDrawerState extends State<OnboardingDetailDrawer> with Si
                         isScrollable: true,
                         tabAlignment: TabAlignment.start,
                         padding: EdgeInsets.zero,
-                        labelColor: const Color(0xFF4F46E5),
+                        labelColor: Theme.of(context).colorScheme.primary,
                         unselectedLabelColor: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B),
-                        indicatorColor: const Color(0xFF4F46E5),
+                        indicatorColor: Theme.of(context).colorScheme.primary,
                         indicatorWeight: 3,
                         tabs: const [
                           Tab(text: 'Overview'),
@@ -651,10 +651,10 @@ class _OnboardingDetailDrawerState extends State<OnboardingDetailDrawer> with Si
                 children: [
                   CircleAvatar(
                     radius: 24,
-                    backgroundColor: const Color(0xFF4F46E5).withValues(alpha: 0.15),
+                    backgroundColor: Theme.of(context).colorScheme.primary.withValues(alpha: 0.15),
                     child: Text(
                       candidateName.isNotEmpty ? candidateName[0].toUpperCase() : 'N',
-                      style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: Color(0xFF4F46E5)),
+                      style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: Theme.of(context).colorScheme.primary),
                     ),
                   ),
                   const SizedBox(width: 14),
@@ -712,7 +712,7 @@ class _OnboardingDetailDrawerState extends State<OnboardingDetailDrawer> with Si
                   child: LinearProgressIndicator(
                     value: (overallPct / 100).clamp(0.0, 1.0),
                     backgroundColor: isDark ? const Color(0xFF1E293B) : const Color(0xFFE2E8F0),
-                    valueColor: const AlwaysStoppedAnimation(Color(0xFF4F46E5)),
+                    valueColor: AlwaysStoppedAnimation(Theme.of(context).colorScheme.primary),
                     minHeight: 8,
                   ),
                 ),
@@ -720,7 +720,7 @@ class _OnboardingDetailDrawerState extends State<OnboardingDetailDrawer> with Si
               const SizedBox(width: 12),
               Text(
                 '$overallPct% Complete',
-                style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: Color(0xFF4F46E5)),
+                style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: Theme.of(context).colorScheme.primary),
               ),
             ],
           ),
@@ -735,7 +735,7 @@ class _OnboardingDetailDrawerState extends State<OnboardingDetailDrawer> with Si
                 icon: const Icon(Icons.published_with_changes_rounded, size: 16),
                 label: const Text('Advance Stage'),
                 style: ElevatedButton.styleFrom(
-                  backgroundColor: const Color(0xFF4F46E5),
+                  backgroundColor: Theme.of(context).colorScheme.primary,
                   foregroundColor: Colors.white,
                   padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
                 ),
@@ -886,7 +886,7 @@ class _OnboardingDetailDrawerState extends State<OnboardingDetailDrawer> with Si
                 icon: const Icon(Icons.add, size: 16),
                 label: const Text('Add Document'),
                 style: ElevatedButton.styleFrom(
-                  backgroundColor: const Color(0xFF4F46E5),
+                  backgroundColor: Theme.of(context).colorScheme.primary,
                   foregroundColor: Colors.white,
                   padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
                 ),
@@ -950,10 +950,10 @@ class _OnboardingDetailDrawerState extends State<OnboardingDetailDrawer> with Si
                   Container(
                     padding: const EdgeInsets.all(8),
                     decoration: BoxDecoration(
-                      color: const Color(0xFF4F46E5).withValues(alpha: 0.1),
+                      color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.1),
                       borderRadius: BorderRadius.circular(8),
                     ),
-                    child: const Icon(Icons.description_outlined, color: Color(0xFF4F46E5), size: 20),
+                    child: Icon(Icons.description_outlined, color: Theme.of(context).colorScheme.primary, size: 20),
                   ),
                   const SizedBox(width: 12),
                   Expanded(
@@ -984,7 +984,7 @@ class _OnboardingDetailDrawerState extends State<OnboardingDetailDrawer> with Si
                   ),
                   const SizedBox(width: 6),
                   IconButton(
-                    icon: const Icon(Icons.visibility_outlined, color: Color(0xFF4F46E5), size: 18),
+                    icon: Icon(Icons.visibility_outlined, color: Theme.of(context).colorScheme.primary, size: 18),
                     tooltip: 'View / Preview Document',
                     onPressed: () {
                       showDialog(
@@ -1059,7 +1059,7 @@ class _OnboardingDetailDrawerState extends State<OnboardingDetailDrawer> with Si
                 icon: const Icon(Icons.add, size: 16),
                 label: const Text('Add Task'),
                 style: ElevatedButton.styleFrom(
-                  backgroundColor: const Color(0xFF4F46E5),
+                  backgroundColor: Theme.of(context).colorScheme.primary,
                   foregroundColor: Colors.white,
                   padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
                 ),
@@ -1331,7 +1331,7 @@ class _OnboardingDetailDrawerState extends State<OnboardingDetailDrawer> with Si
           const Text('Employee Communication History', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 14)),
           const SizedBox(height: 12),
           ListTile(
-            leading: const CircleAvatar(backgroundColor: Color(0xFF4F46E5), child: Icon(Icons.email_outlined, color: Colors.white, size: 18)),
+            leading: CircleAvatar(backgroundColor: Theme.of(context).colorScheme.primary, child: Icon(Icons.email_outlined, color: Colors.white, size: 18)),
             title: const Text('Welcome to EduSHAMIIT Email', style: TextStyle(fontSize: 13, fontWeight: FontWeight.bold)),
             subtitle: Text('Sent to ${onb['candidate_email'] ?? 'candidate'} upon offer acceptance', style: const TextStyle(fontSize: 11)),
             trailing: const Text('Sent', style: TextStyle(color: Color(0xFF10B981), fontWeight: FontWeight.bold, fontSize: 11)),
@@ -1364,10 +1364,10 @@ class _OnboardingDetailDrawerState extends State<OnboardingDetailDrawer> with Si
             Container(
               padding: const EdgeInsets.all(6),
               decoration: BoxDecoration(
-                color: const Color(0xFF4F46E5).withValues(alpha: 0.1),
+                color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.1),
                 shape: BoxShape.circle,
               ),
-              child: const Icon(Icons.history_rounded, color: Color(0xFF4F46E5), size: 14),
+              child: Icon(Icons.history_rounded, color: Theme.of(context).colorScheme.primary, size: 14),
             ),
             const SizedBox(width: 12),
             Expanded(
@@ -1459,7 +1459,7 @@ class _OnboardingDetailDrawerState extends State<OnboardingDetailDrawer> with Si
   Widget _buildSectionHeader(String title, IconData icon) {
     return Row(
       children: [
-        Icon(icon, size: 16, color: const Color(0xFF4F46E5)),
+        Icon(icon, size: 16, color: Theme.of(context).colorScheme.primary),
         const SizedBox(width: 8),
         Text(title, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.bold)),
       ],

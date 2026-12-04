@@ -211,8 +211,8 @@ class _RequestDetailsDrawerState extends ConsumerState<RequestDetailsDrawer>
                 unselectedLabelStyle:
                     const TextStyle(fontSize: 13, fontWeight: FontWeight.w500),
                 indicatorColor: isDark
-                    ? const Color(0xFF6366F1)
-                    : const Color(0xFF2563EB),
+                    ? Theme.of(context).colorScheme.primary
+                    : Theme.of(context).colorScheme.primary,
                 indicatorWeight: 3,
                 tabs: [
                   const Tab(text: 'Overview'),
@@ -829,7 +829,7 @@ class _RequestDetailsDrawerState extends ConsumerState<RequestDetailsDrawer>
                       fontSize: 12, fontWeight: FontWeight.w600),
                 ),
                 style: ElevatedButton.styleFrom(
-                  backgroundColor: const Color(0xFF6366F1),
+                  backgroundColor: Theme.of(context).colorScheme.primary,
                   foregroundColor: Colors.white,
                   padding:
                       const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
@@ -854,12 +854,12 @@ class _RequestDetailsDrawerState extends ConsumerState<RequestDetailsDrawer>
                           padding: const EdgeInsets.all(16),
                           decoration: BoxDecoration(
                             color: isDark
-                                ? const Color(0xFF2563EB).withValues(alpha: 0.15)
+                                ? Theme.of(context).colorScheme.primary.withValues(alpha: 0.15)
                                 : const Color(0xFFEFF6FF),
                             shape: BoxShape.circle,
                           ),
-                          child: const Icon(Icons.cloud_upload_rounded,
-                              size: 36, color: Color(0xFF2563EB)),
+                          child: Icon(Icons.cloud_upload_rounded,
+                              size: 36, color: Theme.of(context).colorScheme.primary),
                         ),
                         const SizedBox(height: 12),
                         Text(
@@ -893,10 +893,10 @@ class _RequestDetailsDrawerState extends ConsumerState<RequestDetailsDrawer>
                           style: OutlinedButton.styleFrom(
                             foregroundColor: isDark
                                 ? const Color(0xFF60A5FA)
-                                : const Color(0xFF2563EB),
+                                : Theme.of(context).colorScheme.primary,
                             side: BorderSide(
                                 color: isDark
-                                    ? const Color(0xFF2563EB)
+                                    ? Theme.of(context).colorScheme.primary
                                         .withValues(alpha: 0.5)
                                     : const Color(0xFF93C5FD)),
                             padding: const EdgeInsets.symmetric(
@@ -997,8 +997,8 @@ class _RequestDetailsDrawerState extends ConsumerState<RequestDetailsDrawer>
                           if (a.fileUrl.isNotEmpty) ...[
                             IconButton(
                               tooltip: 'Open / Download',
-                              icon: const Icon(Icons.open_in_new_rounded,
-                                  size: 18, color: Color(0xFF2563EB)),
+                              icon: Icon(Icons.open_in_new_rounded,
+                                  size: 18, color: Theme.of(context).colorScheme.primary),
                               splashRadius: 16,
                               onPressed: () async {
                                 final uri = Uri.parse(a.fileUrl);

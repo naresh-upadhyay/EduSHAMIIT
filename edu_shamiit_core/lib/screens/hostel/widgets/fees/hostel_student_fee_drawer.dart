@@ -94,7 +94,7 @@ class HostelStudentFeeDrawer extends ConsumerWidget {
         children: [
           CircleAvatar(
             radius: 20,
-            backgroundColor: const Color(0xFF2563EB),
+            backgroundColor: Theme.of(context).colorScheme.primary,
             child: Text(
               detail.studentName.isNotEmpty ? detail.studentName[0] : 'S',
               style: const TextStyle(fontSize: 16, color: Colors.white, fontWeight: FontWeight.bold),
@@ -317,7 +317,7 @@ class HostelStudentFeeDrawer extends ConsumerWidget {
                 icon: const Icon(Icons.add_rounded, size: 14),
                 label: const Text('Add Fee Head', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600)),
                 style: ElevatedButton.styleFrom(
-                  backgroundColor: const Color(0xFF2563EB),
+                  backgroundColor: Theme.of(context).colorScheme.primary,
                   foregroundColor: Colors.white,
                   elevation: 0,
                   padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
@@ -431,7 +431,7 @@ class HostelStudentFeeDrawer extends ConsumerWidget {
                               const SizedBox(width: 4),
                               IconButton(
                                 icon: const Icon(Icons.edit_outlined, size: 15),
-                                color: const Color(0xFF2563EB),
+                                color: Theme.of(context).colorScheme.primary,
                                 tooltip: 'Edit Fee Head',
                                 padding: EdgeInsets.zero,
                                 constraints: const BoxConstraints(minWidth: 26, minHeight: 26),
@@ -470,10 +470,10 @@ class HostelStudentFeeDrawer extends ConsumerWidget {
                             ),
                             Text(
                               '₹ ${NumberFormat('#,##,###').format(totalAssigned.toInt())}',
-                              style: const TextStyle(
+                              style: TextStyle(
                                 fontSize: 12.5,
                                 fontWeight: FontWeight.w800,
-                                color: Color(0xFF2563EB),
+                                color: Theme.of(context).colorScheme.primary,
                               ),
                             ),
                           ],
@@ -897,10 +897,10 @@ class HostelStudentFeeDrawer extends ConsumerWidget {
                               Container(
                                 padding: const EdgeInsets.all(6),
                                 decoration: BoxDecoration(
-                                  color: const Color(0xFF2563EB).withValues(alpha: 0.15),
+                                  color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.15),
                                   borderRadius: BorderRadius.circular(8),
                                 ),
-                                child: const Icon(Icons.account_balance_wallet_rounded, size: 18, color: Color(0xFF2563EB)),
+                                child: Icon(Icons.account_balance_wallet_rounded, size: 18, color: Theme.of(context).colorScheme.primary),
                               ),
                               const SizedBox(width: 10),
                               Text(
@@ -957,12 +957,12 @@ class HostelStudentFeeDrawer extends ConsumerWidget {
                                 padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
                                 decoration: BoxDecoration(
                                   color: isSelected
-                                      ? const Color(0xFF2563EB).withValues(alpha: 0.15)
+                                      ? Theme.of(context).colorScheme.primary.withValues(alpha: 0.15)
                                       : (isDark ? const Color(0xFF0F172A) : const Color(0xFFF1F5F9)),
                                   borderRadius: BorderRadius.circular(6),
                                   border: Border.all(
                                     color: isSelected
-                                        ? const Color(0xFF2563EB)
+                                        ? Theme.of(context).colorScheme.primary
                                         : (isDark ? const Color(0xFF334155) : const Color(0xFFCBD5E1)),
                                   ),
                                 ),
@@ -972,7 +972,7 @@ class HostelStudentFeeDrawer extends ConsumerWidget {
                                     fontSize: 10.5,
                                     fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
                                     color: isSelected
-                                        ? const Color(0xFF2563EB)
+                                        ? Theme.of(context).colorScheme.primary
                                         : (isDark ? Colors.white70 : const Color(0xFF334155)),
                                   ),
                                 ),
@@ -1112,7 +1112,7 @@ class HostelStudentFeeDrawer extends ConsumerWidget {
                                     }
                                   },
                             style: ElevatedButton.styleFrom(
-                              backgroundColor: const Color(0xFF2563EB),
+                              backgroundColor: Theme.of(context).colorScheme.primary,
                               foregroundColor: Colors.white,
                               padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
                               shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),

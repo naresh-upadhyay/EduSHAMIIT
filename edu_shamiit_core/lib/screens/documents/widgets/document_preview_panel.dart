@@ -316,7 +316,7 @@ class DocumentPreviewPanel extends StatelessWidget {
                       border: Border.all(
                         color: (doc.fileType == 'PPTX' || doc.fileType == 'PPT')
                             ? const Color(0xFFF59E0B).withValues(alpha: 0.35)
-                            : const Color(0xFF2563EB).withValues(alpha: 0.35),
+                            : Theme.of(context).colorScheme.primary.withValues(alpha: 0.35),
                       ),
                     ),
                     child: Column(
@@ -333,7 +333,7 @@ class DocumentPreviewPanel extends StatelessWidget {
                               size: 18,
                               color: (doc.fileType == 'PPTX' || doc.fileType == 'PPT')
                                   ? const Color(0xFFF59E0B)
-                                  : const Color(0xFF2563EB),
+                                  : Theme.of(context).colorScheme.primary,
                             ),
                             const SizedBox(width: 6),
                             Expanded(
@@ -387,7 +387,7 @@ class DocumentPreviewPanel extends StatelessWidget {
                           style: ElevatedButton.styleFrom(
                             backgroundColor: (doc.fileType == 'PPTX' || doc.fileType == 'PPT')
                                 ? const Color(0xFFEA580C)
-                                : const Color(0xFF2563EB),
+                                : Theme.of(context).colorScheme.primary,
                             foregroundColor: Colors.white,
                             elevation: 0,
                             padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 8),
@@ -531,8 +531,8 @@ class DocumentPreviewPanel extends StatelessWidget {
                   Expanded(
                     child: OutlinedButton.icon(
                       style: OutlinedButton.styleFrom(
-                        foregroundColor: const Color(0xFF2563EB),
-                        side: const BorderSide(color: Color(0xFF2563EB), width: 1.2),
+                        foregroundColor: Theme.of(context).colorScheme.primary,
+                        side: BorderSide(color: Theme.of(context).colorScheme.primary, width: 1.2),
                         padding: const EdgeInsets.symmetric(vertical: 11),
                         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
                       ),
@@ -554,7 +554,7 @@ class DocumentPreviewPanel extends StatelessWidget {
                 Expanded(
                   child: ElevatedButton.icon(
                     style: ElevatedButton.styleFrom(
-                      backgroundColor: doc.allowDownload ? const Color(0xFF2563EB) : (isDark ? const Color(0xFF334155) : const Color(0xFFCBD5E1)),
+                      backgroundColor: doc.allowDownload ? Theme.of(context).colorScheme.primary : (isDark ? Color(0xFF334155) : Color(0xFFCBD5E1)),
                       foregroundColor: Colors.white,
                       elevation: doc.allowDownload ? 1 : 0,
                       padding: const EdgeInsets.symmetric(vertical: 11),

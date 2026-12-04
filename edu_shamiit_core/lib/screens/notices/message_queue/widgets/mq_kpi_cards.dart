@@ -19,7 +19,7 @@ class MqKpiCards extends ConsumerWidget {
         title: 'Total Queued',
         value: fmt.format(kpis.totalQueued),
         icon: Icons.send_rounded,
-        color: const Color(0xFF6366F1),
+        color: Theme.of(context).colorScheme.primary,
         filterStatus: 'PENDING_QUEUE',
       ),
       _KpiSpec(

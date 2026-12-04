@@ -97,7 +97,7 @@ class _CreatePurchaseOrderDialogState extends ConsumerState<CreatePurchaseOrderD
                     color: const Color(0xFFEFF6FF),
                     borderRadius: BorderRadius.circular(10),
                   ),
-                  child: const Icon(Icons.shopping_cart_outlined, color: Color(0xFF2563EB), size: 22),
+                  child: Icon(Icons.shopping_cart_outlined, color: Theme.of(context).colorScheme.primary, size: 22),
                 ),
                 const SizedBox(width: 14),
                 Expanded(
@@ -453,7 +453,7 @@ class _CreatePurchaseOrderDialogState extends ConsumerState<CreatePurchaseOrderD
                                 const Text('Grand Total:', style: TextStyle(fontSize: 15, fontWeight: FontWeight.bold)),
                                 Text(
                                   currencyFmt.format(_grandTotal),
-                                  style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: Color(0xFF2563EB)),
+                                  style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: Theme.of(context).colorScheme.primary),
                                 ),
                               ],
                             ),
@@ -490,7 +490,7 @@ class _CreatePurchaseOrderDialogState extends ConsumerState<CreatePurchaseOrderD
                 ElevatedButton(
                   onPressed: _isSubmitting ? null : _submit,
                   style: ElevatedButton.styleFrom(
-                    backgroundColor: const Color(0xFF2563EB),
+                    backgroundColor: Theme.of(context).colorScheme.primary,
                     foregroundColor: Colors.white,
                   ),
                   child: _isSubmitting

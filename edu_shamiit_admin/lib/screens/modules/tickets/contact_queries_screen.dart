@@ -477,7 +477,7 @@ class _ContactQueriesScreenState extends ConsumerState<ContactQueriesScreen> {
             Container(
               padding: const EdgeInsets.all(10),
               decoration: BoxDecoration(
-                color: const Color(0xFF6366F1),
+                color: Theme.of(context).colorScheme.primary,
                 borderRadius: BorderRadius.circular(12),
               ),
               child: const Icon(Icons.mark_email_unread_outlined, color: Colors.white, size: 22),
@@ -518,7 +518,7 @@ class _ContactQueriesScreenState extends ConsumerState<ContactQueriesScreen> {
               onPressed: () => _switchSection(5),
               icon: const Icon(Icons.settings_suggest_outlined, size: 17),
               label: const Text('Configure Contact Page'),
-              style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF6366F1), foregroundColor: Colors.white, padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12)),
+              style: ElevatedButton.styleFrom(backgroundColor: Theme.of(context).colorScheme.primary, foregroundColor: Colors.white, padding: EdgeInsets.symmetric(horizontal: 16, vertical: 12)),
             ),
           ],
         ),
@@ -540,9 +540,9 @@ class _ContactQueriesScreenState extends ConsumerState<ContactQueriesScreen> {
               child: Container(
                 padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
                 decoration: BoxDecoration(
-                  color: active ? const Color(0xFF6366F1) : (isDark ? const Color(0xFF15192B) : Colors.white),
+                  color: active ? Theme.of(context).colorScheme.primary : (isDark ? Color(0xFF15192B) : Colors.white),
                   borderRadius: BorderRadius.circular(10),
-                  border: Border.all(color: active ? const Color(0xFF6366F1) : (isDark ? Colors.white12 : const Color(0xFFE2E8F0))),
+                  border: Border.all(color: active ? Theme.of(context).colorScheme.primary : (isDark ? Colors.white12 : Color(0xFFE2E8F0))),
                 ),
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
@@ -560,7 +560,7 @@ class _ContactQueriesScreenState extends ConsumerState<ContactQueriesScreen> {
                       Container(
                         padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
                         decoration: BoxDecoration(
-                          color: active ? Colors.white.withValues(alpha: 0.25) : const Color(0xFF6366F1),
+                          color: active ? Colors.white.withValues(alpha: 0.25) : Theme.of(context).colorScheme.primary,
                           borderRadius: BorderRadius.circular(8),
                         ),
                         child: Text('${_kpis.newCount}', style: const TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.bold)),
@@ -660,7 +660,7 @@ class _ContactQueriesScreenState extends ConsumerState<ContactQueriesScreen> {
       spacing: 12,
       runSpacing: 12,
       children: [
-        _kpiCard('Total Messages', _kpis.total, Icons.mail_outline, const Color(0xFF6366F1), 'ALL'),
+        _kpiCard('Total Messages', _kpis.total, Icons.mail_outline, Theme.of(context).colorScheme.primary, 'ALL'),
         _kpiCard('New', _kpis.newCount, Icons.mark_email_unread_outlined, const Color(0xFFEC4899), 'NEW'),
         _kpiCard('In Progress', _kpis.inProgress, Icons.autorenew, const Color(0xFF3B82F6), 'IN_PROGRESS'),
         _kpiCard('Resolved', _kpis.resolved, Icons.check_circle_outline, const Color(0xFF10B981), 'RESOLVED'),
@@ -731,7 +731,7 @@ class _ContactQueriesScreenState extends ConsumerState<ContactQueriesScreen> {
             child: ChoiceChip(
               label: Text(t.$2, style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: active ? Colors.white : null)),
               selected: active,
-              selectedColor: const Color(0xFF6366F1),
+              selectedColor: Theme.of(context).colorScheme.primary,
               onSelected: (_) {
                 setState(() {
                   _statusTab = t.$1;
@@ -942,9 +942,9 @@ class _ContactQueriesScreenState extends ConsumerState<ContactQueriesScreen> {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
       decoration: BoxDecoration(
-        color: const Color(0xFF6366F1).withValues(alpha: 0.12),
+        color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.12),
         borderRadius: BorderRadius.circular(10),
-        border: Border.all(color: const Color(0xFF6366F1).withValues(alpha: 0.35)),
+        border: Border.all(color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.35)),
       ),
       child: Wrap(
         spacing: 8,
@@ -1041,7 +1041,7 @@ class _ContactQueriesScreenState extends ConsumerState<ContactQueriesScreen> {
                   child: Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      CircleAvatar(radius: 15, backgroundColor: const Color(0xFF6366F1).withValues(alpha: 0.16), child: Text(initials, style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Color(0xFF6366F1)))),
+                      CircleAvatar(radius: 15, backgroundColor: Theme.of(context).colorScheme.primary.withValues(alpha: 0.16), child: Text(initials, style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Theme.of(context).colorScheme.primary))),
                       const SizedBox(width: 8),
                       Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
@@ -1196,7 +1196,7 @@ class _ContactQueriesScreenState extends ConsumerState<ContactQueriesScreen> {
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Icon(icon, size: 16, color: const Color(0xFF6366F1)),
+          Icon(icon, size: 16, color: Theme.of(context).colorScheme.primary),
           const SizedBox(width: 8),
           Expanded(
             child: Column(
@@ -1251,7 +1251,7 @@ class _ContactQueriesScreenState extends ConsumerState<ContactQueriesScreen> {
           const SizedBox(height: 12),
           Row(
             children: [
-              CircleAvatar(radius: 17, backgroundColor: const Color(0xFF6366F1).withValues(alpha: 0.16), child: Text(q.fullName.isNotEmpty ? q.fullName[0].toUpperCase() : 'U', style: const TextStyle(fontWeight: FontWeight.bold, color: Color(0xFF6366F1)))),
+              CircleAvatar(radius: 17, backgroundColor: Theme.of(context).colorScheme.primary.withValues(alpha: 0.16), child: Text(q.fullName.isNotEmpty ? q.fullName[0].toUpperCase() : 'U', style: TextStyle(fontWeight: FontWeight.bold, color: Theme.of(context).colorScheme.primary))),
               const SizedBox(width: 10),
               Expanded(
                 child: Column(
@@ -1506,7 +1506,7 @@ class _ContactQueriesScreenState extends ConsumerState<ContactQueriesScreen> {
       case 'spam':
         return Colors.redAccent;
       default:
-        return const Color(0xFF6366F1);
+        return Theme.of(context).colorScheme.primary;
     }
   }
 

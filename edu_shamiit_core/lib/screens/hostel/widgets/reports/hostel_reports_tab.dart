@@ -29,7 +29,7 @@ class _HostelReportsTabState extends ConsumerState<HostelReportsTab> {
       'title': 'Occupancy Master',
       'subtitle': 'Building, room capacities, vacant beds, and operational status',
       'icon': Icons.apartment_rounded,
-      'color': const Color(0xFF2563EB),
+      'color': const Color(0xFF4F46E5),
     },
     {
       'id': 'residents',
@@ -195,10 +195,10 @@ class _HostelReportsTabState extends ConsumerState<HostelReportsTab> {
             Container(
               padding: const EdgeInsets.all(12),
               decoration: BoxDecoration(
-                color: const Color(0xFF2563EB).withValues(alpha: 0.1),
+                color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.1),
                 borderRadius: BorderRadius.circular(10),
               ),
-              child: const Icon(Icons.analytics_rounded, color: Color(0xFF2563EB), size: 28),
+              child: Icon(Icons.analytics_rounded, color: Theme.of(context).colorScheme.primary, size: 28),
             ),
             const SizedBox(width: 14),
             Expanded(
@@ -278,7 +278,7 @@ class _HostelReportsTabState extends ConsumerState<HostelReportsTab> {
               icon: const Icon(Icons.print_rounded, size: 16, color: Colors.white),
               label: const Text('Print Preview', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w600)),
               style: ElevatedButton.styleFrom(
-                backgroundColor: const Color(0xFF2563EB),
+                backgroundColor: Theme.of(context).colorScheme.primary,
                 padding: const EdgeInsets.symmetric(horizontal: 15, vertical: 11),
                 shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
               ),
@@ -684,7 +684,7 @@ class _HostelReportsTabState extends ConsumerState<HostelReportsTab> {
                       Container(
                         padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
                         decoration: BoxDecoration(
-                          color: const Color(0xFF2563EB).withValues(alpha: 0.1),
+                          color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.1),
                           borderRadius: BorderRadius.circular(6),
                         ),
                         child: Row(
@@ -692,10 +692,10 @@ class _HostelReportsTabState extends ConsumerState<HostelReportsTab> {
                           children: [
                             Text(
                               'Sorted by: $_sortColumnKey (${_sortAscending ? 'ASC' : 'DESC'})',
-                              style: const TextStyle(
+                              style: TextStyle(
                                 fontSize: 11,
                                 fontWeight: FontWeight.w600,
-                                color: Color(0xFF2563EB),
+                                color: Theme.of(context).colorScheme.primary,
                               ),
                             ),
                             const SizedBox(width: 4),
@@ -706,7 +706,7 @@ class _HostelReportsTabState extends ConsumerState<HostelReportsTab> {
                                   _sortColumnIndex = null;
                                 });
                               },
-                              child: const Icon(Icons.close, size: 12, color: Color(0xFF2563EB)),
+                              child: Icon(Icons.close, size: 12, color: Theme.of(context).colorScheme.primary),
                             ),
                           ],
                         ),
@@ -717,15 +717,15 @@ class _HostelReportsTabState extends ConsumerState<HostelReportsTab> {
                 Container(
                   padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                   decoration: BoxDecoration(
-                    color: const Color(0xFF2563EB).withValues(alpha: 0.1),
+                    color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.1),
                     borderRadius: BorderRadius.circular(20),
                   ),
-                  child: const Text(
+                  child: Text(
                     'Real-time DB Snapshot',
                     style: TextStyle(
                       fontSize: 11,
                       fontWeight: FontWeight.w600,
-                      color: Color(0xFF2563EB),
+                      color: Theme.of(context).colorScheme.primary,
                     ),
                   ),
                 ),
@@ -941,7 +941,7 @@ class _HostelReportsTabState extends ConsumerState<HostelReportsTab> {
             alignment: Alignment.center,
             decoration: BoxDecoration(
               color: isCurrent
-                  ? const Color(0xFF2563EB)
+                  ? Theme.of(context).colorScheme.primary
                   : (isDark ? const Color(0xFF334155) : const Color(0xFFF1F5F9)),
               borderRadius: BorderRadius.circular(6),
             ),
@@ -1006,7 +1006,7 @@ class _HostelReportsTabState extends ConsumerState<HostelReportsTab> {
         return DataRow(cells: [
           DataCell(Text(r['building_name']?.toString() ?? '-', style: const TextStyle(fontWeight: FontWeight.w600))),
           DataCell(Text(r['floor_name']?.toString() ?? '-')),
-          DataCell(Text(r['room_number']?.toString() ?? '-', style: const TextStyle(fontWeight: FontWeight.bold, color: Color(0xFF2563EB)))),
+          DataCell(Text(r['room_number']?.toString() ?? '-', style: TextStyle(fontWeight: FontWeight.bold, color: Theme.of(context).colorScheme.primary))),
           DataCell(Text(r['room_type']?.toString() ?? '-')),
           DataCell(Text('${r['capacity'] ?? 0}')),
           DataCell(Text('${r['occupied_beds'] ?? 0}')),
@@ -1093,7 +1093,7 @@ class _HostelReportsTabState extends ConsumerState<HostelReportsTab> {
           DataCell(Text(r['roll_no']?.toString() ?? '-', style: const TextStyle(color: Color(0xFF64748B)))),
           DataCell(Text(r['student_name']?.toString() ?? '-', style: const TextStyle(fontWeight: FontWeight.w600))),
           DataCell(Text('${r['building_name'] ?? '-'} (${r['room_number'] ?? '-'})')),
-          DataCell(Text(r['invoice_number']?.toString() ?? '-', style: const TextStyle(fontWeight: FontWeight.w600, color: Color(0xFF2563EB)))),
+          DataCell(Text(r['invoice_number']?.toString() ?? '-', style: TextStyle(fontWeight: FontWeight.w600, color: Theme.of(context).colorScheme.primary))),
           DataCell(Text('₹${NumberFormat('#,##,###').format(r['billed_amount'] ?? 0)}')),
           DataCell(Text('₹${NumberFormat('#,##,###').format(r['paid_amount'] ?? 0)}')),
           DataCell(Text(
@@ -1143,7 +1143,7 @@ class _HostelReportsTabState extends ConsumerState<HostelReportsTab> {
       ],
       rows: rows.map((r) {
         return DataRow(cells: [
-          DataCell(Text(r['gate_pass_code']?.toString() ?? '-', style: const TextStyle(fontWeight: FontWeight.bold, color: Color(0xFF2563EB)))),
+          DataCell(Text(r['gate_pass_code']?.toString() ?? '-', style: TextStyle(fontWeight: FontWeight.bold, color: Theme.of(context).colorScheme.primary))),
           DataCell(Text(r['student_name']?.toString() ?? '-', style: const TextStyle(fontWeight: FontWeight.w600))),
           DataCell(Text('${r['building_name'] ?? '-'} (${r['room_number'] ?? '-'})')),
           DataCell(Text(r['request_type']?.toString() ?? '-')),
@@ -1181,7 +1181,7 @@ class _HostelReportsTabState extends ConsumerState<HostelReportsTab> {
         final priority = r['priority']?.toString() ?? 'MEDIUM';
 
         return DataRow(cells: [
-          DataCell(Text(r['ticket_number']?.toString() ?? '-', style: const TextStyle(fontWeight: FontWeight.bold, color: Color(0xFF2563EB)))),
+          DataCell(Text(r['ticket_number']?.toString() ?? '-', style: TextStyle(fontWeight: FontWeight.bold, color: Theme.of(context).colorScheme.primary))),
           DataCell(ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 200),
             child: Text(r['title']?.toString() ?? '-', maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w600)),

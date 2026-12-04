@@ -3,12 +3,12 @@ from typing import Optional, List
 from datetime import datetime
 from pydantic import BaseModel
 
-from app.middleware.auth import get_current_user, require_any_role
+from app.middleware.auth import get_current_user, require_permission
 from app.services.supabase_client import get_supabase
 
 router = APIRouter()
 
-require_super_admin_or_director = require_any_role("super_admin", "director")
+require_super_admin_or_director = require_permission("notices.screen.main.view", "notices.screen.main.read")
 
 # ===========================================================
 # Schemas

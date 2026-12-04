@@ -148,7 +148,7 @@ class _CreateLeaveOutingDialogState extends ConsumerState<CreateLeaveOutingDialo
                           color: const Color(0xFFEFF6FF),
                           borderRadius: BorderRadius.circular(8),
                         ),
-                        child: const Icon(Icons.add_task_rounded, size: 22, color: Color(0xFF2563EB)),
+                        child: Icon(Icons.add_task_rounded, size: 22, color: Theme.of(context).colorScheme.primary),
                       ),
                       const SizedBox(width: 12),
                       Column(
@@ -186,7 +186,7 @@ class _CreateLeaveOutingDialogState extends ConsumerState<CreateLeaveOutingDialo
               LinearProgressIndicator(
                 value: (_currentStep + 1) / 4,
                 backgroundColor: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0),
-                valueColor: const AlwaysStoppedAnimation<Color>(Color(0xFF2563EB)),
+                valueColor: AlwaysStoppedAnimation<Color>(Theme.of(context).colorScheme.primary),
                 minHeight: 4,
                 borderRadius: BorderRadius.circular(2),
               ),
@@ -225,7 +225,7 @@ class _CreateLeaveOutingDialogState extends ConsumerState<CreateLeaveOutingDialo
                       if (_currentStep < 3)
                         ElevatedButton(
                           onPressed: _validateAndProceed,
-                          style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF2563EB)),
+                          style: ElevatedButton.styleFrom(backgroundColor: Theme.of(context).colorScheme.primary),
                           child: const Text('Continue', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w600)),
                         )
                       else
@@ -412,7 +412,7 @@ class _CreateLeaveOutingDialogState extends ConsumerState<CreateLeaveOutingDialo
               borderRadius: BorderRadius.circular(10),
               border: Border.all(
                 color: isSelected
-                    ? const Color(0xFF2563EB)
+                    ? Theme.of(context).colorScheme.primary
                     : (isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0)),
                 width: isSelected ? 1.5 : 1.0,
               ),
@@ -422,7 +422,7 @@ class _CreateLeaveOutingDialogState extends ConsumerState<CreateLeaveOutingDialo
                 backgroundColor: isDark ? const Color(0xFF1E3A8A).withValues(alpha: 0.5) : const Color(0xFFDBEAFE),
                 child: Text(
                   st['name']![0],
-                  style: const TextStyle(fontWeight: FontWeight.bold, color: Color(0xFF2563EB)),
+                  style: TextStyle(fontWeight: FontWeight.bold, color: Theme.of(context).colorScheme.primary),
                 ),
               ),
               title: Text(
@@ -440,7 +440,7 @@ class _CreateLeaveOutingDialogState extends ConsumerState<CreateLeaveOutingDialo
                   color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B),
                 ),
               ),
-              trailing: isSelected ? const Icon(Icons.check_circle_rounded, color: Color(0xFF2563EB)) : null,
+              trailing: isSelected ? Icon(Icons.check_circle_rounded, color: Theme.of(context).colorScheme.primary) : null,
               onTap: () {
                 setState(() {
                   _selectedStudentId = st['id'];
@@ -609,7 +609,7 @@ class _CreateLeaveOutingDialogState extends ConsumerState<CreateLeaveOutingDialo
                       ),
                       child: Row(
                         children: [
-                          const Icon(Icons.calendar_today_rounded, size: 16, color: Color(0xFF2563EB)),
+                          Icon(Icons.calendar_today_rounded, size: 16, color: Theme.of(context).colorScheme.primary),
                           const SizedBox(width: 8),
                           Text(
                             '${_startDate.day.toString().padLeft(2, '0')}/${_startDate.month.toString().padLeft(2, '0')}/${_startDate.year} ${_startTime.format(context)}',
@@ -726,7 +726,7 @@ class _CreateLeaveOutingDialogState extends ConsumerState<CreateLeaveOutingDialo
           borderRadius: BorderRadius.circular(10),
           border: Border.all(
             color: isSelected
-                ? const Color(0xFF2563EB)
+                ? Theme.of(context).colorScheme.primary
                 : (isDark ? const Color(0xFF334155) : const Color(0xFFCBD5E1)),
             width: isSelected ? 1.5 : 1.0,
           ),
@@ -735,7 +735,7 @@ class _CreateLeaveOutingDialogState extends ConsumerState<CreateLeaveOutingDialo
           children: [
             Icon(
               icon,
-              color: isSelected ? const Color(0xFF2563EB) : (isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B)),
+              color: isSelected ? Theme.of(context).colorScheme.primary : (isDark ? Color(0xFF94A3B8) : Color(0xFF64748B)),
               size: 24,
             ),
             const SizedBox(width: 10),
@@ -749,7 +749,7 @@ class _CreateLeaveOutingDialogState extends ConsumerState<CreateLeaveOutingDialo
                       fontSize: 13,
                       fontWeight: FontWeight.w700,
                       color: isSelected
-                          ? const Color(0xFF2563EB)
+                          ? Theme.of(context).colorScheme.primary
                           : (isDark ? Colors.white : const Color(0xFF0F172A)),
                     ),
                   ),
